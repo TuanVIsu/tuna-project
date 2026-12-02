@@ -387,7 +387,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       <div className="rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 p-4 text-white shadow-lg shadow-blue-900/15 border border-white/10">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-200/90 block mb-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-200/90 block mb-0.5">
               Lộ trình học tập
             </span>
             <h2 className="text-base font-black text-white m-0 tracking-tight truncate">
@@ -398,7 +398,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           <button
             type="button"
             onClick={() => setShowSurveyModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white text-[11px] font-bold border border-white/15 cursor-pointer transition shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white text-xs font-bold border border-white/15 cursor-pointer transition shrink-0"
             title="Đổi lộ trình"
           >
             <i className="bi bi-sliders text-amber-300 text-xs"></i>
@@ -406,14 +406,14 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           </button>
         </div>
 
-        <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-blue-100/90 font-medium">
+        <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-xs text-blue-100/90 font-medium">
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
             <span>Năm {academicProfile?.year || 1} • Học kỳ {academicProfile?.semester || 1}</span>
           </div>
 
           <div className="flex items-center gap-1 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10 whitespace-nowrap">
-            <i className="bi bi-bullseye text-amber-300 text-[10px]"></i>
+            <i className="bi bi-bullseye text-amber-300 text-[11px]"></i>
             <span className="font-bold text-amber-200">
               {academicProfile?.targetGoal === "HocBong"
                 ? "Học bổng"
@@ -443,7 +443,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                 <div className={`w-11 h-11 rounded-2xl ${item.iconBg} flex items-center justify-center text-base shadow-md mb-1.5 transition-transform`}>
                   <i className={`bi ${item.icon}`}></i>
                 </div>
-                <span className="text-[11px] font-extrabold text-slate-800 tracking-tight text-center truncate w-full px-0.5">
+                <span className="text-xs font-extrabold text-slate-800 tracking-tight text-center truncate w-full px-0.5">
                   {item.label}
                 </span>
               </div>
@@ -461,7 +461,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                 <div className={`w-11 h-11 rounded-2xl ${item.iconBg} flex items-center justify-center text-base shadow-md mb-1.5 transition-transform`}>
                   <i className={`bi ${item.icon}`}></i>
                 </div>
-                <span className="text-[11px] font-extrabold text-slate-800 tracking-tight text-center truncate w-full px-0.5">
+                <span className="text-xs font-extrabold text-slate-800 tracking-tight text-center truncate w-full px-0.5">
                   {item.label}
                 </span>
               </div>
@@ -484,8 +484,8 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         onTouchEnd={() => setIsHoveredTask(false)}
         className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 relative overflow-hidden"
       >
-        <div className="flex items-center justify-between mb-2">
-          <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black tracking-wide flex items-center gap-1 ${activeTask.tagBg}`}>
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide flex items-center gap-1 whitespace-nowrap ${activeTask.tagBg}`}>
             {activeTask.isCompleted && <i className="bi bi-check2-circle"></i>}
             {activeTask.tag}
           </span>
@@ -493,24 +493,24 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate && onNavigate("streak")}
-            className="flex items-center gap-1 text-[11px] font-extrabold text-amber-600 bg-amber-50 hover:bg-amber-100 active:scale-95 px-2.5 py-0.5 rounded-full border border-amber-200 cursor-pointer transition shadow-2xs"
+            className="flex items-center gap-1 whitespace-nowrap text-xs font-extrabold text-amber-600 bg-amber-50 hover:bg-amber-100 active:scale-95 px-2.5 py-0.5 rounded-full border border-amber-200 cursor-pointer transition shadow-2xs"
             title="Mở Bảng xếp hạng"
           >
             <i className="bi bi-fire text-amber-500 animate-pulse"></i> Streak {streakCount} ngày
-            <i className="bi bi-chevron-right text-[9px] text-amber-400"></i>
+            <i className="bi bi-chevron-right text-[11px] text-amber-400"></i>
           </button>
         </div>
 
         <h3 className="text-[14px] font-black text-slate-900 leading-snug mt-1 mb-1 truncate break-words">
           {activeTask.title}
         </h3>
-        <p className="text-[11px] text-slate-500 leading-relaxed min-h-[32px] font-medium mb-2.5 break-words">
+        <p className="text-xs text-slate-500 leading-relaxed min-h-[32px] font-medium mb-2.5 break-words">
           {activeTask.desc}
         </p>
 
         <div className="flex items-end justify-between gap-3">
           <div className="flex-1">
-            <div className="flex justify-between text-[10.5px] font-extrabold text-slate-700 mb-1">
+            <div className="flex justify-between text-[11px] font-extrabold text-slate-700 mb-1">
               <span>{activeTask.isCompleted ? "Trạng thái: Đã hoàn tất" : "Tiến độ thực tế"}</span>
               <span className={activeTask.isCompleted ? "text-emerald-600 font-black" : "text-blue-600 font-black"}>
                 {activeTask.current}/{activeTask.total}
@@ -566,7 +566,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
             <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
             <div>
               <h3 className="font-black text-slate-900 text-[14px] m-0">Lịch trình hôm nay</h3>
-              <span className="text-[10px] text-slate-400 font-bold">
+              <span className="text-[11px] text-slate-500 font-bold">
                 Mục tiêu: {academicProfile?.targetGoal === "HocBong" ? "Học bổng" : academicProfile?.targetGoal === "QuaMon" ? "Qua môn" : "Khá / Giỏi"}
               </span>
             </div>
@@ -576,12 +576,12 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
             onClick={() => onNavigate && onNavigate("timeline")}
             className="text-blue-600 text-xs font-extrabold cursor-pointer hover:underline border-0 bg-transparent flex items-center gap-0.5"
           >
-            Mở lịch tuần <i className="bi bi-chevron-right text-[10px]"></i>
+            Mở lịch tuần <i className="bi bi-chevron-right text-[11px]"></i>
           </button>
         </div>
 
         {isTimelineLoading && todaySchedules.length === 0 ? (
-          <div className="py-6 text-center text-xs font-bold text-slate-400">
+          <div className="py-6 text-center text-xs font-bold text-slate-500">
             <span className="spinner-border spinner-border-sm text-blue-600 me-2"></span>
             Đang nạp dữ liệu lịch học...
           </div>
@@ -591,7 +591,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
               <i className="bi bi-calendar-check"></i>
             </span>
             <p className="text-xs font-bold text-slate-500 m-0">Hôm nay không có ca học nào</p>
-            <span className="text-[10.5px] text-slate-400">Bấm "Mở lịch tuần" để xem lịch các ngày tới</span>
+            <span className="text-[11px] text-slate-500">Bấm "Mở lịch tuần" để xem lịch các ngày tới</span>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -605,11 +605,11 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                   <p className="text-xs font-black text-slate-900 leading-tight m-0 truncate break-words">
                     {item.title}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-1 font-semibold m-0 flex items-center gap-1 truncate">
+                  <p className="text-xs text-slate-500 mt-1 font-semibold m-0 flex items-center gap-1 truncate">
                     <i className="bi bi-clock"></i> {item.time}
                   </p>
                 </div>
-                <span className={`px-2.5 py-0.5 text-[9.5px] font-extrabold rounded-full shrink-0 ${item.badgeStyle}`}>
+                <span className={`px-2.5 py-0.5 text-[11px] font-extrabold rounded-full shrink-0 ${item.badgeStyle}`}>
                   {item.badge}
                 </span>
               </div>

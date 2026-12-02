@@ -450,7 +450,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
 
       {/* Header Bar */}
       <div className="bg-[#0045ce] text-white sticky top-0 shadow-xs select-none flex-shrink-0 z-30 w-full">
-        <div style={{ height: "max(var(--sat, 0px), 36px)", width: "100%" }} />
+        <div style={{ height: "var(--top-inset)", width: "100%" }} />
 
         <div className="px-3.5 pb-3 pt-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -466,7 +466,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
               <h6 className="mb-0 font-black text-[15px] tracking-tight leading-tight truncate text-white">
                 Kế hoạch & Lộ trình học tập
               </h6>
-              <span className="text-blue-100/90 text-[11px] font-medium block truncate mt-0.5">
+              <span className="text-blue-100/90 text-xs font-medium block truncate mt-0.5">
                 Đồng bộ Khóa {detectedCohort} • {major}
               </span>
             </div>
@@ -484,7 +484,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
             <span className="text-xs font-extrabold text-slate-600">
               Thông số lộ trình
             </span>
-            <span className="text-[10.5px] font-bold text-[#0045ce] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
+            <span className="text-[11px] font-bold text-[#0045ce] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
               Năm {year} • HK{semester}
             </span>
           </div>
@@ -502,12 +502,12 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
         <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-2.5 z-20 relative" ref={dropdownRef}>
           <div className="flex items-center justify-between">
             <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[10.5px] font-black">
+              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
                 1
               </span>
               Chuyên ngành đào tạo:
             </label>
-            <span className="text-[10px] font-bold text-slate-400">Khoa CNTT</span>
+            <span className="text-[11px] font-bold text-slate-500">Khoa CNTT</span>
           </div>
 
           <div className="relative w-full mt-1.5">
@@ -525,7 +525,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                  <i className={`bi ${getMajorIcon(major)} text-[#0045ce] text-sm`}></i>
                  <span className="truncate">{major || "Chọn chuyên ngành..."}</span>
               </div>
-              <i className={`bi bi-chevron-down text-[10px] text-slate-400 transition-transform duration-200 ${openDropdown === "major" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
+              <i className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${openDropdown === "major" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
             </button>
 
             {openDropdown === "major" && (
@@ -547,7 +547,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                       }`}
                     >
                       <div className="flex items-center gap-2.5 truncate pr-2">
-                        <i className={`bi ${iconCls} text-sm ${isSelected ? "text-amber-500" : "text-slate-400"}`}></i>
+                        <i className={`bi ${iconCls} text-sm ${isSelected ? "text-amber-500" : "text-slate-500"}`}></i>
                         <span className="truncate">{name}</span>
                       </div>
                       {isSelected && <i className="bi bi-check2 text-sm shrink-0"></i>}
@@ -563,18 +563,18 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
         <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-3 z-10 relative">
           <div className="flex items-center justify-between">
             <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[10.5px] font-black">
+              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
                 2
               </span>
               Thời điểm học hiện tại:
             </label>
-            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
               Khóa: {detectedCohort}
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-500 block text-[10.5px] m-0">
+            <label className="font-bold text-slate-500 block text-[11px] m-0">
               Năm học
             </label>
             <div
@@ -600,7 +600,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                     <div className="text-xs">Năm {y}</div>
                     {isCurrentCohortYear && (
                       <div
-                        className={`text-[9px] font-bold leading-none mt-0.5 ${
+                        className={`text-[11px] font-bold leading-none mt-0.5 ${
                           active ? "text-amber-300" : "text-[#0045ce]"
                         }`}
                       >
@@ -615,10 +615,10 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-bold text-slate-500 block text-[10.5px] m-0">
+              <label className="font-bold text-slate-500 block text-[11px] m-0">
                 Học kỳ
               </label>
-              <span className="text-[10px] text-slate-400 font-semibold">
+              <span className="text-[11px] text-slate-500 font-semibold">
                 {semestersPerYear} học kỳ / năm
               </span>
             </div>
@@ -643,8 +643,8 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                   >
                     <div className="text-xs">{sem.label}</div>
                     <div
-                      className={`text-[9.5px] font-semibold mt-0.5 leading-none ${
-                        active ? "text-blue-100" : "text-slate-400"
+                      className={`text-[11px] font-semibold mt-0.5 leading-none ${
+                        active ? "text-blue-100" : "text-slate-500"
                       }`}
                     >
                       {sem.subText}
@@ -660,7 +660,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
         <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-2.5 z-0 relative">
           <div className="flex items-center justify-between gap-2">
             <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[10.5px] font-black shrink-0">
+              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black shrink-0">
                 3
               </span>
               <span>
@@ -672,7 +672,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
               <button
                 type="button"
                 onClick={toggleAllSubjects}
-                className="text-[10.5px] font-extrabold text-[#0045ce] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg border-0 cursor-pointer transition shrink-0"
+                className="text-[11px] font-extrabold text-[#0045ce] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg border-0 cursor-pointer transition shrink-0"
               >
                 {selectedCount === allDisplaySubjects.length
                   ? "Bỏ chọn hết"
@@ -682,12 +682,12 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
           </div>
 
           {isLoadingSubjects ? (
-            <div className="py-7 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">
+            <div className="py-7 text-center text-xs font-bold text-slate-500 bg-slate-50 rounded-2xl border border-slate-100">
               <span className="spinner-border spinner-border-sm text-[#0045ce] me-2"></span>
               Đang tải môn học từ CSDL...
             </div>
           ) : allDisplaySubjects.length === 0 ? (
-            <div className="p-4 text-center text-xs text-slate-400 font-bold bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            <div className="p-4 text-center text-xs text-slate-500 font-bold bg-slate-50 rounded-2xl border border-dashed border-slate-200">
               Chưa có môn học trong CSDL cho học kỳ này. Bạn có thể tự thêm môn bên dưới.
             </div>
           ) : (
@@ -715,13 +715,13 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                           {subName}
                         </span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[10px] text-slate-500 font-semibold bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
+                          <span className="text-[11px] text-slate-500 font-semibold bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
                             {typeof sub.credits === "number"
                               ? `${sub.credits} tín chỉ`
                               : sub.credits}
                           </span>
                           {sub.isCustom && (
-                            <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
+                            <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
                               Ngoài khung
                             </span>
                           )}
@@ -741,7 +741,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                         className="flex items-center justify-between gap-1.5 mt-2 pt-2 border-t border-blue-100/90"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className="text-[10px] font-extrabold text-slate-500">
+                        <span className="text-[11px] font-extrabold text-slate-500">
                           Độ tự tin:
                         </span>
                         <div className="flex items-center gap-1">
@@ -775,7 +775,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                               key={btn.id}
                               type="button"
                               onClick={(e) => changeLevel(subName, btn.id, e)}
-                              className={`px-2.5 py-0.5 rounded-lg border text-[10px] font-black transition cursor-pointer ${btn.color}`}
+                              className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-black transition cursor-pointer ${btn.color}`}
                             >
                               {btn.label}
                             </button>
@@ -817,12 +817,12 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
         <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-3 z-0 relative">
           <div className="flex items-center justify-between">
             <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[10.5px] font-black">
+              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
                 4
               </span>
               Điểm GPA hiện tại & Mục tiêu:
             </label>
-            <span className="text-[10px] text-slate-400 font-bold">
+            <span className="text-[11px] text-slate-500 font-bold">
               Thang điểm 4.0
             </span>
           </div>
@@ -832,7 +832,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
               <span className="text-xs font-black text-slate-800 block">
                 GPA tích lũy hiện tại:
               </span>
-              <span className="text-[10px] text-slate-400 font-medium">
+              <span className="text-[11px] text-slate-500 font-medium">
                 Bù trừ trọng số theo khoảng cách điểm mục tiêu
               </span>
             </div>
@@ -868,7 +868,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                 }`}
               >
                 <div className="font-black text-xs">{g.label}</div>
-                <div className="text-[9.5px] font-bold mt-0.5 opacity-80">
+                <div className="text-[11px] font-bold mt-0.5 opacity-80">
                   {g.gpa}
                 </div>
               </button>
@@ -879,14 +879,14 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
         {/* Khối 5: Kế hoạch */}
         <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-2 z-0 relative">
           <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-            <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[10.5px] font-black">
+            <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
               5
             </span>
             Kế hoạch tự học mỗi ngày:
           </label>
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <label className="font-bold text-slate-600 mb-1 block text-[11px]">
+              <label className="font-bold text-slate-600 mb-1 block text-xs">
                 Thời lượng
               </label>
               <div className="flex gap-1">
@@ -907,7 +907,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
               </div>
             </div>
             <div>
-              <label className="font-bold text-slate-600 mb-1 block text-[11px]">
+              <label className="font-bold text-slate-600 mb-1 block text-xs">
                 Giờ nhắc học
               </label>
               <input

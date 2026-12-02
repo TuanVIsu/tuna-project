@@ -359,7 +359,7 @@ export const ManageSchedules = () => {
               onClick={handleOpenScheduleModal}
               disabled={activeCohorts.length === 0}
               className="btn btn-primary rounded-pill px-3.5 py-2 fw-bold shadow-xs d-flex align-items-center gap-1.5 border-0 text-white cursor-pointer"
-              style={{ fontSize: "12.5px", background: "#185bf0" }}
+              style={{ fontSize: "13px", background: "#185bf0" }}
             >
               <i className="bi bi-plus-circle-fill fs-6"></i>
               <span>Xếp Lịch Mới</span>
@@ -370,12 +370,12 @@ export const ManageSchedules = () => {
         {/* Hàng bộ lọc */}
         <div className="row g-3 pt-1">
           <div className="col-12 col-md-4">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Ngành Đào Tạo</label>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Ngành Đào Tạo</label>
             <select
               value={filterMajor}
               onChange={(e) => handleMajorChange(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               {majors.map((m) => (
                 <option key={m.majorCode} value={m.majorName}>
@@ -387,14 +387,14 @@ export const ManageSchedules = () => {
 
           {/* Khóa tuyển sinh: CHỈ HIỆN CÁC KHÓA ĐÃ TẠO TRONG QUẢN LÝ NGÀNH */}
           <div className="col-6 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Khóa Tuyển Sinh (Đã duyệt)
             </label>
             <select
               value={filterCohort}
               onChange={(e) => setFilterCohort(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold font-monospace text-primary"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               {activeCohorts.length === 0 ? (
                 <option value="">Chưa gán khóa</option>
@@ -407,12 +407,12 @@ export const ManageSchedules = () => {
           </div>
 
           <div className="col-6 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Lớp Học</label>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Lớp Học</label>
             <select
               value={filterClass}
               onChange={(e) => setFilterClass(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               <option value="all">Tất cả các lớp</option>
               {classes.map((cls) => (
@@ -422,12 +422,12 @@ export const ManageSchedules = () => {
           </div>
 
           <div className="col-4 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Năm Học</label>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Năm Học</label>
             <select
               value={filterYear}
               onChange={(e) => setFilterYear(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               <option value="1">Năm 1</option>
               <option value="2">Năm 2</option>
@@ -437,12 +437,12 @@ export const ManageSchedules = () => {
           </div>
 
           <div className="col-4 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Học Kỳ</label>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Học Kỳ</label>
             <select
               value={filterSemester}
               onChange={(e) => setFilterSemester(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               <option value="1">Kỳ 1</option>
               <option value="2">Kỳ 2</option>
@@ -504,13 +504,13 @@ export const ManageSchedules = () => {
                           <code className="text-primary font-monospace fw-bold" style={{ fontSize: "11px" }}>
                             {item.subjectCode}
                           </code>
-                          <span className="badge bg-light text-secondary border px-1.5 py-0 font-monospace" style={{ fontSize: "9.5px" }}>
+                          <span className="badge bg-light text-secondary border px-1.5 py-0 font-monospace" style={{ fontSize: "11px" }}>
                             {item.credits} TC
                           </span>
                         </div>
                       </td>
                       <td>
-                        <span className="badge rounded-pill px-2.5 py-1 fw-bold bg-primary-subtle text-primary" style={{ fontSize: "10.5px" }}>
+                        <span className="badge rounded-pill px-2.5 py-1 fw-bold bg-primary-subtle text-primary" style={{ fontSize: "11px" }}>
                           {item.scheduleType === "exam" ? "Lịch Thi" : item.scheduleType === "practice" ? "Thực Hành" : "Lý Thuyết"}
                         </span>
                       </td>
@@ -550,7 +550,7 @@ export const ManageSchedules = () => {
               <form onSubmit={handleSubmit}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-3">
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                       Môn học trong Khung CTĐT ban hành *
                     </label>
                     {loadingCurriculum ? (
@@ -576,7 +576,7 @@ export const ManageSchedules = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Ngày học *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Ngày học *</label>
                       <input
                         type="date"
                         required
@@ -586,7 +586,7 @@ export const ManageSchedules = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Phòng học *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Phòng học *</label>
                       <input
                         type="text"
                         required
@@ -600,7 +600,7 @@ export const ManageSchedules = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Tiết BD *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết BD *</label>
                       <input
                         type="number" min="1" max="12" required
                         value={formData.startPeriod}
@@ -609,7 +609,7 @@ export const ManageSchedules = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Tiết KT *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết KT *</label>
                       <input
                         type="number" min="1" max="12" required
                         value={formData.endPeriod}
@@ -620,7 +620,7 @@ export const ManageSchedules = () => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Giảng viên giảng dạy</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Giảng viên giảng dạy</label>
                     <input
                       type="text"
                       placeholder="VD: ThS. Nguyễn Văn A"

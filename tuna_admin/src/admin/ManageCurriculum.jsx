@@ -232,7 +232,7 @@ export const ManageCurriculum = () => {
             <div>
               <div className="d-flex align-items-center gap-2">
                 <h5 className="fw-black text-dark mb-0 fs-6">Kế Hoạch Khung Đào Tạo</h5>
-                <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1" style={{ fontSize: "10.5px" }}>
+                <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1" style={{ fontSize: "11px" }}>
                   Mô hình {semestersPerYear} HK/Năm
                 </span>
               </div>
@@ -288,7 +288,7 @@ export const ManageCurriculum = () => {
         {/* Bộ lọc Ngành, Khóa và Lớp */}
         <div className="row g-2.5 pt-3 pb-3">
           <div className="col-12 col-md-5">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Ngành Đào Tạo
             </label>
             <select
@@ -303,7 +303,7 @@ export const ManageCurriculum = () => {
                 setSelectedSemester(1);
               }}
               className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "12.5px" }}
+              style={{ fontSize: "13px" }}
             >
               {majors.map((m) => (
                 <option key={m} value={m}>{m}</option>
@@ -312,14 +312,14 @@ export const ManageCurriculum = () => {
           </div>
 
           <div className="col-6 col-md-3">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Khóa Tuyển Sinh
             </label>
             <select
               value={selectedCohort}
               onChange={(e) => setSelectedCohort(e.target.value)}
               className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "12.5px" }}
+              style={{ fontSize: "13px" }}
             >
               {activeCohorts.length === 0 ? (
                 <option value="">Chưa có khóa...</option>
@@ -334,14 +334,14 @@ export const ManageCurriculum = () => {
           </div>
 
           <div className="col-6 col-md-4">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Lớp Học
             </label>
             <select
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
               className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "12.5px" }}
+              style={{ fontSize: "13px" }}
             >
               <option value="all">Tất cả các lớp</option>
               {availableClasses.filter((cls) => cls !== "all").map((cls) => (
@@ -369,7 +369,7 @@ export const ManageCurriculum = () => {
                     selectedYearTab === y ? "btn-primary text-white shadow-xs" : "text-secondary bg-transparent hover:text-dark"
                   }`}
                   style={{
-                    fontSize: "11.5px",
+                    fontSize: "12px",
                     background: selectedYearTab === y ? "#185bf0" : "transparent",
                   }}
                 >
@@ -391,7 +391,7 @@ export const ManageCurriculum = () => {
                     className={`btn btn-sm rounded-pill px-3 py-1.5 fw-bold transition text-nowrap border-0 ${
                       isActive ? "btn-dark text-white shadow-xs" : "btn-light text-secondary border bg-white"
                     }`}
-                    style={{ fontSize: "11.5px" }}
+                    style={{ fontSize: "12px" }}
                   >
                     Học kỳ {sem}
                   </button>
@@ -417,16 +417,16 @@ export const ManageCurriculum = () => {
               Học kỳ {selectedSemester} ({filteredList.length} môn)
             </span>
 
-            <span className="badge rounded-pill bg-light text-dark border px-3 py-2 fw-bold" style={{ fontSize: "11.5px" }}>
+            <span className="badge rounded-pill bg-light text-dark border px-3 py-2 fw-bold" style={{ fontSize: "12px" }}>
               Tổng: <b className="text-primary">{semCredits}</b> tín chỉ
             </span>
 
-            <span className="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold" style={{ fontSize: "11.5px" }}>
+            <span className="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold" style={{ fontSize: "12px" }}>
               Bắt buộc: {mandatoryCount}
             </span>
 
             {electiveCount > 0 && (
-              <span className="badge rounded-pill bg-warning-subtle text-amber-900 border border-warning-subtle px-3 py-2 fw-bold" style={{ fontSize: "11.5px" }}>
+              <span className="badge rounded-pill bg-warning-subtle text-amber-900 border border-warning-subtle px-3 py-2 fw-bold" style={{ fontSize: "12px" }}>
                 Tự chọn: {electiveCount}
               </span>
             )}
@@ -450,7 +450,7 @@ export const ManageCurriculum = () => {
         <div className="table-responsive" style={{ minHeight: "260px" }}>
           <table className="table table-hover align-middle mb-0 text-nowrap">
             <thead className="table-light">
-              <tr style={{ fontSize: "11.5px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase">
+              <tr style={{ fontSize: "12px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase">
                 <th className="ps-3 text-center" style={{ width: "50px" }}>STT</th>
                 <th style={{ width: "110px" }}>Mã HP</th>
                 <th>Tên Học Phần</th>
@@ -494,7 +494,7 @@ export const ManageCurriculum = () => {
                     <td>
                       <span className="fw-bold text-dark">{item.subject_name}</span>
                     </td>
-                    <td className="text-center font-monospace text-secondary fw-semibold" style={{ fontSize: "11.5px" }}>
+                    <td className="text-center font-monospace text-secondary fw-semibold" style={{ fontSize: "12px" }}>
                       {item.credits_structure || "3(3,0,0)"}
                     </td>
                     <td className="text-center">
@@ -509,7 +509,7 @@ export const ManageCurriculum = () => {
                             ? "bg-warning-subtle text-amber-900 border border-warning-subtle"
                             : "bg-primary-subtle text-primary border border-primary-subtle"
                         }`}
-                        style={{ fontSize: "10.5px" }}
+                        style={{ fontSize: "11px" }}
                       >
                         {item.subject_type === "elective" ? "Tự chọn" : "Bắt buộc"}
                       </span>
@@ -583,7 +583,7 @@ export const ManageCurriculum = () => {
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
                   <div className="row g-2">
                     <div className="col-5">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Mã Học Phần *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Mã Học Phần *</label>
                       <input
                         type="text"
                         required
@@ -594,7 +594,7 @@ export const ManageCurriculum = () => {
                       />
                     </div>
                     <div className="col-7">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Tên Học Phần *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tên Học Phần *</label>
                       <input
                         type="text"
                         required
@@ -608,7 +608,7 @@ export const ManageCurriculum = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Cấu trúc TC (LT, TH, BTL)</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Cấu trúc TC (LT, TH, BTL)</label>
                       <input
                         type="text"
                         value={formData.credits_structure}
@@ -618,7 +618,7 @@ export const ManageCurriculum = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Số Tín Chỉ *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Số Tín Chỉ *</label>
                       <input
                         type="number"
                         min="1"
@@ -632,7 +632,7 @@ export const ManageCurriculum = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Tính Chất Môn</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tính Chất Môn</label>
                       <select
                         value={formData.subject_type}
                         onChange={(e) => setFormData({ ...formData, subject_type: e.target.value })}
@@ -643,7 +643,7 @@ export const ManageCurriculum = () => {
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Học Phần Điều Kiện</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Học Phần Điều Kiện</label>
                       <input
                         type="text"
                         placeholder="VD: TT052(a)"

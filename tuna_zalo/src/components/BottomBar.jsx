@@ -62,10 +62,12 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className="flex-1 flex justify-center items-center border-0 bg-transparent p-0 cursor-pointer active:scale-95 transition-transform duration-150 outline-none"
+            aria-label={tab.label}
+            aria-current={isActive ? "page" : undefined}
+            className="flex-1 min-w-0 flex justify-center items-center border-0 bg-transparent p-0 cursor-pointer active:scale-95 transition-transform duration-150 outline-none"
           >
             <div
-              className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all duration-200 ease-out ${
+              className={`flex flex-col items-center justify-center py-1.5 px-1.5 min-[375px]:px-3 rounded-2xl transition-all duration-200 ease-out ${
                 isActive
                   ? "bg-[#0045ce] text-white font-extrabold shadow-md shadow-blue-600/30 scale-105"
                   : "text-slate-500 font-semibold hover:text-[#0045ce]"
@@ -74,7 +76,7 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
               <span className={`transition-transform duration-200 ${isActive ? "scale-110 drop-shadow-xs" : "scale-100"}`}>
                 {tab.icon}
               </span>
-              <span className="text-[10px] mt-1 whitespace-nowrap leading-none tracking-tight">
+              <span className="text-[11px] mt-1 whitespace-nowrap leading-none tracking-tight">
                 {tab.label}
               </span>
             </div>

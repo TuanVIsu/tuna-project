@@ -324,7 +324,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
               <h3 className="fw-bolder mb-1" style={{ color: "#185bf0", fontSize: "27px", letterSpacing: "-0.5px" }}>
                 welcome
               </h3>
-              <p className="text-muted small mb-0 font-medium" style={{ fontSize: "12.5px" }}>
+              <p className="text-muted small mb-0 font-medium" style={{ fontSize: "13px" }}>
                 Đăng nhập tài khoản để tiếp tục
               </p>
             </div>
@@ -335,7 +335,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                 style={{ background: "#fef2f2", borderColor: "#fecaca", color: "#dc2626" }}
               >
                 <i className="bi bi-exclamation-circle-fill flex-shrink-0"></i>
-                <span style={{ fontSize: "11.5px", fontWeight: "600" }}>{errorMsg}</span>
+                <span style={{ fontSize: "12px", fontWeight: "600" }}>{errorMsg}</span>
               </div>
             )}
 
@@ -345,7 +345,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                 style={{ background: "#f0fdf4", borderColor: "#bbf7d0", color: "#16a34a" }}
               >
                 <i className="bi bi-check-circle-fill flex-shrink-0"></i>
-                <span style={{ fontSize: "11.5px", fontWeight: "600" }}>{successMsg}</span>
+                <span style={{ fontSize: "12px", fontWeight: "600" }}>{successMsg}</span>
               </div>
             )}
 
@@ -442,7 +442,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                     setShowForgotModal(true);
                   }}
                   className="btn btn-link p-0 text-muted text-decoration-none border-0 shadow-none"
-                  style={{ fontSize: "11.5px", fontWeight: "500" }}
+                  style={{ fontSize: "12px", fontWeight: "500" }}
                 >
                   Quên mật khẩu?
                 </button>
@@ -465,7 +465,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
 
             <div className="d-flex align-items-center my-3 text-muted">
               <hr className="flex-grow-1 my-0 opacity-20" />
-              <span className="px-2 small text-uppercase fw-semibold" style={{ fontSize: "10px", letterSpacing: "1px", color: "#94a3b8" }}>
+              <span className="px-2 small text-uppercase fw-semibold" style={{ fontSize: "11px", letterSpacing: "1px", color: "#64748b" }}>
                 HOẶC
               </span>
               <hr className="flex-grow-1 my-0 opacity-20" />
@@ -478,13 +478,13 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
 
             {/* Yêu cầu cấp quyền */}
             <div className="text-center">
-              <p className="text-muted mb-1" style={{ fontSize: "11.5px" }}>
+              <p className="text-muted mb-1" style={{ fontSize: "12px" }}>
                 Chưa có tài khoản?{" "}
                 <button
                   type="button"
                   onClick={handleTriggerGoogleAccessRequest}
                   className="btn btn-link p-0 fw-bold text-decoration-none shadow-none"
-                  style={{ color: "#185bf0", fontSize: "11.5px" }}
+                  style={{ color: "#185bf0", fontSize: "12px" }}
                 >
                   Yêu cầu cấp quyền
                 </button>
@@ -493,7 +493,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
           </div>
 
           <div className="text-center mt-3 pt-2">
-            <small className="text-muted" style={{ fontSize: "10px", opacity: 0.65 }}>
+            <small className="text-muted" style={{ fontSize: "11px", opacity: 0.65 }}>
               © TUNA Ecosystem • WRR Adaptive
             </small>
           </div>
@@ -521,7 +521,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                     <h6 className="fw-bold mb-0 text-dark" style={{ fontSize: "15px", letterSpacing: "-0.2px" }}>
                       Yêu Cầu Cấp Quyền
                     </h6>
-                    <small className="text-muted" style={{ fontSize: "11.5px" }}>
+                    <small className="text-muted" style={{ fontSize: "12px" }}>
                       Xác thực qua tài khoản Google
                     </small>
                   </div>
@@ -561,21 +561,21 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                             background: "#ECFDF5",
                             color: "#059669",
                             border: "1px solid #A7F3D0",
-                            fontSize: "9px",
+                            fontSize: "11px",
                             fontWeight: "600",
                           }}
                         >
                           <i className="bi bi-check2"></i> Verified
                         </span>
                       </div>
-                      <small className="text-secondary d-block text-truncate mt-0.5" style={{ fontSize: "11.5px" }}>
+                      <small className="text-secondary d-block text-truncate mt-0.5" style={{ fontSize: "12px" }}>
                         {googleUser.email}
                       </small>
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                       Vai trò đề xuất
                     </label>
                     <select
@@ -583,7 +583,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                       onChange={(e) => setRequestedRole(e.target.value)}
                       className="form-select shadow-none"
                       style={{
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         height: "40px",
                         borderRadius: "10px",
                         borderColor: "#CBD5E1",
@@ -598,7 +598,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                       Lý do & bộ môn phụ trách
                     </label>
                     <textarea
@@ -609,7 +609,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                       placeholder="VD: Tôi là giảng viên phụ trách môn Hệ thống phân tán, cần cấp quyền để đăng tải học liệu..."
                       className="form-control shadow-none"
                       style={{
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         borderRadius: "10px",
                         borderColor: "#CBD5E1",
                         background: "#ffffff",
@@ -665,7 +665,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                     <h6 className="fw-bold mb-0 text-dark" style={{ fontSize: "15px", letterSpacing: "-0.2px" }}>
                       Khôi Phục Mật Khẩu
                     </h6>
-                    <small className="text-muted" style={{ fontSize: "11.5px" }}>
+                    <small className="text-muted" style={{ fontSize: "12px" }}>
                       Gửi yêu cầu trực tiếp đến Super Admin
                     </small>
                   </div>
@@ -684,7 +684,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
               <form onSubmit={handleSendForgotPasswordRequest}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-3">
                   {forgotFeedback.text && (
-                    <div className={`p-2.5 rounded-3 d-flex align-items-center gap-2 text-${forgotFeedback.type} bg-${forgotFeedback.type}-subtle border border-${forgotFeedback.type}-subtle`} style={{ fontSize: "11.5px" }}>
+                    <div className={`p-2.5 rounded-3 d-flex align-items-center gap-2 text-${forgotFeedback.type} bg-${forgotFeedback.type}-subtle border border-${forgotFeedback.type}-subtle`} style={{ fontSize: "12px" }}>
                       <i className="bi bi-exclamation-triangle-fill"></i>
                       <span>{forgotFeedback.text}</span>
                     </div>
@@ -697,7 +697,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                       Email tài khoản quản trị <span className="text-danger">*</span>
                     </label>
                     <input
@@ -708,7 +708,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                       placeholder="VD: giangvien@ctuet.edu.vn"
                       className="form-control shadow-none"
                       style={{
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         height: "40px",
                         borderRadius: "10px",
                         borderColor: "#CBD5E1",
@@ -718,7 +718,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                       Ghi chú thêm (Nếu có)
                     </label>
                     <textarea
@@ -728,7 +728,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
                       placeholder="VD: Cần cấp lại gấp để nhập học liệu..."
                       className="form-control shadow-none"
                       style={{
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         borderRadius: "10px",
                         borderColor: "#CBD5E1",
                         background: "#ffffff",

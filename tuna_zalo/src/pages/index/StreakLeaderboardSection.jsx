@@ -146,7 +146,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
           </button>
           <div>
             <h2 className="text-base font-black m-0 leading-tight">Thành Tích & Xếp Hạng</h2>
-            <span className="text-[11px] text-amber-100 font-medium">
+            <span className="text-xs text-amber-100 font-medium">
               Dữ liệu học tập thực tế từ hệ thống
             </span>
           </div>
@@ -213,10 +213,10 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
           {/* Lịch sử 7 ngày */}
           <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
             <div className="flex justify-between items-center mb-3">
-              <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+              <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
                 Nhật ký 7 ngày gần nhất
               </span>
-              <span className="text-[11px] text-amber-600 font-black bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+              <span className="text-xs text-amber-600 font-black bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
                 {streakData.xp_points} XP Tích Lũy
               </span>
             </div>
@@ -224,19 +224,19 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
             <div className="grid grid-cols-7 gap-1.5 text-center">
               {last7Days.map((d, i) => (
                 <div key={i} className="flex flex-col items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-slate-400">{d.dayLabel}</span>
+                  <span className="text-[11px] font-bold text-slate-500">{d.dayLabel}</span>
                   <div
                     className={`w-9 h-9 rounded-2xl flex items-center justify-center text-sm font-black border transition ${
                       d.isDone
                         ? "bg-gradient-to-br from-amber-400 to-orange-500 text-white border-amber-500 shadow-sm"
                         : d.isToday
-                        ? "bg-white text-slate-400 border-amber-400 border-dashed animate-pulse"
+                        ? "bg-white text-slate-500 border-amber-400 border-dashed animate-pulse"
                         : "bg-slate-100 text-slate-300 border-transparent"
                     }`}
                   >
                     {d.isDone ? "🔥" : d.isToday ? "•" : ""}
                   </div>
-                  <span className="text-[8.5px] font-semibold text-slate-400">
+                  <span className="text-[11px] font-semibold text-slate-500">
                     {d.str.slice(8, 10)}/{d.str.slice(5, 7)}
                   </span>
                 </div>
@@ -247,13 +247,13 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
           {/* Khối thống kê chỉ số */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="bg-blue-50/70 border border-blue-200/80 p-3.5 rounded-3xl shadow-xs text-center">
-              <span className="text-[10.5px] font-black text-blue-700 block mb-0.5 tracking-wide">
+              <span className="text-[11px] font-black text-blue-700 block mb-0.5 tracking-wide">
                 KỶ LỤC DÀI NHẤT
               </span>
               <span className="text-xl font-black text-blue-950">{streakData.longest_streak} ngày</span>
             </div>
             <div className="bg-purple-50/70 border border-purple-200/80 p-3.5 rounded-3xl shadow-xs text-center">
-              <span className="text-[10.5px] font-black text-purple-700 block mb-0.5 tracking-wide">
+              <span className="text-[11px] font-black text-purple-700 block mb-0.5 tracking-wide">
                 BẢO HIỂM STREAK
               </span>
               <span className="text-xl font-black text-purple-950">🛡️ {streakData.streak_freeze} lượt</span>
@@ -275,17 +275,17 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
         <div className="px-3.5 space-y-2.5">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-black text-slate-800">Top Học Bá Điểm Cao Toàn Trường</span>
-            <span className="text-[10.5px] text-slate-400 font-semibold">Theo điểm XP tích lũy</span>
+            <span className="text-[11px] text-slate-500 font-semibold">Theo điểm XP tích lũy</span>
           </div>
 
           <div className="space-y-2">
             {loading ? (
-              <div className="text-center py-16 text-slate-400 text-xs font-bold bg-white rounded-3xl border border-slate-200">
+              <div className="text-center py-16 text-slate-500 text-xs font-bold bg-white rounded-3xl border border-slate-200">
                 <div className="spinner-border spinner-border-sm text-blue-600 mb-2"></div>
                 <p className="m-0">Đang đồng bộ thứ hạng từ CSDL...</p>
               </div>
             ) : leaderboard.length === 0 ? (
-              <div className="text-center py-16 text-slate-400 text-xs font-semibold bg-white rounded-3xl border border-slate-200">
+              <div className="text-center py-16 text-slate-500 text-xs font-semibold bg-white rounded-3xl border border-slate-200">
                 Chưa có dữ liệu sinh viên trong bảng xếp hạng!
               </div>
             ) : (
@@ -345,7 +345,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
                         >
                           {user.user_name} {isMe && <b className="text-amber-600 font-extrabold">(Bạn)</b>}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-medium block truncate mt-0.5">
+                        <span className="text-[11px] text-slate-500 font-medium block truncate mt-0.5">
                           {user.student_code ? `${user.student_code} • ` : ""}🔥 {user.streak || 0} ngày liên tiếp
                         </span>
                       </div>
@@ -353,7 +353,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
 
                     <div className="text-end shrink-0 pl-1">
                       <span className="text-xs font-black text-blue-600 block leading-tight">{user.xp || 0} XP</span>
-                      <span className="text-[9px] text-slate-400 font-bold block mt-0.5">tích lũy</span>
+                      <span className="text-[11px] text-slate-500 font-bold block mt-0.5">tích lũy</span>
                     </div>
                   </div>
                 );

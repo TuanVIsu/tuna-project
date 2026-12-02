@@ -16,7 +16,7 @@ export const Header = ({
     <header className="sticky top-0 z-50 w-full select-none shadow-xs">
       {/* TẦNG 1: TOP BAR */}
       <div className="bg-[#0045ce] text-white w-full">
-        <div className="safe-top-spacer" style={{ height: "max(var(--sat, 0px), 38px)" }} />
+        <div className="safe-top-spacer" style={{ height: "var(--top-inset)" }} />
 
         <div className="flex items-center justify-between px-4 h-[50px]">
           <div className="flex items-center gap-2.5 min-w-0 -translate-y-[6px]">
@@ -59,7 +59,7 @@ export const Header = ({
               {greeting},{" "}
               <b className="text-[#0045ce] font-bold">{userName}!</b>
             </span>
-            <span className="text-[11px] text-slate-400 font-normal block truncate mt-0.5">
+            <span className="text-xs text-slate-500 font-normal block truncate mt-0.5">
               Hệ thống học tập & AI cá nhân hóa
             </span>
           </div>

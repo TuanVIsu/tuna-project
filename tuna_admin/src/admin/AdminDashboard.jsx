@@ -168,7 +168,7 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
   ];
 
   return (
-    <div className="w-100 min-vh-100 bg-[#f8fafc]" style={{ padding: "32px 40px 64px 40px", color: "#1e293b" }}>
+    <div className="w-100 min-vh-100 bg-[#f8fafc]" style={{ padding: "clamp(4px, 2.5vw, 32px) clamp(0px, 3vw, 40px) 64px", color: "#1e293b" }}>
       <div className="d-flex flex-column gap-4 mx-auto" style={{ maxWidth: "1520px" }}>
         
         {/* CẢNH BÁO KHI BỊ CHẶN HÀNH ĐỘNG TRỰC TIẾP TẠI CHỖ */}
@@ -207,12 +207,12 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
                 >
                   TUNA ADMIN PORTAL
                 </span>
-                <span className="text-white-50 small">• Information System</span>
+                <span className="small d-none d-sm-inline" style={{ color: "rgba(255, 255, 255, 0.85)" }}>Information System</span>
               </div>
               <h3 className="fw-black m-0 tracking-tight text-white" style={{ fontSize: "24px" }}>
                 Bảng Điều Khiển Trung Tâm
               </h3>
-              <p className="text-white-50 m-0 small pt-1">
+              <p className="m-0 small pt-1" style={{ color: "rgba(255, 255, 255, 0.88)" }}>
                 Giám sát hạn mức AI Gemini, kế hoạch đào tạo, lịch học và kiểm duyệt sinh viên.
               </p>
             </div>
@@ -265,7 +265,7 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
                 <button
                   onClick={() => onNavigate && onNavigate("users")}
                   className="btn btn-warning text-white fw-bold px-3.5 py-2 rounded-pill border-0 shadow-xs cursor-pointer"
-                  style={{ fontSize: "12.5px", backgroundColor: "#d97706" }}
+                  style={{ fontSize: "13px", backgroundColor: "#d97706" }}
                 >
                   Duyệt sinh viên ({stats.pendingStudents}) →
                 </button>
@@ -274,7 +274,7 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
                 <button
                   onClick={() => onNavigate && onNavigate("staff")}
                   className="btn btn-outline-secondary fw-bold px-3.5 py-2 rounded-pill bg-white shadow-xs"
-                  style={{ fontSize: "12.5px" }}
+                  style={{ fontSize: "13px" }}
                 >
                   Duyệt Staff ({stats.pendingStaff})
                 </button>
@@ -317,7 +317,7 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
                 }}
               >
                 <div className="pe-2">
-                  <span className="text-secondary fw-semibold d-block text-truncate mb-1" style={{ fontSize: "12.5px" }}>
+                  <span className="text-secondary fw-semibold d-block text-truncate mb-1" style={{ fontSize: "13px" }}>
                     {c.label}
                   </span>
                   <div className="fw-black text-slate-900" style={{ fontSize: "28px", lineHeight: "1.1" }}>
@@ -390,7 +390,7 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
                   <div className="fw-bold text-slate-800 text-truncate" style={{ fontSize: "14px" }}>
                     {act.label}
                   </div>
-                  <div className="text-secondary text-truncate" style={{ fontSize: "11.5px" }}>
+                  <div className="text-secondary text-truncate" style={{ fontSize: "12px" }}>
                     {act.sub}
                   </div>
                 </div>

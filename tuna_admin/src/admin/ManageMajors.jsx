@@ -184,7 +184,7 @@ export const ManageMajors = () => {
             <div>
               <div className="d-flex align-items-center gap-2">
                 <h5 className="fw-black text-dark mb-0 fs-6">Quản Lý Ngành Đào Tạo</h5>
-                <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1" style={{ fontSize: "10.5px" }}>
+                <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1" style={{ fontSize: "11px" }}>
                   {majors.length} Chuyên Ngành
                 </span>
               </div>
@@ -197,7 +197,7 @@ export const ManageMajors = () => {
           <button
             onClick={() => handleOpenModal()}
             className="btn btn-primary rounded-pill px-3.5 py-2 fw-bold text-white border-0 shadow-xs d-flex align-items-center gap-1.5 flex-shrink-0 cursor-pointer text-nowrap"
-            style={{ fontSize: "12.5px", background: "#185bf0" }}
+            style={{ fontSize: "13px", background: "#185bf0" }}
           >
             <i className="bi bi-plus-circle-fill"></i>
             <span>Thêm Ngành Mới</span>
@@ -206,7 +206,7 @@ export const ManageMajors = () => {
 
         <div className="row g-2.5 pt-3 border-top" style={{ borderColor: "#f1f5f9" }}>
           <div className="col-12 col-md-5">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Tìm kiếm ngành hoặc khóa
             </label>
             <div className="input-group input-group-sm">
@@ -219,20 +219,20 @@ export const ManageMajors = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="form-control form-control-sm rounded-end-3 fw-semibold bg-light border shadow-none"
-                style={{ fontSize: "12.5px" }}
+                style={{ fontSize: "13px" }}
               />
             </div>
           </div>
 
           <div className="col-6 col-md-3">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Thời Gian Đào Tạo
             </label>
             <select
               value={filterDuration}
               onChange={(e) => setFilterDuration(e.target.value)}
               className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "12.5px" }}
+              style={{ fontSize: "13px" }}
             >
               <option value="all">Tất cả thời gian</option>
               <option value="3">3.0 Năm (Học nhanh)</option>
@@ -244,14 +244,14 @@ export const ManageMajors = () => {
           </div>
 
           <div className="col-6 col-md-4">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Mô Hình Học Kỳ
             </label>
             <select
               value={filterModel}
               onChange={(e) => setFilterModel(e.target.value)}
               className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none text-primary"
-              style={{ fontSize: "12.5px" }}
+              style={{ fontSize: "13px" }}
             >
               <option value="all">Tất cả mô hình</option>
               <option value="2">2 Học kỳ / Năm</option>
@@ -317,7 +317,7 @@ export const ManageMajors = () => {
 
                   return (
                     <tr key={item.id}>
-                      <td className="ps-3 fw-bold text-muted text-center" style={{ fontSize: "11.5px" }}>
+                      <td className="ps-3 fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
                         #{index + 1}
                       </td>
                       <td>
@@ -333,7 +333,7 @@ export const ManageMajors = () => {
                       </td>
                       {/* Hiển thị nguyên văn giá trị bạn nhập (VD: KHÓA 2023) */}
                       <td className="text-center">
-                        <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 font-monospace fw-bold" style={{ fontSize: "11.5px" }}>
+                        <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 font-monospace fw-bold" style={{ fontSize: "12px" }}>
                           {item.applied_cohort || "ALL"}
                         </span>
                       </td>
@@ -443,7 +443,7 @@ export const ManageMajors = () => {
                 {/* Hàng 1: Mã ngành & Tên ngành */}
                 <div className="row g-3">
                   <div className="col-4">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
                       MÃ NGÀNH *
                     </label>
                     <input
@@ -458,7 +458,7 @@ export const ManageMajors = () => {
                     />
                   </div>
                   <div className="col-8">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
                       TÊN NGÀNH ĐÀO TẠO *
                     </label>
                     <input
@@ -476,7 +476,7 @@ export const ManageMajors = () => {
                 {/* Hàng 2: Khóa Tuyển Sinh Áp Dụng (Nhập nguyên văn) & Cấu trúc kỳ học */}
                 <div className="row g-3">
                   <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "10.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
                       KHÓA TUYỂN SINH ÁP DỤNG *
                     </label>
                     <input
@@ -491,7 +491,7 @@ export const ManageMajors = () => {
                   </div>
 
                   <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "10.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
                       CẤU TRÚC KỲ HỌC
                     </label>
                     <select
@@ -510,7 +510,7 @@ export const ManageMajors = () => {
                 {/* Hàng 3: Thời gian đào tạo & Tổng tín chỉ */}
                 <div className="row g-3">
                   <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "10.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
                       THỜI GIAN ĐÀO TẠO
                     </label>
                     <div className="input-group">
@@ -523,7 +523,7 @@ export const ManageMajors = () => {
                         value={formData.total_years}
                         onChange={(e) => setFormData({ ...formData, total_years: parseFloat(e.target.value) || 0 })}
                         className="form-control rounded-start-3 fw-bold text-center border"
-                        style={{ height: "40px", fontSize: "13.5px", borderColor: "#cbd5e1" }}
+                        style={{ height: "40px", fontSize: "14px", borderColor: "#cbd5e1" }}
                       />
                       <span className="input-group-text bg-light text-secondary fw-semibold border border-start-0" style={{ borderColor: "#cbd5e1", fontSize: "12px" }}>
                         Năm
@@ -532,7 +532,7 @@ export const ManageMajors = () => {
                   </div>
 
                   <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "10.5px" }}>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
                       TỔNG SỐ TÍN CHỈ TỐT NGHIỆP *
                     </label>
                     <div className="input-group">
@@ -544,7 +544,7 @@ export const ManageMajors = () => {
                         value={formData.total_credits_required}
                         onChange={(e) => setFormData({ ...formData, total_credits_required: Number(e.target.value) })}
                         className="form-control rounded-start-3 fw-bold font-monospace border"
-                        style={{ height: "40px", fontSize: "13.5px", borderColor: "#cbd5e1" }}
+                        style={{ height: "40px", fontSize: "14px", borderColor: "#cbd5e1" }}
                       />
                       <span className="input-group-text bg-light text-primary fw-bold border border-start-0" style={{ borderColor: "#cbd5e1", fontSize: "12px" }}>
                         Tín chỉ
@@ -606,7 +606,7 @@ export const ManageMajors = () => {
                   type="button"
                   onClick={() => setShowModal(false)}
                   className="btn btn-light rounded-pill px-4 py-2 fw-semibold text-secondary border bg-white"
-                  style={{ fontSize: "12.5px", height: "38px" }}
+                  style={{ fontSize: "13px", height: "38px" }}
                 >
                   Hủy bỏ
                 </button>
@@ -614,7 +614,7 @@ export const ManageMajors = () => {
                   type="submit"
                   disabled={saving}
                   className="btn btn-primary rounded-pill px-4 py-2 fw-bold text-white border-0 shadow-xs d-flex align-items-center gap-1.5"
-                  style={{ fontSize: "12.5px", height: "38px", background: "#185bf0" }}
+                  style={{ fontSize: "13px", height: "38px", background: "#185bf0" }}
                 >
                   {saving ? (
                     <>

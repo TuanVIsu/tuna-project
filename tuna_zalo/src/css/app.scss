@@ -1,18 +1,21 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
 
 :root {
-  /* Biến safe area chuẩn hỗ trợ cả iOS mới (env) và iOS cũ (constant) */
+  /* Vùng an toàn (tai thỏ / Dynamic Island / thanh vuốt Home) */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
 
-  /* Chiều cao chuẩn thanh tiêu đề */
-  --header-nav-height: 48px;
-  --bottom-bar-height: 60px;
+  /* App chạy với actionBarHidden + statusBar trong suốt: cụm nút "… ✕" của Zalo
+     nằm đè góc trên bên phải, nên mọi thanh tiêu đề chừa tối thiểu 38px phía trên. */
+  --top-inset: max(var(--sat), 38px);
+
+  /* Chiều cao chuẩn thanh tiêu đề & thanh điều hướng đáy */
+  --header-nav-height: 52px;
+  --bottom-bar-height: 64px;
 }
 
-/* Áp dụng chống tràn và phủ toàn diện màn hình */
 html, body {
   margin: 0;
   padding: 0;
@@ -21,18 +24,32 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   background-color: #f8fafc;
+  /* Giữ cỡ chữ ổn định khi xoay ngang trên iOS */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body, #app, .page {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+/* Chặn tràn ngang ở màn hẹp (320–360px) */
+body {
+  overflow-x: hidden;
 }
 
 #app {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
 
-/* Xóa padding cố định để không ép Header thụt lề */
 .page {
   padding: 0;
-  /* Chừa khoảng trống bên dưới bằng chiều cao BottomBar + thanh vuốt iOS */
+  /* Chừa khoảng trống bằng chiều cao BottomBar + thanh vuốt iOS */
   padding-bottom: calc(var(--bottom-bar-height) + var(--sab) + 12px);
 }
 
@@ -46,11 +63,10 @@ html, body {
   scrollbar-width: none;
 }
 
-/* Lớp đệm tai thỏ / Dynamic Island cho Header */
+/* Lớp đệm đỉnh cho Header (né tai thỏ và cụm nút Zalo) */
 .safe-top-spacer {
-  height: var(--sat);
-  min-height: 20px; /* Fallback an toàn cho Android/máy không có tai thỏ */
   width: 100%;
+  height: var(--top-inset);
 }
 
 /* Lớp đệm thanh vuốt Home đáy cho BottomBar */
@@ -58,7 +74,24 @@ html, body {
   padding-bottom: calc(var(--sab) + 6px) !important;
 }
 
-/* Hiệu ứng chuyển slide mượt mà */
+/* Chữ tiếng Việt có dấu: tránh dấu bị cắt khi dùng leading-none / truncate */
+.truncate,
+.text-truncate {
+  padding-block: 0.08em;
+}
+
+/* Viền focus rõ ràng cho người dùng bàn phím / trợ năng */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #0045ce;
+  outline-offset: 2px;
+}
+
+/* Hiệu ứng chuyển slide */
 @keyframes slideFadeIn {
   from {
     opacity: 0.2;
@@ -74,26 +107,14 @@ html, body {
   animation: slideFadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Thêm vào app.scss */
-:root {
-  --sat: env(safe-area-inset-top, 44px);
-  --sab: env(safe-area-inset-bottom, 24px);
-  --sal: env(safe-area-inset-left, 0px);
-  --sar: env(safe-area-inset-right, 0px);
-
-  --header-nav-height: 52px;
-  --bottom-bar-height: 64px;
-}
-
-/* Khoảng đệm đỉnh an toàn né Dynamic Island / Tai thỏ của iPhone */
-.safe-top-spacer {
-  width: 100%;
-  height: max(var(--sat), 44px); /* Luôn bảo đảm tối thiểu 44px trên iOS */
-}
-
-/* Giữ khung ứng dụng luôn chiếm trọn 100% bề ngang */
-body, #app, .page {
-  width: 100% !important;
-  max-width: 100% !important;
-  box-sizing: border-box;
+/* Tôn trọng thiết lập "Giảm chuyển động" của hệ điều hành */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

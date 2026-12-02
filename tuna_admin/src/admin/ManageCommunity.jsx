@@ -305,7 +305,7 @@ export const ManageCommunity = () => {
                   className={`badge rounded-pill px-2.5 py-1 fw-bold border cursor-pointer d-inline-flex align-items-center gap-1 ${
                     autoRefresh ? "bg-success-subtle text-success border-success-subtle" : "bg-light text-secondary"
                   }`}
-                  style={{ fontSize: "10px", cursor: "pointer" }}
+                  style={{ fontSize: "11px", cursor: "pointer" }}
                   title="Bật/Tắt tự động làm mới mỗi 10 giây"
                 >
                   <span
@@ -332,8 +332,8 @@ export const ManageCommunity = () => {
               className="px-3 py-1.5 rounded-3 bg-light border text-center cursor-pointer"
               style={{ borderColor: "#e2e8f0", minWidth: "82px", cursor: "pointer" }}
             >
-              <span className="text-secondary text-uppercase fw-bold d-block" style={{ fontSize: "9px" }}>Tổng Tin</span>
-              <b className="text-dark font-monospace" style={{ fontSize: "13.5px" }}>{(stats.total || 0).toLocaleString()}</b>
+              <span className="text-secondary text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Tổng Tin</span>
+              <b className="text-dark font-monospace" style={{ fontSize: "14px" }}>{(stats.total || 0).toLocaleString()}</b>
             </div>
 
             <div
@@ -343,8 +343,8 @@ export const ManageCommunity = () => {
               }`}
               style={{ minWidth: "82px", cursor: "pointer" }}
             >
-              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "9px" }}>Đính Ảnh</span>
-              <b className="font-monospace" style={{ fontSize: "13.5px" }}>{stats.with_image || 0}</b>
+              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Đính Ảnh</span>
+              <b className="font-monospace" style={{ fontSize: "14px" }}>{stats.with_image || 0}</b>
             </div>
 
             <div
@@ -355,8 +355,8 @@ export const ManageCommunity = () => {
               style={{ minWidth: "88px", cursor: "pointer" }}
               title="Bấm để lọc danh sách tài khoản đang bị khóa"
             >
-              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "9px" }}>Đang Khóa</span>
-              <b className="font-monospace" style={{ fontSize: "13.5px" }}>🔒 {stats.total_locked || 0}</b>
+              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Đang Khóa</span>
+              <b className="font-monospace" style={{ fontSize: "14px" }}>🔒 {stats.total_locked || 0}</b>
             </div>
 
             <div
@@ -367,8 +367,8 @@ export const ManageCommunity = () => {
               style={{ minWidth: "88px", cursor: "pointer" }}
               title="Bấm để lọc danh sách sinh viên đang bị cảnh báo"
             >
-              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "9px" }}>Cảnh Báo</span>
-              <b className="font-monospace" style={{ fontSize: "13.5px" }}>⚠️ {stats.total_warned || 0}</b>
+              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Cảnh Báo</span>
+              <b className="font-monospace" style={{ fontSize: "14px" }}>⚠️ {stats.total_warned || 0}</b>
             </div>
           </div>
         </div>
@@ -457,16 +457,16 @@ export const ManageCommunity = () => {
       <div className="bg-white border rounded-4 shadow-2xs overflow-hidden" style={{ borderColor: "#e2e8f0" }}>
         <div className="px-3.5 py-2.5 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <span className="fw-bold text-dark" style={{ fontSize: "13.5px" }}>
+            <span className="fw-bold text-dark" style={{ fontSize: "14px" }}>
               Danh sách tin nhắn ({messages.length})
             </span>
             {filterPenalty !== "all" && (
-              <span className={`badge rounded-pill px-2.5 py-1 fw-bold ${filterPenalty === "locked" ? "bg-danger text-white" : "bg-warning text-dark"}`} style={{ fontSize: "10.5px" }}>
+              <span className={`badge rounded-pill px-2.5 py-1 fw-bold ${filterPenalty === "locked" ? "bg-danger text-white" : "bg-warning text-dark"}`} style={{ fontSize: "11px" }}>
                 {filterPenalty === "locked" ? "Bộ lọc: Tài khoản đang bị khóa" : "Bộ lọc: Tài khoản có cảnh báo"}
               </span>
             )}
             {selectedIds.length > 0 && (
-              <span className="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 fw-bold" style={{ fontSize: "10.5px" }}>
+              <span className="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 fw-bold" style={{ fontSize: "11px" }}>
                 Đã chọn {selectedIds.length} mục
               </span>
             )}
@@ -479,7 +479,7 @@ export const ManageCommunity = () => {
                 disabled={isDeletingBulk}
                 onClick={handleBulkDelete}
                 className="btn btn-sm btn-danger rounded-pill px-3 py-1 fw-bold shadow-xs border-0 text-white"
-                style={{ fontSize: "11.5px" }}
+                style={{ fontSize: "12px" }}
               >
                 <i className="bi bi-trash3-fill me-1"></i>
                 {isDeletingBulk ? "Đang xóa..." : `Xóa ${selectedIds.length} tin đã chọn`}
@@ -490,7 +490,7 @@ export const ManageCommunity = () => {
               type="button"
               onClick={() => fetchMessages()}
               className="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-semibold text-secondary shadow-none d-inline-flex align-items-center gap-1"
-              style={{ fontSize: "11.5px" }}
+              style={{ fontSize: "12px" }}
             >
               <i className="bi bi-arrow-clockwise"></i> Làm mới
             </button>
@@ -498,9 +498,9 @@ export const ManageCommunity = () => {
         </div>
 
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 w-100" style={{ fontSize: "12.5px", tableLayout: "fixed", minWidth: "860px" }}>
+          <table className="table table-hover align-middle mb-0 w-100" style={{ fontSize: "13px", tableLayout: "fixed", minWidth: "860px" }}>
             <thead className="table-light text-secondary border-bottom">
-              <tr style={{ fontSize: "10.5px", letterSpacing: "0.5px" }} className="text-uppercase">
+              <tr style={{ fontSize: "11px", letterSpacing: "0.5px" }} className="text-uppercase">
                 <th style={{ width: "42px" }} className="text-center ps-2">
                   <input
                     type="checkbox"
@@ -595,14 +595,14 @@ export const ManageCommunity = () => {
                           </div>
                           <div className="overflow-hidden" style={{ minWidth: 0 }}>
                             <div className="d-flex align-items-center gap-1">
-                              <span className="fw-bold text-dark text-truncate d-block" style={{ fontSize: "12.5px" }} title={m.user_name}>
+                              <span className="fw-bold text-dark text-truncate d-block" style={{ fontSize: "13px" }} title={m.user_name}>
                                 {m.user_name}
                               </span>
                               {m.is_ai && (
-                                <span className="badge bg-primary-subtle text-primary px-1.5 py-0" style={{ fontSize: "9px" }}>AI</span>
+                                <span className="badge bg-primary-subtle text-primary px-1.5 py-0" style={{ fontSize: "11px" }}>AI</span>
                               )}
                             </div>
-                            <div className="d-flex align-items-center gap-1.5 text-muted font-monospace" style={{ fontSize: "10.5px" }}>
+                            <div className="d-flex align-items-center gap-1.5 text-muted font-monospace" style={{ fontSize: "11px" }}>
                               <span>{m.student_code || `ID:#${m.user_id || "—"}`}</span>
                               {m.class_name && <span>• {m.class_name}</span>}
                             </div>
@@ -614,7 +614,7 @@ export const ManageCommunity = () => {
                       <td className="text-truncate">
                         <span
                           className={`badge rounded-pill px-2.5 py-1 fw-semibold text-truncate d-inline-block ${catInfo.color}`}
-                          style={{ fontSize: "10.5px", maxWidth: "100%" }}
+                          style={{ fontSize: "11px", maxWidth: "100%" }}
                         >
                           {catInfo.label}
                         </span>
@@ -637,7 +637,7 @@ export const ManageCommunity = () => {
                             <div
                               className="text-dark fw-normal"
                               style={{
-                                fontSize: "12.5px",
+                                fontSize: "13px",
                                 display: "-webkit-box",
                                 WebkitLineClamp: 2,
                                 WebkitBoxOrient: "vertical",
@@ -648,7 +648,7 @@ export const ManageCommunity = () => {
                               {m.content || <i className="text-muted small">[Chỉ đính kèm hình ảnh]</i>}
                             </div>
                           )}
-                          <small className="text-muted font-monospace d-block mt-0.5" style={{ fontSize: "10px" }}>
+                          <small className="text-muted font-monospace d-block mt-0.5" style={{ fontSize: "11px" }}>
                             {m.createdAt || m.time || "Vừa gửi"}
                           </small>
                         </div>
@@ -660,25 +660,25 @@ export const ManageCommunity = () => {
                           <div>
                             <span
                               className="badge rounded-pill bg-danger text-white px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: "10px" }}
+                              style={{ fontSize: "11px" }}
                               title={`Lý do: ${m.lock_reason || "Vi phạm nội quy"}`}
                             >
                               <i className="bi bi-lock-fill"></i> Đang Khóa
                             </span>
-                            <small className="text-danger d-block mt-0.5 font-monospace fw-bold" style={{ fontSize: "9.5px" }}>
+                            <small className="text-danger d-block mt-0.5 font-monospace fw-bold" style={{ fontSize: "11px" }}>
                               {m.lock_until_formatted ? `Đến ${m.lock_until_formatted}` : "Vĩnh viễn"}
                             </small>
                           </div>
                         ) : warningCount > 0 ? (
                           <span
                             className="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 fw-bold"
-                            style={{ fontSize: "10px" }}
+                            style={{ fontSize: "11px" }}
                             title={m.warning_reason ? `Lý do gần nhất: ${m.warning_reason}` : ""}
                           >
                             ⚠️ Cảnh báo ({warningCount})
                           </span>
                         ) : (
-                          <span className="badge rounded-pill bg-light text-secondary border px-2 py-0.5" style={{ fontSize: "10px" }}>
+                          <span className="badge rounded-pill bg-light text-secondary border px-2 py-0.5" style={{ fontSize: "11px" }}>
                             Tốt
                           </span>
                         )}
@@ -713,7 +713,7 @@ export const ManageCommunity = () => {
                                   style={{ width: "28px", height: "28px" }}
                                   title="Mở khóa tài khoản ngay"
                                 >
-                                  <i className="bi bi-unlock-fill" style={{ fontSize: "11.5px" }}></i>
+                                  <i className="bi bi-unlock-fill" style={{ fontSize: "12px" }}></i>
                                 </button>
                               ) : (
                                 <button
@@ -736,7 +736,7 @@ export const ManageCommunity = () => {
                             style={{ width: "28px", height: "28px", borderColor: "#fecaca", backgroundColor: "#fef2f2" }}
                             title="Xóa tin nhắn"
                           >
-                            <i className="bi bi-trash3-fill" style={{ fontSize: "11.5px", color: "#dc2626" }}></i>
+                            <i className="bi bi-trash3-fill" style={{ fontSize: "12px", color: "#dc2626" }}></i>
                           </button>
                         </div>
                       </td>
@@ -751,11 +751,11 @@ export const ManageCommunity = () => {
         {/* 4. PHÂN TRANG */}
         {!loading && messages.length > 0 && (
           <div className="d-flex flex-wrap justify-content-between align-items-center px-3.5 py-2.5 border-top bg-white gap-2">
-            <div className="d-flex align-items-center gap-2 small text-muted" style={{ fontSize: "11.5px" }}>
+            <div className="d-flex align-items-center gap-2 small text-muted" style={{ fontSize: "12px" }}>
               <span>Hiển thị</span>
               <select
                 className="form-select form-select-sm py-0.5 rounded-2 fw-semibold text-center shadow-none"
-                style={{ width: "62px", fontSize: "11.5px" }}
+                style={{ width: "62px", fontSize: "12px" }}
                 value={itemsPerPage}
                 onChange={(e) => {
                   setItemsPerPage(Number(e.target.value));
@@ -871,17 +871,17 @@ export const ManageCommunity = () => {
 
               {/* Nội dung tin nhắn */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10.5px" }}>
+                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                   Bằng chứng tin nhắn:
                 </label>
-                <div className="p-2.5 rounded-3 border bg-white text-secondary fst-italic" style={{ fontSize: "12.5px", maxHeight: "80px", overflowY: "auto" }}>
+                <div className="p-2.5 rounded-3 border bg-white text-secondary fst-italic" style={{ fontSize: "13px", maxHeight: "80px", overflowY: "auto" }}>
                   "{penaltyModal.targetMessage.content || "[Hình ảnh đính kèm]"}"
                 </div>
               </div>
 
               {/* Chọn mức xử lý */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px" }}>
+                <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
                   Hình thức xử lý *
                 </label>
                 <div className="row g-2">
@@ -907,7 +907,7 @@ export const ManageCommunity = () => {
                         />
                         <div>
                           <b className="d-block text-dark" style={{ fontSize: "12px" }}>{act.label}</b>
-                          <small className="text-secondary" style={{ fontSize: "10.5px" }}>{act.desc}</small>
+                          <small className="text-secondary" style={{ fontSize: "11px" }}>{act.desc}</small>
                         </div>
                       </div>
                     </div>
@@ -928,7 +928,7 @@ export const ManageCommunity = () => {
                           className="form-check-input m-0"
                         />
                         <div>
-                          <b className="d-block text-success" style={{ fontSize: "12.5px" }}>✓ Gỡ Phạt & Mở Khóa Tài Khoản</b>
+                          <b className="d-block text-success" style={{ fontSize: "13px" }}>✓ Gỡ Phạt & Mở Khóa Tài Khoản</b>
                           <small className="text-secondary" style={{ fontSize: "11px" }}>Khôi phục quyền nhắn tin và đặt lại bộ đếm cảnh báo về 0</small>
                         </div>
                       </div>
@@ -939,7 +939,7 @@ export const ManageCommunity = () => {
 
               {/* Lý do */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10.5px" }}>
+                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                   Lý do áp dụng *
                 </label>
                 <select
@@ -1026,7 +1026,7 @@ export const ManageCommunity = () => {
               </div>
               <button type="button" onClick={() => setViewingMsgDetail(null)} className="btn-close"></button>
             </div>
-            <p className="text-dark mb-3" style={{ whiteSpace: "pre-wrap", fontSize: "13.5px", maxHeight: "320px", overflowY: "auto" }}>
+            <p className="text-dark mb-3" style={{ whiteSpace: "pre-wrap", fontSize: "14px", maxHeight: "320px", overflowY: "auto" }}>
               {viewingMsgDetail.content}
             </p>
             {viewingMsgDetail.image_url && (

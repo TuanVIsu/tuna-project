@@ -262,7 +262,7 @@ export const ManageAI = () => {
               className="p-1 bg-slate-100 rounded-pill border d-inline-flex align-items-center gap-2 px-2.5 ms-md-1" 
               style={{ borderColor: "#e2e8f0" }}
             >
-              <span className={`badge rounded-pill ${settingsForm.enable_ai_global ? "bg-success text-white" : "bg-danger text-white"} px-2.5 py-0.5`} style={{ fontSize: "10.5px" }}>
+              <span className={`badge rounded-pill ${settingsForm.enable_ai_global ? "bg-success text-white" : "bg-danger text-white"} px-2.5 py-0.5`} style={{ fontSize: "11px" }}>
                 {settingsForm.enable_ai_global ? "Hoạt động" : "Tạm dừng"}
               </span>
               <div className="form-check form-switch mb-0 p-0 m-0 d-flex align-items-center">
@@ -289,7 +289,7 @@ export const ManageAI = () => {
             style={{ borderColor: "#f1f5f9", minHeight: "165px" }}
           >
             <div className="d-flex justify-content-between align-items-start">
-              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                 Tổng Token Tiêu Thụ
               </span>
               <span className="rounded-3 d-flex align-items-center justify-content-center" style={{ width: "34px", height: "34px", backgroundColor: "#eff6ff", color: "#185bf0" }}>
@@ -300,7 +300,7 @@ export const ManageAI = () => {
               <h3 className="fw-black text-dark font-monospace mb-0" style={{ fontSize: "28px", letterSpacing: "-0.5px" }}>
                 {totalTokens.toLocaleString()}
               </h3>
-              <div className="d-flex gap-2 text-muted mt-2 fw-medium" style={{ fontSize: "11.5px" }}>
+              <div className="d-flex gap-2 text-muted mt-2 fw-medium" style={{ fontSize: "12px" }}>
                 <span>In: <b>{promptTokens.toLocaleString()}</b></span>
                 <span>•</span>
                 <span>Out: <b>{completionTokens.toLocaleString()}</b></span>
@@ -316,7 +316,7 @@ export const ManageAI = () => {
             style={{ borderColor: "#f1f5f9", minHeight: "165px" }}
           >
             <div className="d-flex justify-content-between align-items-start">
-              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                 Chi Phí Ước Tính
               </span>
               <span className="rounded-3 d-flex align-items-center justify-content-center" style={{ width: "34px", height: "34px", backgroundColor: "#ecfdf5", color: "#059669" }}>
@@ -335,7 +335,7 @@ export const ManageAI = () => {
               <div className="w-100 bg-slate-100 rounded-pill overflow-hidden mt-1.5" style={{ height: "4px" }}>
                 <div className={`h-100 rounded-pill ${budgetPercent > 80 ? "bg-danger" : "bg-primary"}`} style={{ width: `${Math.max(budgetPercent, 4)}%` }}></div>
               </div>
-              <div className="d-flex justify-content-between text-muted mt-1" style={{ fontSize: "10.5px" }}>
+              <div className="d-flex justify-content-between text-muted mt-1" style={{ fontSize: "11px" }}>
                 <span>Đã dùng {budgetPercent}%</span>
                 <span>Định mức: ${monthlyBudget}/tháng</span>
               </div>
@@ -350,7 +350,7 @@ export const ManageAI = () => {
             style={{ borderColor: "#f1f5f9", minHeight: "165px" }}
           >
             <div className="d-flex justify-content-between align-items-start">
-              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                 Tổng Lượt Yêu Cầu
               </span>
               <span className="rounded-3 d-flex align-items-center justify-content-center" style={{ width: "34px", height: "34px", backgroundColor: "#fef3c7", color: "#d97706" }}>
@@ -361,7 +361,7 @@ export const ManageAI = () => {
               <h3 className="fw-black text-dark font-monospace mb-0" style={{ fontSize: "28px", letterSpacing: "-0.5px" }}>
                 {totalRequests.toLocaleString()}
               </h3>
-              <span className="text-muted d-block mt-2 fw-medium" style={{ fontSize: "11.5px" }}>
+              <span className="text-muted d-block mt-2 fw-medium" style={{ fontSize: "12px" }}>
                 Trung bình: <b>{totalRequests ? Math.round(totalTokens / totalRequests) : 0}</b> tokens/lượt
               </span>
             </div>
@@ -375,7 +375,7 @@ export const ManageAI = () => {
             style={{ borderColor: "#f1f5f9", minHeight: "165px" }}
           >
             <div className="d-flex justify-content-between align-items-start">
-              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "10.5px", letterSpacing: "0.5px" }}>
+              <span className="text-secondary text-uppercase fw-bold" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
                 Hạn Mức SV / Ngày
               </span>
               <span className="rounded-3 d-flex align-items-center justify-content-center" style={{ width: "34px", height: "34px", backgroundColor: "#f5f3ff", color: "#7c3aed" }}>
@@ -386,7 +386,7 @@ export const ManageAI = () => {
               <h3 className="fw-black text-primary font-monospace mb-0" style={{ fontSize: "28px", letterSpacing: "-0.5px" }}>
                 {settingsForm.daily_token_limit_per_user.toLocaleString()}
               </h3>
-              <span className="text-muted d-block mt-2 fw-medium" style={{ fontSize: "11.5px" }}>
+              <span className="text-muted d-block mt-2 fw-medium" style={{ fontSize: "12px" }}>
                 Đạt ~<b>{Math.floor(settingsForm.daily_token_limit_per_user / 600)}</b> câu hỏi / tóm tắt
               </span>
             </div>
@@ -406,13 +406,13 @@ export const ManageAI = () => {
                 </span>
                 <div>
                   <h6 className="fw-bold text-dark mb-0 fs-6">Chính Sách & Hạn Mức</h6>
-                  <small className="text-secondary d-block mt-0.5" style={{ fontSize: "11.5px" }}>Thiết lập tự động cho mọi tài khoản sinh viên</small>
+                  <small className="text-secondary d-block mt-0.5" style={{ fontSize: "12px" }}>Thiết lập tự động cho mọi tài khoản sinh viên</small>
                 </div>
               </div>
 
               <form onSubmit={handleSaveSettings} className="d-flex flex-column gap-3.5 pt-1">
                 <div>
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
                     Định mức Token mỗi ngày *
                   </label>
                   <div className="input-group input-group-sm">
@@ -434,14 +434,14 @@ export const ManageAI = () => {
                 </div>
 
                 <div>
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
                     Số câu trắc nghiệm mỗi lần sinh *
                   </label>
                   <select
                     value={settingsForm.max_questions_per_gen}
                     onChange={(e) => setSettingsForm({ ...settingsForm, max_questions_per_gen: Number(e.target.value) })}
                     className="form-select form-select-sm fw-semibold rounded-3 shadow-none"
-                    style={{ fontSize: "12.5px", borderColor: "#e2e8f0", height: "34px" }}
+                    style={{ fontSize: "13px", borderColor: "#e2e8f0", height: "34px" }}
                   >
                     <option value="3">3 câu (Tiết kiệm ~800 tokens)</option>
                     <option value="5">5 câu (Đề xuất chuẩn ~1,500 tokens)</option>
@@ -450,14 +450,14 @@ export const ManageAI = () => {
                 </div>
 
                 <div>
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "10.5px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
                     Thời gian lưu trữ Cache (TTL) *
                   </label>
                   <select
                     value={settingsForm.cache_ttl_hours}
                     onChange={(e) => setSettingsForm({ ...settingsForm, cache_ttl_hours: Number(e.target.value) })}
                     className="form-select form-select-sm fw-semibold rounded-3 shadow-none"
-                    style={{ fontSize: "12.5px", borderColor: "#e2e8f0", height: "34px" }}
+                    style={{ fontSize: "13px", borderColor: "#e2e8f0", height: "34px" }}
                   >
                     <option value="6">6 tiếng</option>
                     <option value="12">12 tiếng</option>
@@ -509,7 +509,7 @@ export const ManageAI = () => {
                         <span className="fw-bold text-dark text-capitalize text-truncate d-block" style={{ fontSize: "12px" }}>
                           {f.feature_type.replace(/_/g, " ")}
                         </span>
-                        <small className="text-secondary d-block mt-0.5" style={{ fontSize: "10.5px" }}>
+                        <small className="text-secondary d-block mt-0.5" style={{ fontSize: "11px" }}>
                           {f.count} req • ${Number(f.cost).toFixed(4)}
                         </small>
                       </div>
@@ -536,9 +536,9 @@ export const ManageAI = () => {
             </div>
 
             <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "12.5px" }}>
+              <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "13px" }}>
                 <thead>
-                  <tr style={{ fontSize: "10.5px", color: "#94a3b8" }} className="text-uppercase">
+                  <tr style={{ fontSize: "11px", color: "#64748b" }} className="text-uppercase">
                     <th className="ps-2 py-2">Sinh Viên</th>
                     <th>Lớp</th>
                     <th className="text-center">Lượt Gọi</th>
@@ -560,7 +560,7 @@ export const ManageAI = () => {
                           <span className="text-muted font-monospace" style={{ fontSize: "11px" }}>{u.student_code}</span>
                         </td>
                         <td>
-                          <span className="badge bg-light text-secondary border px-2 py-0.5" style={{ fontSize: "10.5px" }}>{u.class_name || "Khoa CNTT"}</span>
+                          <span className="badge bg-light text-secondary border px-2 py-0.5" style={{ fontSize: "11px" }}>{u.class_name || "Khoa CNTT"}</span>
                         </td>
                         <td className="text-center font-monospace">{u.requests}</td>
                         <td className="text-end font-monospace fw-bold text-primary pe-2">
@@ -585,22 +585,22 @@ export const ManageAI = () => {
             </span>
             <div>
               <h6 className="fw-bold text-dark mb-0 fs-6">Nhật Ký Tác Vụ Gần Nhất</h6>
-              <small className="text-secondary d-block mt-0.5" style={{ fontSize: "11.5px" }}>Tiến trình tự động sinh trắc nghiệm, flashcard và trợ lý</small>
+              <small className="text-secondary d-block mt-0.5" style={{ fontSize: "12px" }}>Tiến trình tự động sinh trắc nghiệm, flashcard và trợ lý</small>
             </div>
           </div>
           <button
             onClick={fetchAIStats}
             className="btn btn-sm btn-light border rounded-pill px-3 py-1.5 text-secondary shadow-none d-inline-flex align-items-center gap-1.5 cursor-pointer bg-white custom-btn-hover"
-            style={{ fontSize: "11.5px", borderColor: "#e2e8f0" }}
+            style={{ fontSize: "12px", borderColor: "#e2e8f0" }}
           >
             <i className="bi bi-arrow-clockwise"></i> Làm mới
           </button>
         </div>
 
         <div className="table-responsive" style={{ maxHeight: "250px", overflowY: "auto" }}>
-          <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "12.5px" }}>
+          <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "13px" }}>
             <thead className="table-light position-sticky top-0 z-1">
-              <tr style={{ fontSize: "10.5px", color: "#64748b" }} className="text-uppercase">
+              <tr style={{ fontSize: "11px", color: "#64748b" }} className="text-uppercase">
                 <th className="ps-3 py-2.5" style={{ width: "160px" }}>Thời Gian</th>
                 <th style={{ width: "140px" }}>Tính Năng</th>
                 <th>Tài Liệu / Học Phần</th>
@@ -618,9 +618,9 @@ export const ManageAI = () => {
               ) : (
                 data.recentTasks.map((t) => (
                   <tr key={t.id} className="table-row-hover">
-                    <td className="ps-3 text-muted font-monospace" style={{ fontSize: "11.5px" }}>{t.createdAt}</td>
+                    <td className="ps-3 text-muted font-monospace" style={{ fontSize: "12px" }}>{t.createdAt}</td>
                     <td>
-                      <span className="badge bg-light text-dark border font-monospace px-2 py-0.5" style={{ fontSize: "10px" }}>
+                      <span className="badge bg-light text-dark border font-monospace px-2 py-0.5" style={{ fontSize: "11px" }}>
                         {t.featureId}
                       </span>
                     </td>
@@ -638,7 +638,7 @@ export const ManageAI = () => {
                             ? "bg-danger-subtle text-danger border border-danger-subtle"
                             : "bg-warning-subtle text-dark border border-warning-subtle"
                         }`}
-                        style={{ fontSize: "10.5px" }}
+                        style={{ fontSize: "11px" }}
                       >
                         {t.status === "done" ? "Hoàn tất" : t.status === "error" ? "Thất bại" : "Đang chạy"}
                       </span>

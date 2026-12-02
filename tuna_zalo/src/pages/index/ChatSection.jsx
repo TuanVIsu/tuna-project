@@ -540,12 +540,12 @@ export const ChatSection = ({ currentUser }) => {
               </span>
               <div>
                 <h5 className="font-black text-sm m-0 text-slate-900">Cảnh Báo Từ Quản Trị Viên</h5>
-                <span className="text-[10.5px] text-slate-400 font-semibold">{adminWarning.warnedBy}</span>
+                <span className="text-[11px] text-slate-500 font-semibold">{adminWarning.warnedBy}</span>
               </div>
             </div>
 
             <div className="my-3 p-3 bg-amber-50 border border-amber-200 rounded-2xl">
-              <span className="text-[10px] font-black uppercase text-amber-800 tracking-wider block mb-1">
+              <span className="text-[11px] font-black uppercase text-amber-800 tracking-wider block mb-1">
                 Lý do cảnh báo:
               </span>
               <p className="text-xs text-slate-800 font-bold m-0 leading-relaxed">
@@ -553,7 +553,7 @@ export const ChatSection = ({ currentUser }) => {
               </p>
             </div>
 
-            <p className="text-[11px] text-slate-500 font-medium mb-3 leading-tight">
+            <p className="text-xs text-slate-500 font-medium mb-3 leading-tight">
               Vui lòng giữ gìn văn hóa thảo luận văn minh. Tiếp tục vi phạm sẽ dẫn đến việc khóa chat.
             </p>
 
@@ -582,7 +582,7 @@ export const ChatSection = ({ currentUser }) => {
             </div>
             <h5 className="font-black text-sm text-slate-900 mb-1">Tài Khoản Đang Bị Khóa Chat</h5>
             <p className="text-xs text-slate-600 font-bold mb-2">Lý do: {penaltyStatus.lockReason}</p>
-            <span className="text-[11px] text-rose-600 font-bold bg-rose-50 px-3 py-1 rounded-full border border-rose-200 inline-block mb-3">
+            <span className="text-xs text-rose-600 font-bold bg-rose-50 px-3 py-1 rounded-full border border-rose-200 inline-block mb-3">
               Thời hạn: {penaltyStatus.durationText}
             </span>
             <button
@@ -599,10 +599,10 @@ export const ChatSection = ({ currentUser }) => {
       {/* 4. KHU VỰC DANH SÁCH TIN NHẮN */}
       <div className="flex-1 overflow-y-auto space-y-3.5 p-3 pr-2 no-scrollbar">
         {messages.length === 0 ? (
-          <div className="text-center py-20 text-slate-400">
+          <div className="text-center py-20 text-slate-500">
             <i className="bi bi-chat-dots text-4xl mb-2 block opacity-70"></i>
             <p className="text-xs font-bold mb-0.5">Phòng thảo luận cộng đồng</p>
-            <p className="text-[11px]">Gửi lời chào hoặc đặt câu hỏi bài tập ngay nhé!</p>
+            <p className="text-xs">Gửi lời chào hoặc đặt câu hỏi bài tập ngay nhé!</p>
           </div>
         ) : (
           messages.map((msg, index) => {
@@ -628,11 +628,11 @@ export const ChatSection = ({ currentUser }) => {
                   key={safeKey} 
                   className={`flex flex-col items-end msg-bubble-anim relative w-full ${isActionMenuOpen ? "z-30" : "z-1"}`}
                 >
-                  <span className="text-[10px] text-slate-400 mb-1 mr-1">{msg.time}</span>
+                  <span className="text-[11px] text-slate-500 mb-1 mr-1">{msg.time}</span>
 
                   {isRecalled ? (
-                    <div className="py-2 px-3 rounded-2xl rounded-tr-xs text-xs italic text-slate-400 bg-slate-200/80 border border-slate-300/80 flex items-center gap-1.5 select-none shadow-2xs">
-                      <i className="bi bi-slash-circle text-[11px]"></i>
+                    <div className="py-2 px-3 rounded-2xl rounded-tr-xs text-xs italic text-slate-600 bg-slate-200/80 border border-slate-300/80 flex items-center gap-1.5 select-none shadow-2xs">
+                      <i className="bi bi-slash-circle text-xs"></i>
                       <span>Tin nhắn đã được thu hồi</span>
                     </div>
                   ) : (
@@ -644,7 +644,7 @@ export const ChatSection = ({ currentUser }) => {
                       className="flex flex-col p-2.5 px-3.5 rounded-2xl rounded-tr-xs text-xs max-w-[85%] leading-relaxed shadow-xs break-words cursor-pointer transition bg-[#0068FF] text-white active:scale-[0.99] relative"
                     >
                       {replyData && (
-                        <div className="mb-2 p-2 px-2.5 rounded-xl bg-black/15 border-l-4 border-amber-300 text-[11px] leading-tight text-white block select-none">
+                        <div className="mb-2 p-2 px-2.5 rounded-xl bg-black/15 border-l-4 border-amber-300 text-xs leading-tight text-white block select-none">
                           <div className="flex items-center gap-1 text-amber-300 font-bold mb-0.5">
                             <i className="bi bi-reply-fill text-xs"></i>
                             <span>{replyData.userName}</span>
@@ -653,7 +653,7 @@ export const ChatSection = ({ currentUser }) => {
                             {replyData.imageUrl && (
                               <img src={replyData.imageUrl} alt="thumb" className="w-5 h-5 rounded object-cover shrink-0 border border-white/20" />
                             )}
-                            <span className="truncate block text-white/90 font-medium text-[10.5px]">
+                            <span className="truncate block text-white/90 font-medium text-[11px]">
                               {replyData.textSnippet || "[Hình ảnh]"}
                             </span>
                           </div>
@@ -753,12 +753,12 @@ export const ChatSection = ({ currentUser }) => {
                   {/* TIÊU ĐỀ TÊN NGƯỜI GỬI */}
                   <div className="flex items-center gap-1.5 mb-1 px-1">
                     <span className="text-xs font-bold text-slate-800 leading-none">{msg.user_name}</span>
-                    <span className="text-[10px] text-slate-400 leading-none">• {msg.time}</span>
+                    <span className="text-[11px] text-slate-500 leading-none">• {msg.time}</span>
                   </div>
 
                   {isRecalled ? (
-                    <div className="py-2 px-3 rounded-2xl rounded-tl-xs text-xs italic text-slate-400 bg-slate-100 border border-slate-200/80 flex items-center gap-1.5 select-none shadow-2xs">
-                      <i className="bi bi-slash-circle text-[11px]"></i>
+                    <div className="py-2 px-3 rounded-2xl rounded-tl-xs text-xs italic text-slate-600 bg-slate-100 border border-slate-200/80 flex items-center gap-1.5 select-none shadow-2xs">
+                      <i className="bi bi-slash-circle text-xs"></i>
                       <span>Tin nhắn đã được thu hồi</span>
                     </div>
                   ) : (
@@ -770,7 +770,7 @@ export const ChatSection = ({ currentUser }) => {
                       className="flex flex-col p-2.5 px-3.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed shadow-xs break-words cursor-pointer transition bg-white text-slate-900 border border-slate-200/90 active:scale-[0.99] relative"
                     >
                       {replyData && (
-                        <div className="mb-2 p-2 px-2.5 rounded-xl bg-slate-100/90 border-l-4 border-[#0068FF] text-[11px] leading-tight text-slate-700 block select-none">
+                        <div className="mb-2 p-2 px-2.5 rounded-xl bg-slate-100/90 border-l-4 border-[#0068FF] text-xs leading-tight text-slate-700 block select-none">
                           <div className="flex items-center gap-1 text-[#0068FF] font-bold mb-0.5">
                             <i className="bi bi-reply-fill text-xs"></i>
                             <span>{replyData.userName}</span>
@@ -779,7 +779,7 @@ export const ChatSection = ({ currentUser }) => {
                             {replyData.imageUrl && (
                               <img src={replyData.imageUrl} alt="thumb" className="w-5 h-5 rounded object-cover shrink-0 border border-slate-300" />
                             )}
-                            <span className="truncate block text-slate-500 font-medium text-[10.5px]">
+                            <span className="truncate block text-slate-500 font-medium text-[11px]">
                               {replyData.textSnippet || "[Hình ảnh]"}
                             </span>
                           </div>
@@ -856,7 +856,7 @@ export const ChatSection = ({ currentUser }) => {
 
         {typingUsers.length > 0 && (
           <div className="flex items-center gap-2 pt-1 msg-bubble-anim">
-            <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-black shrink-0">
+            <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[11px] font-black shrink-0">
               <i className="bi bi-chat-dots-fill"></i>
             </div>
             <div className="bg-white px-3 py-2 rounded-2xl rounded-tl-xs border border-slate-200/80 shadow-xs flex items-center gap-2">
@@ -865,7 +865,7 @@ export const ChatSection = ({ currentUser }) => {
                 <span className="typing-dot"></span>
                 <span className="typing-dot"></span>
               </div>
-              <span className="text-[10px] text-slate-500 font-semibold italic">Đang soạn tin...</span>
+              <span className="text-[11px] text-slate-500 font-semibold italic">Đang soạn tin...</span>
             </div>
           </div>
         )}
@@ -891,7 +891,7 @@ export const ChatSection = ({ currentUser }) => {
                 <span className="text-[12px] font-bold text-slate-900 block leading-tight">
                   {replyingMessage.user_name || "Thành viên"}
                 </span>
-                <span className="text-[11px] text-slate-500 truncate block mt-0.5 leading-tight font-medium">
+                <span className="text-xs text-slate-500 truncate block mt-0.5 leading-tight font-medium">
                   {replyingMessage.content?.trim() || "[Hình ảnh]"}
                 </span>
               </div>
@@ -915,10 +915,10 @@ export const ChatSection = ({ currentUser }) => {
                 <img src={selectedImage} alt="Xem trước" className="w-full h-full object-cover" />
               </div>
               <div className="truncate">
-                <span className="text-[11px] font-bold text-slate-800 block truncate">
+                <span className="text-xs font-bold text-slate-800 block truncate">
                   {selectedImageName || "Ảnh đính kèm"}
                 </span>
-                <span className="text-[9.5px] text-[#0068FF] font-semibold">Sẵn sàng gửi</span>
+                <span className="text-[11px] text-[#0068FF] font-semibold">Sẵn sàng gửi</span>
               </div>
             </div>
             <button
@@ -940,7 +940,7 @@ export const ChatSection = ({ currentUser }) => {
               </span>
               <button
                 onClick={() => setPenaltyStatus((prev) => ({ ...prev, showLockModal: true }))}
-                className="text-[11px] font-bold text-rose-700 underline border-0 bg-transparent cursor-pointer shrink-0"
+                className="text-xs font-bold text-rose-700 underline border-0 bg-transparent cursor-pointer shrink-0"
               >
                 Chi tiết
               </button>
@@ -981,7 +981,7 @@ export const ChatSection = ({ currentUser }) => {
                       }}
                     >
                       <div className="px-2.5 py-1 border-b border-slate-100">
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Tên hiển thị:</span>
+                        <span className="text-[11px] text-slate-500 font-bold uppercase block">Tên hiển thị:</span>
                         <span className="text-xs font-black text-slate-900 truncate block">{myDisplayName}</span>
                       </div>
 

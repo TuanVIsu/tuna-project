@@ -126,7 +126,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
             <div className="modal-body px-4 py-3 d-flex flex-column gap-3">
               {/* 1. Danh sách học phần tự động lấy từ Khung CTĐT */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                   1. Chọn Học Phần Cần Xếp Lịch (Khung CTĐT) *
                 </label>
                 {loading ? (
@@ -143,7 +143,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
                     value={selectedPlanId}
                     onChange={handleSelectSubject}
                     className="form-select form-select-sm rounded-3 fw-bold text-primary shadow-none"
-                    style={{ fontSize: "12.5px" }}
+                    style={{ fontSize: "13px" }}
                   >
                     {subjects.map((s) => (
                       <option key={s.curriculum_plan_id} value={s.curriculum_plan_id}>
@@ -157,15 +157,15 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
               {/* 2. Khung Auto-Fill xem trước (Không cần gõ tay) */}
               <div className="p-2.5 rounded-3 bg-light border row g-2">
                 <div className="col-4">
-                  <small className="text-muted d-block" style={{ fontSize: "9.5px", textTransform: "uppercase" }}>Mã Học Phần</small>
+                  <small className="text-muted d-block" style={{ fontSize: "11px", textTransform: "uppercase" }}>Mã Học Phần</small>
                   <b className="font-monospace text-dark" style={{ fontSize: "12px" }}>{scheduleForm.subject_code || "—"}</b>
                 </div>
                 <div className="col-4">
-                  <small className="text-muted d-block" style={{ fontSize: "9.5px", textTransform: "uppercase" }}>Số Tín Chỉ</small>
+                  <small className="text-muted d-block" style={{ fontSize: "11px", textTransform: "uppercase" }}>Số Tín Chỉ</small>
                   <b className="text-success" style={{ fontSize: "12px" }}>{scheduleForm.credits} TC</b>
                 </div>
                 <div className="col-4">
-                  <small className="text-muted d-block" style={{ fontSize: "9.5px", textTransform: "uppercase" }}>Cấu Trúc Giờ</small>
+                  <small className="text-muted d-block" style={{ fontSize: "11px", textTransform: "uppercase" }}>Cấu Trúc Giờ</small>
                   <b className="text-secondary font-monospace" style={{ fontSize: "12px" }}>{scheduleForm.credits_structure || "3(3,0,0)"}</b>
                 </div>
               </div>
@@ -173,7 +173,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
               {/* 3. Điền thông tin thời gian & địa điểm xếp lịch */}
               <div className="row g-2">
                 <div className="col-6">
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Loại Lịch
                   </label>
                   <select
@@ -188,7 +188,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
                 </div>
 
                 <div className="col-6">
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Thứ Học Trong Tuần
                   </label>
                   <select
@@ -209,7 +209,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
 
               <div className="row g-2">
                 <div className="col-6">
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Tiết Bắt Đầu *
                   </label>
                   <input
@@ -223,7 +223,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
                   />
                 </div>
                 <div className="col-6">
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Tiết Kết Thúc *
                   </label>
                   <input
@@ -240,7 +240,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
 
               <div className="row g-2">
                 <div className="col-6">
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Phòng Học / Giảng Đường *
                   </label>
                   <input
@@ -253,7 +253,7 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
                   />
                 </div>
                 <div className="col-6">
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Giảng Viên Phụ Trách *
                   </label>
                   <input

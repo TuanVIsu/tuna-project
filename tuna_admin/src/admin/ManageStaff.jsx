@@ -313,7 +313,7 @@ export const ManageStaff = () => {
                 onClick={() => setSubTab(tab.id)}
                 className="btn rounded-pill px-3.5 py-2 fw-semibold d-flex align-items-center gap-2 border-0 text-nowrap"
                 style={{
-                  fontSize: "12.5px",
+                  fontSize: "13px",
                   background: isActive ? "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" : "#f8fafc",
                   color: isActive ? "#ffffff" : "#64748b",
                   boxShadow: isActive ? "0 4px 10px rgba(24, 91, 240, 0.2)" : "none",
@@ -325,7 +325,7 @@ export const ManageStaff = () => {
                   <span
                     className={`badge rounded-pill ${tab.badgeColor || ""}`}
                     style={{
-                      fontSize: "10px",
+                      fontSize: "11px",
                       backgroundColor: !tab.badgeColor ? (isActive ? "rgba(255,255,255,0.25)" : "#e2e8f0") : undefined,
                       color: !tab.badgeColor ? (isActive ? "#ffffff" : "#475569") : undefined,
                     }}
@@ -342,7 +342,7 @@ export const ManageStaff = () => {
           <button
             onClick={() => setShowCreateModal(true)}
             className="btn rounded-pill px-3.5 py-2 fw-semibold shadow-sm d-flex align-items-center gap-1.5 border-0 text-white text-nowrap flex-shrink-0"
-            style={{ fontSize: "12.5px", background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
+            style={{ fontSize: "13px", background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
           >
             <i className="bi bi-person-plus-fill"></i>
             <span>+ Thêm Giảng Viên</span>
@@ -364,7 +364,7 @@ export const ManageStaff = () => {
                 setCurrentPage(1);
               }}
               className="form-control bg-light border-start-0 fw-semibold"
-              style={{ fontSize: "12.5px" }}
+              style={{ fontSize: "13px" }}
             />
           </div>
           <small className="text-muted fw-semibold">Tổng: <b>{dataset.length}</b> bản ghi</small>
@@ -412,7 +412,7 @@ export const ManageStaff = () => {
                               background: isSuper ? "#fef2f2" : "#eff6ff",
                               color: isSuper ? "#dc2626" : "#185bf0",
                               border: `1px solid ${isSuper ? "#fecaca" : "#bfdbfe"}`,
-                              fontSize: "10.5px",
+                              fontSize: "11px",
                             }}
                           >
                             {isSuper ? "Super Admin" : "Giảng viên"}
@@ -425,7 +425,7 @@ export const ManageStaff = () => {
                               background: st.isActive ? "#ecfdf5" : "#fef2f2",
                               color: st.isActive ? "#059669" : "#dc2626",
                               border: `1px solid ${st.isActive ? "#a7f3d0" : "#fecaca"}`,
-                              fontSize: "10.5px",
+                              fontSize: "11px",
                             }}
                           >
                             {st.isActive ? "Hoạt động" : "Đang khóa"}
@@ -542,7 +542,7 @@ export const ManageStaff = () => {
                             className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold ${
                               r.status === "pending" ? "btn-primary text-white border-0 shadow-sm" : "btn-light border text-secondary"
                             }`}
-                            style={{ fontSize: "11.5px", background: r.status === "pending" ? "#185bf0" : "" }}
+                            style={{ fontSize: "12px", background: r.status === "pending" ? "#185bf0" : "" }}
                           >
                             {r.status === "pending" ? "Xét duyệt" : "Chi tiết"}
                           </button>
@@ -614,7 +614,7 @@ export const ManageStaff = () => {
                             className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold ${
                               p.status === "pending" ? "btn-danger text-white border-0 shadow-sm" : "btn-light border text-secondary"
                             }`}
-                            style={{ fontSize: "11.5px", background: p.status === "pending" ? "#EF4444" : "" }}
+                            style={{ fontSize: "12px", background: p.status === "pending" ? "#EF4444" : "" }}
                           >
                             {p.status === "pending" ? "Đặt lại MK" : "Cấp lại"}
                           </button>
@@ -671,7 +671,7 @@ export const ManageStaff = () => {
               <form onSubmit={handleCreateStaff}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Họ và tên *</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Họ và tên *</label>
                     <input
                       type="text"
                       required
@@ -682,7 +682,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Email đăng nhập *</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Email đăng nhập *</label>
                     <input
                       type="email"
                       required
@@ -693,7 +693,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Vai trò</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Vai trò</label>
                     <select
                       value={newStaff.role}
                       onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
@@ -704,7 +704,7 @@ export const ManageStaff = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Mật khẩu khởi tạo</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Mật khẩu khởi tạo</label>
                     <input
                       type="text"
                       value={newStaff.password}
@@ -743,7 +743,7 @@ export const ManageStaff = () => {
               <form onSubmit={handleSaveEdit}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Họ và tên *</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Họ và tên *</label>
                     <input
                       type="text"
                       required
@@ -753,7 +753,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Email đăng nhập *</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Email đăng nhập *</label>
                     <input
                       type="email"
                       required
@@ -763,7 +763,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Vai trò</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Vai trò</label>
                     <select
                       value={editFormData.role}
                       onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value })}
@@ -774,7 +774,7 @@ export const ManageStaff = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Đặt lại mật khẩu mới (Tùy chọn)</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Đặt lại mật khẩu mới (Tùy chọn)</label>
                     <input
                       type="password"
                       placeholder="Để trống nếu không đổi"
@@ -885,7 +885,7 @@ export const ManageStaff = () => {
                 </div>
 
                 <div>
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>
+                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                     Mật khẩu mới cấp lại *
                   </label>
                   <input

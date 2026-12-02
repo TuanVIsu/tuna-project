@@ -405,7 +405,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
       {/* 1. Header Bar chuẩn Zalo */}
       <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white sticky-top shadow-xs select-none">
-        <div style={{ height: "max(var(--sat, 0px), 38px)", width: "100%" }} />
+        <div style={{ height: "var(--top-inset)", width: "100%" }} />
 
         <div className="px-4 pb-3 pt-1 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -421,7 +421,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
               <h6 className="mb-0 font-black text-[16px] tracking-tight leading-tight truncate text-white">
                 Thời khóa biểu đào tạo
               </h6>
-              <span className="text-blue-100/90 text-[11px] font-medium block truncate mt-0.5">
+              <span className="text-blue-100/90 text-xs font-medium block truncate mt-0.5">
                 {loading ? "Đang đồng bộ..." : `Học kỳ hiện tại: ${schedules.length} môn học`}
               </span>
             </div>
@@ -511,7 +511,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
           <button
             key={c.id}
             onClick={() => setCategoryFilter(c.id)}
-            className={`px-3 py-1 rounded-full text-[10.5px] font-black border transition shrink-0 cursor-pointer flex items-center gap-1 ${
+            className={`px-3 py-1 rounded-full text-[11px] font-black border transition shrink-0 cursor-pointer flex items-center gap-1 ${
               categoryFilter === c.id
                 ? "bg-white text-blue-700 border-blue-300 shadow-2xs"
                 : "bg-transparent text-slate-500 border-transparent hover:text-slate-800"
@@ -559,7 +559,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                     isSelected ? "bg-blue-600 text-white shadow-sm" : "hover:bg-slate-100 text-slate-800"
                   }`}
                 >
-                  <span className={`text-[10px] font-bold ${isSelected ? "text-blue-100" : isSunday ? "text-rose-500" : "text-slate-400"}`}>
+                  <span className={`text-[11px] font-bold ${isSelected ? "text-blue-100" : isSunday ? "text-rose-500" : "text-slate-500"}`}>
                     {isSunday ? "CN" : `T${d.getDay() + 1}`}
                   </span>
                   <span className="text-[13px] font-black">{d.getDate()}</span>
@@ -601,7 +601,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
           </h6>
           <form onSubmit={handleAddSubmit} className="space-y-2.5 text-xs">
             <div>
-              <label className="font-bold text-slate-700 mb-1 block text-[11px]">Tên môn học / Sự kiện *</label>
+              <label className="font-bold text-slate-700 mb-1 block text-xs">Tên môn học / Sự kiện *</label>
               <input
                 type="text"
                 required
@@ -614,7 +614,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="font-bold text-slate-700 mb-1 block text-[11px]">Ngày học</label>
+                <label className="font-bold text-slate-700 mb-1 block text-xs">Ngày học</label>
                 <input
                   type="date"
                   value={formDate}
@@ -623,7 +623,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 mb-1 block text-[11px]">Tiết học</label>
+                <label className="font-bold text-slate-700 mb-1 block text-xs">Tiết học</label>
                 <input
                   type="text"
                   placeholder="1 - 3"
@@ -636,7 +636,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="font-bold text-slate-700 mb-1 block text-[11px]">Phòng học</label>
+                <label className="font-bold text-slate-700 mb-1 block text-xs">Phòng học</label>
                 <input
                   type="text"
                   placeholder="C201"
@@ -646,7 +646,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 mb-1 block text-[11px]">Phân loại</label>
+                <label className="font-bold text-slate-700 mb-1 block text-xs">Phân loại</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -672,7 +672,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       {/* 6. Danh sách lịch trình */}
       <div className="p-3.5 space-y-4 flex-1 pb-16">
         {loading ? (
-          <div className="text-center py-12 text-slate-400 text-xs font-bold">
+          <div className="text-center py-12 text-slate-500 text-xs font-bold">
             <div className="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
             <div>Đang tải dữ liệu thời khóa biểu...</div>
           </div>
@@ -702,12 +702,12 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
               <i className="bi bi-calendar-x"></i>
             </div>
             <h6 className="font-black text-slate-800 text-xs mb-1">Không có lịch học nào</h6>
-            <p className="text-[11px] text-slate-400 mb-3">
+            <p className="text-xs text-slate-500 mb-3">
               Không tìm thấy môn học nào trong mốc thời gian đang lọc.
             </p>
             <button
               onClick={() => { setViewMode("all"); setCategoryFilter("all"); }}
-              className="px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 font-extrabold text-[11px] border border-blue-200 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 font-extrabold text-xs border border-blue-200 cursor-pointer"
             >
               Xem tất cả ({schedules.length} môn)
             </button>
@@ -716,10 +716,10 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
           Object.entries(groupedSchedules).map(([dateKey, items]) => (
             <div key={dateKey} className="space-y-2.5">
               <div className="flex items-center gap-2 px-1">
-                <span className="px-3 py-1 rounded-full bg-blue-600 text-white text-[10.5px] font-extrabold tracking-wide shadow-2xs">
+                <span className="px-3 py-1 rounded-full bg-blue-600 text-white text-[11px] font-extrabold tracking-wide shadow-2xs">
                   {getDayName(dateKey)}, {dateKey.split("-").reverse().join("/")}
                 </span>
-                <span className="text-[11px] font-bold text-slate-400">
+                <span className="text-xs font-bold text-slate-500">
                   ({items.length} ca học)
                 </span>
               </div>
@@ -736,10 +736,10 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
                       <div className="pl-1.5 space-y-1.5 flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${meta.tag}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${meta.tag}`}>
                             {meta.label}
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                          <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
                             <i className="bi bi-clock"></i> {item.time}
                           </span>
                         </div>
@@ -748,17 +748,17 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                           {item.title}
                         </h3>
 
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-slate-500 font-medium pt-0.5">
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-slate-500 font-medium pt-0.5">
                           <span className="flex items-center gap-1 truncate">
-                            <span className="text-slate-400">Tiết:</span>
+                            <span className="text-slate-500">Tiết:</span>
                             <b className="text-slate-700">{item.period || "1 - 3"}</b>
                           </span>
                           <span className="flex items-center gap-1 truncate">
-                            <span className="text-slate-400">Phòng:</span>
+                            <span className="text-slate-500">Phòng:</span>
                             <b className="text-slate-700">{item.room || "C201"}</b>
                           </span>
                           <span className="col-span-2 flex items-center gap-1 truncate">
-                            <span className="text-slate-400">GV:</span>
+                            <span className="text-slate-500">GV:</span>
                             <b className="text-slate-700">{item.teacher || "Giảng viên bộ môn"}</b>
                           </span>
                         </div>
@@ -766,7 +766,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
                       <button
                         onClick={() => handleDelete(item.id)}
-                        className="w-7 h-7 rounded-full bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center text-xs transition border border-slate-200 shrink-0 cursor-pointer"
+                        className="w-7 h-7 rounded-full bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border border-slate-200 shrink-0 cursor-pointer"
                         title="Xóa môn này"
                       >
                         <i className="bi bi-trash3"></i>
@@ -797,7 +797,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                   <h6 className="font-black text-sm m-0 text-slate-900 leading-tight">
                     Kết Quả Quét TKB ({previewParsedSchedules.length} môn học)
                   </h6>
-                  <span className="text-[10.5px] text-slate-400 font-medium">Đã bóc tách thành công từ các ảnh</span>
+                  <span className="text-[11px] text-slate-500 font-medium">Đã bóc tách thành công từ các ảnh</span>
                 </div>
               </div>
               <button onClick={() => setPreviewParsedSchedules(null)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 border-0 cursor-pointer text-xs">✕</button>
@@ -811,12 +811,12 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                     <h6 className="font-black text-slate-900 m-0 text-xs leading-snug flex-1">
                       {item.title}
                     </h6>
-                    <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[10px] shrink-0 border border-blue-200">
+                    <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[11px] shrink-0 border border-blue-200">
                       Thứ {item.dayOfWeek || 2} ({item.specificDate ? item.specificDate.split("-").reverse().slice(0, 2).join("/") : ""})
                     </span>
                   </div>
 
-                  <div className="text-[11px] text-slate-500 font-medium flex items-center justify-between pt-1 border-t border-slate-200/50">
+                  <div className="text-xs text-slate-500 font-medium flex items-center justify-between pt-1 border-t border-slate-200/50">
                     <span>
                       Tiết {item.startPeriod} - {item.endPeriod} ({periodToTimeSlot(`${item.startPeriod} - ${item.endPeriod}`)})
                     </span>
@@ -824,7 +824,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                   </div>
                   
                   {item.teacherName && (
-                    <div className="text-[10.5px] text-slate-400">
+                    <div className="text-[11px] text-slate-500">
                       GV: <b className="text-slate-600">{item.teacherName}</b>
                     </div>
                   )}

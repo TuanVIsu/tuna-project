@@ -557,7 +557,7 @@ export const AIHubSection = () => {
 
         {/* HEADER 2 TẦNG CHUẨN NÉ CAPSULE ZALO */}
         <div className="bg-white border-b border-slate-200/80 shadow-xs shrink-0 z-20 select-none">
-          <div style={{ height: "max(var(--sat, 0px), 38px)", width: "100%" }} />
+          <div style={{ height: "var(--top-inset)", width: "100%" }} />
 
           {/* TẦNG 1: Nút Back + Tiêu đề đầy đủ + Khối đệm né Zalo Capsule */}
           <div className="px-3.5 pt-1.5 pb-2 flex items-center justify-between gap-3">
@@ -579,11 +579,11 @@ export const AIHubSection = () => {
           {/* TẦNG 2: Cấp độ + Các nút chức năng */}
           <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2 border-t border-slate-50 pt-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="text-[11px] font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 truncate">
+              <span className="text-xs font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 truncate">
                 Cấp độ: <b className="text-[#0045ce]">{activeTask.config?.difficulty || "Căn bản"}</b>
               </span>
               {isSavedBadge && (
-                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[9px] border border-emerald-200 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[11px] border border-emerald-200 shrink-0">
                   ✓ Đã lưu
                 </span>
               )}
@@ -593,7 +593,7 @@ export const AIHubSection = () => {
               {!isSavedBadge && (
                 <button
                   onClick={(e) => handleSaveItem(e, activeTask)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1.5 ${
                     isDocOutput 
                       ? "bg-amber-400 text-slate-950 hover:bg-amber-500" 
                       : "bg-[#0045ce] text-white hover:bg-blue-700"
@@ -611,11 +611,11 @@ export const AIHubSection = () => {
                       e.stopPropagation();
                       setShowRestartMenu(!showRestartMenu);
                     }}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-black border border-slate-200 flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black border border-slate-200 flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                   >
                     <i className="bi bi-arrow-repeat text-[#0045ce]"></i>
                     <span>Làm lại</span>
-                    <i className="bi bi-chevron-down text-[8px] text-slate-400"></i>
+                    <i className="bi bi-chevron-down text-[11px] text-slate-500"></i>
                   </button>
 
                   {showRestartMenu && (
@@ -665,7 +665,7 @@ export const AIHubSection = () => {
 
               {answeredCount === currentQuestions.length && currentQuestions.length > 0 && (
                 <div className="card border-0 rounded-4 p-4 text-center text-white bg-gradient-to-r from-[#0045ce] to-indigo-700 shadow-lg">
-                  <p className="small text-uppercase fw-extrabold mb-1 tracking-wider text-blue-100" style={{ fontSize: "10.5px" }}>Kết quả ôn tập</p>
+                  <p className="small text-uppercase fw-extrabold mb-1 tracking-wider text-blue-100" style={{ fontSize: "11px" }}>Kết quả ôn tập</p>
                   <h3 className="fw-black mb-1 text-3xl">
                     {quizScore.correct}/{quizScore.total} ({quizScore.percent}%)
                   </h3>
@@ -685,7 +685,7 @@ export const AIHubSection = () => {
                 return (
                   <div key={idx} className="card border-0 shadow-xs rounded-4 p-3 mb-1 bg-white border border-slate-100">
                     <div className="d-flex align-items-start gap-2 mb-2.5">
-                      <span className="badge bg-[#0045ce] text-white rounded-pill px-2.5 py-1 fw-black shadow-xs" style={{ fontSize: "10.5px" }}>
+                      <span className="badge bg-[#0045ce] text-white rounded-pill px-2.5 py-1 fw-black shadow-xs" style={{ fontSize: "11px" }}>
                         Câu {idx + 1}
                       </span>
                       <p className="fw-black text-slate-900 small mb-0 flex-grow-1 leading-snug">
@@ -707,7 +707,7 @@ export const AIHubSection = () => {
                           } else if (isThisSelected) {
                             btnStyle = "bg-rose-600 text-white font-bold border-rose-600 shadow-sm";
                           } else {
-                            btnStyle = "bg-slate-100 text-slate-400 border-slate-200 opacity-60";
+                            btnStyle = "bg-slate-100 text-slate-600 border-slate-200 opacity-60";
                           }
                         }
 
@@ -806,11 +806,11 @@ export const AIHubSection = () => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[10.5px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide">
                         📌 Thuật ngữ
                       </span>
                       {masteredCards.has(activeCardIndex) && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[10px] shadow-xs">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[11px] shadow-xs">
                           ✓ Đã thuộc
                         </span>
                       )}
@@ -822,7 +822,7 @@ export const AIHubSection = () => {
                       </h3>
                     </div>
 
-                    <div className="text-center text-blue-100/75 text-[11px] font-medium flex items-center justify-center gap-1.5 relative z-10">
+                    <div className="text-center text-blue-100/75 text-xs font-medium flex items-center justify-center gap-1.5 relative z-10">
                       <i className="bi bi-arrow-repeat animate-spin-slow"></i>
                       <span>Chạm để xem giải nghĩa</span>
                     </div>
@@ -839,10 +839,10 @@ export const AIHubSection = () => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[10.5px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide text-amber-200">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide text-amber-200">
                         💡 Giải nghĩa chi tiết
                       </span>
-                      <span className="text-[10px] font-bold text-emerald-100/80">Mặt sau</span>
+                      <span className="text-[11px] font-bold text-emerald-100/80">Mặt sau</span>
                     </div>
 
                     <div className="my-auto py-4 text-center px-3 relative z-10 overflow-y-auto max-h-[150px]">
@@ -851,7 +851,7 @@ export const AIHubSection = () => {
                       </p>
                     </div>
 
-                    <div className="text-center text-emerald-100/75 text-[11px] font-medium flex items-center justify-center gap-1.5 relative z-10">
+                    <div className="text-center text-emerald-100/75 text-xs font-medium flex items-center justify-center gap-1.5 relative z-10">
                       <i className="bi bi-arrow-repeat"></i>
                       <span>Chạm để lật lại thuật ngữ</span>
                     </div>
@@ -896,7 +896,7 @@ export const AIHubSection = () => {
                   type="button"
                   disabled={isGeneratingMore}
                   onClick={handleAddMore}
-                  className="px-3.5 py-1.5 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-[11px] font-black border-0 shadow-xs cursor-pointer active:scale-95 transition flex items-center gap-1"
+                  className="px-3.5 py-1.5 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-xs font-black border-0 shadow-xs cursor-pointer active:scale-95 transition flex items-center gap-1"
                 >
                   {isGeneratingMore ? (
                     <>
@@ -977,9 +977,9 @@ export const AIHubSection = () => {
           </div>
 
           <label 
-            className="px-3 py-1.5 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-[11px] font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1 shrink-0 m-0"
+            className="px-3 py-1.5 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-xs font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1 shrink-0 m-0"
           >
-            <i className="bi bi-plus-lg text-[10px]"></i>
+            <i className="bi bi-plus-lg text-[11px]"></i>
             <span>Tải tệp</span>
             <input 
               type="file" 
@@ -995,7 +995,7 @@ export const AIHubSection = () => {
           <div className="text-center py-4 border-2 border-dashed border-slate-200 rounded-3 bg-slate-50/60">
             <i className="bi bi-cloud-arrow-up-fill text-2xl text-blue-500"></i>
             <p className="small fw-bold text-slate-700 mt-1 mb-0">Chưa có tài liệu trong CSDL</p>
-            <p className="text-slate-400 small mb-0" style={{ fontSize: "10.5px" }}>Nhấn nút <b>Tải tệp</b> để chọn tài liệu ôn tập</p>
+            <p className="text-slate-500 small mb-0" style={{ fontSize: "11px" }}>Nhấn nút <b>Tải tệp</b> để chọn tài liệu ôn tập</p>
           </div>
         ) : (
           <div className="d-flex flex-column gap-2 overflow-y-auto pr-0.5" style={{ maxHeight: 200 }}>
@@ -1018,21 +1018,21 @@ export const AIHubSection = () => {
                       {isSelected ? (
                         <i className="bi bi-check-circle-fill"></i>
                       ) : (
-                        <i className="bi bi-circle text-slate-400"></i>
+                        <i className="bi bi-circle text-slate-500"></i>
                       )}
                     </div>
                     <div className="text-truncate">
                       <div className={`small fw-black text-truncate ${isSelected ? "text-[#0045ce]" : "text-slate-900"}`}>
                         {doc.name}
                       </div>
-                      <div className="text-slate-500 font-medium" style={{ fontSize: "10.5px" }}>
+                      <div className="text-slate-500 font-medium" style={{ fontSize: "11px" }}>
                         {doc.size} • {doc.date || "Vừa cập nhật"}
                       </div>
                     </div>
                   </div>
                   <button
                     onClick={(e) => handleDeleteDoc(e, doc.id)}
-                    className="btn btn-sm text-slate-400 hover-text-danger p-1 border-0"
+                    className="btn btn-sm text-slate-500 hover-text-danger p-1 border-0"
                   >
                     <i className="bi bi-x-lg"></i>
                   </button>
@@ -1069,10 +1069,10 @@ export const AIHubSection = () => {
                 </div>
                 <div>
                   <h6 className="fw-black text-slate-900 mb-0.5 small">{tool.title}</h6>
-                  <p className="text-slate-500 font-medium mb-0" style={{ fontSize: "10.5px" }}>{tool.desc}</p>
+                  <p className="text-slate-500 font-medium mb-0" style={{ fontSize: "11px" }}>{tool.desc}</p>
                 </div>
               </div>
-              <i className="bi bi-chevron-right text-slate-400 font-bold small"></i>
+              <i className="bi bi-chevron-right text-slate-500 font-bold small"></i>
             </div>
           ))}
         </div>
@@ -1088,7 +1088,7 @@ export const AIHubSection = () => {
             <button
               onClick={handleClearAllHistory}
               className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-0.5 fw-bold"
-              style={{ fontSize: "10.5px" }}
+              style={{ fontSize: "11px" }}
             >
               Dọn dẹp lịch sử
             </button>
@@ -1131,7 +1131,7 @@ export const AIHubSection = () => {
                       <p className="fw-black text-slate-900 mb-0 small text-truncate">
                         {tools.find((t) => t.id === task.featureId)?.title}
                       </p>
-                      <p className="text-slate-500 font-medium mb-0 text-truncate" style={{ fontSize: "10.5px" }}>
+                      <p className="text-slate-500 font-medium mb-0 text-truncate" style={{ fontSize: "11px" }}>
                         {task.status === "loading"
                           ? "Đang xử lý nội dung..."
                           : task.status === "done"
@@ -1154,13 +1154,13 @@ export const AIHubSection = () => {
                             className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold text-nowrap d-flex align-items-center gap-1 shadow-xs border-0 ${
                               isDocType ? "btn-warning text-slate-900 bg-amber-400 hover:bg-amber-500" : "btn-primary bg-[#0045ce]"
                             }`}
-                            style={{ fontSize: "10.5px" }}
+                            style={{ fontSize: "11px" }}
                           >
                             <i className={`bi ${isDocType ? "bi-folder-plus" : "bi-bookmark-plus"}`}></i>
                             <span>{isDocType ? "Lưu tài liệu" : "Lưu bài"}</span>
                           </button>
                         ) : (
-                          <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold text-nowrap" style={{ fontSize: "10px" }}>
+                          <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold text-nowrap" style={{ fontSize: "11px" }}>
                             ✓ Đã lưu
                           </span>
                         )}
@@ -1168,7 +1168,7 @@ export const AIHubSection = () => {
                         <span
                           onClick={() => openStudyView(task)}
                           className="badge bg-[#0045ce] text-white rounded-pill px-2.5 py-1.5 fw-bold shadow-xs cursor-pointer text-nowrap"
-                          style={{ fontSize: "10.5px" }}
+                          style={{ fontSize: "11px" }}
                         >
                           {isDocType ? "Xem nội dung →" : "Làm bài →"}
                         </span>
@@ -1176,7 +1176,7 @@ export const AIHubSection = () => {
                     )}
                     <button
                       onClick={(e) => handleDeleteTaskFromHistory(e, task.id)}
-                      className="btn btn-sm btn-link text-slate-400 hover-text-danger p-1 border-0"
+                      className="btn btn-sm btn-link text-slate-500 hover-text-danger p-1 border-0"
                       title="Xóa khỏi lịch sử"
                     >
                       <i className="bi bi-x-lg"></i>
@@ -1261,8 +1261,8 @@ export const AIHubSection = () => {
                         >
                           <div className="font-black text-xs">{lvl.id}</div>
                           <div
-                            className={`text-[9.5px] mt-0.5 ${
-                              difficulty === lvl.id ? "text-blue-100" : "text-slate-400"
+                            className={`text-[11px] mt-0.5 ${
+                              difficulty === lvl.id ? "text-blue-100" : "text-slate-500"
                             }`}
                           >
                             {lvl.desc}

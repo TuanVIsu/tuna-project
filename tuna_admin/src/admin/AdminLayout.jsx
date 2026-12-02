@@ -298,7 +298,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
               <div className="overflow-hidden">
                 <h6 className="mb-0 fw-black text-white text-truncate d-flex align-items-center gap-1.5" style={{ fontSize: "15px" }}>
                   TUNA Portal
-                  <span className="badge rounded-pill bg-blue-400 text-slate-950 px-1.5 py-0.5" style={{ fontSize: "9px" }}>PRO</span>
+                  <span className="badge rounded-pill bg-blue-400 text-slate-950 px-1.5 py-0.5" style={{ fontSize: "11px" }}>PRO</span>
                 </h6>
                 <span style={{ color: "rgba(191, 219, 254, 0.8)", fontSize: "11px", fontWeight: "600" }}>
                   Quản Trị Đào Tạo
@@ -318,12 +318,12 @@ export const AdminLayout = ({ onExitAdmin }) => {
             }}
           >
             <div className="d-flex align-items-center justify-content-between mb-1.5">
-              <span style={{ fontSize: "9.5px", fontWeight: "800", color: "#93c5fd", letterSpacing: "0.8px" }}>
+              <span style={{ fontSize: "11px", fontWeight: "800", color: "#93c5fd", letterSpacing: "0.8px" }}>
                 TÀI KHOẢN
               </span>
               <span
                 style={{
-                  fontSize: "10px",
+                  fontSize: "11px",
                   fontWeight: "700",
                   padding: "2px 8px",
                   borderRadius: "20px",
@@ -335,7 +335,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                 {roleMeta.text}
               </span>
             </div>
-            <div className="text-white fw-bold text-truncate" style={{ fontSize: "13.5px" }}>
+            <div className="text-white fw-bold text-truncate" style={{ fontSize: "14px" }}>
               {currentAdmin.full_name || currentAdmin.name || "Giảng viên TUNA"}
             </div>
             <div className="text-truncate mt-0.5" style={{ color: "rgba(224, 242, 254, 0.75)", fontSize: "11px" }}>
@@ -345,7 +345,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
           {/* Menu Items */}
           <div className="d-flex flex-column gap-1.5 overflow-y-auto pe-1 custom-scrollbar" style={{ maxHeight: "calc(100vh - 295px)" }}>
-            <span className="px-2 py-1 text-uppercase fw-extrabold" style={{ fontSize: "9.5px", color: "#93c5fd", opacity: 0.8, letterSpacing: "0.8px" }}>
+            <span className="px-2 py-1 text-uppercase fw-extrabold" style={{ fontSize: "11px", color: "#93c5fd", opacity: 0.8, letterSpacing: "0.8px" }}>
               Phân Hệ Quản Lý
             </span>
             {allMenuItems.map((item) => {
@@ -362,7 +362,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                   style={{
                     padding: "9.5px 12px",
                     borderRadius: "13px",
-                    fontSize: "12.5px",
+                    fontSize: "13px",
                     fontWeight: isActive ? "800" : "600",
                     color: isActive ? "#1e40af" : isLockedForTeacher ? "rgba(241, 245, 249, 0.45)" : "rgba(241, 245, 249, 0.88)",
                     backgroundColor: isActive ? "#ffffff" : "transparent",
@@ -385,7 +385,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                   {item.badge > 0 && !isLockedForTeacher && (
                     <span
                       className="badge rounded-pill bg-rose-500 text-white ms-auto me-1 shadow-sm"
-                      style={{ fontSize: "10px", padding: "3px 6.5px", fontWeight: "800" }}
+                      style={{ fontSize: "11px", padding: "3px 6.5px", fontWeight: "800" }}
                     >
                       {item.badge}
                     </span>
@@ -402,7 +402,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
           <button
             onClick={handleLogout}
             className="btn text-start d-flex align-items-center border-0 px-3 py-2.5 text-white"
-            style={{ backgroundColor: "rgba(239, 68, 68, 0.22)", fontSize: "12.5px", fontWeight: "700", borderRadius: "12px" }}
+            style={{ backgroundColor: "rgba(239, 68, 68, 0.22)", fontSize: "13px", fontWeight: "700", borderRadius: "12px" }}
           >
             <i className="bi bi-box-arrow-right me-2.5 fs-6 text-rose-300"></i>
             <span>Đăng xuất hệ thống</span>
@@ -425,7 +425,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
             >
               <i className="bi bi-list fs-5 text-slate-700"></i>
             </button>
-            <span className="text-slate-400 small fw-semibold d-none d-sm-inline" style={{ fontSize: "12.5px" }}>
+            <span className="text-slate-400 small fw-semibold d-none d-sm-inline" style={{ fontSize: "13px" }}>
               Hệ thống quản trị
             </span>
             <span className="text-slate-300 small d-none d-sm-inline font-bold">/</span>
@@ -449,7 +449,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                 {totalNotiCount > 0 && (
                   <span
                     className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white shadow-sm"
-                    style={{ fontSize: "9px", padding: "3.5px 5.5px" }}
+                    style={{ fontSize: "11px", padding: "3.5px 5.5px" }}
                   >
                     {totalNotiCount}
                   </span>
@@ -474,7 +474,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                       <i className="bi bi-bell-fill text-blue-600 fs-6"></i>
                       <h6 className="mb-0 fw-black text-slate-900" style={{ fontSize: "13px" }}>Yêu Cầu Chờ Duyệt</h6>
                       {totalNotiCount > 0 && (
-                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill font-bold" style={{ fontSize: "10px" }}>
+                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill font-bold" style={{ fontSize: "11px" }}>
                           {totalNotiCount}
                         </span>
                       )}
@@ -512,7 +512,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                             <span
                               className="badge rounded-pill fw-bold"
                               style={{
-                                fontSize: "9.5px",
+                                fontSize: "11px",
                                 backgroundColor: n.type === "student" ? "#fef3c7" : "#e0f2fe",
                                 color: n.type === "student" ? "#92400e" : "#0369a1",
                                 border: `1px solid ${n.type === "student" ? "#fde68a" : "#bae6fd"}`,
@@ -522,21 +522,21 @@ export const AdminLayout = ({ onExitAdmin }) => {
                               {n.type === "student" ? "XIN VÀO LỚP" : n.type === "access" ? "CẤP QUYỀN" : "MẬT KHẨU"}
                             </span>
                             <div className="d-flex align-items-center gap-2">
-                              <small style={{ fontSize: "10.5px", color: "#64748b", fontWeight: "600" }}>{n.time}</small>
+                              <small style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>{n.time}</small>
                               <button
                                 type="button"
                                 onClick={(e) => handleDismissNoti(e, n.id)}
                                 className="btn btn-sm btn-light p-0 rounded-circle d-inline-flex align-items-center justify-content-center border-0"
                                 style={{ width: "22px", height: "22px" }}
                               >
-                                <i className="bi bi-x-lg" style={{ fontSize: "10px" }}></i>
+                                <i className="bi bi-x-lg" style={{ fontSize: "11px" }}></i>
                               </button>
                             </div>
                           </div>
                           <div className="fw-bold small text-truncate text-slate-900" style={{ fontSize: "13px" }}>
                             {n.title}
                           </div>
-                          <small className="d-block text-truncate mt-0.5 text-slate-600" style={{ fontSize: "11.5px" }}>
+                          <small className="d-block text-truncate mt-0.5 text-slate-600" style={{ fontSize: "12px" }}>
                             {n.desc}
                           </small>
                         </div>
@@ -576,7 +576,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
             <span
               className="badge rounded-pill d-none d-sm-flex align-items-center gap-1.5 px-3 py-1.5"
-              style={{ backgroundColor: "#F0FDF4", color: "#15803D", border: "1px solid #BBF7D0", fontSize: "11.5px", fontWeight: "700" }}
+              style={{ backgroundColor: "#F0FDF4", color: "#15803D", border: "1px solid #BBF7D0", fontSize: "12px", fontWeight: "700" }}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
               Trực tuyến

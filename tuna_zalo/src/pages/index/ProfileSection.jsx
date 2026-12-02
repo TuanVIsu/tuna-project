@@ -345,9 +345,9 @@ const handleSaveProfile = async (e) => {
             <img src={user?.avatar || DEFAULT_AVATAR} alt="Avatar" className="w-full h-full object-cover rounded-full" onError={(e) => { e.target.src = DEFAULT_AVATAR; }} />
           </div>
           <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-            <div className="flex items-center gap-2">
-              <h6 className="font-black text-slate-900 mb-0 text-[15px] truncate break-words">{user?.name || "Sinh viên"}</h6>
-              <span className={`px-2 py-0.5 text-[9.5px] font-extrabold rounded-full uppercase shrink-0 ${
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h6 className="font-black text-slate-900 mb-0 text-[15px] truncate min-w-0 max-w-full">{user?.name || "Sinh viên"}</h6>
+              <span className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full uppercase shrink-0 ${
                 isApproved
                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200" 
                   : isRejected 
@@ -361,34 +361,34 @@ const handleSaveProfile = async (e) => {
               MSSV: <b className="text-[#0045ce] font-mono">{user?.student_code || user?.studentCode || "Chưa cập nhật"}</b> 
               {(user?.class_name || user?.className) && <span> • Lớp: <b className="text-slate-800">{user?.class_name || user?.className}</b></span>}
             </p>
-            <p className="text-[11px] text-slate-400 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Hệ Thống Thông Tin"}</p>
+            <p className="text-xs text-slate-500 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Hệ Thống Thông Tin"}</p>
           </div>
         </div>
 
         {/* 3 Ô Thống kê */}
         <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 text-center">
-          <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100"><span className="text-[10px] text-slate-500 font-bold block">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
-          <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100"><span className="text-[10px] text-slate-500 font-bold block">Điểm thưởng</span><span className="text-xs font-black text-[#0045ce]">⚡ {stats.xp} XP</span></div>
-          <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100"><span className="text-[10px] text-slate-500 font-bold block">Xếp hạng</span><span className="text-xs font-black text-amber-600">🏆 Top {stats.rank}</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Điểm thưởng</span><span className="text-xs font-black text-[#0045ce]">⚡ {stats.xp} XP</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-600">🏆 Top {stats.rank}</span></div>
         </div>
       </div>
 
       {/* Cài đặt tài khoản */}
       <div className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 space-y-2.5">
-        <p className="text-[10.5px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Tài khoản & Hồ sơ sinh viên</p>
+        <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Tài khoản & Hồ sơ sinh viên</p>
         <div onClick={handleOpenEdit} className="flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 active:scale-98 transition cursor-pointer border border-transparent hover:border-slate-200/80">
           <div className="flex items-center gap-3 overflow-hidden min-w-0 flex-1">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-lg shrink-0 border border-blue-100"><i className="bi bi-person-badge"></i></div>
             <div className="truncate min-w-0 flex-1">
               <p className="text-xs font-black text-slate-800 m-0 leading-tight">Chỉnh sửa hồ sơ</p>
-              <p className="text-[11px] text-slate-500 m-0 mt-0.5 truncate font-medium">
+              <p className="text-xs text-slate-500 m-0 mt-0.5 truncate font-medium">
                 {(user?.student_code || user?.studentCode) 
                   ? `${user.name} • ${user.student_code || user.studentCode} • ${user.class_name || user.className || "Chưa có lớp"}` 
                   : "Cập nhật MSSV, lớp và chuyên ngành"}
               </p>
             </div>
           </div>
-          <span className="bg-blue-50 text-[#0045ce] border border-blue-200 rounded-full px-2.5 py-0.5 text-[10px] font-bold shrink-0">Sửa</span>
+          <span className="bg-blue-50 text-[#0045ce] border border-blue-200 rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0">Sửa</span>
         </div>
       </div>
 
@@ -409,21 +409,21 @@ const handleSaveProfile = async (e) => {
 
             <form onSubmit={handleSaveProfile} className="flex flex-col gap-3">
               <div>
-                <label className="text-slate-500 text-[11px] font-bold mb-1 block">Họ và Tên Sinh Viên *</label>
+                <label className="text-slate-500 text-xs font-bold mb-1 block">Họ và Tên Sinh Viên *</label>
                 <input type="text" required placeholder="VD: Nguyễn Văn A" value={nameInput} onChange={(e) => setNameInput(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0045ce]" />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-500 text-[11px] font-bold mb-1 block">Mã Sinh Viên (MSSV) *</label>
+                  <label className="text-slate-500 text-xs font-bold mb-1 block">Mã Sinh Viên (MSSV) *</label>
                   <input type="text" required placeholder="VD: HTTT2311052" value={studentCodeInput} onChange={(e) => handleStudentCodeChange(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-[#0045ce] font-mono uppercase focus:outline-none focus:border-[#0045ce]" />
                 </div>
                 <div>
-                  <label className="text-slate-500 text-[11px] font-bold mb-1 block">Lớp Sinh Hoạt *</label>
+                  <label className="text-slate-500 text-xs font-bold mb-1 block">Lớp Sinh Hoạt *</label>
                   <input type="text" required placeholder="VD: HTTT2311" value={classNameInput} onChange={(e) => setClassNameInput(e.target.value.toUpperCase())} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 font-mono uppercase focus:outline-none focus:border-[#0045ce]" />
                 </div>
               </div>
               <div>
-                <label className="text-slate-500 text-[11px] font-bold mb-1 block">Chuyên Ngành *</label>
+                <label className="text-slate-500 text-xs font-bold mb-1 block">Chuyên Ngành *</label>
                 <select value={facultyInput} onChange={(e) => setFacultyInput(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#0045ce] bg-white">
                   {availableFaculties.length > 0 ? availableFaculties.map((f, i) => <option key={i} value={f}>{f}</option>) : <option value={facultyInput || "Hệ Thống Thông Tin"}>{facultyInput || "Hệ Thống Thông Tin"}</option>}
                 </select>

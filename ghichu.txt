@@ -1,0 +1,52 @@
+GHI CHÚ THAY ĐỔI GIAO DIỆN — TUNA
+=================================
+
+[2026-12-02 10:26 +07:00] Đợt E1–E4: tinh chỉnh giao diện Mini App (tuna_zalo) và Admin (tuna_admin)
+Nguyên tắc: giữ nguyên bảng màu thương hiệu; chỉ sửa className và style; không đổi ID, handler, tên biến form hay API.
+
+E1 — Độ tương phản chữ
+  Mini App:
+    - text-slate-400 -> text-slate-500 (93 chỗ, chữ trên nền trắng hoặc slate-50)
+    - text-slate-400 -> text-slate-600 (7 chỗ, chữ trên nền slate-100/200 hoặc rose-50)
+    - placeholder:text-slate-400 -> placeholder:text-slate-500
+    - Giữ nguyên: disabled:text-slate-400, icon mũi tên trang trí, text-slate-300 dùng cho icon
+  Admin:
+    - color "#94a3b8" -> "#64748b" (AdminLogin.jsx, ManageAI.jsx)
+    - Hero Dashboard: text-white-50 -> rgba(255,255,255,.85–.88)
+
+E2 — Thang cỡ chữ
+  Mini App:
+    - text-[11px] -> text-xs (12px): 99 chỗ
+    - text-[8px | 8.5px | 9px | 9.5px | 10px | 10.5px] -> text-[11px]: 161 chỗ
+    - fontSize inline 9–10.5px -> 11px: 10 chỗ
+    - Giữ nguyên huy hiệu đếm số: Header.jsx:88, LibraryModal.jsx:470 và 1025, TimelinePage.jsx:365
+  Admin (fontSize inline):
+    - 9 / 9.5 / 10 / 10.5px -> 11px: 142 chỗ
+    - 11.5px -> 12px: 45 chỗ
+    - 12.5px -> 13px: 46 chỗ
+    - 13.5px -> 14px: 9 chỗ
+    - Giữ nguyên chấm 7px trong ManageCommunity.jsx
+
+E3 — Khoảng cách và vùng an toàn (tuna_zalo/src/css/app.scss)
+  - Gộp hai khối :root trùng lặp: header 52px, bottom bar 64px
+  - Thêm --top-inset: max(var(--sat), 38px)
+  - Dùng --top-inset cho Header, AcademicSurveyModal, LibraryModal, ScheduleModal, AIHub, Docs, Tasks, TimelinePage
+  - Thêm focus-visible outline màu #0045ce, prefers-reduced-motion, 100dvh, overflow-x hidden,
+    text-size-adjust, đệm dọc 0.08em cho .truncate / .text-truncate
+
+E4 — Responsive
+  - BottomBar.jsx: px-1.5 dưới 375px, px-3 từ 375px trở lên; thêm min-w-0, aria-label, aria-current
+  - ProfileSection.jsx: hàng tên + huy hiệu dùng flex-wrap; ô thống kê px-1 dưới 360px, nhãn whitespace-nowrap
+  - DocsSection.jsx: hero dùng flex-wrap, nhãn "Thư viện học tập" nowrap; tiêu đề Video dùng flex-wrap
+  - HomeSection.jsx: hàng "Nhiệm vụ hôm nay" / "Streak" dùng flex-wrap, các pill nowrap
+  - AdminDashboard.jsx: padding clamp() thay cho 32px 40px cố định; ẩn "Information System" dưới 576px
+
+Kiểm tra:
+  - Build Mini App và Admin thành công, API trỏ tới cổng chết nên không gọi server thật
+  - Chụp Chrome headless: Mini App ở 320 và 375px (5 tab), Admin ở 390 và 1280px
+  - scrollWidth bằng viewport ở mọi màn (không tràn ngang)
+
+Chưa làm:
+  - E5: xóa tuna_admin/src/index.css và App.css (không được import). Lệnh xóa bị chặn, cần xóa thủ công
+  - Mini App đang nạp cả Bootstrap lẫn Tailwind: ghi nhận, chưa xử lý vì rủi ro cao
+  - Trạng thái loading, empty state, skeleton cho nút và danh sách: chưa nằm trong đợt này

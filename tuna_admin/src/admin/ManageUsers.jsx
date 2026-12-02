@@ -455,7 +455,7 @@ const parsedNL = useMemo(() => {
         <div className="row g-2.5 pt-1 align-items-end">
           <div className="col-12 col-md-4">
             <div className="d-flex justify-content-between align-items-center mb-1" style={{ minHeight: "15px" }}>
-              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "10px" }}>
+              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "11px" }}>
                 Tìm kiếm thông minh (Tự nhiên)
               </label>
             </div>
@@ -476,7 +476,7 @@ const parsedNL = useMemo(() => {
 
           <div className="col-6 col-md-3">
             <div className="mb-1" style={{ minHeight: "15px" }}>
-              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block text-truncate" style={{ fontSize: "10px" }}>
+              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block text-truncate" style={{ fontSize: "11px" }}>
                 Ngành Đào Tạo
               </label>
             </div>
@@ -484,7 +484,7 @@ const parsedNL = useMemo(() => {
               value={selectedMajor}
               onChange={(e) => setSelectedMajor(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0", height: "32px" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0", height: "32px" }}
             >
               <option value="all">Tất cả chuyên ngành</option>
               {options.majors.map((m) => (
@@ -497,7 +497,7 @@ const parsedNL = useMemo(() => {
 
           <div className="col-6 col-md-2">
             <div className="mb-1" style={{ minHeight: "15px" }}>
-              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "10px" }}>
+              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "11px" }}>
                 Khóa Tuyển Sinh
               </label>
             </div>
@@ -505,7 +505,7 @@ const parsedNL = useMemo(() => {
               value={selectedCohort}
               onChange={(e) => setSelectedCohort(e.target.value)}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0", height: "32px" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0", height: "32px" }}
             >
               <option value="all">Tất cả khóa</option>
               {options.cohorts.map((c) => (
@@ -518,7 +518,7 @@ const parsedNL = useMemo(() => {
 
           <div className="col-8 col-md-2">
             <div className="mb-1" style={{ minHeight: "15px" }}>
-              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "10px" }}>
+              <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "11px" }}>
                 Lớp Sinh Hoạt
               </label>
             </div>
@@ -528,7 +528,7 @@ const parsedNL = useMemo(() => {
               onChange={(e) => setSelectedClass(e.target.value.trim() || "all")}
               placeholder="VD: HTTT2311"
               className="form-control form-control-sm rounded-3 bg-white shadow-none fw-semibold font-monospace text-primary"
-              style={{ fontSize: "12.5px", borderColor: "#e2e8f0", height: "32px" }}
+              style={{ fontSize: "13px", borderColor: "#e2e8f0", height: "32px" }}
             />
           </div>
 
@@ -599,7 +599,7 @@ const parsedNL = useMemo(() => {
                           <span className="fw-bold text-dark d-block text-truncate" style={{ maxWidth: "190px" }}>
                             {u.name}
                           </span>
-                          <span className="text-muted d-block text-truncate font-mono" style={{ fontSize: "10.5px", maxWidth: "190px" }}>
+                          <span className="text-muted d-block text-truncate font-mono" style={{ fontSize: "11px", maxWidth: "190px" }}>
                             {u.email || u.zaloId || "Chưa có email"}
                           </span>
                         </div>
@@ -682,7 +682,7 @@ const parsedNL = useMemo(() => {
                 value={itemsPerPage}
                 onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
                 className="form-select form-select-sm fw-bold border rounded-2 py-0 px-2 cursor-pointer shadow-none"
-                style={{ width: "65px", height: "28px", fontSize: "11.5px", borderColor: "#e2e8f0" }}
+                style={{ width: "65px", height: "28px", fontSize: "12px", borderColor: "#e2e8f0" }}
               >
                 <option value={5}>5</option>
                 <option value={8}>8</option>
@@ -793,26 +793,26 @@ const parsedNL = useMemo(() => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Họ và tên *</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Họ và tên *</label>
                     <input type="text" required value={editFormData.name} onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Email OTP</label>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Email OTP</label>
                     <input type="email" value={editFormData.email} disabled className="form-control form-control-sm rounded-3 shadow-none bg-light text-muted fw-semibold" />
                   </div>
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>MSSV</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>MSSV</label>
                       <input type="text" value={editFormData.studentCode} onChange={(e) => setEditFormData({ ...editFormData, studentCode: e.target.value.toUpperCase() })} className="form-control form-control-sm rounded-3 shadow-none font-monospace fw-bold text-primary" />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Lớp Sinh Hoạt</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Lớp Sinh Hoạt</label>
                       <input type="text" value={editFormData.className} onChange={(e) => setEditFormData({ ...editFormData, className: e.target.value.toUpperCase() })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />
                     </div>
                   </div>
                   <div className="row g-2">
                     <div className="col-8">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Chuyên Ngành</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Chuyên Ngành</label>
                       <select value={editFormData.faculty} onChange={(e) => setEditFormData({ ...editFormData, faculty: e.target.value })} className="form-select form-select-sm rounded-3 shadow-none fw-semibold">
                         {options.majors.map((m) => (
                           <option key={m.majorCode} value={m.majorName}>{m.majorName}</option>
@@ -820,7 +820,7 @@ const parsedNL = useMemo(() => {
                       </select>
                     </div>
                     <div className="col-4">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "10px" }}>Tín Chỉ</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tín Chỉ</label>
                       <input type="number" value={editFormData.totalCredits} onChange={(e) => setEditFormData({ ...editFormData, totalCredits: Number(e.target.value) })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />
                     </div>
                   </div>

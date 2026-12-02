@@ -172,7 +172,7 @@ function IndexPage() {
               <i className="bi bi-shield-check"></i>
             </div>
             <h4 className="font-black text-slate-900 text-sm m-0">Xác Thực Thành Viên CTUT</h4>
-            <p className="text-[11px] text-slate-400 m-0 mt-0.5">
+            <p className="text-xs text-slate-500 m-0 mt-0.5">
               Dành cho tài khoản email kết thúc bằng <b>.ctuet.edu.vn</b>
             </p>
           </div>
@@ -191,7 +191,7 @@ function IndexPage() {
 
           <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="space-y-2.5">
             <div>
-              <label className="text-[11px] font-bold text-slate-700 block mb-1">
+              <label className="text-xs font-bold text-slate-700 block mb-1">
                 Địa chỉ Email trường *
               </label>
               <input
@@ -206,7 +206,7 @@ function IndexPage() {
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-700 block mb-1">
+              <label className="text-xs font-bold text-slate-700 block mb-1">
                 Mã Số Sinh Viên / Mã Cán Bộ *
               </label>
               <input
@@ -221,7 +221,7 @@ function IndexPage() {
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-700 block mb-1">
+              <label className="text-xs font-bold text-slate-700 block mb-1">
                 Họ và Tên *
               </label>
               <input
@@ -237,7 +237,7 @@ function IndexPage() {
 
             {otpSent && (
               <div className="pt-1">
-                <label className="text-[11px] font-bold text-emerald-700 block mb-1">
+                <label className="text-xs font-bold text-emerald-700 block mb-1">
                   Nhập mã OTP (6 chữ số trong email) *
                 </label>
                 <input
@@ -291,7 +291,7 @@ function IndexPage() {
                       setOtpSent(false);
                       setOtpValue("");
                     }}
-                    className="text-slate-400 hover:text-slate-600 font-bold border-0 bg-transparent cursor-pointer p-0"
+                    className="text-slate-500 hover:text-slate-600 font-bold border-0 bg-transparent cursor-pointer p-0"
                   >
                     ← Sửa lại thông tin
                   </button>

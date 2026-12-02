@@ -514,10 +514,10 @@ const handleProcessAiText = async () => {
 
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <div className="p-1 bg-light rounded-pill border d-inline-flex gap-1 me-1">
-            <button type="button" onClick={() => setViewMode("grouped")} className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold border-0 transition ${viewMode === "grouped" ? "bg-white text-primary shadow-2xs" : "text-secondary bg-transparent"}`} style={{ fontSize: "11.5px" }}>
+            <button type="button" onClick={() => setViewMode("grouped")} className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold border-0 transition ${viewMode === "grouped" ? "bg-white text-primary shadow-2xs" : "text-secondary bg-transparent"}`} style={{ fontSize: "12px" }}>
               <i className="bi bi-folder-fill me-1"></i>Theo môn học ({groupedResources.length})
             </button>
-            <button type="button" onClick={() => setViewMode("list")} className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold border-0 transition ${viewMode === "list" ? "bg-white text-primary shadow-2xs" : "text-secondary bg-transparent"}`} style={{ fontSize: "11.5px" }}>
+            <button type="button" onClick={() => setViewMode("list")} className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold border-0 transition ${viewMode === "list" ? "bg-white text-primary shadow-2xs" : "text-secondary bg-transparent"}`} style={{ fontSize: "12px" }}>
               <i className="bi bi-list-ul me-1"></i>Tất cả tệp ({resources.length})
             </button>
           </div>
@@ -531,7 +531,7 @@ const handleProcessAiText = async () => {
               setShowCreateExamModal(true);
             }}
             className="btn btn-sm text-white rounded-pill px-3.5 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-xs border-0"
-            style={{ fontSize: "12.5px", background: "linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%)" }}
+            style={{ fontSize: "13px", background: "linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%)" }}
           >
             <i className="bi bi-patch-question-fill fs-6"></i><span>Tạo Đề Thi / Thẻ Mới</span>
           </button>
@@ -543,7 +543,7 @@ const handleProcessAiText = async () => {
               setShowAddDocModal(true);
             }}
             className="btn btn-sm btn-primary rounded-pill px-3.5 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-xs border-0 text-white"
-            style={{ fontSize: "12.5px", background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
+            style={{ fontSize: "13px", background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
           >
             <i className="bi bi-cloud-arrow-up-fill fs-6"></i><span>Đăng Tải Học Liệu</span>
           </button>
@@ -617,8 +617,8 @@ const handleProcessAiText = async () => {
                       <div>
                         <div className="d-flex align-items-center gap-2 flex-wrap">
                           <span className="fw-bold text-dark" style={{ fontSize: "14px" }}>{group.subjectName}</span>
-                          {group.subjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "10.5px" }}>{group.subjectCode}</span>}
-                          <span className="badge bg-light text-secondary border" style={{ fontSize: "10.5px" }}>Năm {group.year} • Kỳ {group.semester}</span>
+                          {group.subjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "11px" }}>{group.subjectCode}</span>}
+                          <span className="badge bg-light text-secondary border" style={{ fontSize: "11px" }}>Năm {group.year} • Kỳ {group.semester}</span>
                         </div>
                         <div className="d-flex align-items-center gap-2 mt-0.5">
                           <small className="text-muted fw-semibold" style={{ fontSize: "11px" }}>Tổng <b>{group.items.length}</b> học liệu:</small>
@@ -630,7 +630,7 @@ const handleProcessAiText = async () => {
                     </div>
 
                     <div className="d-flex align-items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => handleQuickAddForSubject(group)} className="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1" style={{ fontSize: "11.5px" }}>
+                      <button type="button" onClick={() => handleQuickAddForSubject(group)} className="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1" style={{ fontSize: "12px" }}>
                         <i className="bi bi-plus-circle-fill"></i><span>Thêm vào môn này</span>
                       </button>
                       <button type="button" onClick={() => toggleSubjectAccordion(group.key)} className="btn btn-sm btn-light rounded-circle border p-0 d-flex align-items-center justify-content-center" style={{ width: "30px", height: "30px" }}>
@@ -641,7 +641,7 @@ const handleProcessAiText = async () => {
 
                   {isExpanded && (
                     <div className="table-responsive">
-                      <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "12.5px" }}>
+                      <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "13px" }}>
                         <tbody>
                           {group.items.map((item) => {
                             const isQuiz = item.resourceType === "quiz" || String(item.id).startsWith("exam_");
@@ -659,7 +659,7 @@ const handleProcessAiText = async () => {
                                     </div>
                                   </div>
                                 </td>
-                                <td style={{ width: "160px" }}><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "10px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
+                                <td style={{ width: "160px" }}><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "11px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
                                 <td className="text-center" style={{ width: "100px" }}>
                                   <button onClick={() => handleToggleStatus(item.id)} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
                                 </td>
@@ -693,7 +693,7 @@ const handleProcessAiText = async () => {
                   <th className="text-end pe-4" style={{ width: "70px" }}>Thao tác</th>
                 </tr>
               </thead>
-              <tbody style={{ fontSize: "12.5px" }}>
+              <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
                   <tr><td colSpan="6" className="text-center py-5 text-muted">Đang nạp dữ liệu...</td></tr>
                 ) : resources.length === 0 ? (
@@ -717,9 +717,9 @@ const handleProcessAiText = async () => {
                         </td>
                         <td>
                           <span className="fw-bold text-dark d-block text-truncate" style={{ maxWidth: "150px" }}>{item.subject}</span>
-                          {item.curriculumSubjectCode && <code className="text-primary font-monospace" style={{ fontSize: "10.5px" }}>[{item.curriculumSubjectCode}]</code>}
+                          {item.curriculumSubjectCode && <code className="text-primary font-monospace" style={{ fontSize: "11px" }}>[{item.curriculumSubjectCode}]</code>}
                         </td>
-                        <td><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "10px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
+                        <td><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "11px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
                         <td className="text-center"><small className="fw-semibold text-secondary">Năm {item.year} • K{item.semester}</small></td>
                         <td className="text-center">
                           <button onClick={() => handleToggleStatus(item.id)} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
@@ -820,8 +820,8 @@ const handleProcessAiText = async () => {
                 <form onSubmit={handleBatchSubmit} className="d-flex flex-column gap-3">
                   <div className="p-3 bg-light rounded-3 border position-relative" ref={docSearchRef}>
                     <div className="d-flex justify-content-between align-items-center mb-1">
-                      <label className="form-label small fw-bold text-uppercase text-secondary mb-0" style={{ fontSize: "10px" }}>1. Môn học áp dụng (Tìm theo Mã HP hoặc Tên môn) *</label>
-                      {formSubjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "10px" }}>Mã HP: {formSubjectCode} • Năm {formYear} Kỳ {formSemester}</span>}
+                      <label className="form-label small fw-bold text-uppercase text-secondary mb-0" style={{ fontSize: "11px" }}>1. Môn học áp dụng (Tìm theo Mã HP hoặc Tên môn) *</label>
+                      {formSubjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "11px" }}>Mã HP: {formSubjectCode} • Năm {formYear} Kỳ {formSemester}</span>}
                     </div>
                     <div className="position-relative">
                       <div className="input-group input-group-sm">
@@ -846,7 +846,7 @@ const handleProcessAiText = async () => {
                       <div className="p-3 bg-light rounded-3 border border-dashed border-primary h-100 d-flex flex-column justify-content-center">
                         <label className="form-label small fw-bold text-primary mb-1 d-flex align-items-center gap-1.5"><i className="bi bi-file-earmark-plus-fill fs-6"></i> 2A. Chọn nhiều tệp tài liệu cùng lúc:</label>
                         <input type="file" multiple accept=".pdf,.doc,.docx,.zip,.rar,.pptx,.xlsx" onChange={handleMultipleFilesChange} className="form-control form-control-sm bg-white rounded-3 shadow-none" />
-                        <small className="text-muted mt-1" style={{ fontSize: "10.5px" }}>Mẹo: Giữ phím Ctrl / Shift để bôi đen nhiều file Slide, Giáo trình cùng lúc.</small>
+                        <small className="text-muted mt-1" style={{ fontSize: "11px" }}>Mẹo: Giữ phím Ctrl / Shift để bôi đen nhiều file Slide, Giáo trình cùng lúc.</small>
                       </div>
                     </div>
                     <div className="col-12 col-md-6">
@@ -865,14 +865,14 @@ const handleProcessAiText = async () => {
 
                   {uploadItems.length > 0 && (
                     <div className="border rounded-3 p-2.5 bg-light">
-                      <div className="d-flex justify-content-between align-items-center mb-2"><span className="small fw-bold text-dark">3. Danh sách học liệu chuẩn bị lưu ({uploadItems.length} mục) — Có thể sửa tên & nhãn riêng:</span><button type="button" onClick={() => setUploadItems([])} className="btn btn-sm btn-link text-danger p-0 text-decoration-none" style={{ fontSize: "11.5px" }}>Xóa tất cả</button></div>
+                      <div className="d-flex justify-content-between align-items-center mb-2"><span className="small fw-bold text-dark">3. Danh sách học liệu chuẩn bị lưu ({uploadItems.length} mục) — Có thể sửa tên & nhãn riêng:</span><button type="button" onClick={() => setUploadItems([])} className="btn btn-sm btn-link text-danger p-0 text-decoration-none" style={{ fontSize: "12px" }}>Xóa tất cả</button></div>
                       <div className="d-flex flex-column gap-2" style={{ maxHeight: "220px", overflowY: "auto" }}>
                         {uploadItems.map((item, idx) => (
                           <div key={item.id} className="row g-2 align-items-center bg-white p-2 rounded-2 border mx-0">
-                            <div className="col-auto"><span className="badge bg-primary font-monospace" style={{ fontSize: "10px" }}>#{idx + 1} • {item.fileType}</span></div>
+                            <div className="col-auto"><span className="badge bg-primary font-monospace" style={{ fontSize: "11px" }}>#{idx + 1} • {item.fileType}</span></div>
                             <div className="col"><input type="text" value={item.title} onChange={(e) => handleUpdateUploadItem(item.id, "title", e.target.value)} className="form-control form-control-sm fw-semibold border-0 bg-light" placeholder="Tên hiển thị của tài liệu..." /></div>
                             <div className="col-4">
-                              <select value={item.subCategory || "lecture_slide"} onChange={(e) => handleUpdateUploadItem(item.id, "subCategory", e.target.value)} className="form-select form-select-sm fw-semibold" style={{ fontSize: "11.5px" }}>
+                              <select value={item.subCategory || "lecture_slide"} onChange={(e) => handleUpdateUploadItem(item.id, "subCategory", e.target.value)} className="form-select form-select-sm fw-semibold" style={{ fontSize: "12px" }}>
                                 {Object.entries(SUB_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                               </select>
                             </div>
@@ -915,8 +915,8 @@ const handleProcessAiText = async () => {
                 <form onSubmit={handleCreateExamSubmit} className="d-flex flex-column gap-3">
                   <div className="p-3 bg-white rounded-3 border shadow-2xs position-relative" ref={examSearchRef}>
                     <div className="d-flex justify-content-between align-items-center mb-1">
-                      <label className="form-label small fw-bold text-uppercase text-secondary mb-0" style={{ fontSize: "10px" }}>1. Chọn môn học áp dụng *</label>
-                      {examForm.subjectCode && <span className="badge border font-monospace" style={{ fontSize: "10px", color: "#7c3aed" }}>Mã HP: {examForm.subjectCode} • Năm {examForm.academicYear} Kỳ {examForm.semester}</span>}
+                      <label className="form-label small fw-bold text-uppercase text-secondary mb-0" style={{ fontSize: "11px" }}>1. Chọn môn học áp dụng *</label>
+                      {examForm.subjectCode && <span className="badge border font-monospace" style={{ fontSize: "11px", color: "#7c3aed" }}>Mã HP: {examForm.subjectCode} • Năm {examForm.academicYear} Kỳ {examForm.semester}</span>}
                     </div>
                     <div className="position-relative">
                       <div className="input-group input-group-sm">
@@ -954,17 +954,17 @@ const handleProcessAiText = async () => {
 
                     <div className="row g-2 mt-3 pt-3 border-top">
                       <div className="col-12 col-md-6">
-                        <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Tiêu Đề Đề Thi / Bộ Thẻ *</label>
+                        <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Tiêu Đề Đề Thi / Bộ Thẻ *</label>
                         <input type="text" required placeholder="VD: Đề ôn tập Giữa kỳ / Flashcard Chương 1..." value={examForm.title} onChange={(e) => setExamForm({ ...examForm, title: e.target.value })} className="form-control form-control-sm rounded-3 fw-bold shadow-none" />
                       </div>
                       {examType === "multiple_choice" && (
                         <>
                           <div className="col-6 col-md-3">
-                            <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Thời Gian (Phút)</label>
+                            <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Thời Gian (Phút)</label>
                             <input type="number" min="5" max="180" value={examForm.durationMinutes} onChange={(e) => setExamForm({ ...examForm, durationMinutes: Number(e.target.value) })} className="form-control form-control-sm text-center fw-bold shadow-none" />
                           </div>
                           <div className="col-6 col-md-3">
-                            <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Điểm Đạt (/10)</label>
+                            <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Điểm Đạt (/10)</label>
                             <input type="number" min="1" max="10" value={examForm.passScore} onChange={(e) => setExamForm({ ...examForm, passScore: Number(e.target.value) })} className="form-control form-control-sm text-center fw-bold shadow-none" />
                           </div>
                         </>
@@ -975,12 +975,12 @@ const handleProcessAiText = async () => {
                   {/* VÙNG NHẬP LIỆU AI / EXCEL */}
                   <div className="p-3 rounded-3 border bg-white border-dashed border-primary">
                     <div className="d-flex justify-content-between align-items-center mb-2">
-                      <label className="form-label small fw-bold text-primary text-uppercase mb-0" style={{ fontSize: "10px" }}>
+                      <label className="form-label small fw-bold text-primary text-uppercase mb-0" style={{ fontSize: "11px" }}>
                         <i className="bi bi-magic fs-6 me-1"></i> Trí Tuệ Nhân Tạo bóc tách hoặc Nạp Excel (Tùy chọn)
                       </label>
                       
                       <input type="file" ref={examFileInputRef} onChange={handleExamExcelUpload} accept=".xlsx, .xls" className="d-none" />
-                      <button type="button" disabled={submitting} onClick={() => examFileInputRef.current?.click()} className="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1.5" style={{ fontSize: "11.5px" }}>
+                      <button type="button" disabled={submitting} onClick={() => examFileInputRef.current?.click()} className="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1.5" style={{ fontSize: "12px" }}>
                         <i className="bi bi-file-earmark-excel-fill"></i>
                         <span>Nạp Tự Động Từ Excel (.xlsx)</span>
                       </button>
@@ -994,7 +994,7 @@ const handleProcessAiText = async () => {
                         onChange={(e) => setAiRawText(e.target.value)}
                         className="form-control form-control-sm shadow-none fw-semibold"
                       />
-                      <button type="button" disabled={isAiProcessing} onClick={handleProcessAiText} className="btn btn-sm text-white fw-bold rounded-2 align-self-end px-4 shadow-xs" style={{ background: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)", fontSize: "11.5px" }}>
+                      <button type="button" disabled={isAiProcessing} onClick={handleProcessAiText} className="btn btn-sm text-white fw-bold rounded-2 align-self-end px-4 shadow-xs" style={{ background: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)", fontSize: "12px" }}>
                         {isAiProcessing ? "AI Đang xử lý..." : "Bắt đầu bóc tách bằng AI"}
                       </button>
                     </div>
@@ -1011,7 +1011,7 @@ const handleProcessAiText = async () => {
                         if (examType === "multiple_choice") setMcQuestions([...mcQuestions, { questionText: "", optionA: "", optionB: "", optionC: "", optionD: "", correctOption: "A", explanation: "" }]);
                         else setFlashcardItems([...flashcardItems, { frontText: "", backText: "", explanation: "" }]);
                       }}
-                      className="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold" style={{ fontSize: "11.5px" }}
+                      className="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold" style={{ fontSize: "12px" }}
                     >
                       <i className="bi bi-plus-lg me-1"></i> Thêm mới
                     </button>
@@ -1096,23 +1096,23 @@ const handleProcessAiText = async () => {
               <div className="modal-body p-4">
                 <form onSubmit={handleUpdateSubmit} className="d-flex flex-column gap-3">
                   <div>
-                    <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Tiêu đề *</label>
+                    <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Tiêu đề *</label>
                     <input type="text" value={editFormData.title} onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })} className="form-control form-control-sm fw-bold rounded-3 shadow-none" required />
                   </div>
 
                   <div className="row g-2">
                     <div className="col-8">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Tên môn học *</label>
+                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Tên môn học *</label>
                       <input type="text" value={editFormData.subject} onChange={(e) => setEditFormData({ ...editFormData, subject: e.target.value })} className="form-control form-control-sm fw-bold rounded-3 shadow-none" required />
                     </div>
                     <div className="col-4">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Mã HP</label>
+                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Mã HP</label>
                       <input type="text" value={editFormData.subjectCode} onChange={(e) => setEditFormData({ ...editFormData, subjectCode: e.target.value })} className="form-control form-control-sm font-monospace shadow-none text-primary" />
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label small fw-bold text-secondary text-uppercase mb-1.5" style={{ fontSize: "10px" }}>Ngành học áp dụng:</label>
+                    <label className="form-label small fw-bold text-secondary text-uppercase mb-1.5" style={{ fontSize: "11px" }}>Ngành học áp dụng:</label>
                     <div className="d-flex flex-wrap gap-1.5">
                       {allMajors.map((major, idx) => {
                         const isChecked = editFormData.facultyMajors.includes(major);
@@ -1127,13 +1127,13 @@ const handleProcessAiText = async () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Nhãn nội dung</label>
+                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Nhãn nội dung</label>
                       <select value={editFormData.subCategory} onChange={(e) => setEditFormData({ ...editFormData, subCategory: e.target.value })} className="form-select form-select-sm rounded-3 shadow-none fw-semibold">
                         {Object.entries(SUB_CATEGORIES).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Hiển thị</label>
+                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Hiển thị</label>
                       <select value={editFormData.isPublished} onChange={(e) => setEditFormData({ ...editFormData, isPublished: e.target.value === "true" })} className="form-select form-select-sm rounded-3 shadow-none fw-semibold">
                         <option value="true">Hiển thị</option><option value="false">Tạm ẩn</option>
                       </select>
@@ -1142,13 +1142,13 @@ const handleProcessAiText = async () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Năm học</label>
+                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Năm học</label>
                       <select value={editFormData.year} onChange={(e) => setEditFormData({ ...editFormData, year: Number(e.target.value) })} className="form-select form-select-sm rounded-3 shadow-none">
                         <option value="1">Năm 1</option><option value="2">Năm 2</option><option value="3">Năm 3</option><option value="4">Năm 4</option>
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "10px" }}>Học kỳ</label>
+                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Học kỳ</label>
                       <select value={editFormData.semester} onChange={(e) => setEditFormData({ ...editFormData, semester: Number(e.target.value) })} className="form-select form-select-sm rounded-3 shadow-none">
                         <option value="1">Kỳ 1</option><option value="2">Kỳ 2</option><option value="3">Kỳ 3</option><option value="4">Kỳ 4</option>
                       </select>

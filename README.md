@@ -21,6 +21,19 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 10:26 +07:00] Tinh chỉnh giao diện: tương phản chữ, thang cỡ chữ, khoảng cách & responsive (E1–E4)
+
+Phạm vi: chỉ sửa `className` và `style` trong giao diện. Bảng màu thương hiệu giữ nguyên (`#0045ce` cho Mini App, `#185bf0` cho Admin). Không đổi ID, handler, tên biến form hay luồng gọi API. Chi tiết xem `ghichu.txt`; lý do bố cục và CSS xem `giaithich.txt`.
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| E1 | Màu chữ phụ trong Mini App đổi `text-slate-400` → `text-slate-500` (93 chỗ) hoặc → `text-slate-600` khi nằm trên nền `slate-100/200` hay `rose-50` (7 chỗ); placeholder cũng đổi sang `slate-500`. Admin đổi màu chữ `#94a3b8` → `#64748b`. Phần mô tả trong hero Dashboard dùng trắng 88% thay cho `text-white-50` | Mini App: 15 file `.jsx`. Admin: `AdminLogin.jsx`, `ManageAI.jsx`, `AdminDashboard.jsx` | `slate-400` trên nền trắng chỉ đạt 2.56:1, dưới mức tối thiểu 4.5:1 của WCAG AA. `slate-500` đạt 4.76:1 và `slate-600` đạt 7.6:1 |
+| E2 | Mini App: chữ 8–10.5px → 11px (171 chỗ), 11px → 12px (99 chỗ); 4 huy hiệu đếm số giữ nguyên. Admin: gom 12 cỡ chữ inline về 4 bậc 11/12/13/14px (242 chỗ) | Mini App: 15 file `.jsx`. Admin: 12 file `.jsx` | Chữ dưới 11px khó đọc trên điện thoại. Các cỡ lẻ (9.5, 10.5, 11.5, 12.5px) làm phân cấp chữ không rõ ràng |
+| E3 | Gộp hai khối `:root` bị trùng trong `app.scss`. Thêm biến `--top-inset: max(var(--sat), 38px)` và dùng chung cho 9 thanh tiêu đề (trước đây lẫn lộn 16/36/38px). Thêm viền focus khi dùng bàn phím, hỗ trợ `prefers-reduced-motion`, `100dvh`, chặn tràn ngang, đệm dọc cho `.truncate` để không cắt dấu tiếng Việt | `tuna_zalo/src/css/app.scss`, `Header.jsx`, `AcademicSurveyModal.jsx`, `LibraryModal.jsx`, `ScheduleModal.jsx`, `AIHubSection.jsx`, `DocsSection.jsx`, `TasksSection.jsx`, `TimelinePage.jsx` | Biến CSS bị khai báo hai lần với giá trị khác nhau. Mini App chạy với `actionBarHidden` nên cụm nút "… ✕" của Zalo đè lên góc trên; 38px là khoảng chừa an toàn và cần thống nhất ở mọi màn |
+| E4 | Responsive ở 320–390px: thanh điều hướng đáy co padding ở màn dưới 375px và thêm `aria-current`; thẻ hồ sơ cho tên và huy hiệu tự xuống dòng; ô thống kê không bẻ nhãn; hero Tài liệu và tiêu đề Video tự xuống dòng; nhãn nhiệm vụ và Streak không bị bẻ dòng; Dashboard Admin dùng padding co giãn theo bề rộng (`clamp`) thay vì cố định 40px | `BottomBar.jsx`, `ProfileSection.jsx`, `DocsSection.jsx`, `HomeSection.jsx`, `AdminDashboard.jsx` | Đã chụp ảnh ở 320/375px (Mini App) và 390/1280px (Admin): trước khi sửa, tên sinh viên bị cắt còn "Ngu…" và nhãn bị vỡ dòng; sau khi sửa, không màn nào bị tràn ngang |
+
+Chưa làm: **E5**, xóa `tuna_admin/src/index.css` và `tuna_admin/src/App.css` (mẫu Vite, không được import ở đâu), vì lệnh xóa bị môi trường chặn. Chủ dự án có thể xóa thủ công.
+
 ### [2026-12-02 +07:00] Sửa lỗi định tuyến, bổ sung API lịch tự học & chống XSS tài liệu (D1–D3)
 
 Phạm vi: các hạng mục D1–D3 phát hiện sau đợt audit, đã được chủ dự án duyệt.

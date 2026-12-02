@@ -549,7 +549,7 @@ export const TasksSection = ({ onNavigate }) => {
       <div className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column z-50 overflow-y-auto">
         <div 
           className="bg-[#0045ce] text-white px-3.5 pb-3 d-flex align-items-center justify-between sticky-top shadow-sm flex-shrink-0"
-          style={{ paddingTop: "max(var(--sat, 0px), 38px)" }}
+          style={{ paddingTop: "var(--top-inset)" }}
         >
           <div className="d-flex align-items-center gap-2 overflow-hidden flex-1 min-w-0 pr-2">
             <button
@@ -562,7 +562,7 @@ export const TasksSection = ({ onNavigate }) => {
               <h6 className="mb-0 font-black text-sm text-white truncate leading-tight">
                 {isQuiz ? "Luyện Đề Trắc Nghiệm" : "Bộ Thẻ Flashcard"}
               </h6>
-              <span className="text-blue-200 text-[10px] truncate block mt-0.5 font-medium">
+              <span className="text-blue-200 text-[11px] truncate block mt-0.5 font-medium">
                 <i className="bi bi-journal-text me-1"></i>
                 Nguồn: {activeTaskView.source || activeTaskView.docName || "Trí tuệ nhân tạo (AI)"}
               </span>
@@ -578,7 +578,7 @@ export const TasksSection = ({ onNavigate }) => {
                 <i className="bi bi-bookmark-plus"></i> Lưu bài
               </button>
             ) : (
-              <span className="badge bg-white/20 text-white border border-white/30 rounded-full px-2.5 py-1 text-[10px] font-bold">
+              <span className="badge bg-white/20 text-white border border-white/30 rounded-full px-2.5 py-1 text-[11px] font-bold">
                 ✓ Đã lưu
               </span>
             )}
@@ -628,7 +628,7 @@ export const TasksSection = ({ onNavigate }) => {
               {isAllAnswered && (
                 <div className="bg-gradient-to-r from-[#0045ce] via-blue-700 to-indigo-700 text-white rounded-3xl p-4 text-center shadow-lg space-y-2.5">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 block">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 block">
                       Đã hoàn thành bài làm
                     </span>
                     <h3 className="text-2xl font-black m-0 mt-0.5">
@@ -655,7 +655,7 @@ export const TasksSection = ({ onNavigate }) => {
                 return (
                   <div key={idx} className="bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
                     <div className="flex items-start gap-2">
-                      <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-[#0045ce] font-black text-[10.5px] shrink-0 mt-0.5">
+                      <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-[#0045ce] font-black text-[11px] shrink-0 mt-0.5">
                         Câu {idx + 1}
                       </span>
                       <h4 className="text-xs font-black text-slate-900 m-0 leading-snug">
@@ -676,7 +676,7 @@ export const TasksSection = ({ onNavigate }) => {
                           } else if (isSelected) {
                             btnClass = "bg-rose-600 text-white font-black border-rose-600";
                           } else {
-                            btnClass = "bg-slate-50 text-slate-400 border-slate-200 opacity-60";
+                            btnClass = "bg-slate-50 text-slate-500 border-slate-200 opacity-60";
                           }
                         }
 
@@ -694,7 +694,7 @@ export const TasksSection = ({ onNavigate }) => {
                     </div>
 
                     {hasAnswered && (
-                      <div className="p-2.5 bg-blue-50 text-blue-950 rounded-xl text-[11px] leading-relaxed border border-blue-200">
+                      <div className="p-2.5 bg-blue-50 text-blue-950 rounded-xl text-xs leading-relaxed border border-blue-200">
                         <i className="bi bi-lightbulb-fill text-amber-500 me-1"></i>
                         <b>Giải thích:</b> {q.explain}
                       </div>
@@ -713,11 +713,11 @@ export const TasksSection = ({ onNavigate }) => {
                     Thẻ: <b className="text-[#0045ce]">{activeCardIndex + 1}</b> / {currentCards.length}
                   </span>
                   <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                  <span className="text-[11px] font-bold text-slate-400">
+                  <span className="text-xs font-bold text-slate-500">
                     {Math.round(((activeCardIndex + 1) / currentCards.length) * 100)}%
                   </span>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10.5px] font-black">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black">
                   ✓ Đã thuộc: {masteredCards.size}
                 </span>
               </div>
@@ -745,11 +745,11 @@ export const TasksSection = ({ onNavigate }) => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[10.5px] font-black border border-white/20">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black border border-white/20">
                         📌 Thuật ngữ
                       </span>
                       {masteredCards.has(activeCardIndex) && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[10px]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[11px]">
                           ✓ Đã thuộc
                         </span>
                       )}
@@ -761,7 +761,7 @@ export const TasksSection = ({ onNavigate }) => {
                       </h3>
                     </div>
 
-                    <div className="text-center text-blue-100/75 text-[11px] font-medium flex items-center justify-center gap-1.5 relative z-10">
+                    <div className="text-center text-blue-100/75 text-xs font-medium flex items-center justify-center gap-1.5 relative z-10">
                       <i className="bi bi-arrow-repeat"></i>
                       <span>Chạm để xem giải nghĩa</span>
                     </div>
@@ -778,10 +778,10 @@ export const TasksSection = ({ onNavigate }) => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[10.5px] font-black border border-white/20 text-amber-200">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black border border-white/20 text-amber-200">
                         💡 Giải nghĩa chi tiết
                       </span>
-                      <span className="text-[10px] font-bold text-emerald-100/80">Mặt sau</span>
+                      <span className="text-[11px] font-bold text-emerald-100/80">Mặt sau</span>
                     </div>
 
                     <div className="my-auto py-4 text-center px-3 relative z-10 overflow-y-auto max-h-[150px]">
@@ -790,7 +790,7 @@ export const TasksSection = ({ onNavigate }) => {
                       </p>
                     </div>
 
-                    <div className="text-center text-emerald-100/75 text-[11px] font-medium flex items-center justify-center gap-1.5 relative z-10">
+                    <div className="text-center text-emerald-100/75 text-xs font-medium flex items-center justify-center gap-1.5 relative z-10">
                       <i className="bi bi-arrow-repeat"></i>
                       <span>Chạm để lật lại thuật ngữ</span>
                     </div>
@@ -891,13 +891,13 @@ export const TasksSection = ({ onNavigate }) => {
       {/* 1. Header Banner */}
       <div className="bg-gradient-to-br from-[#0045ce] via-blue-700 to-indigo-900 text-white rounded-3xl p-4 shadow-md flex items-center justify-between">
         <div>
-          <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-blue-100 text-[10px] font-black uppercase tracking-wide border border-white/20">
+          <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-blue-100 text-[11px] font-black uppercase tracking-wide border border-white/20">
             Không gian rèn luyện
           </span>
           <h3 className="text-base font-black mt-1 mb-0.5 leading-snug">
             Bài tập & Luyện thi
           </h3>
-          <p className="text-[11px] text-blue-100 font-medium m-0 opacity-90">
+          <p className="text-xs text-blue-100 font-medium m-0 opacity-90">
             Hệ thống ưu tiên quét tài liệu thư viện số trước khi dùng AI chung.
           </p>
         </div>
@@ -908,7 +908,7 @@ export const TasksSection = ({ onNavigate }) => {
           </span>
           <button
             onClick={() => onNavigate && onNavigate("aihub")}
-            className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-[10.5px] border-0 transition cursor-pointer flex items-center gap-1"
+            className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-[11px] border-0 transition cursor-pointer flex items-center gap-1"
           >
             <i className="bi bi-stars"></i> Tạo từ AI
           </button>
@@ -919,7 +919,7 @@ export const TasksSection = ({ onNavigate }) => {
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-3xl p-3.5 space-y-2.5 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span className={`px-2 py-0.5 rounded-md text-white font-black text-[10px] uppercase shrink-0 ${isAllDailyDone ? "bg-emerald-600" : "bg-[#0045ce]"}`}>
+            <span className={`px-2 py-0.5 rounded-md text-white font-black text-[11px] uppercase shrink-0 ${isAllDailyDone ? "bg-emerald-600" : "bg-[#0045ce]"}`}>
               {isAllDailyDone ? "ĐÃ HOÀN THÀNH TẤT CẢ" : "THỬ THÁCH HÔM NAY"}
             </span>
             <span className="text-xs font-black text-slate-800 truncate" title={todaySubject}>
@@ -927,7 +927,7 @@ export const TasksSection = ({ onNavigate }) => {
             </span>
           </div>
 
-          <span className="text-[10.5px] font-bold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 shrink-0">
+          <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 shrink-0">
             <i className="bi bi-fire text-amber-500"></i> {isAllDailyDone ? "Đã nhận +20 XP" : "+20 XP"}
           </span>
         </div>
@@ -941,7 +941,7 @@ export const TasksSection = ({ onNavigate }) => {
               <h5 className="text-xs font-black text-slate-900 m-0 leading-tight">
                 Tuyệt vời! Bạn đã hoàn thành toàn bộ bài tập hôm nay!
               </h5>
-              <p className="text-[10.5px] text-slate-500 m-0 mt-0.5">
+              <p className="text-[11px] text-slate-500 m-0 mt-0.5">
                 Cả trắc nghiệm và thẻ nhớ đều đã xong. Quay lại vào ngày mai nhé!
               </p>
             </div>
@@ -952,11 +952,11 @@ export const TasksSection = ({ onNavigate }) => {
               <div className="bg-white rounded-2xl p-2.5 border border-blue-100 flex items-center justify-between gap-2 shadow-2xs">
                 <div className="truncate flex-1">
                   <div className="flex items-center gap-1.5 mb-0.5">
-                    <span className="text-[10px] text-[#0045ce] font-extrabold block">
+                    <span className="text-[11px] text-[#0045ce] font-extrabold block">
                       Đề trắc nghiệm ({todayQuizTask.resultData?.length || 4} câu)
                     </span>
                     {completedQuizDate && (
-                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold py-0.5">
+                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold py-0.5">
                         ✓ Đã xong (+10 XP)
                       </span>
                     )}
@@ -988,11 +988,11 @@ export const TasksSection = ({ onNavigate }) => {
               <div className="bg-white rounded-2xl p-2.5 border border-emerald-100 flex items-center justify-between gap-2 shadow-2xs">
                 <div className="truncate flex-1">
                   <div className="flex items-center gap-1.5 mb-0.5">
-                    <span className="text-[10px] text-emerald-600 font-extrabold block">
+                    <span className="text-[11px] text-emerald-600 font-extrabold block">
                       Bộ thẻ nhớ ({todayFlashTask.resultData?.length || 4} thẻ)
                     </span>
                     {completedFlashDate && (
-                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold py-0.5">
+                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold py-0.5">
                         ✓ Đã xong (+10 XP)
                       </span>
                     )}
@@ -1026,7 +1026,7 @@ export const TasksSection = ({ onNavigate }) => {
               <span className="spinner-border spinner-border-sm text-[#0045ce]"></span>
               <span>Đang lấy câu hỏi...</span>
             </div>
-            <span className="text-[10px] font-normal text-slate-500">Ưu tiên quét tìm tài liệu trong Thư viện số</span>
+            <span className="text-[11px] font-normal text-slate-500">Ưu tiên quét tìm tài liệu trong Thư viện số</span>
           </div>
         ) : (
           <div className="bg-white rounded-2xl p-2.5 border border-blue-100 flex items-center justify-between gap-2">
@@ -1066,7 +1066,7 @@ export const TasksSection = ({ onNavigate }) => {
       <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         <button
           onClick={() => setSelectedSubject("all")}
-          className={`px-3 py-1 rounded-full text-[11px] font-black border transition shrink-0 cursor-pointer ${
+          className={`px-3 py-1 rounded-full text-xs font-black border transition shrink-0 cursor-pointer ${
             selectedSubject === "all"
               ? "bg-[#0045ce] text-white border-[#0045ce]"
               : "bg-white text-slate-600 border-slate-200"
@@ -1080,7 +1080,7 @@ export const TasksSection = ({ onNavigate }) => {
             <button
               key={idx}
               onClick={() => setSelectedSubject(sub)}
-              className={`px-3 py-1 rounded-full text-[11px] font-black border transition shrink-0 cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-black border transition shrink-0 cursor-pointer ${
                 selectedSubject === sub
                   ? "bg-[#0045ce] text-white border-[#0045ce] shadow-2xs"
                   : "bg-white text-slate-600 border-slate-200"
@@ -1097,7 +1097,7 @@ export const TasksSection = ({ onNavigate }) => {
           <h4 className="text-xs font-black text-slate-900 m-0 flex items-center gap-1.5">
             <i className="bi bi-bookmark-check-fill text-[#0045ce]"></i> Bài tập đã lưu ({allSavedTasks.length})
           </h4>
-          <span className="text-[10.5px] text-slate-400 font-medium">
+          <span className="text-[11px] text-slate-500 font-medium">
             Trang {currentPage} / {totalPages}
           </span>
         </div>
@@ -1108,7 +1108,7 @@ export const TasksSection = ({ onNavigate }) => {
               <i className="bi bi-journal-bookmark"></i>
             </div>
             <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có bài tập lưu trữ</h6>
-            <p className="text-[11px] text-slate-400 mb-0">
+            <p className="text-xs text-slate-500 mb-0">
               Làm bài tập hàng ngày hoặc tạo từ AI rồi bấm <b>"Lưu bài"</b> để đưa vào đây.
             </p>
           </div>
@@ -1134,17 +1134,17 @@ export const TasksSection = ({ onNavigate }) => {
                     </div>
                     <div className="truncate flex-1">
                       <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className={`px-2 py-0.2 rounded text-[9.5px] font-black uppercase ${isQuiz ? "bg-blue-100 text-[#0045ce]" : "bg-emerald-100 text-emerald-700"}`}>
+                        <span className={`px-2 py-0.2 rounded text-[11px] font-black uppercase ${isQuiz ? "bg-blue-100 text-[#0045ce]" : "bg-emerald-100 text-emerald-700"}`}>
                           {isQuiz ? "Trắc nghiệm" : "Flashcard"}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-bold">
+                        <span className="text-[11px] text-slate-500 font-bold">
                           {task.time || "Đã lưu"}
                         </span>
                       </div>
                       <h4 className="text-xs font-black text-slate-900 m-0 truncate">
                         {task.docName || "Bài tập ôn tập"}
                       </h4>
-                      <p className="text-[10.5px] text-slate-400 font-medium m-0 mt-0.5 truncate">
+                      <p className="text-[11px] text-slate-500 font-medium m-0 mt-0.5 truncate">
                         Nguồn: <b className="text-slate-700">{task.source || "Tự động"}</b>
                       </p>
                     </div>
@@ -1153,13 +1153,13 @@ export const TasksSection = ({ onNavigate }) => {
                   <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => openStudy(task)}
-                      className="px-3 py-1.5 bg-[#0045ce] text-white rounded-full text-[10.5px] font-black border-0 active:scale-95 transition cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 bg-[#0045ce] text-white rounded-full text-[11px] font-black border-0 active:scale-95 transition cursor-pointer shadow-xs"
                     >
                       Luyện lại
                     </button>
                     <button
                       onClick={(e) => handleDeleteSaved(e, task.id)}
-                      className="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
+                      className="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
                       title="Bỏ lưu khỏi danh sách"
                     >
                       <i className="bi bi-trash3"></i>

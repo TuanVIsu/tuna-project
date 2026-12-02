@@ -120,7 +120,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
             </div>
             <div>
               <h6 className="mb-0 font-black text-sm leading-tight">Trung Tâm Thông Báo</h6>
-              <span className="text-[10.5px] text-blue-100 font-medium">
+              <span className="text-[11px] text-blue-100 font-medium">
                 {unreadCount > 0 ? `${unreadCount} tin chưa đọc` : "Đã cập nhật"}
               </span>
             </div>
@@ -145,7 +145,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
 
         {/* Thanh công cụ: Đọc tất cả & Xóa tất cả (Đã bỏ toàn bộ thanh lọc tab rườm rà) */}
         <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-xs">
-          <span className="text-slate-500 font-bold text-[11px]">
+          <span className="text-slate-500 font-bold text-xs">
             Danh sách ({notifications.length})
           </span>
 
@@ -153,7 +153,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllRead}
-                className="text-blue-600 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-[11px] p-0"
+                className="text-blue-600 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-xs p-0"
               >
                 Đọc tất cả
               </button>
@@ -161,7 +161,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
             {notifications.length > 0 && (
               <button
                 onClick={handleClearAll}
-                className="text-rose-600 hover:text-rose-700 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-[11px] p-0 flex items-center gap-1"
+                className="text-rose-600 hover:text-rose-700 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-xs p-0 flex items-center gap-1"
                 title="Xóa sạch danh sách"
               >
                 <i className="bi bi-trash3 text-xs"></i> Xóa tất cả
@@ -173,15 +173,15 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
         {/* Danh sách thông báo gọn gàng có nút xóa từng mục */}
         <div className="p-2.5 space-y-2 overflow-y-auto flex-1 no-scrollbar">
           {loading ? (
-            <div className="text-center py-12 text-slate-400 text-xs font-bold">
+            <div className="text-center py-12 text-slate-500 text-xs font-bold">
               <div className="spinner-border spinner-border-sm text-blue-600 mb-2"></div>
               <p className="m-0">Đang tải thông báo...</p>
             </div>
           ) : notifications.length === 0 ? (
-            <div className="text-center py-14 text-slate-400">
+            <div className="text-center py-14 text-slate-500">
               <i className="bi bi-bell-slash text-3xl mb-1.5 block opacity-40"></i>
               <p className="text-xs font-bold m-0">Không có thông báo nào</p>
-              <span className="text-[10.5px] opacity-75">Hộp thư thông báo của bạn đang trống</span>
+              <span className="text-[11px] opacity-75">Hộp thư thông báo của bạn đang trống</span>
             </div>
           ) : (
             notifications.map((item) => (
@@ -213,12 +213,12 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
                     >
                       {item.title}
                     </h5>
-                    <span className="text-[10px] text-slate-400 font-semibold shrink-0 ml-1">
+                    <span className="text-[11px] text-slate-500 font-semibold shrink-0 ml-1">
                       {item.time}
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-slate-500 m-0 leading-relaxed font-medium line-clamp-2">
+                  <p className="text-xs text-slate-500 m-0 leading-relaxed font-medium line-clamp-2">
                     {item.desc}
                   </p>
                 </div>
@@ -227,7 +227,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
                 <button
                   type="button"
                   onClick={(e) => handleDeleteItem(e, item.id)}
-                  className="w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0 transition active:scale-90"
+                  className="w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0 transition active:scale-90"
                   title="Xóa thông báo này"
                 >
                   <i className="bi bi-x text-sm leading-none font-bold"></i>

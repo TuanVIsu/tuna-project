@@ -1,0 +1,53 @@
+GIẢI THÍCH BỐ CỤC & CSS — TUNA
+=============================
+
+[2026-12-02] Đợt E1–E4
+
+1. Vì sao đổi slate-400 sang slate-500 hoặc slate-600 mà không đổi màu thương hiệu?
+   Chuẩn WCAG AA yêu cầu chữ thường có độ tương phản tối thiểu 4.5:1 so với nền.
+     #94a3b8 (slate-400) trên nền trắng: 2.56:1  -> không đạt
+     #64748b (slate-500) trên nền trắng: 4.76:1  -> đạt
+     #475569 (slate-600) trên #f1f5f9:   ~7:1    -> đạt
+   Trên nền slate-100, slate-500 chỉ đạt khoảng 4.3:1, nên các chuỗi class có nền slate-100/200
+   hoặc rose-50 được đổi sang slate-600. Màu xanh thương hiệu #0045ce trên nền trắng đã đạt 8.6:1,
+   nên không cần đổi.
+   Chữ ở trạng thái disabled và icon trang trí được giữ màu nhạt: WCAG không áp yêu cầu tương phản
+   cho chúng, và giữ nhạt giúp người dùng phân biệt được trạng thái.
+
+2. Vì sao cỡ chữ tối thiểu là 11px?
+   Trên điện thoại, chữ 8–10px gần như không đọc được ngoài trời hoặc với người lớn tuổi.
+   11px là mức thấp nhất mà Apple và Google khuyến nghị cho chữ phụ (chú thích, thời gian).
+   Huy hiệu đếm số (1–2 ký tự) vẫn giữ 10px vì khung tròn chỉ rộng 16–19px; chữ to hơn sẽ tràn.
+   Admin trước đây dùng 12 cỡ chữ khác nhau, trong đó nhiều cỡ chỉ chênh 0.5px. Mắt người không
+   phân biệt được mức chênh đó, nên chúng chỉ làm loạn phân cấp. Bản mới gom về 4 bậc:
+     11px: nhãn, chú thích
+     12px: chữ phụ
+     13px: nội dung bảng
+     14px: nội dung chính
+
+3. Vì sao giữ khoảng đệm trên tối thiểu 38px thay vì 20px như đề xuất ban đầu?
+   app-config.json đặt "actionBarHidden": true và "statusBar": "transparent". Khi đó Zalo vẫn vẽ
+   cụm nút "… ✕" đè lên góc trên bên phải của app. Khoảng 38px giúp nội dung thanh tiêu đề không
+   nằm dưới cụm nút này, kể cả trên Android không có tai thỏ (lúc này env(safe-area-inset-top) = 0).
+   Trước đây mỗi màn tự đặt một giá trị (16, 36 hoặc 38px), nên khi chuyển màn tiêu đề bị nhảy
+   vị trí. Bản mới dùng chung biến --top-inset.
+
+4. Viền focus và giảm chuyển động
+   - :focus-visible chỉ hiện viền khi người dùng điều hướng bằng bàn phím hoặc trình đọc màn hình,
+     nên không ảnh hưởng khi chạm bằng tay.
+   - prefers-reduced-motion tắt hiệu ứng trượt và nhấp nháy cho người dùng đã bật "Giảm chuyển động"
+     trong hệ điều hành (người dễ chóng mặt).
+
+5. Đệm dọc cho .truncate
+   truncate dùng overflow: hidden. Khi kết hợp với leading-none, dấu tiếng Việt phía trên (ế, ỗ, ẫ)
+   hoặc phía dưới (ạ, ậ) có thể bị cắt mất. Thêm padding-block 0.08em để chừa chỗ cho dấu mà gần
+   như không làm thay đổi chiều cao dòng.
+
+6. Responsive ở 320–390px
+   - Thanh điều hướng đáy có 5 tab. Ở 320px, mỗi tab chỉ rộng khoảng 61px; padding 12px hai bên làm
+     nhãn "Cộng đồng" bị tràn. Dưới 375px, padding được giảm còn 6px.
+   - Ở những hàng chứa chữ có độ dài thay đổi đi kèm huy hiệu hoặc nút, dùng flex-wrap + gap thay vì
+     ép một hàng. Khi chật, phần tử phụ xuống dòng gọn gàng, thay vì cắt tên người dùng còn "Ngu…".
+   - Pill, nhãn ngắn và nút dùng whitespace-nowrap để không bị bẻ giữa chữ ("Streak 0 / ngày").
+   - Dashboard Admin đặt padding bằng clamp(): 40px trên desktop, giảm dần theo bề rộng màn hình
+     (khoảng 10px ở 390px), để thẻ thống kê có thêm chỗ trên điện thoại.
