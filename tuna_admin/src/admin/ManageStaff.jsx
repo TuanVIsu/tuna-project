@@ -1,10 +1,13 @@
 // src/admin/ManageStaff.jsx
 import React, { useState, useEffect, useRef } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageStaff = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [subTab, setSubTab] = useState("staff_list");
@@ -20,7 +23,9 @@ export const ManageStaff = () => {
 
   const [selectedAccessReq, setSelectedAccessReq] = useState(null);
   const [selectedResetReq, setSelectedResetReq] = useState(null);
-  const [customPasswordInput, setCustomPasswordInput] = useState("Admin@123");
+  const [customPasswordInput, setCustomPasswordInput] = useState("");
+  // [G1] Mật khẩu tạm do server sinh ra — chỉ hiển thị 1 lần để Super Admin gửi cho giảng viên
+  const [issuedPassword, setIssuedPassword] = useState(null);
   const [submittingAction, setSubmittingAction] = useState(false);
 
   const menuRef = useRef(null);
@@ -32,7 +37,7 @@ export const ManageStaff = () => {
     email: "",
     fullName: "",
     role: "teacher",
-    password: "Admin@123",
+    password: "",
   });
 
   const [editFormData, setEditFormData] = useState({
@@ -108,15 +113,16 @@ export const ManageStaff = () => {
       });
       const data = await res.json();
       if (data.success) {
-        alert("✅ Tạo tài khoản giảng viên thành công!");
+        showToast("✅ Tạo tài khoản giảng viên thành công!");
         setShowCreateModal(false);
-        setNewStaff({ email: "", fullName: "", role: "teacher", password: "Admin@123" });
+        setNewStaff({ email: "", fullName: "", role: "teacher", password: "" });
+        if (data.tempPassword) setIssuedPassword({ email: newStaff.email, password: data.tempPassword });
         fetchAllStaffData();
       } else {
-        alert(data.message || "Lỗi tạo tài khoản");
+        showToast(data.message || "Lỗi tạo tài khoản");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -161,10 +167,10 @@ export const ManageStaff = () => {
         setEditingStaff(null);
         fetchAllStaffData();
       } else {
-        alert(data.message || "Lỗi cập nhật");
+        showToast(data.message || "Lỗi cập nhật");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -181,9 +187,9 @@ export const ManageStaff = () => {
       });
       const data = await res.json();
       if (data.success) fetchAllStaffData();
-      else alert(data.message);
+      else showToast(data.message);
     } catch (err) {
-      alert("Lỗi máy chủ");
+      showToast("Lỗi máy chủ");
     }
   };
 
@@ -200,9 +206,9 @@ export const ManageStaff = () => {
       });
       const data = await res.json();
       if (data.success) fetchAllStaffData();
-      else alert(data.message);
+      else showToast(data.message);
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -226,17 +232,17 @@ export const ManageStaff = () => {
         setSelectedAccessReq(null);
         fetchAllStaffData();
       } else {
-        alert(data.message || "Lỗi xử lý yêu cầu");
+        showToast(data.message || "Lỗi xử lý yêu cầu");
       }
     } catch (e) {
-      alert("Lỗi kết nối");
+      showToast("Lỗi kết nối");
     } finally {
       setSubmittingAction(false);
     }
   };
 
   const executeApproveReset = async () => {
-    if (!selectedResetReq || !customPasswordInput.trim()) return;
+    if (!selectedResetReq) return;
     setSubmittingAction(true);
     try {
       const res = await fetch(`${API_BASE}/admin/staff/approve-reset-password`, {
@@ -245,18 +251,20 @@ export const ManageStaff = () => {
         body: JSON.stringify({
           requestId: selectedResetReq.id,
           email: selectedResetReq.email,
-          newPassword: customPasswordInput.trim(),
+          // Để trống -> server tự sinh mật khẩu tạm ngẫu nhiên
+          ...(customPasswordInput.trim() ? { newPassword: customPasswordInput.trim() } : {}),
         }),
       });
       const data = await res.json();
       if (data.success) {
+        if (data.tempPassword) setIssuedPassword({ email: selectedResetReq.email, password: data.tempPassword });
         setSelectedResetReq(null);
         fetchAllStaffData();
       } else {
-        alert(data.message || "Lỗi xử lý");
+        showToast(data.message || "Lỗi xử lý");
       }
     } catch (e) {
-      alert("Lỗi kết nối");
+      showToast("Lỗi kết nối");
     } finally {
       setSubmittingAction(false);
     }
@@ -315,7 +323,22 @@ export const ManageStaff = () => {
   const paginatedData = dataset.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-3 w-100">
+      {issuedPassword && (
+        <div className="rounded-4 border p-3 d-flex flex-wrap align-items-center gap-2" role="status" style={{ backgroundColor: "#ecfdf5", borderColor: "#a7f3d0", color: "#065f46", fontSize: "13px" }}>
+          <i className="bi bi-key-fill" aria-hidden="true"></i>
+          <span className="flex-grow-1">
+            Mật khẩu tạm cho <b>{issuedPassword.email}</b>: <code className="px-2 py-1 rounded bg-white text-dark fw-bold user-select-all">{issuedPassword.password}</code>
+            <span className="d-block small mt-1">Chỉ hiển thị một lần. Hãy gửi cho giảng viên qua kênh riêng và nhắc đổi mật khẩu sau khi đăng nhập.</span>
+          </span>
+          <button type="button" className="btn btn-sm btn-success rounded-pill px-3" onClick={() => navigator.clipboard?.writeText(issuedPassword.password)}>
+            <i className="bi bi-clipboard me-1" aria-hidden="true"></i>Sao chép
+          </button>
+          <button type="button" className="btn btn-sm btn-light rounded-pill px-3 border" onClick={() => setIssuedPassword(null)}>Đã gửi, ẩn đi</button>
+        </div>
+      )}
       {/* 1. Header Toolbar */}
       <div
         className="p-2.5 rounded-4 shadow-sm d-flex align-items-center justify-content-between gap-2 bg-white flex-nowrap"
@@ -630,7 +653,7 @@ export const ManageStaff = () => {
                             type="button"
                             onClick={() => {
                               setSelectedResetReq(p);
-                              setCustomPasswordInput("Admin@123");
+                              setCustomPasswordInput("");
                             }}
                             className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold ${
                               p.status === "pending" ? "btn-danger text-white border-0 shadow-sm" : "btn-light border text-secondary"
@@ -730,8 +753,12 @@ export const ManageStaff = () => {
                       type="text"
                       value={newStaff.password}
                       onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="Để trống để hệ thống tự tạo"
                       className="form-control form-control-sm rounded-3 shadow-none font-monospace"
                     />
+                    <div className="form-text" style={{ fontSize: "11px" }}>Tối thiểu 8 ký tự. Để trống, hệ thống sẽ tạo mật khẩu tạm và hiển thị một lần.</div>
                   </div>
                 </div>
 
@@ -848,7 +875,7 @@ export const ManageStaff = () => {
 
                 {selectedAccessReq.status === "pending" && (
                   <small className="text-muted">
-                    * Khi duyệt, mật khẩu khởi tạo mặc định sẽ là <code>Admin@123</code>.
+                    * Khi duyệt, giảng viên đăng nhập bằng tài khoản Google của email đã đăng ký.
                   </small>
                 )}
               </div>
@@ -907,15 +934,18 @@ export const ManageStaff = () => {
 
                 <div>
                   <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-                    Mật khẩu mới cấp lại *
+                    Mật khẩu mới cấp lại
                   </label>
                   <input
                     type="text"
-                    required
                     value={customPasswordInput}
                     onChange={(e) => setCustomPasswordInput(e.target.value)}
+                    minLength={8}
+                    autoComplete="new-password"
+                    placeholder="Để trống để hệ thống tự tạo"
                     className="form-control form-control-sm rounded-3 shadow-none font-monospace"
                   />
+                  <div className="form-text" style={{ fontSize: "11px" }}>Tối thiểu 8 ký tự. Để trống, hệ thống sẽ tạo mật khẩu tạm ngẫu nhiên.</div>
                 </div>
               </div>
 
@@ -925,7 +955,7 @@ export const ManageStaff = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={submittingAction || !customPasswordInput.trim()}
+                  disabled={submittingAction || (customPasswordInput.trim() !== "" && customPasswordInput.trim().length < 8)}
                   onClick={executeApproveReset}
                   className="btn btn-danger rounded-pill px-3.5 py-1.5 small border-0 text-white"
                   style={{ background: "#EF4444" }}
@@ -938,6 +968,7 @@ export const ManageStaff = () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

@@ -95,3 +95,13 @@ Phát hiện khi rà soát (chưa sửa, cần chủ dự án quyết định):
   - ManageStaff.jsx: form tạo giảng viên điền sẵn mật khẩu "Admin@123" (mật khẩu dễ đoán)
   - ScheduleModal.handleDelete: khi lỗi mạng vẫn xóa môn khỏi danh sách trên máy (dữ liệu hiển thị sai)
   - Admin còn khoảng 110 chỗ alert() (để đợt riêng)
+
+[2026-12-02 10:55 +07:00] Đợt G1–G3
+G1 — ManageStaff.jsx: password mặc định "" (trước đây "Admin@123") ở newStaff, customPasswordInput và reset;
+     placeholder "Để trống để hệ thống tự tạo"; minLength 8; banner issuedPassword hiện data.tempPassword
+     một lần (nút Sao chép / Đã gửi, ẩn đi); sửa chú thích approve-access.
+G2 — ScheduleModal.handleDelete: chỉ xóa trên máy khi data.success; lỗi server hoặc mạng -> giữ nguyên + toast lỗi.
+G3 — AdminToast.jsx (useAdminToast + guessToastType); 87 alert -> showToast ở 9 trang; mỗi trang bọc
+     JSX gốc bằng <>…</> và đặt <AdminToast /> ở đầu; AutoScheduleModal dùng onNotify (dự phòng alert).
+     App.jsx giữ nguyên alert placeholder của onExitAdmin.
+Kiểm tra: build Admin và Mini App thành công; Dashboard Admin hiển thị bình thường ở 1280px.

@@ -1,10 +1,13 @@
 // src/admin/ManageAI.jsx
 import React, { useState, useEffect, useCallback } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageAI = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [data, setData] = useState(null);
@@ -101,13 +104,13 @@ export const ManageAI = () => {
         body: JSON.stringify(settingsForm),
       });
       if (result && result.success) {
-        alert("✅ " + (result.message || "Đã lưu chính sách hạn mức AI thành công!"));
+        showToast("✅ " + (result.message || "Đã lưu chính sách hạn mức AI thành công!"));
         fetchAIStats();
       } else {
-        alert("Lỗi: " + (result?.message || "Không thể lưu cấu hình"));
+        showToast("Lỗi: " + (result?.message || "Không thể lưu cấu hình"));
       }
     } catch (e) {
-      alert("Lỗi kết nối: " + e.message);
+      showToast("Lỗi kết nối: " + e.message);
     } finally {
       setIsSaving(false);
     }
@@ -128,13 +131,13 @@ export const ManageAI = () => {
 
       if (!result || !result.success) {
         setSettingsForm((prev) => ({ ...prev, enable_ai_global: !nextStatus }));
-        alert("Lỗi: " + (result?.message || "Không thể chuyển trạng thái"));
+        showToast("Lỗi: " + (result?.message || "Không thể chuyển trạng thái"));
       } else {
         fetchAIStats();
       }
     } catch (err) {
       setSettingsForm((prev) => ({ ...prev, enable_ai_global: !nextStatus }));
-      alert("Lỗi kết nối khi chuyển trạng thái AI");
+      showToast("Lỗi kết nối khi chuyển trạng thái AI");
     }
   };
 
@@ -147,13 +150,13 @@ export const ManageAI = () => {
     try {
       const result = await safeAiFetch("/clear-cache", { method: "POST" });
       if (result && result.success) {
-        alert("✅ " + (result.message || "Đã dọn sạch bộ nhớ đệm AI thành công!"));
+        showToast("✅ " + (result.message || "Đã dọn sạch bộ nhớ đệm AI thành công!"));
         fetchAIStats();
       } else {
-        alert("Lỗi: " + (result?.message || "Không thể xóa cache"));
+        showToast("Lỗi: " + (result?.message || "Không thể xóa cache"));
       }
     } catch (e) {
-      alert("Lỗi dọn cache");
+      showToast("Lỗi dọn cache");
     } finally {
       setIsClearingCache(false);
     }
@@ -205,6 +208,8 @@ export const ManageAI = () => {
   const budgetPercent = Math.min(100, (totalCost / monthlyBudget) * 100).toFixed(1);
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-4 w-100 pb-5" style={{ color: "#0f172a" }}>
       
       {/* 1. HEADER HERO CARD */}
@@ -697,6 +702,7 @@ export const ManageAI = () => {
       `}</style>
 
     </div>
+    </>
   );
 };
 

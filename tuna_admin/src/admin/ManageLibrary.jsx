@@ -1,6 +1,7 @@
 // src/admin/ManageLibrary.jsx
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 // Đưa hàm gọi AI import vào từ service (đã được bạn nâng cấp ở aiService)
 
 
@@ -24,6 +25,8 @@ const detectCategoryFromName = (name) => {
 };
 
 export const ManageLibrary = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [resources, setResources] = useState([]);
@@ -228,7 +231,7 @@ export const ManageLibrary = () => {
   };
 
   const handleAddVideoItem = () => {
-    if (!videoInput.title.trim() || !videoInput.embedUrl.trim()) return alert("Vui lòng nhập tiêu đề và liên kết YouTube!");
+    if (!videoInput.title.trim() || !videoInput.embedUrl.trim()) return showToast("Vui lòng nhập tiêu đề và liên kết YouTube!");
     let formattedUrl = videoInput.embedUrl.trim();
     const matchWatch = formattedUrl.match(/[?&]v=([^&]+)/);
     if (matchWatch) formattedUrl = `https://www.youtube.com/embed/${matchWatch[1]}`;
@@ -244,8 +247,8 @@ export const ManageLibrary = () => {
 
   const handleBatchSubmit = async (e) => {
     e.preventDefault();
-    if (!formSubject.trim()) return alert("Vui lòng chọn hoặc nhập tên môn học áp dụng!");
-    if (uploadItems.length === 0) return alert("Vui lòng thêm ít nhất một file tài liệu hoặc video bài giảng!");
+    if (!formSubject.trim()) return showToast("Vui lòng chọn hoặc nhập tên môn học áp dụng!");
+    if (uploadItems.length === 0) return showToast("Vui lòng thêm ít nhất một file tài liệu hoặc video bài giảng!");
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -269,12 +272,12 @@ export const ManageLibrary = () => {
       const res = await fetch(`${API_BASE}/library/batch`, { method: "POST", headers: getHeaders(true), body: formData });
       const result = await res.json();
       if (result.success) {
-        alert(`Đã đăng tải thành công ${result.count} học liệu cho môn "${formSubject}"!`);
+        showToast(`Đã đăng tải thành công ${result.count} học liệu cho môn "${formSubject}"!`);
         setShowAddDocModal(false);
         setUploadItems([]);
         fetchResources(); // Optimistic sẽ mất thêm logic state nên ta fetch gọn
-      } else { alert("Lỗi: " + result.error); }
-    } catch (err) { alert("Lỗi kết nối máy chủ"); } finally { setSubmitting(false); }
+      } else { showToast("Lỗi: " + result.error); }
+    } catch (err) { showToast("Lỗi kết nối máy chủ"); } finally { setSubmitting(false); }
   };
 
   // --- LOGIC FORM 2: TẠO ĐỀ THI (THỦ CÔNG + EXCEL + AI GEMINI) ---
@@ -283,7 +286,7 @@ export const ManageLibrary = () => {
     if (!file) return;
 
     if (!examForm.title.trim() || !examForm.subjectName.trim()) {
-      alert("Vui lòng chọn Môn học và nhập Tiêu đề đề thi/bộ thẻ trước khi tải file lên!");
+      showToast("Vui lòng chọn Môn học và nhập Tiêu đề đề thi/bộ thẻ trước khi tải file lên!");
       if (examFileInputRef.current) examFileInputRef.current.value = "";
       return;
     }
@@ -309,14 +312,14 @@ export const ManageLibrary = () => {
       });
       const d = await res.json();
       if (d.success) {
-        alert("✅ " + d.message);
+        showToast("✅ " + d.message);
         setShowCreateExamModal(false);
         fetchResources();
       } else {
-        alert("Lỗi: " + d.message);
+        showToast("Lỗi: " + d.message);
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ hoặc File sai cấu trúc");
+      showToast("Lỗi kết nối máy chủ hoặc File sai cấu trúc");
     } finally {
       setSubmitting(false);
       if (examFileInputRef.current) examFileInputRef.current.value = "";
@@ -326,7 +329,7 @@ export const ManageLibrary = () => {
   // Gọi API Gemini để bóc tách text
 // Thay đổi hàm handleProcessAiText trong ManageLibrary.jsx
 const handleProcessAiText = async () => {
-    if (!aiRawText.trim()) return alert("Vui lòng dán nội dung (Word, Web, PDF copy) vào khung trước!");
+    if (!aiRawText.trim()) return showToast("Vui lòng dán nội dung (Word, Web, PDF copy) vào khung trước!");
     
     setIsAiProcessing(true);
     try {
@@ -357,7 +360,7 @@ const handleProcessAiText = async () => {
             explanation: q.explain || ""
           }));
           setMcQuestions(prev => [...prev.filter(p => p.questionText), ...formatted]);
-          alert(`Đã bóc tách thành công ${formatted.length} câu hỏi trắc nghiệm!`);
+          showToast(`Đã bóc tách thành công ${formatted.length} câu hỏi trắc nghiệm!`);
       } else {
           const formatted = parsed.map(c => ({
             frontText: c.front,
@@ -365,11 +368,11 @@ const handleProcessAiText = async () => {
             explanation: c.back
           }));
           setFlashcardItems(prev => [...prev.filter(p => p.frontText), ...formatted]);
-          alert(`Đã bóc tách thành công ${formatted.length} thẻ flashcard!`);
+          showToast(`Đã bóc tách thành công ${formatted.length} thẻ flashcard!`);
       }
       setAiRawText(""); 
     } catch (err) {
-      alert("Lỗi khi dùng AI bóc tách: " + err.message);
+      showToast("Lỗi khi dùng AI bóc tách: " + err.message);
     } finally {
       setIsAiProcessing(false);
     }
@@ -377,15 +380,15 @@ const handleProcessAiText = async () => {
 
   const handleCreateExamSubmit = async (e) => {
     e.preventDefault();
-    if (!examForm.title.trim() || !examForm.subjectName.trim()) return alert("Vui lòng nhập tên đề thi và chọn môn học!");
+    if (!examForm.title.trim() || !examForm.subjectName.trim()) return showToast("Vui lòng nhập tên đề thi và chọn môn học!");
 
     const payloadItems = examType === "multiple_choice" ? mcQuestions : flashcardItems;
     for (let i = 0; i < payloadItems.length; i++) {
       const item = payloadItems[i];
       if (examType === "multiple_choice") {
-        if (!item.questionText.trim() || !item.optionA.trim() || !item.optionB.trim()) return alert(`Câu hỏi ${i + 1} chưa điền nội dung hoặc đáp án A/B!`);
+        if (!item.questionText.trim() || !item.optionA.trim() || !item.optionB.trim()) return showToast(`Câu hỏi ${i + 1} chưa điền nội dung hoặc đáp án A/B!`);
       } else {
-        if (!item.frontText.trim() || !item.backText.trim()) return alert(`Thẻ ghi nhớ ${i + 1} chưa điền mặt trước hoặc sau!`);
+        if (!item.frontText.trim() || !item.backText.trim()) return showToast(`Thẻ ghi nhớ ${i + 1} chưa điền mặt trước hoặc sau!`);
       }
     }
 
@@ -398,11 +401,11 @@ const handleProcessAiText = async () => {
       });
       const d = await res.json();
       if (d.success) {
-        alert("✅ Tạo bài kiểm tra / bộ thẻ ghi nhớ thành công!");
+        showToast("✅ Tạo bài kiểm tra / bộ thẻ ghi nhớ thành công!");
         setShowCreateExamModal(false);
         fetchResources();
-      } else { alert("Lỗi: " + d.message); }
-    } catch (err) { alert("Lỗi kết nối máy chủ"); } finally { setSubmitting(false); }
+      } else { showToast("Lỗi: " + d.message); }
+    } catch (err) { showToast("Lỗi kết nối máy chủ"); } finally { setSubmitting(false); }
   };
 
   // --- LOGIC FORM 3: CẬP NHẬT CHỈNH SỬA ---
@@ -439,15 +442,15 @@ const handleProcessAiText = async () => {
       if (result.success) {
         setEditingItem(null);
         fetchResources();
-      } else { alert("Lỗi máy chủ: " + (result.error || "Không thể cập nhật")); }
-    } catch (err) { alert("Lỗi kết nối: " + err.message); } finally { setSubmitting(false); }
+      } else { showToast("Lỗi máy chủ: " + (result.error || "Không thể cập nhật")); }
+    } catch (err) { showToast("Lỗi kết nối: " + err.message); } finally { setSubmitting(false); }
   };
 
   const toggleEditMajorSelection = (major) => {
     const majors = editFormData.facultyMajors;
     if (majors.includes(major)) {
       if (majors.length > 1) setEditFormData({ ...editFormData, facultyMajors: majors.filter((m) => m !== major) });
-      else alert("Phải chọn ít nhất một ngành học!");
+      else showToast("Phải chọn ít nhất một ngành học!");
     } else { setEditFormData({ ...editFormData, facultyMajors: [...majors, major] }); }
   };
 
@@ -458,8 +461,8 @@ const handleProcessAiText = async () => {
     try {
       const res = await fetch(`${API_BASE}/exams/admin/${realExamId}`, { headers: getHeaders() });
       const d = await res.json();
-      if (d.success && d.data) { setViewingQuizModal(d.data); } else { alert("Không tải được chi tiết câu hỏi!"); }
-    } catch (e) { alert("Lỗi tải câu hỏi đề thi"); }
+      if (d.success && d.data) { setViewingQuizModal(d.data); } else { showToast("Không tải được chi tiết câu hỏi!"); }
+    } catch (e) { showToast("Lỗi tải câu hỏi đề thi"); }
   };
 
   const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
@@ -472,7 +475,7 @@ const handleProcessAiText = async () => {
       const res = await fetch(`${API_BASE}/library/${item.id}`, { method: "DELETE", headers: getHeaders() });
       const result = await res.json();
       if (result.success) fetchResources();
-      else alert(result.error);
+      else showToast(result.error);
     } catch (err) {}
   };
 
@@ -503,6 +506,8 @@ const handleProcessAiText = async () => {
   };
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-3 w-100 pb-5">
       {/* 1. Header Toolbar */}
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white p-3.5 rounded-4 shadow-sm border">
@@ -1237,6 +1242,7 @@ const handleProcessAiText = async () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

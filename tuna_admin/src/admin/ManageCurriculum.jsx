@@ -1,10 +1,13 @@
 // src/admin/ManageCurriculum.jsx
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageCurriculum = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [majorMap, setMajorMap] = useState({});
@@ -126,7 +129,7 @@ export const ManageCurriculum = () => {
     if (!file) return;
 
     if (!selectedMajor || !selectedCohort) {
-      alert("Vui lòng chọn Ngành đào tạo và Khóa tuyển sinh trước khi nạp file!");
+      showToast("Vui lòng chọn Ngành đào tạo và Khóa tuyển sinh trước khi nạp file!");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -146,13 +149,13 @@ export const ManageCurriculum = () => {
       });
       const resData = await res.json();
       if (resData.success) {
-        alert(resData.message || "Đã nạp thành công kế hoạch đào tạo từ Excel!");
+        showToast(resData.message || "Đã nạp thành công kế hoạch đào tạo từ Excel!");
         fetchCurriculum();
       } else {
-        alert("Lỗi: " + resData.message);
+        showToast("Lỗi: " + resData.message);
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -183,10 +186,10 @@ export const ManageCurriculum = () => {
         setEditingItem(null);
         fetchCurriculum();
       } else {
-        alert(d.message || "Không thể lưu môn học");
+        showToast(d.message || "Không thể lưu môn học");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -200,7 +203,7 @@ export const ManageCurriculum = () => {
       const d = await res.json();
       if (d.success) fetchCurriculum();
     } catch (e) {
-      alert("Lỗi khi xóa môn học");
+      showToast("Lỗi khi xóa môn học");
     }
   };
 
@@ -216,6 +219,8 @@ export const ManageCurriculum = () => {
   const activeCohorts = majorMap[selectedMajor]?.cohorts || [];
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="w-100 d-flex flex-column pb-5" style={{ color: "#1e293b" }}>
       {/* 1. KHỐI ĐIỀU KHIỂN & BỘ LỌC */}
       <div 
@@ -674,6 +679,7 @@ export const ManageCurriculum = () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 10:55 +07:00] Bỏ mật khẩu mặc định, sửa xóa lịch khi mất mạng, toast cho Admin (G1–G3)
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| G1 | Bỏ mật khẩu điền sẵn `Admin@123` ở form tạo giảng viên và ô cấp lại mật khẩu. Để trống thì server tự sinh mật khẩu tạm ngẫu nhiên; mật khẩu này hiển thị một lần trên banner kèm nút sao chép. Sửa chú thích sai "mật khẩu mặc định là Admin@123" khi duyệt quyền truy cập (thực tế giảng viên đăng nhập bằng Google) | `tuna_admin/src/admin/ManageStaff.jsx` | Mật khẩu ai cũng đoán được: nếu Super Admin không đổi, tài khoản mới có thể bị chiếm |
+| G2 | Xóa lịch trong Mini App: khi server từ chối hoặc mất mạng, giữ nguyên môn học trên màn hình và báo lỗi bằng toast; khi xóa thành công thì báo "Đã xóa" | `tuna_zalo/src/components/ScheduleModal.jsx` | Trước đây môn học biến mất trên máy dù server vẫn còn dữ liệu, mở lại thì hiện lại |
+| G3 | Admin: thay 87 chỗ `alert()` ở 9 trang bằng toast (component `AdminToast` mới, tự đoán mức độ thành công/cảnh báo/lỗi từ nội dung cũ). `AutoScheduleModal` nhận thêm prop `onNotify` (component này hiện chưa được dùng nên vẫn dùng `alert` làm dự phòng). Giữ nguyên toàn bộ `window.confirm` | `tuna_admin/src/admin/components/AdminToast.jsx` (mới), `AdminLogin.jsx`, `ManageAI.jsx`, `ManageCommunity.jsx`, `ManageCurriculum.jsx`, `ManageLibrary.jsx`, `ManageMajors.jsx`, `ManageSchedules.jsx`, `ManageStaff.jsx`, `ManageUsers.jsx`, `components/AutoScheduleModal.jsx` | `alert()` chặn toàn màn hình mỗi lần lưu hoặc xóa; toast không làm gián đoạn và có màu theo mức độ |
+
 ### [2026-12-02 10:38 +07:00] Trải nghiệm tương tác: toast dễ đọc, chống bấm trùng, trạng thái chờ tải và trống (F1–F4)
 
 Phạm vi: chỉ thêm state hiển thị, thuộc tính `disabled`, spinner và thông báo. Không đổi endpoint, payload, tên biến form hay ID. Chi tiết xem `ghichu.txt`; lý do xem `giaithich.txt`.

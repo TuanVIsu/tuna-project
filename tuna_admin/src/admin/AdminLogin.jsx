@@ -1,12 +1,15 @@
 // src/admin/AdminLogin.jsx
 import React, { useState, useEffect } from "react";
 import logoImg from "../assets/logo.png";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 // Đổi đường dẫn trỏ thẳng đến máy chủ Render
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -102,7 +105,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
     setSuccessMsg("");
 
     if (!window.google?.accounts?.oauth2) {
-      alert("Đang tải dịch vụ xác thực Google, vui lòng thử lại sau 2 giây.");
+      showToast("Đang tải dịch vụ xác thực Google, vui lòng thử lại sau 2 giây.");
       return;
     }
 
@@ -194,10 +197,10 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
         setSuccessMsg("Đã gửi đơn thành công! Vui lòng chờ Super Admin phê duyệt.");
         setRequestReason("");
       } else {
-        alert(data.message || "Lỗi khi gửi yêu cầu.");
+        showToast(data.message || "Lỗi khi gửi yêu cầu.");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ khi gửi đơn.");
+      showToast("Lỗi kết nối máy chủ khi gửi đơn.");
     } finally {
       setSubmittingRequest(false);
     }
@@ -237,6 +240,8 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
   };
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div
       className="d-flex align-items-center justify-content-center w-100 position-fixed top-0 start-0 z-3 p-3"
       style={{
@@ -763,6 +768,7 @@ export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

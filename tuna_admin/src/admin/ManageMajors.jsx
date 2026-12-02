@@ -1,10 +1,13 @@
 // src/admin/ManageMajors.jsx
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageMajors = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [majors, setMajors] = useState([]);
@@ -121,10 +124,10 @@ export const ManageMajors = () => {
         setShowModal(false);
         fetchMajors();
       } else {
-        alert("Lỗi: " + (d.message || "Không thể lưu cấu hình ngành"));
+        showToast("Lỗi: " + (d.message || "Không thể lưu cấu hình ngành"));
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     } finally {
       setSaving(false);
     }
@@ -135,7 +138,7 @@ export const ManageMajors = () => {
 
   const handleDeleteImpl = async (item) => {
     if (Number(item.subject_count) > 0) {
-      alert(`Không thể xóa ngành "${item.major_name}" vì đang có ${item.subject_count} học phần trong khung CTĐT!`);
+      showToast(`Không thể xóa ngành "${item.major_name}" vì đang có ${item.subject_count} học phần trong khung CTĐT!`);
       return;
     }
     if (!window.confirm(`Xác nhận xóa hoàn toàn ngành [${item.major_code}] ${item.major_name}?`)) return;
@@ -144,9 +147,9 @@ export const ManageMajors = () => {
       const res = await fetch(`${API_BASE}/majors/${item.id}`, { method: "DELETE", headers: getHeaders() });
       const d = await res.json();
       if (d.success) fetchMajors();
-      else alert("Lỗi: " + d.message);
+      else showToast("Lỗi: " + d.message);
     } catch (e) {
-      alert("Lỗi kết nối máy chủ khi xóa");
+      showToast("Lỗi kết nối máy chủ khi xóa");
     }
   };
 
@@ -169,6 +172,8 @@ export const ManageMajors = () => {
   );
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="w-100 d-flex flex-column pb-5" style={{ color: "#0f172a" }}>
       {/* 1. KHỐI BỘ LỌC TRUNG TÂM */}
       <div
@@ -640,6 +645,7 @@ export const ManageMajors = () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { io } from "socket.io-client";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -17,6 +18,8 @@ const removeVietnameseTones = (str) => {
 };
 
 export const ManageUsers = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [activeTab, setActiveTab] = useState("all");
@@ -317,10 +320,10 @@ const parsedNL = useMemo(() => {
       if (d.success) {
         await Promise.all([fetchPendingUsers(), fetchUsers()]);
       } else {
-        alert(d.message || "Không thể thực hiện thao tác");
+        showToast(d.message || "Không thể thực hiện thao tác");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -334,13 +337,13 @@ const parsedNL = useMemo(() => {
     try {
       const d = await safeFetchUsersApi(`/${userId}`, { method: "DELETE" });
       if (d.success) {
-        alert("Đã xóa sinh viên thành công!");
+        showToast("Đã xóa sinh viên thành công!");
         await Promise.all([fetchUsers(), fetchPendingUsers()]);
       } else {
-        alert(d.message || "Không thể xóa sinh viên này!");
+        showToast(d.message || "Không thể xóa sinh viên này!");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ khi xóa");
+      showToast("Lỗi kết nối máy chủ khi xóa");
     }
   };
 
@@ -375,13 +378,13 @@ const parsedNL = useMemo(() => {
       if (d.success) {
         setEditingUser(null);
         await Promise.all([fetchUsers(), fetchPendingUsers()]);
-        alert(d.message || "Đã cập nhật hồ sơ! Sinh viên đã được chuyển về tab Chờ duyệt.");
+        showToast(d.message || "Đã cập nhật hồ sơ! Sinh viên đã được chuyển về tab Chờ duyệt.");
         setActiveTab("pending");
       } else {
-        alert(d.message || d.error || "Cập nhật thất bại!");
+        showToast(d.message || d.error || "Cập nhật thất bại!");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -411,6 +414,8 @@ const parsedNL = useMemo(() => {
   const paginatedData = filteredUsers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-4 w-100" style={{ color: "#1e293b" }}>
       {/* 1. KHỐI ĐIỀU KHIỂN & BỘ LỌC */}
       <div 
@@ -852,6 +857,7 @@ const parsedNL = useMemo(() => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

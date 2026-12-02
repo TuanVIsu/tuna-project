@@ -4,7 +4,9 @@ import { useBusy } from "../useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
-export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onSaveSuccess }) => {
+export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onSaveSuccess, onNotify }) => {
+  // Thông báo qua toast của trang cha (vẫn hiển thị sau khi modal đóng); thiếu prop thì dùng alert như cũ
+  const notify = (message) => (onNotify ? onNotify(message) : window.alert(message));
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [subjects, setSubjects] = useState([]);
@@ -98,14 +100,14 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
 
       const d = await res.json();
       if (d.success) {
-        alert("✅ Đã xếp lịch học vào Thời khóa biểu thành công!");
+        notify("✅ Đã xếp lịch học vào Thời khóa biểu thành công!");
         onSaveSuccess();
         onClose();
       } else {
-        alert("❌ Lỗi: " + (d.message || "Không thể lưu lịch học"));
+        notify("❌ Lỗi: " + (d.message || "Không thể lưu lịch học"));
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      notify("Không kết nối được máy chủ. Vui lòng thử lại.");
     }
   };
 

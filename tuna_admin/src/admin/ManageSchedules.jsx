@@ -1,10 +1,13 @@
 // src/admin/ManageSchedules.jsx
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageSchedules = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [schedules, setSchedules] = useState([]);
@@ -239,7 +242,7 @@ export const ManageSchedules = () => {
     if (!file) return;
 
     if (!filterMajor || !filterCohort) {
-      alert("Vui lòng chọn Ngành và Khóa tuyển sinh hợp lệ trước khi nạp file!");
+      showToast("Vui lòng chọn Ngành và Khóa tuyển sinh hợp lệ trước khi nạp file!");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -273,13 +276,13 @@ export const ManageSchedules = () => {
       }
 
       if (resData.success) {
-        alert("✅ " + resData.message);
+        showToast("✅ " + resData.message);
         fetchSchedules();
       } else {
-        alert("Lỗi: " + resData.message);
+        showToast("Lỗi: " + resData.message);
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     } finally {
       setUploading(false);
       if (!isOverwrite && fileInputRef.current) fileInputRef.current.value = "";
@@ -301,14 +304,14 @@ export const ManageSchedules = () => {
 
       const data = await res.json();
       if (data.success) {
-        alert("✅ " + data.message);
+        showToast("✅ " + data.message);
         setShowScheduleModal(false);
         fetchSchedules();
       } else {
-        alert("Lỗi: " + data.message);
+        showToast("Lỗi: " + data.message);
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -323,7 +326,7 @@ export const ManageSchedules = () => {
       const d = await res.json();
       if (d.success) fetchSchedules();
     } catch (e) {
-      alert("Lỗi máy chủ");
+      showToast("Lỗi máy chủ");
     }
   };
 
@@ -331,6 +334,8 @@ export const ManageSchedules = () => {
   const paginatedData = schedules.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-4 w-100" style={{ color: "#1e293b" }}>
       {/* 1. KHỐI BỘ LỌC ĐỒNG BỘ */}
       <div className="bg-white rounded-4 p-4 border shadow-sm mb-2" style={{ borderColor: "#e2e8f0" }}>
@@ -649,6 +654,7 @@ export const ManageSchedules = () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

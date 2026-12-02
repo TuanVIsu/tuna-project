@@ -1,6 +1,7 @@
 // src/admin/ManageCommunity.jsx
 import React, { useState, useEffect, useCallback } from "react";
 import { useBusy } from "./useBusy";
+import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -13,6 +14,8 @@ const REASON_TEMPLATES = [
 ];
 
 export const ManageCommunity = () => {
+  // Thông báo dạng toast (thay cho window.alert chặn màn hình)
+  const { toast, showToast, hideToast } = useAdminToast();
   // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
   const { run: runBusy, isBusy } = useBusy();
   const [categories, setCategories] = useState([
@@ -144,10 +147,10 @@ export const ManageCommunity = () => {
         setSelectedIds((prev) => prev.filter((id) => id !== msgId));
         setStats((prev) => ({ ...prev, total: Math.max(0, (prev.total || 1) - 1) }));
       } else {
-        alert(data.message);
+        showToast(data.message);
       }
     } catch (e) {
-      alert("Lỗi khi xóa tin nhắn");
+      showToast("Lỗi khi xóa tin nhắn");
     }
   };
 
@@ -177,10 +180,10 @@ export const ManageCommunity = () => {
       if (data.success) {
         fetchMessages(true);
       } else {
-        alert("Lỗi: " + data.message);
+        showToast("Lỗi: " + data.message);
       }
     } catch (e) {
-      alert("Lỗi mở khóa: " + e.message);
+      showToast("Lỗi mở khóa: " + e.message);
     }
   };
 
@@ -212,7 +215,7 @@ export const ManageCommunity = () => {
           setPenaltyModal((prev) => ({ ...prev, isOpen: false }));
           fetchMessages(true);
         } else {
-          alert("Lỗi: " + data.message);
+          showToast("Lỗi: " + data.message);
         }
       } else if (actionType === "warn") {
         const data = await safeFetchCommunity(`/user/warn`, {
@@ -223,7 +226,7 @@ export const ManageCommunity = () => {
           setPenaltyModal((prev) => ({ ...prev, isOpen: false }));
           fetchMessages(true);
         } else {
-          alert("Lỗi: " + data.message);
+          showToast("Lỗi: " + data.message);
         }
       } else {
         const durationMap = {
@@ -241,11 +244,11 @@ export const ManageCommunity = () => {
           setPenaltyModal((prev) => ({ ...prev, isOpen: false }));
           fetchMessages(true);
         } else {
-          alert("Lỗi: " + data.message);
+          showToast("Lỗi: " + data.message);
         }
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ: " + err.message);
+      showToast("Lỗi kết nối máy chủ: " + err.message);
     } finally {
       setPenaltyModal((prev) => ({ ...prev, isSubmitting: false }));
     }
@@ -287,13 +290,15 @@ export const ManageCommunity = () => {
         fetchMessages();
       }
     } catch (err) {
-      alert("Lỗi máy chủ khi xóa hàng loạt");
+      showToast("Lỗi máy chủ khi xóa hàng loạt");
     } finally {
       setIsDeletingBulk(false);
     }
   };
 
   return (
+    <>
+      <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-3 w-100 pb-5" style={{ color: "#1e293b" }}>
       {/* 1. HEADER & THỐNG KÊ TRỰC QUAN */}
       <div className="bg-white border rounded-4 p-3.5 shadow-2xs" style={{ borderColor: "#e2e8f0" }}>
@@ -1095,6 +1100,7 @@ export const ManageCommunity = () => {
         </div>
       )}
     </div>
+    </>
   );
 };
 

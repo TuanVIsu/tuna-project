@@ -370,11 +370,14 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
         const nextList = schedules.filter((s) => s.id !== id);
         setSchedules(nextList);
         syncToLocalAndApp(nextList);
+        showToast("Đã xóa khỏi thời khóa biểu.");
+      } else {
+        // [G2] Server từ chối -> giữ nguyên môn học trên màn hình, báo rõ lý do
+        showToast(data.message || "Chưa xóa được môn này. Vui lòng thử lại.", "error");
       }
     } catch (err) {
-      const nextList = schedules.filter((s) => s.id !== id);
-      setSchedules(nextList);
-      syncToLocalAndApp(nextList);
+      // [G2] Mất mạng: KHÔNG xóa trên máy (trước đây môn biến mất dù server vẫn còn dữ liệu)
+      showToast("Không kết nối được máy chủ nên chưa xóa. Kiểm tra mạng rồi thử lại.", "error");
     } finally {
       setBusyAction(null);
     }
