@@ -25,6 +25,37 @@ const resolveDbUserId = async (rawId) => {
   return null;
 };
 
+// [Sửa lỗi D1] Route bảng xếp hạng phải khai báo TRƯỚC '/:userId'; nếu không, khi router
+// được gắn ở '/api', GET /api/leaderboard bị '/:userId' bắt mất (userId = 'leaderboard').
+// 3. GET /api/leaderboard - BẢNG XẾP HẠNG TOP SINH VIÊN (LỌC CHUẨN, ĐẦY ĐỦ THÔNG TIN)
+router.get(['/leaderboard', '/top/ranks'], async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        u.id AS user_id,
+        COALESCE(u.name, 'Sinh viên TUNA') AS user_name,
+        COALESCE(u.student_code, '') AS student_code,
+        u.avatar,
+        COALESCE(u.class_name, 'Chưa xếp lớp') AS class_name,
+        COALESCE(u.xp_points, 0) AS xp,
+        COALESCE(u.current_streak, 0) AS streak,
+        COALESCE(u.longest_streak, 0) AS longest_streak
+      FROM users u
+      WHERE u.role = 'student' 
+        AND COALESCE(u.is_active, true) = TRUE
+        AND (COALESCE(u.xp_points, 0) > 0 OR COALESCE(u.current_streak, 0) > 0)
+      ORDER BY COALESCE(u.xp_points, 0) DESC, COALESCE(u.current_streak, 0) DESC, u.id ASC
+      LIMIT 50
+    `;
+    const { rows } = await pool.query(query);
+
+    res.json({ success: true, leaderboard: rows });
+  } catch (err) {
+    console.error("Lỗi GET /api/leaderboard:", err);
+    res.status(500).json({ success: false, error: err.message, leaderboard: [] });
+  }
+});
+
 // 1. GET /api/streak/:userId - LẤY THÔNG TIN STREAK VÀ LỊCH SỬ HỌC 14 NGÀY
 router.get('/:userId', async (req, res) => {
   try {
@@ -183,35 +214,6 @@ router.post('/check-in', requireUser, async (req, res) => {
   } catch (err) {
     console.error("Lỗi POST /api/streak/check-in:", err);
     res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// 3. GET /api/leaderboard - BẢNG XẾP HẠNG TOP SINH VIÊN (LỌC CHUẨN, ĐẦY ĐỦ THÔNG TIN)
-router.get(['/leaderboard', '/top/ranks'], async (req, res) => {
-  try {
-    const query = `
-      SELECT 
-        u.id AS user_id,
-        COALESCE(u.name, 'Sinh viên TUNA') AS user_name,
-        COALESCE(u.student_code, '') AS student_code,
-        u.avatar,
-        COALESCE(u.class_name, 'Chưa xếp lớp') AS class_name,
-        COALESCE(u.xp_points, 0) AS xp,
-        COALESCE(u.current_streak, 0) AS streak,
-        COALESCE(u.longest_streak, 0) AS longest_streak
-      FROM users u
-      WHERE u.role = 'student' 
-        AND COALESCE(u.is_active, true) = TRUE
-        AND (COALESCE(u.xp_points, 0) > 0 OR COALESCE(u.current_streak, 0) > 0)
-      ORDER BY COALESCE(u.xp_points, 0) DESC, COALESCE(u.current_streak, 0) DESC, u.id ASC
-      LIMIT 50
-    `;
-    const { rows } = await pool.query(query);
-
-    res.json({ success: true, leaderboard: rows });
-  } catch (err) {
-    console.error("Lỗi GET /api/leaderboard:", err);
-    res.status(500).json({ success: false, error: err.message, leaderboard: [] });
   }
 });
 

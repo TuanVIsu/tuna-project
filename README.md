@@ -21,6 +21,16 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 +07:00] Sửa lỗi định tuyến, bổ sung API lịch tự học & chống XSS tài liệu (D1–D3)
+
+Phạm vi: các hạng mục D1–D3 phát hiện sau đợt audit, đã được chủ dự án duyệt.
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| D1 | Khai báo route `/leaderboard` (và `/top/ranks`) **trước** `/:userId` trong router streak | `tuna_server/routes/streak.routes.js` | Router streak được gắn ở `/api`, nên `GET /api/leaderboard` bị `/:userId` bắt mất (userId = "leaderboard"). Kết quả là bảng xếp hạng trên Mini App luôn rỗng |
+| D2 | Thêm API lịch tự học cá nhân trên bảng `learning_timelines` có sẵn: `GET /api/timelines?startDate&endDate`, `POST /api/timelines`, `PUT /api/timelines/:id`, `DELETE /api/timelines/:id`. Bắt buộc đăng nhập, định danh từ JWT, chỉ sửa/xóa được ca học của chính mình, kiểm tra dữ liệu đầu vào. Router được gắn trước các router ở `/api`; `POST /api/timelines/generate-wrr-plan` vẫn do `schedules.routes.js` xử lý | `tuna_server/routes/timelines.routes.js` (mới), `tuna_server/server.js` | `TimelinePage` và `HomeSection` của Mini App gọi các API này nhưng backend chưa có, nên không xem, thêm, sửa hay xóa được ca học |
+| D3 | Làm sạch HTML chuyển từ file `.docx` bằng DOMPurify trước khi render qua `dangerouslySetInnerHTML`. Thêm Subresource Integrity (sha512, khớp mã cdnjs công bố) cho script mammoth tải từ CDN | `tuna_zalo/src/pages/index/DocsSection.jsx`, `tuna_zalo/package.json`, `tuna_zalo/package-lock.json` | File docx độc hại có thể chèn mã độc (XSS). Nếu CDN bị sửa đổi, trình duyệt sẽ từ chối chạy script |
+
 ### [2026-12-02 09:57 +07:00] Đợt bảo trì bảo mật & ổn định (Audit Giai đoạn 2)
 
 Phạm vi: các hạng mục A1–A8, B1–B7, C1–C6 trong báo cáo audit, đã được chủ dự án duyệt ("Duyệt tất cả").

@@ -8,6 +8,7 @@ import {
 } from "../../services/aiService";
 
 import { API_BASE } from "../../config";
+import DOMPurify from "dompurify";
 
 // CƠ CHẾ LƯU TRỮ TỆP NHỊ PHÂN TRONG INDEXEDDB (KHÔNG GIỚI HẠN 5MB, KHÔNG MẤT KHI TẢI LẠI TRANG)
 const IDB_NAME = "TunaFileStorageDB";
@@ -224,7 +225,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
           if (!window.mammoth) return;
           window.mammoth.convertToHtml({ arrayBuffer })
             .then((result) => {
-              setDocxHtml(result.value);
+              // [D3] Làm sạch HTML trước khi render (chặn script, onerror=, href="javascript:"... trong file docx)
+              setDocxHtml(DOMPurify.sanitize(result.value || "", { USE_PROFILES: { html: true } }));
               setFileLoading(false);
             })
             .catch(() => setFileLoading(false));
@@ -235,6 +237,9 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         } else {
           const script = document.createElement("script");
           script.src = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js";
+          // [D3] Subresource Integrity: trình duyệt từ chối chạy nếu file trên CDN bị sửa đổi
+          script.integrity = "sha512-bGuEL2NBSooMeQLM6bf6Xdywje4PWKegNTuKpghz2xgFXtRjEs4B3X1ql7nghiCvt8gXBAks5S3KN3Jp3Jgtow==";
+          script.crossOrigin = "anonymous";
           script.onload = renderMammoth;
           script.onerror = () => setFileLoading(false);
           document.head.appendChild(script);
