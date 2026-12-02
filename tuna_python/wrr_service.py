@@ -4,7 +4,16 @@ from flask_cors import CORS
 import os
 
 app = Flask(__name__)
-CORS(app, resources={r"/*": {"origins": "*"}})
+# [Bảo mật] Service này chỉ được gọi server-to-server từ tuna_server (không qua trình duyệt).
+# Có thể mở thêm origin qua biến môi trường WRR_ALLOWED_ORIGINS (phân tách bằng dấu phẩy).
+_allowed_origins = [o.strip() for o in os.environ.get("WRR_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+if _allowed_origins:
+    CORS(app, resources={r"/*": {"origins": _allowed_origins}})
+
+# Giới hạn đầu vào để tránh treo service (DoS)
+MAX_TOTAL_DAYS = 120
+MAX_SUBJECTS = 50
+app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
 
 @app.route("/", methods=["GET"])
 def root_endpoint():
@@ -52,7 +61,10 @@ def schedule_endpoint():
     try:
         data = request.get_json(silent=True) or {}
         raw_subjects = data.get("subjects", [])
-        total_days = max(1, int(data.get("total_days", 28)))
+        if not isinstance(raw_subjects, list):
+            raw_subjects = []
+        raw_subjects = raw_subjects[:MAX_SUBJECTS]
+        total_days = min(MAX_TOTAL_DAYS, max(1, int(data.get("total_days", 28))))
         goal_level = data.get("goal_level", "KhaGioi")
         current_gpa = float(data.get("current_gpa", 3.0))
 
@@ -150,8 +162,11 @@ def schedule_endpoint():
             "daily_plan": nested_schedule_plan
         }), 200
 
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Dữ liệu đầu vào không hợp lệ"}), 400
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        app.logger.exception("Lỗi WRR: %s", e)
+        return jsonify({"success": False, "error": "Lỗi xử lý nội bộ"}), 500
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5001))

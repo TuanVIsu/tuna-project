@@ -1,1 +1,68 @@
-"# tuna-project" 
+# TUNA — Trợ lý học tập
+
+Hệ thống gồm 4 thành phần:
+
+| Thư mục | Mô tả |
+|---|---|
+| `tuna_server/` | Backend Express + PostgreSQL + Socket.IO (API, xác thực, AI Gemini) |
+| `tuna_admin/` | Trang quản trị (React + Vite) |
+| `tuna_zalo/` | Zalo Mini App cho sinh viên |
+| `tuna_python/` | Microservice Flask xếp lịch tự học (thuật toán Smooth Weighted Round Robin) |
+
+## Cài đặt nhanh
+
+1. Sao chép `tuna_server/.env.example` thành `tuna_server/.env` rồi điền giá trị. **`JWT_SECRET` là bắt buộc**: thiếu biến này thì server không khởi động.
+2. Cài đặt và chạy backend: `cd tuna_server && npm install && npm start`
+3. Với `tuna_admin` và `tuna_zalo`, có thể khai báo địa chỉ backend qua `VITE_API_URL` / `VITE_API_BASE` (xem `.env.example` của từng thư mục).
+
+> ⚠️ Không commit file `.env`. Mọi khóa từng nằm trong lịch sử git cần được coi là đã lộ và phải xoay vòng (đổi mới).
+
+---
+
+## Changelog / Lịch sử bảo trì & cải tiến
+
+### [2026-12-02 09:57 +07:00] Đợt bảo trì bảo mật & ổn định (Audit Giai đoạn 2)
+
+Phạm vi: các hạng mục A1–A8, B1–B7, C1–C6 trong báo cáo audit, đã được chủ dự án duyệt ("Duyệt tất cả").
+
+#### A. Chặn chiếm quyền quản trị (khẩn cấp)
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| A1 | Bỏ mật khẩu "cửa sau" `Admin@123` và việc so sánh mật khẩu dạng văn bản thô; chỉ chấp nhận hash bcrypt | `tuna_server/routes/auth.routes.js` | Trước đây tài khoản admin chưa có hash sẽ đăng nhập được bằng `Admin@123` |
+| A2 | `/verify-otp` chỉ chấp nhận OTP đúng 6 chữ số và chỉ cho tài khoản `student`; danh sách reset mật khẩu chỉ lọc mã `RESET_REQ` | `auth.routes.js`, `staff.routes.js` | Trước đây có thể dùng chuỗi `RESET_REQ` làm OTP để lấy token Super Admin |
+| A3 | Thêm `requireAdmin` / `requireSuperAdmin`, kiểm tra vai trò và trạng thái `is_active` / phê duyệt trực tiếp từ CSDL | `middlewares/auth.js`, `staff.routes.js`, `users.routes.js`, `community.routes.js`, `exams.routes.js`, `library.routes.js`, `schedules.routes.js` | Trước đây token sinh viên gọi được mọi API quản trị (tạo super_admin, xóa người dùng…) |
+| A4 | Bắt buộc quyền quản trị cho các route trước đây không xác thực: thống kê/cấu hình AI, `admin.routes`, thêm/sửa/xóa CTĐT và ngành | `admin.routes.js`, `ai.routes.js`, `curriculum.routes.js`, `major.routes.js` | Ai cũng có thể tắt AI, đổi hạn mức, sửa chương trình đào tạo |
+| A5 | `/admin-request-access` không còn đổi vai trò của tài khoản đã tồn tại | `auth.routes.js` | Chặn chuỗi tấn công sinh viên → giảng viên |
+| A6 | Bỏ giá trị JWT secret dự phòng hardcode; server dừng khởi động nếu thiếu `JWT_SECRET` | `middlewares/auth.js`, `auth.routes.js` | Khóa mặc định công khai cho phép bất kỳ ai tự ký token |
+| A7 | Vô hiệu hóa `/auth/zalo-login` (trả 410). `/student/link` và `/users/sync` bắt buộc token và chỉ sửa hồ sơ của chính mình | `auth.routes.js`, `student.routes.js`, `users.routes.js` | Endpoint cũ tin `zaloId` do client gửi lên, nên ai cũng mạo danh được người khác. Mini App không còn dùng endpoint này |
+| A8 | Gỡ `tuna_admin/.env` và `tuna_server/.env` khỏi git index (file vẫn còn trên máy). Sửa `.gitignore` gốc (các mẫu trước đây bị bọc dấu nháy nên không có tác dụng) | `.gitignore`, git index | Khóa bí mật bị commit vào repo |
+
+#### B. Chặn giả mạo & lạm dụng
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| B1 | Định danh người dùng chỉ lấy từ JWT (bỏ tin cậy `x-user-id`, `userId`, `email` do client gửi). Kiểm tra quyền sở hữu khi xóa hoặc ghi đè task, tài liệu, lịch cá nhân. Mini App lưu token sau khi xác thực OTP và tự gửi header `Authorization` | `server.js` (`optionalAuth`), `tasks.routes.js`, `documents.routes.js`, `schedules.routes.js`, `ai.routes.js`, `exams.routes.js`, `streak.routes.js`, `community.routes.js`, `student.routes.js`; `tuna_zalo/src/config.js` (mới), `app.jsx`, `pages/index/index.jsx`, `services/authService.js` | Lỗi IDOR: ai cũng đọc/xóa/ghi được dữ liệu của người khác |
+| B2 | Socket.IO xác thực JWT qua `handshake.auth.token`. Gửi và thu hồi tin bắt buộc đăng nhập; `admin_warn_user` chỉ dành cho quản trị viên; không còn tự tạo user từ `userId` tùy ý; chống spam 20 tin/phút | `sockets/chat.socket.js`, `tuna_zalo/src/pages/index/ChatSection.jsx` | Mạo danh khi chat, cảnh báo giả |
+| B3 | Giới hạn tần suất (in-memory, không thêm thư viện) cho send-otp (1 lần/60s mỗi email, 10 lần/15 phút mỗi IP), verify-otp, đăng nhập admin, yêu cầu cấp quyền/reset, AI, OCR, gửi tin nhắn. Tối đa 5 lần nhập sai OTP rồi hủy mã. OTP sinh bằng `crypto.randomInt` | `middlewares/rateLimit.js` (mới), `auth.routes.js`, `ai.routes.js`, `schedules.routes.js`, `community.routes.js` | Brute-force OTP, spam email, đốt quota Gemini |
+| B4 | Upload chỉ nhận các đuôi tài liệu hợp lệ và có giới hạn dung lượng. `/uploads` trả `Content-Disposition: attachment` và `X-Content-Type-Options: nosniff` | `library.routes.js`, `curriculum.routes.js`, `server.js` | XSS lưu trữ qua file `.html`/`.svg`, làm đầy ổ đĩa |
+| B5 | Điểm danh streak: XP cố định 10 phía server, mỗi ngày chỉ cộng 1 lần; bỏ `xpBonus` từ client. `exams/attempt` dùng định danh từ JWT | `streak.routes.js`, `exams.routes.js` | Gian lận XP và bảng xếp hạng |
+| B6 | CORS theo whitelist: localhost, `*.zdn.vn`, `*.zalo.me`, `zbrowser://`, `*.onrender.com` (tắt được qua `ALLOW_ONRENDER_ORIGINS=false`) cùng các domain trong `ALLOWED_ORIGINS`. Python WRR bỏ CORS `*` (chỉ gọi server-to-server) | `server.js`, `tuna_python/wrr_service.py` | Trước đây mọi origin đều được chấp nhận kèm credentials |
+| B7 | Ở production, ẩn chi tiết lỗi 5xx (SQL/stack). Lỗi upload trả 400 rõ ràng. Python giới hạn `total_days` ≤ 120, tối đa 50 môn, body ≤ 256KB, không trả `str(e)`. AI không cấp quyền khi không xác định được người dùng | `server.js`, `wrr_service.py`, `ai.routes.js` | Lộ cấu trúc CSDL; DoS service Python |
+
+#### C. Chất lượng & hiệu năng
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| C1 | Phòng chat lấy 150 tin **mới nhất** (trước đây lấy 150 tin cũ nhất) | `community.routes.js` | Khi đã có hơn 150 tin, người dùng không thấy tin mới |
+| C2 | Bọc `schedules/bulk-import` và `library/batch` trong transaction; tự dọn file đã ghi nếu lưu CSDL thất bại. Giới hạn 200 tiết/lần nhập và 6 ảnh/lần OCR | `schedules.routes.js`, `library.routes.js` | Tránh dữ liệu nửa vời |
+| C3 | Thêm `.env.example` (chỉ có tên biến) cho server, admin, zalo; thêm script `npm start` / `npm run dev` | `tuna_server/.env.example`, `tuna_admin/.env.example`, `tuna_zalo/.env.example`, `tuna_server/package.json` | Tài liệu hóa cấu hình |
+| C4 | Gom URL backend của Mini App về một chỗ, ghi đè được qua `VITE_API_BASE` | `tuna_zalo/src/config.js` + 14 file trong `tuna_zalo/src` | Trước đây URL bị hardcode ở 14 file |
+| C5 | Gỡ `node_modules/`, `tuna_server/node_modules/`, `tuna_zalo/dist/`, `tuna_server/uploads/` khỏi git index (không xóa file trên máy) | `.gitignore`, git index | Repo nặng và chứa file người dùng |
+| C6 | Xóa `tuna_server/server2.js` (bản cũ không dùng). Gỡ `tuna-project/` (bản clone cũ của chính repo này, không có thay đổi chưa push) khỏi git index | `tuna_server/server2.js`, `tuna-project` | Mã trùng lặp còn chứa lỗ hổng cũ |
+
+#### Tác động cần lưu ý khi triển khai
+- **Sinh viên phải xác thực OTP lại một lần** để nhận JWT (phiên cũ không có token).
+- **Tài khoản admin chưa có mật khẩu bcrypt** sẽ không đăng nhập bằng mật khẩu được nữa. Cách xử lý: đăng nhập Google, hoặc Super Admin đặt lại mật khẩu (mật khẩu tối thiểu 8 ký tự).
+- Nếu trang Admin chạy trên domain không thuộc `*.onrender.com`/localhost, cần khai báo domain đó trong `ALLOWED_ORIGINS`.
+- **Phải xoay vòng toàn bộ khóa** từng nằm trong `.env` đã commit (DB, `JWT_SECRET`, Gemini, Brevo, Google). Đổi `JWT_SECRET` cũng vô hiệu hóa mọi token cũ, kể cả token có thể đã bị kẻ xấu tạo ra.

@@ -1,5 +1,27 @@
-"node_modules/" 
-".env" 
-"dist/" 
-"zmp_dist/" 
-"*.log" 
+# Dependencies
+node_modules/
+
+# Biến môi trường (chứa khóa bí mật) - chỉ commit file mẫu .env.example
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+zmp_dist/
+
+# Dữ liệu người dùng tải lên (không lưu trong git)
+tuna_server/uploads/
+
+# Bản sao cũ của repo (đã ngừng sử dụng, chờ xóa thủ công)
+tuna-project/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

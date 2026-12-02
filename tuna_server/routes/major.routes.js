@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { requireAdmin } = require('../middlewares/auth');
 
 // Tự động kiểm tra và thêm cột nếu CSDL chưa có
 (async () => {
@@ -45,7 +46,7 @@ router.get('/', async (req, res) => {
 // =============================================================================
 // 2. THÊM MỚI NGÀNH (GIỮ NGUYÊN VĂN KHÓA NGƯỜI DÙNG NHẬP)
 // =============================================================================
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const { major_code, major_name, applied_cohort, total_years, semesters_per_year, total_credits_required } = req.body;
 
@@ -88,7 +89,7 @@ router.post('/', async (req, res) => {
 // =============================================================================
 // 3. CẬP NHẬT NGÀNH (LƯU NGUYÊN VĂN KHÓA NHẬP)
 // =============================================================================
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { major_code, major_name, applied_cohort, total_years, semesters_per_year, total_credits_required, is_active } = req.body;
@@ -163,7 +164,7 @@ router.put('/:id', async (req, res) => {
 // =============================================================================
 // 4. XÓA NGÀNH
 // =============================================================================
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const majorCheck = await pool.query('SELECT major_code, major_name FROM faculty_majors WHERE id = $1', [id]);

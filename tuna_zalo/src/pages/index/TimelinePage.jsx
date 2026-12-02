@@ -1,7 +1,7 @@
 // tuna_zalo/src/pages/index/TimelinePage.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 
 export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOpenScheduleModal }) => {
   const getLocalDateString = (d = new Date()) => {

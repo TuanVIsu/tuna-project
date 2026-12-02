@@ -2,10 +2,15 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const { authenticateToken } = require('../middlewares/auth');
+const { requireSuperAdmin } = require('../middlewares/auth');
 
-router.use(authenticateToken);
+// [Bảo mật] Toàn bộ API quản lý nhân sự chỉ dành cho Super Admin
+router.use(requireSuperAdmin);
+
+const MIN_PASSWORD_LENGTH = 8;
+const generateTempPassword = () => `Tuna@${crypto.randomBytes(6).toString('base64url')}`;
 
 // 1. Danh sách Quản trị viên & Giảng viên chính thức
 router.get('/', async (req, res) => {
@@ -44,7 +49,11 @@ router.post('/', async (req, res) => {
       .toLowerCase();
 
     const targetRole = role === 'super_admin' ? 'super_admin' : 'teacher';
-    const rawPassword = password?.trim() || 'Admin@123';
+    const providedPassword = password?.trim();
+    if (providedPassword && providedPassword.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ success: false, message: `Mật khẩu phải có tối thiểu ${MIN_PASSWORD_LENGTH} ký tự!` });
+    }
+    const rawPassword = providedPassword || generateTempPassword();
     const hashedPassword = await bcrypt.hash(rawPassword, 10);
     const permissions = targetRole === 'super_admin' ? ['all'] : ['curriculum', 'schedules', 'users', 'library', 'community'];
 
@@ -55,7 +64,14 @@ router.post('/', async (req, res) => {
       [baseUsername, cleanEmail, fullName.trim(), targetRole, hashedPassword, assignedSubject || null, permissions]
     );
 
-    res.json({ success: true, message: 'Tạo tài khoản quản trị thành công!', data: insertRes.rows[0] });
+    res.json({
+      success: true,
+      message: providedPassword
+        ? 'Tạo tài khoản quản trị thành công!'
+        : `Tạo tài khoản quản trị thành công! Mật khẩu tạm thời: ${rawPassword}`,
+      data: insertRes.rows[0],
+      ...(providedPassword ? {} : { tempPassword: rawPassword }),
+    });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(400).json({ success: false, message: 'Email hoặc Tên đăng nhập đã tồn tại trong hệ thống!' });
@@ -70,6 +86,12 @@ router.put('/:id', async (req, res) => {
   const { fullName, role, email, password } = req.body;
 
   try {
+    if (!email || !fullName) {
+      return res.status(400).json({ success: false, message: 'Vui lòng điền đủ Email và Họ tên!' });
+    }
+    if (password && password.trim() !== '' && password.trim().length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ success: false, message: `Mật khẩu phải có tối thiểu ${MIN_PASSWORD_LENGTH} ký tự!` });
+    }
     const cleanEmail = email.trim().toLowerCase();
     const targetRole = role === 'super_admin' ? 'super_admin' : 'teacher';
 
@@ -182,7 +204,7 @@ router.get('/password-resets', async (req, res) => {
               TO_CHAR(created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt"
        FROM users 
        WHERE role IN ('super_admin', 'teacher') 
-         AND otp_code IS NOT NULL
+         AND otp_code = 'RESET_REQ'
        ORDER BY created_at DESC`
     );
     res.json({ success: true, data: rows });
@@ -196,15 +218,19 @@ router.post('/approve-access', async (req, res) => {
   const { requestId, email, action = 'approve' } = req.body;
   try {
     if (action === 'reject') {
-      await pool.query(`UPDATE users SET verification_status = 'rejected', is_active = false WHERE id = $1 OR LOWER(email) = LOWER($2)`, [requestId, email]);
+      await pool.query(
+        `UPDATE users SET verification_status = 'rejected', is_active = false
+         WHERE (id = $1 OR LOWER(email) = LOWER($2)) AND role = 'teacher' AND verification_status = 'pending'`,
+        [requestId || null, email || null]
+      );
       return res.json({ success: true, message: `Đã từ chối cấp quyền` });
     }
 
     await pool.query(
       `UPDATE users 
        SET verification_status = 'approved', is_verified = true, is_active = true 
-       WHERE id = $1 OR LOWER(email) = LOWER($2)`,
-      [requestId, email]
+       WHERE (id = $1 OR LOWER(email) = LOWER($2)) AND role = 'teacher' AND verification_status = 'pending'`,
+      [requestId || null, email || null]
     );
 
     res.json({ success: true, message: `Đã duyệt và kích hoạt tài khoản thành công!` });
@@ -215,19 +241,36 @@ router.post('/approve-access', async (req, res) => {
 
 // 9. Duyệt và đặt lại mật khẩu tài khoản
 router.post('/approve-reset-password', async (req, res) => {
-  const { email, newPassword = 'Admin@123' } = req.body;
+  const { email, newPassword } = req.body;
   try {
+    if (!email || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Thiếu email tài khoản cần đặt lại mật khẩu!' });
+    }
     const cleanEmail = email.trim().toLowerCase();
-    const hashedPassword = await bcrypt.hash(newPassword.trim(), 10);
+    const providedPassword = newPassword?.trim();
+    if (providedPassword && providedPassword.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ success: false, message: `Mật khẩu phải có tối thiểu ${MIN_PASSWORD_LENGTH} ký tự!` });
+    }
+    const finalPassword = providedPassword || generateTempPassword();
+    const hashedPassword = await bcrypt.hash(finalPassword, 10);
 
-    await pool.query(
+    const updateRes = await pool.query(
       `UPDATE users 
        SET password_hash = $1, otp_code = NULL, otp_expires_at = NULL 
-       WHERE LOWER(email) = $2`,
+       WHERE LOWER(email) = $2 AND role IN ('super_admin', 'teacher')`,
       [hashedPassword, cleanEmail]
     );
+    if (updateRes.rowCount === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản quản trị!' });
+    }
 
-    res.json({ success: true, message: `Mật khẩu của tài khoản ${cleanEmail} đã được đặt lại thành: ${newPassword}` });
+    res.json({
+      success: true,
+      message: providedPassword
+        ? `Đã đặt lại mật khẩu cho tài khoản ${cleanEmail}.`
+        : `Đã đặt lại mật khẩu cho tài khoản ${cleanEmail}. Mật khẩu tạm thời: ${finalPassword}`,
+      ...(providedPassword ? {} : { tempPassword: finalPassword }),
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

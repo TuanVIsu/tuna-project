@@ -8,7 +8,7 @@ import {
   generateFlashcardsFromDoc 
 } from "../../services/aiService";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 const ITEMS_PER_PAGE = 5;
 
 // Helper: Phân giải an toàn chuỗi văn bản từ option

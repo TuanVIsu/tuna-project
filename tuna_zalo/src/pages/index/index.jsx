@@ -13,7 +13,7 @@ import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 import { autoZaloLogin, getInitialUser } from "../../services/authService";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 
 function IndexPage() {
   const [activeTab, setActiveTab] = useState("home");
@@ -125,7 +125,10 @@ function IndexPage() {
       });
       const data = await res.json();
 
-      if (data.success && data.user) {
+      if (data.success && data.user && data.token) {
+        // Lưu JWT để backend xác định danh tính (không còn dựa vào x-user-id do client tự khai)
+        localStorage.setItem("token", data.token);
+
         const finalUser = {
           ...data.user,
           student_code: cleanCode,

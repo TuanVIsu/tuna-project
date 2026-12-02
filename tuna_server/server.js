@@ -10,6 +10,15 @@ const { Server } = require('socket.io');
 const app = express();
 const server = http.createServer(app);
 
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Chạy sau proxy của Render: cần để req.ip đúng (phục vụ giới hạn tần suất)
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// Middleware xác thực (nạp sớm để kiểm tra JWT_SECRET ngay khi khởi động)
+const { optionalAuth } = require('./middlewares/auth');
+
 // Khởi tạo kết nối PostgreSQL pool
 const pool = require('./config/db');
 
@@ -41,13 +50,25 @@ const pool = require('./config/db');
   }
 })();
 
-// Hàm kiểm tra nguồn gốc truy cập
+// Hàm kiểm tra nguồn gốc truy cập (CORS whitelist)
+// Có thể khai báo thêm domain qua biến môi trường ALLOWED_ORIGINS (phân tách bằng dấu phẩy),
+// ví dụ: ALLOWED_ORIGINS=https://tuna-admin.onrender.com,https://admin.example.com
+const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+// Mặc định vẫn cho phép *.onrender.com để không làm gián đoạn bản admin đang triển khai.
+// Khi đã khai báo ALLOWED_ORIGINS, đặt ALLOW_ONRENDER_ORIGINS=false để siết chặt hơn.
+const ALLOW_ONRENDER = process.env.ALLOW_ONRENDER_ORIGINS !== 'false';
+
 const isOriginAllowed = (origin) => {
-  if (!origin) return true;
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  if (origin.endsWith('.zdn.vn') || origin.endsWith('.zalo.me') || origin.endsWith('.onrender.com')) return true;
+  if (!origin) return true; // request không qua trình duyệt (app native, server-to-server)
+  if (EXTRA_ORIGINS.includes(origin)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  if (/^https:\/\/([a-z0-9-]+\.)*(zdn\.vn|zalo\.me|zaloapp\.com)$/i.test(origin)) return true;
   if (origin.startsWith('zbrowser://')) return true;
-  return true;
+  if (ALLOW_ONRENDER && /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin)) return true;
+  return false;
 };
 
 // 1. Cấu hình Socket.IO với CORS Whitelist
@@ -66,7 +87,7 @@ app.set('io', io);
 // 2. Cấu hình CORS chuẩn cho Express
 const corsOptions = {
   origin: function (origin, callback) {
-    callback(null, true);
+    callback(null, isOriginAllowed(origin));
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: [
@@ -85,6 +106,26 @@ app.use(cors(corsOptions));
 
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+// Gắn req.user nếu request có JWT hợp lệ (không bắt buộc); các route tự quyết định có yêu cầu đăng nhập hay không
+app.use(optionalAuth);
+
+// [Bảo mật] Ở môi trường production, không trả chi tiết lỗi nội bộ (SQL, stack...) cho client với lỗi 5xx
+if (isProduction) {
+  app.use((req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode >= 500 && body && typeof body === 'object') {
+        const safeBody = { ...body };
+        if ('error' in safeBody) safeBody.error = 'Lỗi máy chủ nội bộ';
+        if (typeof safeBody.message === 'string') safeBody.message = 'Lỗi máy chủ nội bộ, vui lòng thử lại sau!';
+        return originalJson(safeBody);
+      }
+      return originalJson(body);
+    };
+    next();
+  });
+}
 
 // Trang chủ xác thực Zalo Developers
 app.get('/', (req, res) => {
@@ -129,7 +170,16 @@ const uploadDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
-app.use('/uploads', express.static(uploadDir));
+// [Bảo mật] Phục vụ file tải lên dưới dạng tải xuống, chặn trình duyệt đoán kiểu nội dung (tránh XSS qua file upload)
+app.use('/uploads', express.static(uploadDir, {
+  dotfiles: 'deny',
+  setHeaders: (res, filePath) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!/\.(png|jpe?g|gif|webp)$/i.test(filePath)) {
+      res.setHeader('Content-Disposition', 'attachment');
+    }
+  },
+}));
 
 // Kích hoạt Socket
 require('./sockets/chat.socket')(io);
@@ -175,9 +225,18 @@ app.use('/api', aiRouter);
 // Middleware xử lý lỗi toàn cục
 app.use((err, req, res, next) => {
   console.error('🔥 Server Error Handler:', err);
-  res.status(err.status || 500).json({
+
+  // Lỗi upload (sai định dạng, vượt dung lượng) -> 400 với thông điệp rõ ràng
+  const isUploadError = err && (err.name === 'MulterError' || /Định dạng file|Chỉ chấp nhận file/.test(err.message || ''));
+  if (isUploadError) {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'File vượt quá dung lượng cho phép!' : err.message;
+    return res.status(400).json({ success: false, message });
+  }
+
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
     success: false,
-    message: err.message || 'Lỗi máy chủ nội bộ',
+    message: status >= 500 && isProduction ? 'Lỗi máy chủ nội bộ' : (err.message || 'Lỗi máy chủ nội bộ'),
   });
 });
 

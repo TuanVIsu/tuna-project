@@ -1,44 +1,64 @@
 // routes/auth.routes.js
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { OAuth2Client } = require('google-auth-library');
 const pool = require('../config/db');
-
-let JWT_SECRET = process.env.JWT_SECRET || 'tuna_secret_jwt_key_2026';
-try {
-  const authMiddleware = require('../middlewares/auth');
-  if (authMiddleware && authMiddleware.JWT_SECRET) {
-    JWT_SECRET = authMiddleware.JWT_SECRET;
-  }
-} catch (e) {}
+const { JWT_SECRET } = require('../middlewares/auth');
+const { createRateLimiter } = require('../middlewares/rateLimit');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || '');
+
+const RESET_MARKER = 'RESET_REQ';
+const OTP_REGEX = /^\d{6}$/;
+const MAX_OTP_ATTEMPTS = 5;
+
+// Đếm số lần nhập sai OTP theo email (trong bộ nhớ, tự hết hạn cùng OTP)
+const otpFailures = new Map();
+
+const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
+
+// Giới hạn tần suất các cổng xác thực
+const sendOtpIpLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Bạn đã yêu cầu quá nhiều mã OTP, vui lòng thử lại sau ít phút.' });
+const sendOtpEmailLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 1,
+  keyFn: (req) => `otp:${normalizeEmail(req.body?.email)}`,
+  message: 'Vui lòng đợi 60 giây trước khi yêu cầu mã OTP mới.',
+});
+const verifyOtpLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Đăng nhập sai quá nhiều lần, vui lòng thử lại sau 15 phút.' });
+const requestLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 });
 
 // =============================================================================
 // 1. CỔNG XÁC THỰC EMAIL SINH VIÊN (.ctuet.edu.vn)
 // =============================================================================
-router.post('/send-otp', async (req, res) => {
+router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res) => {
   try {
     const { email } = req.body;
     if (!email) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ email của bạn!' });
     }
 
-    const targetEmail = email.trim().toLowerCase();
+    const targetEmail = normalizeEmail(email);
 
-    if (!targetEmail.endsWith('.ctuet.edu.vn')) {
+    if (!/^[^\s@]+@([a-z0-9-]+\.)+ctuet\.edu\.vn$/.test(targetEmail)) {
       return res.status(400).json({
         success: false,
         message: 'Hệ thống chỉ dành cho thành viên có email kết thúc bằng .ctuet.edu.vn!',
       });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    const existing = await pool.query(`SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1`, [targetEmail]);
+    const existing = await pool.query(`SELECT id, role FROM users WHERE LOWER(email) = $1 LIMIT 1`, [targetEmail]);
+    if (existing.rows.length > 0 && existing.rows[0].role !== 'student') {
+      return res.status(400).json({ success: false, message: 'Email này thuộc tài khoản quản trị, vui lòng đăng nhập tại trang Admin!' });
+    }
+    otpFailures.delete(targetEmail);
     if (existing.rows.length > 0) {
       await pool.query(
         `UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3`,
@@ -57,7 +77,7 @@ router.post('/send-otp', async (req, res) => {
     const emailPayload = {
       sender: { 
         name: "TUNA - Trợ Lý Học Tập", 
-        email: process.env.SMTP_USER || "nguyentuan452016@gmail.com"
+        email: process.env.SMTP_USER
       },
       to: [{ email: targetEmail }],
       subject: `[TUNA] Mã xác thực tài khoản: ${otp}`,
@@ -75,6 +95,11 @@ router.post('/send-otp', async (req, res) => {
         </div>
       `,
     };
+
+    if (!process.env.SMTP_USER || !process.env.BREVO_API_KEY) {
+      console.error('❌ [Brevo API] Thiếu cấu hình SMTP_USER hoặc BREVO_API_KEY.');
+      return res.status(500).json({ success: false, message: 'Hệ thống gửi email chưa được cấu hình!' });
+    }
 
     fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -97,25 +122,55 @@ router.post('/send-otp', async (req, res) => {
   }
 });
 
-router.post('/verify-otp', async (req, res) => {
+router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
   try {
     const { email, userCode, otp, name } = req.body;
     if (!email || !otp) {
       return res.status(400).json({ success: false, message: 'Thiếu thông tin xác thực!' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanCode = (userCode || cleanEmail.split('@')[0]).trim().toUpperCase();
+    const cleanEmail = normalizeEmail(email);
+    const cleanCode = String(userCode || cleanEmail.split('@')[0]).trim().toUpperCase();
+    const cleanOtp = String(otp).trim();
 
+    // Chỉ chấp nhận OTP đúng 6 chữ số (chặn dùng mã đánh dấu nội bộ như RESET_REQ)
+    if (!OTP_REGEX.test(cleanOtp)) {
+      return res.status(400).json({ success: false, message: 'Mã OTP không đúng hoặc đã hết hạn!' });
+    }
+
+    const failCount = otpFailures.get(cleanEmail) || 0;
+    if (failCount >= MAX_OTP_ATTEMPTS) {
+      return res.status(429).json({ success: false, message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng yêu cầu mã OTP mới!' });
+    }
+
+    // Chỉ tài khoản sinh viên mới đăng nhập qua OTP
     const otpCheck = await pool.query(
       `SELECT * FROM users 
-       WHERE LOWER(email) = $1 AND otp_code = $2 AND otp_expires_at > NOW()
+       WHERE LOWER(email) = $1 AND otp_code = $2 AND otp_expires_at > NOW() AND role = 'student'
        LIMIT 1`,
-      [cleanEmail, otp.trim()]
+      [cleanEmail, cleanOtp]
     );
 
     if (otpCheck.rows.length === 0) {
+      const nextFail = failCount + 1;
+      otpFailures.set(cleanEmail, nextFail);
+      if (nextFail >= MAX_OTP_ATTEMPTS) {
+        // Vô hiệu hóa OTP hiện tại để chống dò mã
+        await pool.query(
+          `UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE LOWER(email) = $1 AND role = 'student'`,
+          [cleanEmail]
+        ).catch(() => {});
+      }
       return res.status(400).json({ success: false, message: 'Mã OTP không đúng hoặc đã hết hạn!' });
+    }
+    otpFailures.delete(cleanEmail);
+
+    const codeConflict = await pool.query(
+      `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND id != $2 LIMIT 1`,
+      [cleanCode, otpCheck.rows[0].id]
+    );
+    if (codeConflict.rows.length > 0) {
+      return res.status(409).json({ success: false, message: `MSSV ${cleanCode} đã được đăng ký bởi tài khoản khác!` });
     }
 
     const updateRes = await pool.query(
@@ -137,10 +192,12 @@ router.post('/verify-otp', async (req, res) => {
       { expiresIn: '30d' }
     );
 
+    const { otp_code, otp_expires_at, password_hash, ...safeUser } = finalUser;
+
     return res.json({
       success: true,
       message: 'Xác thực thành công!',
-      user: finalUser,
+      user: safeUser,
       token,
     });
   } catch (error) {
@@ -201,8 +258,8 @@ router.post('/admin-google-login', async (req, res) => {
 
     const admin = adminRes.rows[0];
 
-    if (!admin.is_active) {
-      return res.status(403).json({ success: false, message: 'Tài khoản này đang bị tạm khóa!' });
+    if (!admin.is_active || ['pending', 'rejected'].includes(admin.verification_status)) {
+      return res.status(403).json({ success: false, message: 'Tài khoản này đang bị tạm khóa hoặc chưa được phê duyệt!' });
     }
 
     await pool.query(`UPDATE users SET google_id = $1 WHERE id = $2`, [googleSub, admin.id]);
@@ -231,11 +288,11 @@ router.post('/admin-google-login', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Lỗi Google OAuth:', error.message);
-    res.status(500).json({ success: false, message: 'Lỗi xác thực Google: ' + error.message });
+    res.status(500).json({ success: false, message: 'Lỗi xác thực Google, vui lòng thử lại!' });
   }
 });
 
-router.post('/admin-password-login', async (req, res) => {
+router.post('/admin-password-login', loginLimiter, async (req, res) => {
   const { account, password } = req.body;
 
   try {
@@ -244,7 +301,7 @@ router.post('/admin-password-login', async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, email, name, role, password_hash, custom_permissions, is_active 
+      `SELECT id, email, name, role, password_hash, custom_permissions, is_active, verification_status 
        FROM users 
        WHERE (LOWER(email) = LOWER($1) OR student_code = $1) 
          AND role IN ('teacher', 'super_admin')
@@ -258,17 +315,20 @@ router.post('/admin-password-login', async (req, res) => {
 
     const admin = result.rows[0];
 
-    if (!admin.is_active) {
-      return res.status(403).json({ success: false, message: 'Tài khoản đang bị tạm khóa!' });
+    if (!admin.is_active || ['pending', 'rejected'].includes(admin.verification_status)) {
+      return res.status(403).json({ success: false, message: 'Tài khoản đang bị tạm khóa hoặc chưa được phê duyệt!' });
     }
 
-    let isMatch = false;
+    // Chỉ chấp nhận mật khẩu đã băm bcrypt (đã bỏ mật khẩu mặc định & so sánh văn bản thô)
     const storedHash = admin.password_hash || '';
-    if (storedHash.startsWith('$2a$') || storedHash.startsWith('$2b$')) {
-      isMatch = await bcrypt.compare(password, storedHash);
-    } else {
-      isMatch = (storedHash === password || password === 'Admin@123');
+    const isBcrypt = /^\$2[aby]\$/.test(storedHash);
+    if (!isBcrypt) {
+      return res.status(401).json({
+        success: false,
+        message: 'Tài khoản chưa thiết lập mật khẩu. Vui lòng đăng nhập bằng Google hoặc gửi yêu cầu cấp lại mật khẩu!',
+      });
     }
+    const isMatch = await bcrypt.compare(String(password), storedHash);
 
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Mật khẩu không chính xác!' });
@@ -297,12 +357,13 @@ router.post('/admin-password-login', async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi admin-password-login:', error.message);
+    res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng nhập!' });
   }
 });
 
 // Gửi yêu cầu cấp quyền (Lưu trực tiếp vào users pending)
-router.post('/admin-request-access', async (req, res) => {
+router.post('/admin-request-access', requestLimiter, async (req, res) => {
   const { fullName, email, reason } = req.body;
 
   try {
@@ -310,18 +371,29 @@ router.post('/admin-request-access', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Vui lòng điền họ tên và email liên hệ!' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = normalizeEmail(email);
 
     const existingUser = await pool.query(
       `SELECT id, role, is_active, verification_status FROM users WHERE LOWER(email) = $1 LIMIT 1`,
       [cleanEmail]
     );
 
-    if (existingUser.rows.length > 0 && existingUser.rows[0].is_active && existingUser.rows[0].role !== 'student') {
-      return res.status(400).json({
-        success: false,
-        message: `Tài khoản này đã tồn tại trên hệ thống với vai trò [${existingUser.rows[0].role}]!`,
-      });
+    if (existingUser.rows.length > 0) {
+      const u = existingUser.rows[0];
+      // [Bảo mật] Không bao giờ đổi vai trò của tài khoản đã tồn tại qua cổng công khai này
+      if (u.role !== 'teacher' || u.verification_status === 'approved') {
+        return res.status(400).json({
+          success: false,
+          message: 'Email này đã được sử dụng trên hệ thống. Vui lòng liên hệ Super Admin để được hỗ trợ!',
+        });
+      }
+
+      await pool.query(
+        `UPDATE users SET name = $1, faculty = $2, verification_status = 'pending', is_active = false
+         WHERE id = $3 AND role = 'teacher'`,
+        [String(fullName).trim(), reason || 'Đăng ký quyền Giảng viên', u.id]
+      );
+      return res.json({ success: true, message: 'Đã gửi yêu cầu cấp quyền thành công tới Super Admin!' });
     }
 
     const baseUsername = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '');
@@ -329,23 +401,19 @@ router.post('/admin-request-access', async (req, res) => {
     await pool.query(
       `INSERT INTO users (student_code, email, name, role, is_active, is_verified, verification_status, faculty)
        VALUES ($1, $2, $3, 'teacher', false, false, 'pending', $4)
-       ON CONFLICT (email) DO UPDATE SET
-          name = EXCLUDED.name,
-          role = 'teacher',
-          verification_status = 'pending',
-          faculty = EXCLUDED.faculty`,
-      [baseUsername, cleanEmail, fullName.trim(), reason || 'Đăng ký quyền Giảng viên']
+       ON CONFLICT DO NOTHING`,
+      [baseUsername, cleanEmail, String(fullName).trim(), reason || 'Đăng ký quyền Giảng viên']
     );
 
     res.json({ success: true, message: 'Đã gửi yêu cầu cấp quyền thành công tới Super Admin!' });
   } catch (error) {
     console.error('Lỗi gửi đơn cấp quyền:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: 'Lỗi hệ thống khi gửi yêu cầu!' });
   }
 });
 
 // Gửi yêu cầu quên mật khẩu
-router.post('/admin-request-reset-password', async (req, res) => {
+router.post('/admin-request-reset-password', requestLimiter, async (req, res) => {
   const { email } = req.body;
 
   try {
@@ -362,73 +430,35 @@ router.post('/admin-request-reset-password', async (req, res) => {
       [cleanEmail]
     );
 
-    if (checkUser.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Email này không tồn tại trong danh sách tài khoản quản trị!',
-      });
+    // Đánh dấu cần reset bằng mã nội bộ (mã này KHÔNG thể dùng để đăng nhập qua /verify-otp)
+    if (checkUser.rows.length > 0) {
+      await pool.query(
+        `UPDATE users SET otp_code = $2, otp_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $1`,
+        [checkUser.rows[0].id, RESET_MARKER]
+      );
     }
-
-    // Đánh dấu cần reset bằng mã tạm
-    await pool.query(
-      `UPDATE users SET otp_code = 'RESET_REQ', otp_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $1`,
-      [checkUser.rows[0].id]
-    );
 
     res.json({
       success: true,
-      message: 'Yêu cầu khôi phục mật khẩu đã được chuyển đến Super Admin phê duyệt!',
+      // Trả cùng một thông điệp dù email có tồn tại hay không (chống dò tài khoản quản trị)
+      message: 'Nếu email thuộc tài khoản quản trị, yêu cầu khôi phục đã được chuyển đến Super Admin phê duyệt!',
     });
   } catch (error) {
     console.error('Lỗi gửi yêu cầu reset mật khẩu:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: 'Lỗi hệ thống khi gửi yêu cầu!' });
   }
 });
 
 // =============================================================================
-// 3. ĐĂNG NHẬP QUA ZALO CŨ (DỰ PHÒNG)
+// 3. ĐĂNG NHẬP QUA ZALO CŨ (ĐÃ VÔ HIỆU HÓA)
+// Lý do: endpoint cũ tin hoàn toàn zaloId do client gửi lên -> ai cũng có thể đăng nhập thành người khác.
+// Mini App hiện dùng xác thực OTP email. Muốn bật lại phải xác minh access token Zalo phía server.
 // =============================================================================
-router.post('/zalo-login', async (req, res) => {
-  const { zaloId, name, avatar } = req.body;
-  try {
-    const validName = name || 'Thành viên';
-    const validAvatar = avatar || '';
-
-    const userQuery = `
-      INSERT INTO users (zalo_id, name, avatar, role) 
-      VALUES ($1, $2, $3, 'student')
-      ON CONFLICT (zalo_id) 
-      DO UPDATE SET name = EXCLUDED.name, avatar = EXCLUDED.avatar
-      RETURNING *;
-    `;
-    const userResult = await pool.query(userQuery, [String(zaloId), validName, validAvatar]);
-    const user = userResult.rows[0];
-
-    const token = jwt.sign(
-      { id: user.id, zaloId: user.zalo_id, role: user.role, studentCode: user.student_code },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    res.json({
-      success: true,
-      token,
-      user: {
-        id: user.id,
-        zalo_id: user.zalo_id,
-        name: user.name,
-        avatar: user.avatar,
-        role: user.role,
-        student_code: user.student_code,
-        class_name: user.class_name,
-        total_credits: user.total_credits,
-        faculty: user.faculty,
-        is_linked: !!user.student_code,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+router.post('/zalo-login', (req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'Phương thức đăng nhập này đã ngừng hỗ trợ. Vui lòng xác thực bằng email .ctuet.edu.vn!',
+  });
 });
 
 module.exports = router;

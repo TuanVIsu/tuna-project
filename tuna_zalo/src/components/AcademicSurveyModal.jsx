@@ -1,7 +1,7 @@
 // src/components/AcademicSurveyModal.jsx
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../config";
 
 const DEFAULT_MAJORS = [
   { major_name: "Hệ Thống Thông Tin", icon: "bi-hdd-network", semesters_per_year: 3, total_years: 4 },

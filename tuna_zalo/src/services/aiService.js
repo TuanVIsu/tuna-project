@@ -1,7 +1,7 @@
 // tuna_zalo/src/services/aiService.js
 
 // Kết nối trực tiếp đến backend Render
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../config";
 
 // 1. HELPER ĐỊNH DANH NGƯỜI DÙNG ĐỘNG THEO EMAIL XÁC THỰC OTP
 export const getCurrentUserId = () => {

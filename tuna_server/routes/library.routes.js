@@ -6,7 +6,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const xlsx = require('xlsx');
-const { authenticateToken } = require('../middlewares/auth');
+const { requireAdmin, isAdminToken } = require('../middlewares/auth');
 
 const uploadDir = path.join(__dirname, '../uploads/library');
 if (!fs.existsSync(uploadDir)) {
@@ -22,8 +22,24 @@ const storage = multer.diskStorage({
     cb(null, `${uniqueSuffix}${ext}`);
   },
 });
-const upload = multer({ storage });
-const memoryUpload = multer({ storage: multer.memoryStorage() });
+// [Bảo mật] Chỉ cho phép định dạng tài liệu học tập; chặn .html/.svg/.js... (tránh XSS lưu trữ qua /uploads)
+const ALLOWED_DOC_EXT = /\.(pdf|doc|docx|ppt|pptx|xls|xlsx|txt|rtf|zip|rar|png|jpe?g|mp4)$/i;
+const upload = multer({
+  storage,
+  limits: { fileSize: 100 * 1024 * 1024, files: 30 },
+  fileFilter: (req, file, cb) => {
+    const ok = ALLOWED_DOC_EXT.test(file.originalname || '');
+    cb(ok ? null : new Error(`Định dạng file không được hỗ trợ: ${path.extname(file.originalname || '')}`), ok);
+  },
+});
+const memoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || '');
+    cb(ok ? null : new Error('Chỉ chấp nhận file Excel (.xlsx, .xls, .csv)!'), ok);
+  },
+});
 
 // =============================================================================
 // 1. LẤY DANH SÁCH HỌC LIỆU & ĐỀ THI (KÈM BỘ LỌC ĐỒNG BỘ)
@@ -103,7 +119,10 @@ router.get('/', async (req, res) => {
       params.push(subCategory);
       query += ` AND "subCategory" = $${params.length}`;
     }
-    if (isPublished && isPublished !== 'all') {
+    if (!isAdminToken(req)) {
+      // [Bảo mật] Người dùng thường chỉ thấy học liệu đã xuất bản
+      query += ` AND "isPublished" = TRUE`;
+    } else if (isPublished && isPublished !== 'all') {
       params.push(isPublished === 'true');
       query += ` AND "isPublished" = $${params.length}`;
     }
@@ -154,7 +173,7 @@ router.get('/curriculum-sync-subjects', async (req, res) => {
 // =============================================================================
 // 3. ĐỔI NHANH TRẠNG THÁI HIỂN THỊ (ẨN / HIỆN)
 // =============================================================================
-router.patch('/:id/toggle-status', authenticateToken, async (req, res) => {
+router.patch('/:id/toggle-status', requireAdmin, async (req, res) => {
   try {
     const rawId = String(req.params.id);
     const isExam = rawId.startsWith('exam_');
@@ -180,7 +199,8 @@ router.patch('/:id/toggle-status', authenticateToken, async (req, res) => {
 // =============================================================================
 // 4. ĐĂNG TẢI HỌC LIỆU HÀNG LOẠT (PDF, DOC, VIDEO, PPTX)
 // =============================================================================
-router.post('/batch', authenticateToken, upload.array('files'), async (req, res) => {
+router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
+  let client = null;
   try {
     const {
       facultyMajors,
@@ -210,6 +230,10 @@ router.post('/batch', authenticateToken, upload.array('files'), async (req, res)
     let fileIndex = 0;
     const insertedIds = [];
 
+    // Bọc trong transaction: lỗi giữa chừng không để lại dữ liệu nửa vời
+    client = await pool.connect();
+    await client.query('BEGIN');
+
     for (const item of parsedItems) {
       let downloadUrl = '#';
       let fileType = item.fileType || 'DOC';
@@ -229,7 +253,7 @@ router.post('/batch', authenticateToken, upload.array('files'), async (req, res)
       const itemSubCategory = item.subCategory || subCategory || 'lecture_slide';
       const itemIsReference = itemSubCategory === 'reference' ? true : (isReference === 'true' || isReference === true);
 
-      const insertRes = await pool.query(
+      const insertRes = await client.query(
         `INSERT INTO admin_library_resources 
          (faculty_majors, academic_year, semester, subject_name, curriculum_subject_code,
           is_reference, sub_category, is_published, resource_type, title, file_type, 
@@ -258,16 +282,24 @@ router.post('/batch', authenticateToken, upload.array('files'), async (req, res)
       insertedIds.push(insertRes.rows[0].id);
     }
 
+    await client.query('COMMIT');
     res.json({ success: true, count: insertedIds.length, ids: insertedIds });
   } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    // Dọn các file đã ghi xuống đĩa nếu lưu CSDL thất bại
+    (req.files || []).forEach((f) => {
+      try { if (f.path && fs.existsSync(f.path)) fs.unlinkSync(f.path); } catch (e) {}
+    });
     res.status(500).json({ success: false, error: error.message });
+  } finally {
+    if (client) client.release();
   }
 });
 
 // =============================================================================
 // 5. NẠP ĐỀ THI / BỘ THẺ TỪ EXCEL VÀO HỆ THỐNG
 // =============================================================================
-router.post('/exams/upload-excel', authenticateToken, memoryUpload.single('file'), async (req, res) => {
+router.post('/exams/upload-excel', requireAdmin, memoryUpload.single('file'), async (req, res) => {
   const client = await pool.connect();
   try {
     if (!req.file) {
@@ -457,7 +489,7 @@ router.post('/exams/upload-excel', authenticateToken, memoryUpload.single('file'
 // =============================================================================
 // 6. CẬP NHẬT THÔNG TIN HỌC LIỆU / ĐỀ THI
 // =============================================================================
-router.put('/:id', authenticateToken, upload.single('file'), async (req, res) => {
+router.put('/:id', requireAdmin, upload.single('file'), async (req, res) => {
   try {
     const rawId = String(req.params.id);
     const isExam = rawId.startsWith('exam_');
@@ -563,7 +595,7 @@ router.put('/:id', authenticateToken, upload.single('file'), async (req, res) =>
 // =============================================================================
 // 7. XÓA HỌC LIỆU
 // =============================================================================
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const rawId = String(req.params.id);
     const isExam = rawId.startsWith('exam_');

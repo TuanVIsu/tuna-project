@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { io } from "socket.io-client";
 import { getCurrentUser } from "../../services/authService";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
 export const ProfileSection = ({ currentUser: initialUser }) => {

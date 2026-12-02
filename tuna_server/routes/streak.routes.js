@@ -2,6 +2,9 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { requireUser, getAuthUserId } = require('../middlewares/auth');
+
+const DAILY_CHECKIN_XP = 10;
 
 // Helper: Phân giải chính xác id nguyên số của user
 const resolveDbUserId = async (rawId) => {
@@ -92,20 +95,29 @@ router.get('/:userId', async (req, res) => {
 });
 
 // 2. POST /api/streak/check-in - ĐIỂM DANH, CỘNG XP VÀ TÍNH CHUỖI STREAK CHUẨN XÁC
-router.post('/check-in', async (req, res) => {
-  const { userId, xpBonus = 10 } = req.body;
-
-  if (!userId) {
-    return res.status(400).json({ success: false, message: 'Thiếu thông tin userId' });
-  }
-
+router.post('/check-in', requireUser, async (req, res) => {
   try {
-    const finalUserId = await resolveDbUserId(userId);
-    if (!finalUserId) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng' });
+    // [Bảo mật] Định danh từ JWT; XP cố định phía server (không nhận xpBonus từ client)
+    const finalUserId = getAuthUserId(req);
+
+    const alreadyRes = await pool.query(
+      `SELECT current_streak, longest_streak, xp_points FROM users
+       WHERE id = $1 AND last_active_date = CURRENT_DATE`,
+      [finalUserId]
+    );
+    if (alreadyRes.rows.length > 0) {
+      const r = alreadyRes.rows[0];
+      return res.json({
+        success: true,
+        alreadyCheckedIn: true,
+        message: 'Hôm nay bạn đã điểm danh rồi!',
+        current_streak: r.current_streak,
+        longest_streak: r.longest_streak,
+        xp_points: r.xp_points,
+      });
     }
 
-    const addedXp = Math.max(Number(xpBonus) || 10, 0);
+    const addedXp = DAILY_CHECKIN_XP;
 
     // Ghi nhật ký vào streak_logs
     await pool.query(

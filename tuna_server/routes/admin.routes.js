@@ -2,6 +2,10 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { requireAdmin } = require('../middlewares/auth');
+
+// [Bảo mật] Toàn bộ API tại đây chỉ dành cho quản trị viên
+router.use(requireAdmin);
 
 router.get('/stats', async (req, res) => {
   try {
@@ -163,7 +167,7 @@ router.post('/toggle-ai', async (req, res) => {
     await pool.query(`
       INSERT INTO admin_audit_logs (actor_id, actor_name, actor_role, action, target, details)
       VALUES ($1, $2, $3, $4, $5, $6)
-    `, [null, 'Quản Trị Viên', 'super_admin', 'GATEWAY_AI_TOGGLE', 'Gemini AI', `Chuyển trạng thái sang ${enabled ? 'Hoạt động' : 'Tạm dừng'}`]).catch(() => {});
+    `, [req.user?.id || null, req.user?.name || req.user?.email || 'Quản Trị Viên', req.user?.role || 'unknown', 'GATEWAY_AI_TOGGLE', 'Gemini AI', `Chuyển trạng thái sang ${enabled ? 'Hoạt động' : 'Tạm dừng'}`]).catch(() => {});
 
     res.json({ success: true, enabled });
   } catch (error) {

@@ -2,7 +2,13 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { authenticateToken } = require('../middlewares/auth');
+const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
+const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
+
+// Giới hạn quét OCR bằng Gemini (tốn chi phí)
+const ocrLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 10, keyFn: byUserOrIp, message: 'Bạn quét ảnh quá nhiều lần, vui lòng thử lại sau ít phút!' });
+const MAX_OCR_IMAGES = 6;
+const MAX_BULK_SCHEDULES = 200;
 const { generateContentWithFallback } = require('../utils/gemini');
 const multer = require('multer');
 const xlsx = require('xlsx');
@@ -10,29 +16,8 @@ const xlsx = require('xlsx');
 const upload = multer({ storage: multer.memoryStorage() });
 const WRR_SERVICE_URL = process.env.WRR_SERVICE_URL || 'https://tuna-wrr-service.onrender.com';
 
-// Helper: Phân giải user_id (INTEGER) từ request (hỗ trợ JWT token, x-user-id header, email hoặc MSSV)
-const resolveUserId = async (req) => {
-  if (req.user?.id) return req.user.id;
-  const rawId = String(
-    req.headers['x-user-id'] ||
-    req.body?.userId ||
-    req.query?.userId ||
-    req.query?.identifier ||
-    req.body?.email ||
-    req.query?.email ||
-    ''
-  ).trim();
-
-  if (!rawId || rawId === 'guest_user') return null;
-  if (/^\d+$/.test(rawId)) return parseInt(rawId, 10);
-
-  const userRes = await pool.query(
-    `SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR student_code = $1 OR zalo_id = $1 LIMIT 1`,
-    [rawId]
-  ).catch(() => ({ rows: [] }));
-
-  return userRes.rows[0]?.id || null;
-};
+// [Bảo mật] Định danh người dùng CHỈ lấy từ JWT (không tin x-user-id / userId / email do client gửi)
+const resolveUserId = async (req) => getAuthUserId(req);
 
 // Helper: Chuẩn hóa ngày tháng địa phương YYYY-MM-DD (chống lỗi timezone UTC trên server)
 const formatLocalDate = (d = new Date()) => {
@@ -122,13 +107,16 @@ const validateMajorAndCohort = async (majorName, cohort) => {
 // =============================================================================
 // 1. QUÉT ẢNH THỜI KHÓA BIỂU BẰNG GEMINI VISION (HỖ TRỢ ĐA ẢNH ĐỘC LẬP - BÓC TÁCH TOÀN BỘ CÁC MÔN)
 // =============================================================================
-router.post('/ocr-parse', async (req, res) => {
+router.post('/ocr-parse', requireUser, ocrLimiter, async (req, res) => {
   const { imageBase64, images } = req.body;
   const rawList = Array.isArray(images) && images.length > 0 ? images : (imageBase64 ? [imageBase64] : []);
 
   const validImages = rawList.filter(Boolean);
   if (validImages.length === 0) {
     return res.status(400).json({ success: false, message: 'Vui lòng cung cấp ít nhất một hình ảnh thời khóa biểu!' });
+  }
+  if (validImages.length > MAX_OCR_IMAGES) {
+    return res.status(400).json({ success: false, message: `Chỉ hỗ trợ tối đa ${MAX_OCR_IMAGES} ảnh mỗi lần quét!` });
   }
 
   try {
@@ -222,22 +210,28 @@ YÊU CẦU: Trả về DUY NHẤT một chuỗi JSON hợp lệ không bọc tro
 // =============================================================================
 // 2. LƯU HÀNG LOẠT TIẾT HỌC VÀO CSDL SAU KHI QUÉT ẢNH OCR
 // =============================================================================
-router.post('/bulk-import', async (req, res) => {
+router.post('/bulk-import', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   const { schedules } = req.body;
 
   if (!Array.isArray(schedules) || schedules.length === 0) {
     return res.status(400).json({ success: false, message: 'Danh sách môn học rỗng!' });
   }
+  if (schedules.length > MAX_BULK_SCHEDULES) {
+    return res.status(400).json({ success: false, message: `Tối đa ${MAX_BULK_SCHEDULES} tiết học mỗi lần nhập!` });
+  }
 
+  // Bọc toàn bộ trong transaction: lỗi giữa chừng sẽ không để lại dữ liệu nửa vời
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     for (const s of schedules) {
       const startP = Number(s.startPeriod) || 1;
       const endP = Number(s.endPeriod) || (startP + 2);
       const timeSlot = s.timeSlot || `Tiết ${startP} - ${endP}`;
       const scheduleType = normalizeScheduleType(s.scheduleType);
 
-      await pool.query(
+      await client.query(
         `INSERT INTO schedules 
           (schedule_scope, user_id, title, specific_date, day_of_week, 
            start_period, end_period, time_slot, room, teacher_name, schedule_type)
@@ -257,20 +251,24 @@ router.post('/bulk-import', async (req, res) => {
       );
     }
 
+    await client.query('COMMIT');
     res.json({
       success: true,
       message: `Đã lưu thành công ${schedules.length} môn vào thời khóa biểu!`,
     });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error("Lỗi bulk-import:", err);
     res.status(500).json({ success: false, message: err.message });
+  } finally {
+    client.release();
   }
 });
 
 // =============================================================================
 // 3. LẤY DANH MỤC NGÀNH VÀ KHÓA CHUẨN TỪ FACULTY_MAJORS (Admin)
 // =============================================================================
-router.get('/admin/meta-options', authenticateToken, async (req, res) => {
+router.get('/admin/meta-options', requireAdmin, async (req, res) => {
   try {
     const [majorsRes, classesRes] = await Promise.all([
       pool.query(`
@@ -324,9 +322,10 @@ router.get('/admin/meta-options', authenticateToken, async (req, res) => {
 // =============================================================================
 // 4. LẤY LỊCH HỌC CHO PHÍA SINH VIÊN (KẾT HỢP CẢ LỊCH CHÍNH KHÓA & LỊCH CÁ NHÂN)
 // =============================================================================
-router.get('/student-schedule', async (req, res) => {
-  const { studentCode, zaloId, identifier, month, year } = req.query;
-  const currentIdentity = (identifier || studentCode || zaloId || '').trim();
+router.get('/student-schedule', requireUser, async (req, res) => {
+  const { month, year } = req.query;
+  // [Bảo mật] Chỉ xem được lịch của chính mình (định danh từ JWT)
+  const currentIdentity = String(getAuthUserId(req) || '');
 
   try {
     if (!currentIdentity || currentIdentity === 'guest_user') {
@@ -344,10 +343,7 @@ router.get('/student-schedule', async (req, res) => {
               COALESCE(is_verified, false) AS "isVerified",
               COALESCE(verification_status, 'pending') AS "verificationStatus"
        FROM users 
-       WHERE student_code = $1 
-          OR zalo_id = $1 
-          OR LOWER(COALESCE(email, '')) = LOWER($1) 
-          OR id::TEXT = $1 
+       WHERE id::TEXT = $1 
        LIMIT 1`,
       [currentIdentity]
     );
@@ -452,7 +448,7 @@ router.get('/student-schedule', async (req, res) => {
 // =============================================================================
 // 5. THÊM / XÓA LỊCH CÁ NHÂN (HỖ TRỢ LINH HOẠT CẢ JWT TOKEN & X-USER-ID)
 // =============================================================================
-router.post(['/', '/schedules'], async (req, res) => {
+router.post(['/', '/schedules'], requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   const {
     title,
@@ -521,23 +517,16 @@ router.post(['/', '/schedules'], async (req, res) => {
   }
 });
 
-router.delete(['/:id', '/schedules/:id'], async (req, res) => {
+router.delete(['/:id', '/schedules/:id'], requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   const { id } = req.params;
 
   try {
-    let delRes;
-    if (userId) {
-      delRes = await pool.query(
-        `DELETE FROM schedules WHERE id = $1 AND (user_id = $2 OR schedule_scope = 'personal')`,
-        [id, userId]
-      );
-    } else {
-      delRes = await pool.query(
-        `DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'personal'`,
-        [id]
-      );
-    }
+    // [Bảo mật] Chỉ xóa được lịch cá nhân của chính mình
+    await pool.query(
+      `DELETE FROM schedules WHERE id = $1 AND user_id = $2 AND schedule_scope = 'personal'`,
+      [id, userId]
+    );
 
     res.json({ success: true, message: 'Đã xóa lịch học thành công!' });
   } catch (error) {
@@ -548,7 +537,7 @@ router.delete(['/:id', '/schedules/:id'], async (req, res) => {
 // =============================================================================
 // 6. APIS ADMIN QUẢN LÝ THỜI KHÓA BIỂU CHÍNH KHÓA
 // =============================================================================
-router.get('/admin/list', authenticateToken, async (req, res) => {
+router.get('/admin/list', requireAdmin, async (req, res) => {
   const { major, cohort, year, semester, type, className } = req.query;
   try {
     let query = `
@@ -621,7 +610,7 @@ router.get('/admin/list', authenticateToken, async (req, res) => {
   }
 });
 
-router.post('/admin/create', authenticateToken, async (req, res) => {
+router.post('/admin/create', requireAdmin, async (req, res) => {
   const {
     facultyMajor, cohort, className, curriculumPlanId, scheduleType,
     specificDate, startPeriod, endPeriod, room, teacherName, note,
@@ -676,7 +665,7 @@ router.post('/admin/create', authenticateToken, async (req, res) => {
   }
 });
 
-router.put('/admin/:id', authenticateToken, async (req, res) => {
+router.put('/admin/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { room, teacherName, note, startPeriod, endPeriod, scheduleType, specificDate, dayOfWeek } = req.body;
 
@@ -705,7 +694,7 @@ router.put('/admin/:id', authenticateToken, async (req, res) => {
   }
 });
 
-router.delete('/admin/:id', authenticateToken, async (req, res) => {
+router.delete('/admin/:id', requireAdmin, async (req, res) => {
   try {
     await pool.query(`DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'academic'`, [req.params.id]);
     res.json({ success: true, message: 'Đã xóa lịch khỏi hệ thống!' });
@@ -719,7 +708,7 @@ router.delete('/admin/:id', authenticateToken, async (req, res) => {
 // =============================================================================
 // routes/schedules.routes.js - Mục 7: TỐI ƯU HÓA LỊCH WRR VÀ NÉ TRÙNG LỊCH CHÍNH KHÓA
 
-router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], async (req, res) => {
+router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   if (!userId) {
     return res.status(401).json({ success: false, message: 'Cần đăng nhập để tạo lịch trình!' });
@@ -989,7 +978,7 @@ router.get('/streak/:userId', async (req, res) => {
   }
 });
 
-router.post('/streak/complete', async (req, res) => {
+router.post('/streak/complete', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   if (!userId) return res.status(401).json({ success: false, message: 'Cần đăng nhập' });
 

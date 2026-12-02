@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { io } from "socket.io-client";
 
-const SOCKET_SERVER = "https://tuna-project.onrender.com";
+import { SERVER_URL as SOCKET_SERVER, getAuthToken } from "../../config";
 
 const ANIMATION_STYLES = `
 @keyframes bubbleFadeIn {
@@ -157,6 +157,7 @@ export const ChatSection = ({ currentUser }) => {
 
   useEffect(() => {
     const socket = io(SOCKET_SERVER, {
+      auth: { token: getAuthToken() },
       transports: ["websocket", "polling"],
       reconnectionAttempts: 8,
     });

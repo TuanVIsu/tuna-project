@@ -3,27 +3,10 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
 
-const resolveUserId = async (req) => {
-  if (req.user?.id) return req.user.id;
-  const rawId = String(
-    req.headers['x-user-id'] || 
-    req.query.userId || 
-    req.query.email || 
-    req.body?.userId || 
-    req.body?.email || 
-    ''
-  ).trim();
+const { requireUser, getAuthUserId } = require('../middlewares/auth');
 
-  if (!rawId || rawId === 'guest_user') return null;
-  if (/^\d+$/.test(rawId)) return parseInt(rawId, 10);
-
-  const uRes = await pool.query(
-    `SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR student_code = $1 OR zalo_id = $1 LIMIT 1`,
-    [rawId]
-  ).catch(() => ({ rows: [] }));
-
-  return uRes.rows[0]?.id || null;
-};
+// [Bảo mật] Định danh người dùng CHỈ lấy từ JWT (không tin x-user-id / userId / email do client gửi)
+const resolveUserId = async (req) => getAuthUserId(req);
 
 const safeParseJson = (val) => {
   if (!val) return null;
@@ -36,7 +19,7 @@ const safeParseJson = (val) => {
 };
 
 // 1. LẤY DANH SÁCH BÀI TẬP (Có thêm trường source)
-router.get('/', async (req, res) => {
+router.get('/', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   try {
     let query = `
@@ -59,12 +42,8 @@ router.get('/', async (req, res) => {
       FROM ai_tasks
     `;
     const params = [];
-    if (userId) {
-      params.push(userId);
-      query += ` WHERE user_id = $1 OR user_id IS NULL`;
-    } else {
-      query += ` WHERE user_id IS NULL`;
-    }
+    params.push(userId);
+    query += ` WHERE user_id = $1`;
     query += ` ORDER BY created_at DESC`;
 
     const { rows } = await pool.query(query, params).catch(() => ({ rows: [] }));
@@ -83,7 +62,7 @@ router.get('/', async (req, res) => {
 });
 
 // 2. LƯU/CẬP NHẬT TÁC VỤ (Bổ sung lưu source)
-router.post('/', async (req, res) => {
+router.post('/', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   const {
     id, featureId, docName, source, status, resultData,
@@ -113,6 +92,7 @@ router.post('/', async (req, res) => {
         hidden_in_history = COALESCE(EXCLUDED.hidden_in_history, ai_tasks.hidden_in_history),
         is_daily = COALESCE(EXCLUDED.is_daily, ai_tasks.is_daily),
         daily_date = COALESCE(EXCLUDED.daily_date, ai_tasks.daily_date)
+      WHERE ai_tasks.user_id = EXCLUDED.user_id
       RETURNING *
     `;
 
@@ -133,6 +113,10 @@ router.post('/', async (req, res) => {
     ];
 
     const result = await pool.query(query, values);
+    if (result.rows.length === 0) {
+      // Trùng id với tác vụ của người khác -> không cho ghi đè
+      return res.status(409).json({ success: false, message: 'Mã tác vụ đã tồn tại, vui lòng thử lại!' });
+    }
 
     // Tự động đóng góp vào ngân hàng câu hỏi chung
     if ((featureId === 'quiz' || featureId === 'daily_quiz') && Array.isArray(parsedResult) && parsedResult.length > 0) {
@@ -171,34 +155,26 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireUser, async (req, res) => {
+  const userId = await resolveUserId(req);
   try {
-    await pool.query(`DELETE FROM ai_tasks WHERE id = $1`, [req.params.id]);
+    await pool.query(`DELETE FROM ai_tasks WHERE id = $1 AND user_id = $2`, [req.params.id, userId]);
     res.json({ success: true, message: 'Đã xóa tác vụ thành công!' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-router.delete('/', async (req, res) => {
+router.delete('/', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   try {
-    if (userId) {
-      await pool.query(
-        `DELETE FROM ai_tasks 
-         WHERE user_id = $1 
-           AND (is_saved = FALSE OR is_saved IS NULL)
-           AND (is_daily = FALSE OR is_daily IS NULL)`,
-        [userId]
-      );
-    } else {
-      await pool.query(
-        `DELETE FROM ai_tasks 
-         WHERE user_id IS NULL 
-           AND (is_saved = FALSE OR is_saved IS NULL)
-           AND (is_daily = FALSE OR is_daily IS NULL)`
-      );
-    }
+    await pool.query(
+      `DELETE FROM ai_tasks 
+       WHERE user_id = $1 
+         AND (is_saved = FALSE OR is_saved IS NULL)
+         AND (is_daily = FALSE OR is_daily IS NULL)`,
+      [userId]
+    );
     res.json({ success: true, message: 'Đã dọn dẹp lịch sử, các bài tập đã lưu vẫn được bảo vệ nguyên vẹn!' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

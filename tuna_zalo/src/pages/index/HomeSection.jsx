@@ -4,7 +4,7 @@ import { AcademicSurveyModal } from "../../components/AcademicSurveyModal";
 import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 
 export const HomeSection = ({ currentUser, onNavigate }) => {
   const [academicProfile, setAcademicProfile] = useState(null);

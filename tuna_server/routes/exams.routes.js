@@ -2,10 +2,10 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { authenticateToken } = require('../middlewares/auth');
+const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 
 // 1. Lấy danh sách đề thi kèm bộ lọc
-router.get('/admin/list', authenticateToken, async (req, res) => {
+router.get('/admin/list', requireAdmin, async (req, res) => {
   try {
     const { subject, major, type, search } = req.query;
     let query = `
@@ -46,7 +46,7 @@ router.get('/admin/list', authenticateToken, async (req, res) => {
 });
 
 // 2. Lấy chi tiết đề thi và câu hỏi từ bảng questions & exam_test_items
-router.get('/admin/:id', authenticateToken, async (req, res) => {
+router.get('/admin/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const examRes = await pool.query(`SELECT * FROM exam_tests WHERE id = $1`, [id]);
@@ -79,7 +79,7 @@ router.get('/admin/:id', authenticateToken, async (req, res) => {
 });
 
 // 3. Tạo đề thi mới (Lưu câu hỏi vào questions và liên kết exam_test_items)
-router.post('/admin/create', authenticateToken, async (req, res) => {
+router.post('/admin/create', requireAdmin, async (req, res) => {
   const client = await pool.connect();
   try {
     const {
@@ -186,7 +186,7 @@ router.post('/admin/create', authenticateToken, async (req, res) => {
 });
 
 // 4. Bật/Tắt trạng thái hiển thị
-router.patch('/admin/:id/toggle', authenticateToken, async (req, res) => {
+router.patch('/admin/:id/toggle', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query(
@@ -200,7 +200,7 @@ router.patch('/admin/:id/toggle', authenticateToken, async (req, res) => {
 });
 
 // 5. Xóa đề thi
-router.delete('/admin/:id', authenticateToken, async (req, res) => {
+router.delete('/admin/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query(`DELETE FROM exam_tests WHERE id = $1`, [id]);
@@ -211,20 +211,10 @@ router.delete('/admin/:id', authenticateToken, async (req, res) => {
 });
 
 // 6. Ghi nhận nỗ lực làm bài tập / trắc nghiệm (user_id INTEGER)
-router.post('/attempt', async (req, res) => {
+router.post('/attempt', requireUser, async (req, res) => {
   try {
-    let rawUserId = req.user?.id || req.headers['x-user-id'] || req.body?.userId;
-    let userId = null;
-
-    if (rawUserId && /^\d+$/.test(String(rawUserId))) {
-      userId = parseInt(rawUserId, 10);
-    } else if (rawUserId) {
-      const uRes = await pool.query(
-        `SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR student_code = $1 OR zalo_id = $1 LIMIT 1`,
-        [String(rawUserId)]
-      ).catch(() => ({ rows: [] }));
-      userId = uRes.rows[0]?.id || null;
-    }
+    // [Bảo mật] Định danh từ JWT, không tin userId / x-user-id do client gửi
+    const userId = getAuthUserId(req);
 
     if (!userId) {
       return res.status(401).json({ success: false, message: 'Cần đăng nhập để ghi nhận bài tập' });

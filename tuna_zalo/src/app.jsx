@@ -27,6 +27,10 @@ if (typeof window !== "undefined") {
   }
 }
 
+// [Bảo mật] Tự động gửi JWT (Authorization: Bearer) cho mọi request tới backend TUNA
+import { installAuthFetch } from "./config";
+installAuthFetch();
+
 import IndexPage from "./pages/index/index";
 
 const root = createRoot(document.getElementById("app"));

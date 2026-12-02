@@ -1,7 +1,7 @@
 // src/pages/index/StreakLeaderboardSection.jsx
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=128&q=80";
 
 export const StreakLeaderboardSection = ({ onBack, currentUser }) => {

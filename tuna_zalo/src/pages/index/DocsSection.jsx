@@ -7,7 +7,7 @@ import {
   saveTaskToDB,
 } from "../../services/aiService";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../../config";
 
 // CƠ CHẾ LƯU TRỮ TỆP NHỊ PHÂN TRONG INDEXEDDB (KHÔNG GIỚI HẠN 5MB, KHÔNG MẤT KHI TẢI LẠI TRANG)
 const IDB_NAME = "TunaFileStorageDB";

@@ -2,7 +2,13 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { authenticateToken } = require('../middlewares/auth');
+const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
+const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
+
+// Chống spam: tối đa 20 tin / phút / người
+const messageLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 20, keyFn: byUserOrIp, message: 'Bạn gửi tin nhắn quá nhanh, vui lòng chậm lại!' });
+const MAX_CONTENT_LENGTH = 4000;
+const MAX_IMAGE_LENGTH = 3 * 1024 * 1024; // ~3MB chuỗi base64/URL
 
 // Helper: Phân giải user_id (INTEGER) chính xác từ định danh (Không khớp theo tên để tránh trùng sinh viên)
 const resolveUserId = async (rawId) => {
@@ -29,9 +35,11 @@ router.get('/messages/:category', async (req, res) => {
   try {
     const { category } = req.params;
 
+    // Lấy 150 tin MỚI NHẤT (sắp giảm dần), sau đó đảo lại theo thứ tự thời gian tăng dần để hiển thị
     const query = `
-      SELECT 
-        m.id, 
+      SELECT * FROM (
+      SELECT
+        m.id,
         m.category, 
         m.user_id, 
         COALESCE(u.name, 'Thành viên') AS user_name, 
@@ -49,8 +57,10 @@ router.get('/messages/:category', async (req, res) => {
       FROM community_messages m
       LEFT JOIN users u ON m.user_id = u.id
       WHERE m.category = $1 OR $1 = 'all'
-      ORDER BY m.created_at ASC
+      ORDER BY m.created_at DESC
       LIMIT 150
+      ) AS latest
+      ORDER BY latest.created_at ASC
     `;
     const { rows } = await pool.query(query, [category || 'all']);
     res.json({ success: true, messages: rows });
@@ -61,26 +71,21 @@ router.get('/messages/:category', async (req, res) => {
 });
 
 // POST /messages - Gửi tin nhắn qua HTTP POST
-router.post('/messages', async (req, res) => {
+router.post('/messages', requireUser, messageLimiter, async (req, res) => {
   try {
-    const { category = 'all', userId, userName, avatar, content, imageUrl, replyTo, isAnonymous } = req.body;
-    if ((!content || !content.trim()) && !imageUrl) {
+    const { category = 'all', userName, avatar, content, imageUrl, replyTo, isAnonymous } = req.body;
+    if ((!content || !String(content).trim()) && !imageUrl) {
       return res.status(400).json({ success: false, message: 'Nội dung không được để trống' });
     }
-
-    let numericUserId = await resolveUserId(userId);
-
-    if (!numericUserId) {
-      const fallbackZaloId = String(userId || `zalo_${Date.now()}`);
-      const insUser = await pool.query(
-        `INSERT INTO users (zalo_id, name, avatar, role)
-         VALUES ($1, $2, $3, 'student')
-         ON CONFLICT (zalo_id) DO UPDATE SET name = EXCLUDED.name
-         RETURNING id`,
-        [fallbackZaloId, userName || 'Sinh viên', avatar || '']
-      );
-      numericUserId = insUser.rows[0].id;
+    if (content && String(content).length > MAX_CONTENT_LENGTH) {
+      return res.status(400).json({ success: false, message: `Tin nhắn tối đa ${MAX_CONTENT_LENGTH} ký tự!` });
     }
+    if (imageUrl && (typeof imageUrl !== 'string' || imageUrl.length > MAX_IMAGE_LENGTH || !/^(data:image\/(png|jpe?g|gif|webp);base64,|https:\/\/)/i.test(imageUrl))) {
+      return res.status(400).json({ success: false, message: 'Ảnh không hợp lệ hoặc vượt quá dung lượng cho phép!' });
+    }
+
+    // [Bảo mật] Người gửi được xác định từ JWT, không tin userId do client gửi lên
+    const numericUserId = getAuthUserId(req);
 
     // Kiểm tra và tự động mở khóa nếu đã hết hạn phạt
     const checkRes = await pool.query(
@@ -116,7 +121,7 @@ router.post('/messages', async (req, res) => {
                 TO_CHAR(created_at, 'HH24:MI') as time,
                 TO_CHAR(created_at, 'YYYY-MM-DD') as date,
                 TO_CHAR(created_at, 'DD/MM/YYYY HH24:MI:SS') as "createdAt"
-    `, [category, numericUserId, (content || '').trim(), imageUrl || null, replyJson]);
+    `, [category, numericUserId, String(content || '').trim(), imageUrl || null, replyJson]);
 
     const savedMsg = {
       ...insertRes.rows[0],
@@ -138,14 +143,14 @@ router.post('/messages', async (req, res) => {
 });
 
 // POST /messages/recall - Thu hồi tin nhắn trong vòng 60 phút
-router.post('/messages/recall', async (req, res) => {
+router.post('/messages/recall', requireUser, async (req, res) => {
   try {
-    const { messageId, userId } = req.body;
-    if (!messageId || !userId) {
-      return res.status(400).json({ success: false, message: 'Thiếu thông tin tin nhắn hoặc người gửi!' });
+    const { messageId } = req.body;
+    if (!messageId) {
+      return res.status(400).json({ success: false, message: 'Thiếu thông tin tin nhắn!' });
     }
 
-    const numericUserId = await resolveUserId(userId);
+    const numericUserId = getAuthUserId(req);
     const checkRes = await pool.query(
       `SELECT id, user_id, created_at FROM community_messages WHERE id = $1`,
       [Number(messageId)]
@@ -272,7 +277,7 @@ router.get('/categories', async (req, res) => {
 // =============================================================================
 // 2. DÀNH CHO ADMIN KIỂM DUYỆT (ManageCommunity.jsx)
 // =============================================================================
-router.get('/messages', authenticateToken, async (req, res) => {
+router.get('/messages', requireAdmin, async (req, res) => {
   try {
     const { category, search, hasImage, isAi, penaltyStatus } = req.query;
 
@@ -373,7 +378,7 @@ router.get('/messages', authenticateToken, async (req, res) => {
   }
 });
 
-router.delete('/messages/:id', authenticateToken, async (req, res) => {
+router.delete('/messages/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query(`DELETE FROM community_messages WHERE id = $1`, [id]);
@@ -385,7 +390,7 @@ router.delete('/messages/:id', authenticateToken, async (req, res) => {
   }
 });
 
-router.post('/messages/bulk-delete', authenticateToken, async (req, res) => {
+router.post('/messages/bulk-delete', requireAdmin, async (req, res) => {
   try {
     const { ids } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) {
@@ -400,7 +405,7 @@ router.post('/messages/bulk-delete', authenticateToken, async (req, res) => {
   }
 });
 
-router.post('/user/warn', authenticateToken, async (req, res) => {
+router.post('/user/warn', requireAdmin, async (req, res) => {
   try {
     const { userId, userName = 'Sinh viên', reason, deleteMessageId } = req.body;
     if (!userId || !reason) {
@@ -466,7 +471,7 @@ router.post('/user/warn', authenticateToken, async (req, res) => {
   }
 });
 
-router.post('/user/lock', authenticateToken, async (req, res) => {
+router.post('/user/lock', requireAdmin, async (req, res) => {
   try {
     const { userId, userName = 'Sinh viên', duration, reason, deleteMessageId } = req.body;
     if (!userId || !duration || !reason) {
@@ -523,7 +528,7 @@ router.post('/user/lock', authenticateToken, async (req, res) => {
   }
 });
 
-router.post('/user/unlock', authenticateToken, async (req, res) => {
+router.post('/user/unlock', requireAdmin, async (req, res) => {
   try {
     const { userId, userName = 'Sinh viên', reason } = req.body;
     const targetId = await resolveUserId(userId);

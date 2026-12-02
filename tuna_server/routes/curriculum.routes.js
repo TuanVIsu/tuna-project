@@ -5,7 +5,16 @@ const pool = require('../config/db');
 const multer = require('multer');
 const xlsx = require('xlsx');
 
-const upload = multer({ storage: multer.memoryStorage() });
+const { requireAdmin } = require('../middlewares/auth');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || '');
+    cb(ok ? null : new Error('Chỉ chấp nhận file Excel (.xlsx, .xls, .csv)!'), ok);
+  },
+});
 
 // =============================================================================
 // 1. ROUTE LẤY DANH MỤC NGÀNH, KHÓA, LỚP (GOM NHÓM CHUẨN XÁC)
@@ -120,7 +129,7 @@ router.get('/', async (req, res) => {
 // =============================================================================
 // 3. ROUTE UPLOAD EXCEL (ÉP BUỘC DỮ LIỆU TỪ GIAO DIỆN CHUẨN XÁC)
 // =============================================================================
-router.post('/upload-excel', upload.single('file'), async (req, res) => {
+router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: 'Vui lòng chọn file Excel!' });
 
@@ -223,7 +232,7 @@ router.post('/upload-excel', upload.single('file'), async (req, res) => {
 // =============================================================================
 // 4. ROUTE THÊM MỚI HỌC PHẦN THỦ CÔNG
 // =============================================================================
-router.post('/subject', async (req, res) => {
+router.post('/subject', requireAdmin, async (req, res) => {
   try {
     const {
       major_name,
@@ -309,7 +318,7 @@ router.post('/subject', async (req, res) => {
 });
 
 // Cập nhật và Xóa giữ nguyên logic cũ.
-router.put('/subject/:id', async (req, res) => {
+router.put('/subject/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { subject_code, subject_name, credits_structure, credits, subject_type, prerequisite } = req.body;
@@ -322,7 +331,7 @@ router.put('/subject/:id', async (req, res) => {
   } catch (error) { res.status(500).json({ success: false, message: error.message }); }
 });
 
-router.delete('/subject/:id', async (req, res) => {
+router.delete('/subject/:id', requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(`DELETE FROM curriculum_plans WHERE id = $1 RETURNING id`, [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });

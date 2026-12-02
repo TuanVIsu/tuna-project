@@ -4,30 +4,15 @@ const router = express.Router();
 const pool = require('../config/db');
 
 // Helper: Phân giải user_id (INTEGER) từ header / token / query / body
-const resolveUserId = async (req) => {
-  if (req.user?.id) return req.user.id;
-  const rawId = String(
-    req.headers['x-user-id'] || 
-    req.query.userId || 
-    req.body?.userId || 
-    ''
-  ).trim();
+const { requireUser, getAuthUserId } = require('../middlewares/auth');
 
-  if (!rawId || rawId === 'guest_user' || rawId === 'anonymous') return null;
-  if (/^\d+$/.test(rawId)) return parseInt(rawId, 10);
-
-  const uRes = await pool.query(
-    `SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR student_code = $1 OR zalo_id = $1 LIMIT 1`,
-    [rawId]
-  ).catch(() => ({ rows: [] }));
-
-  return uRes.rows[0]?.id || null;
-};
+// [Bảo mật] Định danh người dùng CHỈ lấy từ JWT (không tin x-user-id / userId / email do client gửi)
+const resolveUserId = async (req) => getAuthUserId(req);
 
 // =============================================================================
 // 1. LẤY DANH SÁCH TÀI LIỆU
 // =============================================================================
-router.get('/', async (req, res) => {
+router.get('/', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   if (!userId) {
     return res.json({ success: true, data: [] });
@@ -60,7 +45,7 @@ router.get('/', async (req, res) => {
 // =============================================================================
 // 2. LƯU HOẶC CẬP NHẬT TÀI LIỆU (Hỗ trợ subject & type cho thư viện AI)
 // =============================================================================
-router.post('/', async (req, res) => {
+router.post('/', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   const { id, name, size, content, downloadUrl, subject, type } = req.body;
 
@@ -104,13 +89,13 @@ router.post('/', async (req, res) => {
        ) 
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP) 
        ON CONFLICT (id) DO UPDATE SET 
-          user_id = EXCLUDED.user_id,
           name = EXCLUDED.name, 
           content = EXCLUDED.content,
           size = EXCLUDED.size,
           download_url = EXCLUDED.download_url,
           subject = COALESCE(EXCLUDED.subject, user_documents.subject),
-          type = COALESCE(EXCLUDED.type, user_documents.type)`,
+          type = COALESCE(EXCLUDED.type, user_documents.type)
+       WHERE user_documents.user_id = EXCLUDED.user_id`,
       [
         String(id), 
         userId, 
@@ -133,7 +118,7 @@ router.post('/', async (req, res) => {
 // =============================================================================
 // 3. XÓA TÀI LIỆU
 // =============================================================================
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   if (!userId) {
     return res.status(401).json({ success: false, error: 'Chưa đăng nhập' });

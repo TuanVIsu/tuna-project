@@ -2,49 +2,45 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 
 // 1. LIÊN KẾT & CẬP NHẬT HỒ SƠ SINH VIÊN
-router.post('/link', async (req, res) => {
-  const { zaloId, name, studentCode, className, totalCredits, faculty } = req.body;
+router.post('/link', requireUser, async (req, res) => {
+  const { name, studentCode, className, totalCredits, faculty } = req.body;
 
   if (!studentCode || !name) {
     return res.status(400).json({ success: false, message: 'Thiếu MSSV hoặc Họ tên sinh viên.' });
   }
 
   const cleanStudentCode = studentCode.trim().toUpperCase();
-  const cleanZaloId = String(zaloId || `ctut_${cleanStudentCode.toLowerCase()}`).trim();
   const cleanName = name.trim();
   const cleanFaculty = faculty?.trim() || 'Hệ Thống Thông Tin';
+  // [Bảo mật] Chỉ cập nhật hồ sơ của chính mình; không cho đổi zalo_id của tài khoản khác
+  const authId = getAuthUserId(req);
 
   try {
-    const existingCheck = await pool.query(
-      `SELECT id FROM users 
-       WHERE student_code = $1 OR zalo_id = $2 LIMIT 1`,
-      [cleanStudentCode, cleanZaloId]
+    const conflict = await pool.query(
+      `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND id != $2 LIMIT 1`,
+      [cleanStudentCode, authId]
+    );
+    if (conflict.rows.length > 0) {
+      return res.status(409).json({ success: false, message: `MSSV ${cleanStudentCode} đã được đăng ký bởi tài khoản khác!` });
+    }
+
+    const updateRes = await pool.query(
+      `UPDATE users
+       SET name = $1,
+           faculty = $2,
+           class_name = COALESCE($3, class_name),
+           total_credits = COALESCE($4, total_credits),
+           student_code = $5
+       WHERE id = $6 AND role = 'student'
+       RETURNING id, name, student_code, class_name, faculty, is_verified, verification_status`,
+      [cleanName, cleanFaculty, className?.trim() || null, Number(totalCredits) || 0, cleanStudentCode, authId]
     );
 
-    let updateRes;
-    if (existingCheck.rows.length > 0) {
-      const existingId = existingCheck.rows[0].id;
-      updateRes = await pool.query(
-        `UPDATE users 
-         SET name = $1, 
-             faculty = $2, 
-             class_name = COALESCE($3, class_name),
-             total_credits = COALESCE($4, total_credits),
-             student_code = $5,
-             zalo_id = $6
-         WHERE id = $7
-         RETURNING id, name, student_code, class_name, faculty, is_verified, verification_status`,
-        [cleanName, cleanFaculty, className?.trim() || null, Number(totalCredits) || 0, cleanStudentCode, cleanZaloId, existingId]
-      );
-    } else {
-      updateRes = await pool.query(
-        `INSERT INTO users (zalo_id, student_code, name, class_name, total_credits, faculty, is_verified, verification_status, role)
-         VALUES ($1, $2, $3, $4, $5, $6, FALSE, 'pending', 'student')
-         RETURNING id, name, student_code, class_name, faculty, is_verified, verification_status`,
-        [cleanZaloId, cleanStudentCode, cleanName, className?.trim() || null, Number(totalCredits) || 0, cleanFaculty]
-      );
+    if (updateRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ sinh viên của bạn!' });
     }
 
     res.json({
@@ -78,7 +74,13 @@ router.get('/profile/:userId', async (req, res) => {
       [cleanId]
     );
 
-    const user = userRes.rows[0] || null;
+    let user = userRes.rows[0] || null;
+    // [Quyền riêng tư] Chỉ chủ tài khoản hoặc quản trị viên mới xem được email
+    if (user && Number(user.id) !== getAuthUserId(req) && !isAdminToken(req)) {
+      const publicUser = { ...user };
+      delete publicUser.email;
+      user = publicUser;
+    }
     const streak = user?.current_streak || 0;
     const xp = user?.xp_points || 0;
 

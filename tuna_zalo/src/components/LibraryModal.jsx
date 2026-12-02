@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { saveDocumentToDB } from "../services/aiService";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../config";
 const ITEMS_PER_PAGE = 10;
 
 // KẾT NỐI VÀ LƯU BLOB VÀO INDEXEDDB ĐỒNG BỘ VỚI DOCSSECTION

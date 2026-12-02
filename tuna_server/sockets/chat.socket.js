@@ -1,35 +1,59 @@
 // sockets/chat.socket.js
 const pool = require('../config/db');
+const { verifyToken, ADMIN_ROLES } = require('../middlewares/auth');
 
-// Helper: Phân giải user_id (INTEGER) chính xác từ định danh
-const resolveUserId = async (rawId) => {
+const MAX_CONTENT_LENGTH = 4000;
+const MAX_IMAGE_LENGTH = 3 * 1024 * 1024;
+const SEND_WINDOW_MS = 60 * 1000;
+const SEND_MAX_PER_WINDOW = 20;
+
+// Tra id người dùng MỤC TIÊU (chỉ dùng cho thao tác của quản trị viên đã được kiểm tra quyền)
+const resolveTargetUserId = async (rawId) => {
   if (!rawId || rawId === 'guest_user') return null;
   const cleanId = String(rawId).trim();
   if (/^\d+$/.test(cleanId)) return parseInt(cleanId, 10);
-
   const uRes = await pool.query(
-    `SELECT id FROM users 
+    `SELECT id FROM users
      WHERE zalo_id = $1 OR student_code = $1 OR LOWER(email) = LOWER($1)
      ORDER BY id DESC LIMIT 1`,
     [cleanId]
   ).catch(() => ({ rows: [] }));
-
   return uRes.rows[0]?.id || null;
 };
 
+// Lấy id người dùng đã xác thực của socket (từ JWT trong handshake)
+const getSocketUserId = (socket) => {
+  const id = Number(socket.data?.user?.id);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+
 module.exports = (io) => {
+  // [Bảo mật] Xác thực JWT khi kết nối: client gửi { auth: { token } }.
+  // Kết nối không có token vẫn được phép NGHE sự kiện, nhưng không được gửi/thu hồi tin hay cảnh báo người khác.
+  io.use((socket, next) => {
+    const token = socket.handshake?.auth?.token;
+    if (token) {
+      const decoded = verifyToken(token);
+      if (decoded) socket.data.user = decoded;
+    }
+    next();
+  });
+
   io.on('connection', (socket) => {
+    let sendCount = 0;
+    let sendWindowStart = Date.now();
     // 1. Tham gia phòng
     socket.on('join_room', async (payload) => {
       const category = typeof payload === 'string' ? payload : (payload?.category || 'all');
       socket.join(category);
       socket.join('all');
 
-      const userId = typeof payload === 'object' ? payload.userId : null;
+      const userId = getSocketUserId(socket);
 
       if (userId) {
         try {
-          const numericUserId = await resolveUserId(userId);
+          const numericUserId = userId;
           if (numericUserId) {
             const checkRes = await pool.query(
               `SELECT id, is_locked, lock_until, lock_reason, warning_reason, warning_count 
@@ -79,9 +103,18 @@ module.exports = (io) => {
     });
 
     // 2. Sự kiện Admin gửi cảnh báo qua Socket
-    socket.on('admin_warn_user', async ({ targetUserId, reason, adminName }) => {
+    socket.on('admin_warn_user', async ({ targetUserId, reason, adminName } = {}) => {
       try {
-        const numericUserId = await resolveUserId(targetUserId);
+        const actorId = getSocketUserId(socket);
+        if (!actorId) return;
+        const actorRes = await pool.query(
+          `SELECT role, COALESCE(is_active, true) AS is_active FROM users WHERE id = $1`,
+          [actorId]
+        );
+        const actor = actorRes.rows[0];
+        if (!actor || !actor.is_active || !ADMIN_ROLES.includes(actor.role)) return;
+
+        const numericUserId = await resolveTargetUserId(targetUserId);
         if (numericUserId) {
           await pool.query(
             `UPDATE users 
@@ -109,22 +142,29 @@ module.exports = (io) => {
 
     // 3. Nhận và phát tin nhắn
     socket.on('send_message', async (data) => {
-      const { category = 'all', userId, userName, avatar, content, imageUrl, replyTo, isAnonymous } = data;
-      if ((!content || !content.trim()) && !imageUrl) return;
+      const { category = 'all', userId, userName, avatar, content, imageUrl, replyTo, isAnonymous } = data || {};
+      if ((!content || !String(content).trim()) && !imageUrl) return;
+      if (content && String(content).length > MAX_CONTENT_LENGTH) return;
+      if (imageUrl && (typeof imageUrl !== 'string' || imageUrl.length > MAX_IMAGE_LENGTH)) return;
+
+      // [Bảo mật] Bắt buộc đăng nhập; người gửi lấy từ JWT, không tự tạo user mới từ userId tùy ý
+      const numericUserId = getSocketUserId(socket);
+      if (!numericUserId) {
+        return socket.emit('auth_required', { message: 'Vui lòng đăng nhập để gửi tin nhắn!' });
+      }
+
+      // Chống spam
+      const now = Date.now();
+      if (now - sendWindowStart > SEND_WINDOW_MS) {
+        sendWindowStart = now;
+        sendCount = 0;
+      }
+      sendCount += 1;
+      if (sendCount > SEND_MAX_PER_WINDOW) {
+        return socket.emit('rate_limited', { message: 'Bạn gửi tin nhắn quá nhanh, vui lòng chậm lại!' });
+      }
 
       try {
-        let numericUserId = await resolveUserId(userId);
-
-        if (!numericUserId) {
-          const insUser = await pool.query(
-            `INSERT INTO users (zalo_id, name, avatar, role)
-             VALUES ($1, $2, $3, 'student')
-             ON CONFLICT (zalo_id) DO UPDATE SET name = EXCLUDED.name
-             RETURNING id`,
-            [String(userId || 'zalo_' + Date.now()), userName || 'Sinh viên', avatar || '']
-          );
-          numericUserId = insUser.rows[0].id;
-        }
 
         const checkRes = await pool.query(
           `SELECT id, is_locked, lock_until, lock_reason, student_code, class_name, warning_count FROM users WHERE id = $1`,
@@ -162,7 +202,7 @@ module.exports = (io) => {
                     TO_CHAR(created_at, 'DD/MM/YYYY HH24:MI:SS') as "createdAt";
         `;
         const res = await pool.query(insertQuery, [
-          targetCategory, numericUserId, (content || '').trim(), imageUrl || null, replyJson
+          targetCategory, numericUserId, String(content || '').trim(), imageUrl || null, replyJson
         ]);
 
         const savedMsg = {
@@ -196,9 +236,10 @@ module.exports = (io) => {
     });
 
     // 5. Thu hồi tin nhắn
-    socket.on('recall_message', async ({ messageId, userId }) => {
+    socket.on('recall_message', async ({ messageId } = {}) => {
       try {
-        const numericUserId = await resolveUserId(userId);
+        const numericUserId = getSocketUserId(socket);
+        if (!numericUserId) return;
         const checkRes = await pool.query(
           `SELECT id, user_id, created_at FROM community_messages WHERE id = $1`,
           [Number(messageId)]

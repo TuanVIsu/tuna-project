@@ -6,27 +6,14 @@ const pool = require('../config/db');
 const { generateContentWithFallback } = require('../utils/gemini');
 
 // Helper: Phân giải user_id (INTEGER) từ request
-const resolveUserId = async (req) => {
-  if (req.user?.id) return req.user.id;
-  const rawId = String(
-    req.headers['x-user-id'] ||
-    req.body?.userId ||
-    req.query?.userId ||
-    req.body?.email ||
-    req.user?.email ||
-    ''
-  ).trim();
+const { requireUser, requireAdmin, getAuthUserId } = require('../middlewares/auth');
+const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 
-  if (!rawId || rawId === 'guest_user') return null;
-  if (/^\d+$/.test(rawId)) return parseInt(rawId, 10);
+// Chống spam gọi AI (ngoài hạn mức token theo ngày)
+const aiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 15, keyFn: byUserOrIp, message: 'Bạn gửi yêu cầu AI quá nhanh, vui lòng thử lại sau ít phút!' });
 
-  const userRes = await pool.query(
-    `SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR student_code = $1 OR zalo_id = $1 LIMIT 1`,
-    [rawId]
-  ).catch(() => ({ rows: [] }));
-
-  return userRes.rows[0]?.id || null;
-};
+// [Bảo mật] Định danh người dùng CHỈ lấy từ JWT (không tin x-user-id / userId / email do client gửi)
+const resolveUserId = async (req) => getAuthUserId(req);
 
 // Helper: Tự động khởi tạo hoặc lấy cấu hình AI từ CSDL
 const getOrCreateAiSettings = async () => {
@@ -71,7 +58,8 @@ const checkUserTokenLimit = async (userId) => {
     }
 
     if (!userId) {
-      return { allowed: true, settings, usedToday: 0 };
+      // [Bảo mật] Không xác định được người dùng thì không cấp quyền gọi AI (chống lạm dụng quota)
+      return { allowed: false, reason: 'Vui lòng đăng nhập để sử dụng tính năng AI!' };
     }
 
     const todayUsageRes = await pool.query(
@@ -120,7 +108,7 @@ const normalizeOptions = (rawOptions) => {
 // 1. APIS QUẢN TRỊ ADMIN (AdminDashboard & ManageAI)
 // =============================================================================
 
-router.get(['/stats', '/admin/stats', '/admin/ai/stats'], async (req, res) => {
+router.get(['/stats', '/admin/stats', '/admin/ai/stats'], requireAdmin, async (req, res) => {
   try {
     const settings = await getOrCreateAiSettings();
 
@@ -200,7 +188,7 @@ router.get(['/stats', '/admin/stats', '/admin/ai/stats'], async (req, res) => {
   }
 });
 
-router.post(['/toggle', '/admin/toggle-ai', '/admin/ai/toggle'], async (req, res) => {
+router.post(['/toggle', '/admin/toggle-ai', '/admin/ai/toggle'], requireAdmin, async (req, res) => {
   const { enabled } = req.body;
   try {
     const isEnabled = Boolean(enabled);
@@ -224,7 +212,7 @@ router.post(['/toggle', '/admin/toggle-ai', '/admin/ai/toggle'], async (req, res
   }
 });
 
-router.put(['/settings', '/admin/settings', '/admin/ai/settings'], async (req, res) => {
+router.put(['/settings', '/admin/settings', '/admin/ai/settings'], requireAdmin, async (req, res) => {
   try {
     const { daily_token_limit_per_user, max_questions_per_gen, enable_ai_global, cache_ttl_hours } = req.body;
     const settings = await getOrCreateAiSettings();
@@ -253,7 +241,7 @@ router.put(['/settings', '/admin/settings', '/admin/ai/settings'], async (req, r
   }
 });
 
-router.post(['/clear-cache', '/admin/clear-cache', '/admin/ai/clear-cache'], async (req, res) => {
+router.post(['/clear-cache', '/admin/clear-cache', '/admin/ai/clear-cache'], requireAdmin, async (req, res) => {
   try {
     const delRes = await pool.query(`UPDATE ai_tasks SET content_hash = NULL WHERE content_hash IS NOT NULL`);
     res.json({ success: true, message: `Đã dọn dẹp ${delRes.rowCount || 0} bản ghi bộ nhớ đệm AI!` });
@@ -267,7 +255,7 @@ router.post(['/clear-cache', '/admin/clear-cache', '/admin/ai/clear-cache'], asy
 // 2. APIS SINH NỘI DUNG VỚI CACHE TRỰC TIẾP TRÊN AI_TASKS
 // =============================================================================
 
-router.post('/generate', async (req, res) => {
+router.post('/generate', requireUser, aiLimiter, async (req, res) => {
   const { prompt, isJson, featureType = 'chat_assistant', docName = 'Yêu cầu trực tiếp' } = req.body;
   const userId = await resolveUserId(req);
 
@@ -401,7 +389,7 @@ router.get('/bank-questions', async (req, res) => {
 });
 
 // POST /daily-quiz/generate - Rút từ bảng questions (CSDL), nếu thiếu mới gọi Gemini
-router.post(['/daily-quiz/generate', '/ai/daily-quiz/generate'], async (req, res) => {
+router.post(['/daily-quiz/generate', '/ai/daily-quiz/generate'], requireUser, aiLimiter, async (req, res) => {
   let { subject, targetGoal = 'KhaGioi', dailyPace = 15 } = req.body;
   const userId = await resolveUserId(req);
 

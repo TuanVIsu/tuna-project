@@ -1,7 +1,7 @@
 // src/components/ScheduleModal.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../config";
 
 const getScheduleHeaders = () => {
   const token = localStorage.getItem("token") || localStorage.getItem("user_token");

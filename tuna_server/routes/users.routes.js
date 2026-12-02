@@ -2,10 +2,10 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { authenticateToken } = require('../middlewares/auth');
+const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
-router.get('/', authenticateToken, async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
   const { search, major, cohort, year, class: classQuery, className } = req.query;
   const classNameFilter = className || classQuery;
 
@@ -80,7 +80,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // 2. LẤY DANH SÁCH CHỜ DUYỆT (PENDING / REJECTED)
-router.get('/pending', authenticateToken, async (req, res) => {
+router.get('/pending', requireAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT 
@@ -110,7 +110,7 @@ router.get('/pending', authenticateToken, async (req, res) => {
 });
 
 // 3. ADMIN DUYỆT / TỪ CHỐI
-router.post('/verify', authenticateToken, async (req, res) => {
+router.post('/verify', requireAdmin, async (req, res) => {
   const { userId, action } = req.body;
   try {
     const isApprove = action === 'approve';
@@ -130,7 +130,7 @@ router.post('/verify', authenticateToken, async (req, res) => {
       `UPDATE users 
        SET is_verified = $1, 
            verification_status = $2 
-       WHERE id = $3 
+       WHERE id = $3 AND role = 'student'
        RETURNING id, name, student_code AS "studentCode", class_name AS "className", is_verified AS "isVerified", verification_status AS "verificationStatus"`,
       [isApprove, newStatus, userId]
     );
@@ -156,7 +156,7 @@ router.post('/verify', authenticateToken, async (req, res) => {
 });
 
 // 4. ADMIN CHỈNH SỬA HỒ SƠ SINH VIÊN (LUÔN ĐƯA VỀ PENDING)
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { name, studentCode, className, totalCredits, faculty } = req.body;
 
@@ -187,7 +187,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
            faculty = $5, 
            is_verified = FALSE,
            verification_status = 'pending'
-       WHERE id = $6 
+ WHERE id = $6 AND role = 'student'
        RETURNING id, name, student_code AS "studentCode", class_name AS "className", faculty, 
                  is_verified AS "isVerified", verification_status AS "verificationStatus"`,
       [cleanName, cleanCode, cleanClass, Number(totalCredits) || 0, faculty || null, id]
@@ -214,11 +214,14 @@ router.put('/:id', authenticateToken, async (req, res) => {
 });
 
 // 5. XÓA VĨNH VIỄN SINH VIÊN
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   try {
-    const check = await pool.query(`SELECT id FROM users WHERE id = $1`, [id]);
+    const check = await pool.query(`SELECT id, role FROM users WHERE id = $1`, [id]);
     if (check.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy sinh viên này!' });
+    if (check.rows[0].role !== 'student') {
+      return res.status(400).json({ success: false, message: 'Chỉ được xóa tài khoản sinh viên tại đây!' });
+    }
     await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
     res.json({ success: true, message: 'Đã xóa sinh viên và toàn bộ dữ liệu liên quan khỏi hệ thống!' });
   } catch (error) {
@@ -227,9 +230,9 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 });
 
 // 6. ĐỒNG BỘ HỒ SƠ TỪ ZALO MINI APP
-router.post(['/student/link', '/sync'], async (req, res) => {
+router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   try {
-    const { userId, zaloId, email, name, studentCode, className, faculty } = req.body;
+    const { name, studentCode, className, faculty } = req.body;
 
     if (!name?.trim() || !studentCode?.trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng cung cấp Họ tên và Mã số sinh viên (MSSV)!' });
@@ -240,22 +243,12 @@ router.post(['/student/link', '/sync'], async (req, res) => {
     const cleanClass = className ? className.trim().toUpperCase() : null;
     const cleanFaculty = faculty ? faculty.trim() : 'Hệ Thống Thông Tin';
 
-    let existingUser = null;
-
-    const rawId = userId || req.headers['x-user-id'];
-    if (rawId && !isNaN(Number(rawId))) {
-      const byId = await pool.query(`SELECT * FROM users WHERE id = $1 LIMIT 1`, [Number(rawId)]);
-      if (byId.rows.length > 0) existingUser = byId.rows[0];
-    }
-
-    if (!existingUser && zaloId) {
-      const byZalo = await pool.query(`SELECT * FROM users WHERE zalo_id = $1 LIMIT 1`, [String(zaloId).trim()]);
-      if (byZalo.rows.length > 0) existingUser = byZalo.rows[0];
-    }
-
-    if (!existingUser && email) {
-      const byEmail = await pool.query(`SELECT * FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`, [String(email).trim()]);
-      if (byEmail.rows.length > 0) existingUser = byEmail.rows[0];
+    // [Bảo mật] Chỉ cập nhật hồ sơ của chính người đang đăng nhập (xác định qua JWT)
+    const authId = getAuthUserId(req);
+    const byId = await pool.query(`SELECT * FROM users WHERE id = $1 AND role = 'student' LIMIT 1`, [authId]);
+    const existingUser = byId.rows[0] || null;
+    if (!existingUser) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ sinh viên của bạn!' });
     }
 
     const curUserId = existingUser ? existingUser.id : -1;
@@ -277,34 +270,20 @@ router.post(['/student/link', '/sync'], async (req, res) => {
       });
     }
 
-    let updatedUser;
-
-    if (existingUser) {
-      const updateRes = await pool.query(
-        `UPDATE users 
-         SET name = $1, 
-             student_code = $2, 
-             class_name = $3, 
-             faculty = $4,
-             is_verified = FALSE,
-             verification_status = 'pending'
-         WHERE id = $5 
-         RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, 
-                   avatar, role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
-        [cleanName, cleanCode, cleanClass, cleanFaculty, existingUser.id]
-      );
-      updatedUser = updateRes.rows[0];
-    } else {
-      const insertRes = await pool.query(
-        `INSERT INTO users 
-           (name, student_code, class_name, faculty, zalo_id, email, role, is_verified, verification_status)
-         VALUES ($1, $2, $3, $4, $5, $6, 'student', FALSE, 'pending')
-         RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, 
-                   avatar, role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
-        [cleanName, cleanCode, cleanClass, cleanFaculty, zaloId || `zalo_${Date.now()}`, email || null]
-      );
-      updatedUser = insertRes.rows[0];
-    }
+    const updateRes = await pool.query(
+      `UPDATE users 
+       SET name = $1, 
+           student_code = $2, 
+           class_name = $3, 
+           faculty = $4,
+           is_verified = FALSE,
+           verification_status = 'pending'
+       WHERE id = $5 
+       RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, 
+                 avatar, role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
+      [cleanName, cleanCode, cleanClass, cleanFaculty, existingUser.id]
+    );
+    const updatedUser = updateRes.rows[0];
 
     const io = req.app.get('io');
     if (io) {

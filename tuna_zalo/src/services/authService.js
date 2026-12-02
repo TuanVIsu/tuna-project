@@ -1,11 +1,15 @@
 // tuna_zalo/src/services/authService.js
 import api from "zmp-sdk";
 
-const API_BASE = "https://tuna-project.onrender.com/api";
+import { API_BASE } from "../config";
 
 // 1. Chỉ lấy user đã lưu, tuyệt đối không gán cứng tên "Minh"
 export const getInitialUser = () => {
   try {
+    // Phiên đăng nhập cũ chưa có JWT -> yêu cầu xác thực OTP lại để nhận token
+    const token = localStorage.getItem("token") || localStorage.getItem("user_token");
+    if (!token || token === "null" || token === "undefined") return null;
+
     const saved = localStorage.getItem("tuna_current_user") || localStorage.getItem("user");
     if (saved) {
       const parsed = JSON.parse(saved);
