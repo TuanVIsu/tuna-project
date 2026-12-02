@@ -1,5 +1,5 @@
 // src/components/layout.jsx
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Header } from "./Header";
 import { BottomBar } from "./BottomBar";
 import { avatarUrlOf } from "../services/avatar";

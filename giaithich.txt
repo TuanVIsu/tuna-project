@@ -402,3 +402,23 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Server phát sự kiện "message_deleted" mỗi khi admin xóa tin, nhưng Mini App chỉ lắng nghe tin mới và tin thu hồi.
     Hai luồng được viết ở hai thời điểm khác nhau, và không có bước nào đối chiếu tên sự kiện giữa server và client.
     Tin chỉ biến mất khi sinh viên tải lại kênh. Nay Mini App lắng nghe sự kiện này và gỡ tin ngay.
+
+66. Vì sao dự án có nhiều code thừa, và làm sao biết chắc là thừa trước khi xóa?
+    Phần lớn là dấu vết của các lần đổi hướng:
+    - Đăng nhập Zalo được thay bằng OTP nhưng các hàm cũ còn lại.
+    - Trang chủ chuyển sang "Lộ trình hôm nay" nhưng khối tính lịch cũ (todaySchedules) vẫn chạy ở mỗi lần render.
+    - Một file của Mini App bị chép nhầm sang server (userHelper.js).
+    - Thói quen viết "import React" từ trước khi có JSX runtime tự động.
+    Code thừa không làm lỗi ngay, nhưng làm chậm render (useMemo và state không ai đọc), gây vẽ lại vô ích (isConnected),
+    và đánh lừa người đọc. Riêng userHelper.js còn là "mìn": ai require nó là server sập vì cú pháp ESM.
+    Cách kiểm chứng:
+    - Mỗi mục được hai công cụ độc lập xác nhận: script quét đồ thị import và ESLint.
+    - Sau đó grep tên trên cả 3 phần (server, Mini App, Admin).
+    - Mục nào có thể được gọi theo cách công cụ không thấy thì giữ lại. Ví dụ: tham số next của middleware lỗi Express, vì
+      Express đếm số tham số để nhận ra hàm xử lý lỗi.
+    - Việc dọn chia theo đợt; sau mỗi đợt chạy build, ESLint và bộ 143 test, đợt nào lỗi thì hoàn tác đúng đợt đó.
+    - Bài học từ đợt này: lúc kiểm chứng activeMenuData, lệnh grep phân biệt hoa thường nên chỉ thấy 1/5 chỗ gọi
+      setActiveMenuData; build vẫn qua vì JS chỉ báo lỗi khi chạy tới dòng đó. Kiểm thử giao diện bắt được, mục này
+      đã được hoàn tác. Từ nay sau mỗi đợt xóa phải chạy thêm ESLint no-undef (bắt biến chưa định nghĩa ngay lúc quét).
+    - Thư viện trong package.json chưa gỡ, vì gỡ sẽ đổi file lock và có thư viện được build dùng ngầm (sass biên dịch
+      .scss, postcss cho Tailwind), nên cần duyệt riêng.

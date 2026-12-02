@@ -1,8 +1,6 @@
 // config/db.js
 const { Pool } = require('pg');
 
-const isProduction = process.env.NODE_ENV === 'production' || !!process.env.DATABASE_URL;
-
 const poolConfig = process.env.DATABASE_URL
   ? {
       connectionString: process.env.DATABASE_URL,

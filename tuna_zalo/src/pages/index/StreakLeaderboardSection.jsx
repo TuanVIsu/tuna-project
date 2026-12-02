@@ -1,6 +1,6 @@
 // src/pages/index/StreakLeaderboardSection.jsx
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { PageHero, HeroButton } from "../../components/PageHero";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { PageHero } from "../../components/PageHero";
 
 import { API_BASE, getAuthToken } from "../../config";
 import { avatarUrlOf } from "../../services/avatar";

@@ -1,5 +1,5 @@
 // src/components/ScheduleModal.jsx
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { confirmAction } from "./ConfirmSheet";
 import { ScreenBar } from "./ScreenBar";
 

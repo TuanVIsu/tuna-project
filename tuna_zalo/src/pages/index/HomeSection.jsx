@@ -1,5 +1,5 @@
 // src/pages/index/HomeSection.jsx
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { AcademicSurveyModal } from "../../components/AcademicSurveyModal";
 import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
@@ -14,7 +14,6 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
   const [academicProfile, setAcademicProfile] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [dbTimelinesToday, setDbTimelinesToday] = useState([]);
-  const [isTimelineLoading, setIsTimelineLoading] = useState(false);
 
   const [showSurveyModal, setShowSurveyModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
@@ -108,7 +107,6 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
 
   const fetchTodayTimeline = useCallback(async () => {
     if (!myUserId) return;
-    setIsTimelineLoading(true);
     try {
       const res = await fetch(
         `${API_BASE}/timelines?userId=${encodeURIComponent(myUserId)}&startDate=${todayStr}&endDate=${todayStr}`,
@@ -138,7 +136,6 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     } catch (err) {
       console.error("Lỗi nạp lịch trình hôm nay:", err);
     } finally {
-      setIsTimelineLoading(false);
     }
   }, [todayStr, myUserId]);
 
@@ -208,74 +205,6 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       getDaily(keyGeneral) === todayStr
     );
   }, [todayStr]);
-
-  const todaySchedules = useMemo(() => {
-    const scheduleItems = [];
-
-    let matchedSchedules = schedules.filter((s) => s.date === todayStr);
-    if (matchedSchedules.length === 0 && schedules.length > 0) {
-      const currentDayOfWeek = new Date().getDay();
-      const matchedByDay = schedules.filter((s) => {
-        if (!s.date) return false;
-        const [y, m, d] = s.date.split("-").map(Number);
-        return new Date(y, m - 1, d).getDay() === currentDayOfWeek;
-      });
-      matchedSchedules = matchedByDay.length > 0 ? matchedByDay : [];
-    }
-
-    matchedSchedules.forEach((item) => {
-      scheduleItems.push({
-        id: `class_${item.id}`,
-        title: item.title,
-        time: `${item.period ? `Tiết ${item.period} • ` : ""}${item.time || "07:30 - 09:50"} • Phòng ${item.room || "C201"}`,
-        badge: item.category === "exam" ? "Lịch thi" : item.category === "online" ? "Trực tuyến" : "Chính khóa",
-        badgeStyle:
-          item.category === "exam"
-            ? "bg-amber-50 text-amber-700 border border-amber-200"
-            : item.category === "online"
-            ? "bg-purple-50 text-purple-700 border border-purple-200"
-            : "bg-blue-50 text-blue-700 border border-blue-200",
-        borderLeft: item.category === "exam" ? "border-l-amber-500" : "border-l-blue-600",
-        action: () => setShowScheduleModal(true),
-      });
-    });
-
-    dbTimelinesToday.forEach((item) => {
-      const isDone = item.isCompleted || item.is_completed || checkTaskCompletion(item.subject);
-      const isDoc = item.task_type === "doc_study" || item.taskType === "doc_study";
-      const isQuiz = item.task_type === "quiz" || item.taskType === "quiz";
-
-      let badgeName = isDone ? "✓ Hoàn thành" : isDoc ? "Tài liệu" : isQuiz ? "Luyện đề" : "Flashcard";
-      let badgeStyle = isDone
-        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-        : isDoc
-        ? "bg-amber-50 text-amber-700 border border-amber-200"
-        : "bg-indigo-50 text-indigo-700 border border-indigo-200";
-      let borderLeft = isDone ? "border-l-emerald-500" : isDoc ? "border-l-amber-500" : "border-l-indigo-600";
-
-      const timeText = item.time_slot || item.timeSlot || "07:45 - 08:30";
-      const duration = item.duration_minutes || item.durationMinutes || 30;
-
-      scheduleItems.push({
-        id: `timeline_${item.id}`,
-        title: item.title,
-        time: `${timeText} • ${duration}p • ${item.subject || "Tự học"}`,
-        badge: badgeName,
-        badgeStyle: badgeStyle,
-        borderLeft: borderLeft,
-        action: () => {
-          if (isDoc || item.actionTarget === "docs") {
-            if (onNavigate) onNavigate("docs");
-            else setShowLibraryModal(true);
-          } else {
-            if (onNavigate) onNavigate("tasks");
-          }
-        },
-      });
-    });
-
-    return scheduleItems;
-  }, [schedules, dbTimelinesToday, todayStr, checkTaskCompletion, onNavigate]);
 
   const dynamicTaskList = useMemo(() => {
     const rawSubjects = academicProfile?.subjects || [];
@@ -398,7 +327,6 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       .sort((x, y) => (x.date === y.date ? periodStart(x.period) - periodStart(y.period) : x.date < y.date ? -1 : 1))
       .slice(0, 4);
   }, [schedules, todayStr]);
-  const nextToday = upcomingClasses.find((x) => x.date === todayStr) || null;
 
   // [N2] Các điểm trên "Lộ trình hôm nay": ca học hôm nay + mục tự học, xếp theo giờ
   const toMinutes = (t) => {

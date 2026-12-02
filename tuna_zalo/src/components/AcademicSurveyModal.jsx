@@ -1,5 +1,5 @@
 // src/components/AcademicSurveyModal.jsx
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { ScreenBar } from "./ScreenBar";
 
 import { API_BASE } from "../config";

@@ -86,7 +86,6 @@ const fetchWithTimeout = async (url, options = {}, timeoutMs = 60000) => {
 const parseJsonResponse = async (res) => {
   const contentType = res.headers.get("content-type");
   if (!contentType || !contentType.includes("application/json")) {
-    const rawText = await res.text();
     throw new Error(`Server không trả về JSON hợp lệ (${res.status}). Vui lòng kiểm tra lại Backend!`);
   }
   return await res.json();
@@ -259,21 +258,6 @@ export const deleteTaskFromDB = async (id) => {
         headers: getCommonHeaders(),
       },
       8000
-    );
-  } catch (e) {}
-};
-
-export const clearAllTasksFromDB = async () => {
-  const cacheKey = getTaskCacheKey();
-  try {
-    localStorage.removeItem(cacheKey);
-    await fetchWithTimeout(
-      `${API_BASE}/tasks`,
-      {
-        method: "DELETE",
-        headers: getCommonHeaders(),
-      },
-      15000
     );
   } catch (e) {}
 };

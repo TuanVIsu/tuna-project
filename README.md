@@ -21,6 +21,34 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [02/12/2026 23:30 +07:00] Dọn code dư thừa: nhóm an toàn và nhóm cần xem (DC1–DC19)
+
+Đây là đợt dọn code không đổi hành vi, gồm khoảng 230 dòng và 4 file. Cách tìm code thừa:
+- quét đồ thị import, export và file không ai dùng;
+- chạy ESLint với luật `no-unused-vars` và `no-unreachable`;
+- grep kiểm chứng từng mục trên cả 3 phần.
+
+Các thư viện thừa (nhóm rủi ro cao) chưa gỡ, đang chờ quyết định.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| DC1 | Bỏ `import React` thừa. Vite đã tự chuyển JSX nên không cần import | 22 file `tuna_zalo/src`, 13 file `tuna_admin/src` |
+| DC2–DC8 | Bỏ các import, biến và hàm không dùng: `HeroButton` (5 file), `setDaily`, `isProduction`, `rawText`, `nextToday`, `getHeaders`, prop `onBackToApp` | `AIHubSection`, `ChatSection`, `DocsSection`, `ProfileSection`, `StreakLeaderboardSection`, `TimelinePage`, `HomeSection`, `services/aiService.js`, `tuna_server/config/db.js`, `ManageAI.jsx`, `AdminLogin.jsx` |
+| DC9 | Bỏ khối `todaySchedules` (67 dòng). Khối này được tính lại ở mỗi lần render nhưng kết quả không được dùng | `tuna_zalo/src/pages/index/HomeSection.jsx` |
+| DC10–DC12 | Bỏ các state chỉ được ghi mà không được đọc: `isTimelineLoading`, `isConnected` (mỗi lần mất hoặc có kết nối lại làm màn hình Cộng đồng vẽ lại vô ích), `entryMode`. State `activeMenuData` được **giữ lại**: sau khi xóa, kiểm thử giao diện phát hiện trang Lịch của Admin báo lỗi `setActiveMenuData is not defined` vì còn 4 chỗ gọi mà lúc tìm (có phân biệt hoa thường) đã bỏ sót. Đã hoàn tác ngay mục này | `HomeSection.jsx`, `ChatSection.jsx`, `tuna_admin/src/admin/ManageSchedules.jsx` |
+| DC13–DC15 | Xóa 4 file không được tham chiếu. `userHelper.js` của server thực ra là code Mini App chép nhầm, dùng `localStorage` và cú pháp ESM, nên nếu bị nạp thì server sẽ lỗi. Hai file trong `css` là file rỗng | `tuna_server/utils/userHelper.js`, `tuna_zalo/src/components/logo.jsx`, `tuna_zalo/src/css/app.config.ts`, `tuna_zalo/src/css/app.tsx` |
+| DC16–DC17 | Bỏ các hàm không ai gọi: luồng đăng nhập Zalo cũ (`handleZaloLogin`, `loginWithCustomProfile`, đã được đăng nhập OTP thay thế) và `clearAllTasksFromDB` | `tuna_zalo/src/services/authService.js`, `tuna_zalo/src/services/aiService.js` |
+| DC18 | Bỏ 2 dòng `console.log` in ra ở mỗi lần gọi AI. Giữ lại `console.warn` khi gọi lỗi | `tuna_server/utils/gemini.js` |
+| DC19 | `targetLang` không bao giờ đổi giá trị, nên chuyển từ state sang hằng số | `tuna_zalo/src/pages/index/AIHubSection.jsx` |
+
+**Kiểm thử:**
+- Bộ kiểm thử API đạt 143/143 sau mỗi đợt.
+- Build Mini App và Admin đều đạt.
+- `node --check` cho server đạt.
+- Không còn tham chiếu nào tới các file và hàm đã xóa.
+- ESLint `no-undef` trên cả 3 phần: 0 lỗi. Đã thử với bản có lỗi để chắc công cụ bắt được.
+- Duyệt giao diện tự động 5 tab Mini App và 9 trang Admin: không có lỗi JS hay lỗi HTTP do thay đổi này. Lỗi 500 ở nút "Kiểm tra API" là do môi trường thử không có khóa Gemini.
+
 ### [2026-12-02 22:30 +07:00] Kiểm thử cuối: tin bị admin xóa biến mất ngay trên Mini App (CM1)
 
 Kiểm thử lần cuối trên CSDL kiểm thử, dữ liệu giả:

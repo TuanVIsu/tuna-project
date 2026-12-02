@@ -330,3 +330,23 @@ ChatSection.jsx — thêm socket.on("message_deleted", id): lọc tin khỏi mes
 Kiểm thử: npm run test:qa 143/143; scratchpad/routecheck.js (client 101 lời gọi ↔ 194 route, 0 lệch);
       scratchpad/e2e.js (router thật + Socket.IO trên CSDL 55432, Chrome headless bấm từng tab, ghi HTTP >= 400, lỗi JS,
       tràn ngang).
+
+[02/12/2026 23:30 +07:00] Đợt DC1–DC19: dọn code dư thừa (nhóm xanh + vàng)
+Quét: scratchpad/deadscan.js (import/export/file mồ côi/thư viện), ESLint no-unused-vars + no-unreachable
+      (bản eslint có sẵn của tuna_admin, config tạm ngoài repo), grep kiểm chứng từng mục.
+Bỏ import React thừa ở 35 file (JSX runtime tự động); HeroButton ×5; setDaily (TimelinePage); isProduction (db.js);
+      rawText + res.text() thừa (aiService.parseJsonResponse); nextToday, todaySchedules (useMemo 67 dòng),
+      isTimelineLoading (HomeSection); isConnected (ChatSection); entryMode (ManageSchedules; activeMenuData đã thử bỏ nhưng HOÀN TÁC vì còn 4 chỗ gọi setActiveMenuData);
+      getHeaders (ManageAI); prop onBackToApp (AdminLogin); targetLang -> hằng (AIHubSection).
+Xóa file: tuna_server/utils/userHelper.js, tuna_zalo/src/components/logo.jsx, src/css/app.config.ts, src/css/app.tsx.
+Xóa hàm: authService.handleZaloLogin, loginWithCustomProfile (+ import zmp-sdk, API_BASE); aiService.clearAllTasksFromDB.
+gemini.js: bỏ 2 console.log mỗi lần gọi model, giữ console.warn khi lỗi.
+Giữ lại có chủ đích: server.js tham số next (Express cần 4 tham số để nhận diện middleware lỗi),
+      TasksSection extractOptionText(opt, index), các hàm setForm* của ManageLibrary (thiếu ô nhập, không phải code thừa).
+Chưa làm (chờ duyệt nhóm đỏ): gỡ nodemailer, socket.io-client (server); pdfjs-dist, dotenv, cross-env, postcss-cli,
+      postcss-preset-env (Mini App); multer, xlsx (Admin). Route DELETE /api/tasks, POST /api/auth/zalo-login giữ nguyên.
+Kiểm thử: test:qa 143/143 sau mỗi đợt; build Mini App + Admin; node --check server; ESLint no-undef (config tạm, globals
+      browser+node) 0 lỗi; e2e.js SHALLOW=1 duyệt 5 tab Mini + 9 trang Admin: 0 lỗi (trừ 500 /api/ai/generate do không có khóa
+      Gemini ở môi trường thử).
+      (Lần chạy giữa đợt có 1 ca TC-NT05 lỗi do 6 dòng học liệu giả "E2E…" script e2e chèn vào CSDL kiểm thử; đã xóa
+      trên CSDL kiểm thử 55432 và sửa script e2e tự dọn; không liên quan code.)

@@ -1,7 +1,7 @@
 // src/components/AppToast.jsx
 // Toast thông báo trong app (thay cho window.alert: alert trong Zalo hiện hộp thoại kèm tên miền và chặn màn hình).
 // Màu nền đậm để chữ trắng đạt tương phản ≥ 4.5:1 (WCAG AA).
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const TONES = {
   success: { bg: "rgba(4, 120, 87, 0.97)", icon: "bi-check2-circle" },

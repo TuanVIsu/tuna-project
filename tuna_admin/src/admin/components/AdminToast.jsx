@@ -1,7 +1,7 @@
 // src/admin/components/AdminToast.jsx
 // Thông báo dạng toast cho trang quản trị (thay cho window.alert chặn màn hình).
 // Màu nền đậm để chữ trắng đạt tương phản ≥ 4.5:1.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const TONES = {
   success: { bg: "#047857", icon: "bi-check-circle-fill" },

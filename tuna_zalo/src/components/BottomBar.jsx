@@ -1,5 +1,4 @@
 // src/components/BottomBar.jsx
-import React from "react";
 
 // [L2] Các màn mở từ Trang chủ (Bài tập, Lịch trình, Xếp hạng) vẫn làm sáng tab "Trang chủ"
 // để người dùng biết mình đang ở nhánh nào và bấm lại là quay về.

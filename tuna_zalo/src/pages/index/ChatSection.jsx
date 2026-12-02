@@ -1,6 +1,6 @@
 // src/pages/index/ChatSection.jsx
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { PageHero, HeroButton } from "../../components/PageHero";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { PageHero } from "../../components/PageHero";
 import { io } from "socket.io-client";
 
 import { SERVER_URL as SOCKET_SERVER, getAuthToken } from "../../config";
@@ -37,7 +37,6 @@ export const ChatSection = ({ currentUser }) => {
   const [selectedImageName, setSelectedImageName] = useState("");
   const [previewModalImg, setPreviewModalImg] = useState(null);
   const [previewMsgContext, setPreviewMsgContext] = useState(null);
-  const [isConnected, setIsConnected] = useState(false);
 
   const [replyingMessage, setReplyingMessage] = useState(null);
   const [activeActionMsg, setActiveActionMsg] = useState(null);
@@ -173,11 +172,9 @@ export const ChatSection = ({ currentUser }) => {
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      setIsConnected(true);
       socket.emit("join_room", { category: "all", userId: myUserId, userName: myDisplayName });
     });
 
-    socket.on("disconnect", () => setIsConnected(false));
 
     const handleReceiveWarning = (data) => {
       if (!data) return;

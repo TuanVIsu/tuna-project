@@ -1,7 +1,7 @@
 // src/components/NotificationModal.jsx
 // [NT-2] Thông báo dạng ngăn trượt từ dưới lên (cùng kiểu với bảng đổi ảnh đại diện).
 // [R4] Danh sách đã đọc / đã xóa lưu RIÊNG theo tài khoản.
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 import { API_BASE, getAuthToken } from "../config";
 import { useBackLayer } from "../services/backStack";

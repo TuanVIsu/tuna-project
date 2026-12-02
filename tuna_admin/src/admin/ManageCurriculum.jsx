@@ -1,5 +1,5 @@
 // src/admin/ManageCurriculum.jsx
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 

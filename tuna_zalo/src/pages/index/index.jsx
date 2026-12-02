@@ -1,5 +1,5 @@
 // tuna_zalo/src/pages/index/index.jsx
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Layout from "../../components/layout";
 import { HomeSection } from "./HomeSection";
 import { lazyPage, prefetchPages, PageFallback, PageErrorBoundary } from "../../services/lazyPage";

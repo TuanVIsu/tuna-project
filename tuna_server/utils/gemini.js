@@ -13,14 +13,12 @@ async function generateContentWithFallback(prompt, config) {
 
   for (const modelName of FALLBACK_MODELS) {
     try {
-      console.log(`🤖 Đang thử gọi model: ${modelName}...`);
       const response = await ai.models.generateContent({
         model: modelName,
         contents: prompt,
         config,
       });
 
-      console.log(`✅ Gọi thành công qua model: ${modelName}`);
       return response.text;
     } catch (err) {
       console.warn(`⚠️ Model ${modelName} gặp sự cố: ${err.message}. Đang chuyển model dự phòng...`);

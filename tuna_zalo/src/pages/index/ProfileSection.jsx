@@ -1,7 +1,7 @@
 // src/pages/index/ProfileSection.jsx
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { noticeAction } from "../../components/ConfirmSheet";
-import { PageHero, HeroButton } from "../../components/PageHero";
+import { PageHero } from "../../components/PageHero";
 import { io } from "socket.io-client";
 import { getCurrentUser } from "../../services/authService";
 

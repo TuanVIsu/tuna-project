@@ -2,7 +2,7 @@
 // [OLD-2] Tách các tab nặng ra file riêng để lần mở app đầu tiên chỉ tải & phân tích Trang chủ.
 // Máy cũ (iPhone 7/8, X) phân tích JS chậm, 1 file 530KB làm màn hình trắng lâu khi vào app.
 // Sau khi app hiện lên, các tab được tải sẵn ngầm nên khi bấm chuyển tab vẫn mở ngay.
-import React, { Component, lazy } from "react";
+import { Component, lazy } from "react";
 
 const loaders = [];
 

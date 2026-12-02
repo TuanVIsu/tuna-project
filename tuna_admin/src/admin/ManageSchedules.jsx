@@ -1,5 +1,5 @@
 // src/admin/ManageSchedules.jsx
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 
@@ -34,7 +34,6 @@ export const ManageSchedules = () => {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  const [entryMode, setEntryMode] = useState("from_curriculum");
   const [curriculumSubjects, setCurriculumSubjects] = useState([]);
   const [loadingCurriculum, setLoadingCurriculum] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState("");
@@ -192,7 +191,6 @@ export const ManageSchedules = () => {
   const handleOpenScheduleModal = () => {
     setActiveMenuData(null);
     setEditingItem(null);
-    setEntryMode("from_curriculum");
 
     const semIndex = getCalculatedSemesterIndex(filterYear, filterSemester);
 

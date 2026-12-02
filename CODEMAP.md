@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 02/12/2026 22:45 · commit `6d90ae2`
+> Cập nhật lần cuối: 02/12/2026 23:45 · commit "chore: remove dead code (DC1–DC19)" (ngay sau `595a404`)
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -111,7 +111,7 @@ TUNA/
 | components/AcademicSurveyModal.jsx | Khảo sát hồ sơ học tập (ngành, năm, môn, mục tiêu), lưu `user_academic_profile` |
 | components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ |
-| services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; hồ sơ người dùng hiện tại |
+| services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; đọc người dùng đã lưu (`getInitialUser`, `getCurrentUser`). Luồng đăng nhập Zalo cũ đã bỏ |
 | services/dailyProgress.js | `getDaily` / `setDaily` theo ngày |
 | services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của Zalo, tải trang lười, câu lỗi dễ hiểu |
 
@@ -274,7 +274,10 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - mọi truy vấn ngân hàng chung phải dùng `PUBLIC_BANK_SQL`.
 - **Nợ kỹ thuật đã biết:**
   - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
-  - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect.
+  - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect;
+  - `ManageSchedules.jsx`: state `activeMenuData` và `menuDropdownRef` của một menu thả xuống mà ref không gắn vào phần tử nào (code chết, giữ lại sau đợt DC vì còn 5 chỗ gọi);
+  - thư viện khai báo nhưng không dùng, chờ duyệt gỡ: `nodemailer`, `socket.io-client` (server); `pdfjs-dist`, `dotenv`, `cross-env`, `postcss-cli`, `postcss-preset-env` (Mini App); `multer`, `xlsx` (Admin).
+- **Kiểm tra sau khi xóa code:** chạy ESLint `no-undef` để bắt biến chưa định nghĩa (build Vite không bắt lỗi này).
 
 ## 9. Tra cứu nhanh: "muốn sửa X thì mở file nào"
 - **Đăng nhập OTP, email gửi mã** → `tuna_server/routes/auth.routes.js`, `tuna_zalo/src/pages/index/index.jsx`

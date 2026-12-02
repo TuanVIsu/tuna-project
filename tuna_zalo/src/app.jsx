@@ -1,5 +1,4 @@
 // tuna_zalo/src/app.jsx
-import React from "react";
 import { createRoot } from "react-dom/client";
 
 // Nạp bộ font icon Bootstrap (giúp hiển thị tất cả các icon bi-...)

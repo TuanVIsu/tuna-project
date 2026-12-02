@@ -1,7 +1,6 @@
 // src/components/PageHero.jsx
 // [N6] Dải xanh đầu trang dùng chung cho mọi tab: tiêu đề + 1 dòng số liệu + nút hành động.
 // Họa tiết quỹ đạo và các nút nối lấy từ logo TUNA. Khối nội dung ngay sau nên có class "hero-overlap".
-import React from "react";
 
 // Cung quỹ đạo + 3 nút, chỉ để trang trí
 export const Orbit = ({ className = "" }) => (

@@ -1,10 +1,10 @@
 // tuna_zalo/src/pages/index/TimelinePage.jsx
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { confirmAction } from "../../components/ConfirmSheet";
 import { PageHero, HeroButton } from "../../components/PageHero";
 
 import { API_BASE } from "../../config";
-import { getDaily, setDaily } from "../../services/dailyProgress";
+import { getDaily } from "../../services/dailyProgress";
 import { useBackLayer } from "../../services/backStack";
 
 export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOpenScheduleModal }) => {

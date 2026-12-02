@@ -1,7 +1,6 @@
 // src/components/ScreenBar.jsx
 // [N7] Thanh trên dùng chung cho các màn toàn màn hình (Lịch học, Thư viện, Khảo sát, đọc tài liệu, làm bài):
 // nút quay lại bên trái, tiêu đề, phụ đề, vùng nút bên phải. Chừa khoảng trên và chỗ cho cụm "… ✕" của Zalo.
-import React from "react";
 
 export const ScreenBar = ({ title, subtitle, onBack, right, backLabel = "Quay lại" }) => (
   <div className="hero-surface sticky top-0 z-20 w-full text-white shrink-0 rounded-b-[24px] shadow-[0_10px_24px_-14px_rgba(11,36,102,0.7)]">

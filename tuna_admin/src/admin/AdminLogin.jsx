@@ -1,5 +1,5 @@
 // src/admin/AdminLogin.jsx
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import logoImg from "../assets/logo.png";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 
@@ -7,7 +7,7 @@ import { AdminToast, useAdminToast } from "./components/AdminToast";
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
-export const AdminLogin = ({ onLoginSuccess, onBackToApp }) => {
+export const AdminLogin = ({ onLoginSuccess }) => {
   // Thông báo dạng toast (thay cho window.alert chặn màn hình)
   const { toast, showToast, hideToast } = useAdminToast();
   const [account, setAccount] = useState("");

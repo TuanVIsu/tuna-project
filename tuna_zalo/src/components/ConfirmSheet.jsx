@@ -6,7 +6,7 @@
 // Cách dùng:  if (!(await confirmAction({ title, message, confirmText, danger: true }))) return;
 //             await noticeAction({ title, message });
 // <ConfirmHost /> được gắn 1 lần trong Layout; z-index 1250 để nằm trên mọi modal (cao nhất 1200).
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "../services/backStack";
 
 let showRequest = null; // hàm do ConfirmHost đăng ký

@@ -1,8 +1,8 @@
 // src/pages/index/AIHubSection.jsx
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { confirmAction } from "../../components/ConfirmSheet";
 import { ScreenBar } from "../../components/ScreenBar";
-import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
+import { PageHero, EmptyPath } from "../../components/PageHero";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import {
@@ -72,7 +72,7 @@ export const AIHubSection = () => {
   const [configModal, setConfigModal] = useState(null);
   const [questionCount, setQuestionCount] = useState(3);
   const [difficulty, setDifficulty] = useState("Căn bản");
-  const [targetLang, setTargetLang] = useState("Tiếng Việt");
+  const targetLang = "Tiếng Việt";
 
   const [tasks, setTasks] = useState([]);
   const [activeTask, setActiveTask] = useState(null);

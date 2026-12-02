@@ -1,5 +1,5 @@
 // src/admin/ManageAI.jsx
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 
@@ -23,14 +23,6 @@ export const ManageAI = () => {
     enable_ai_global: true,
     cache_ttl_hours: 24,
   });
-
-  const getHeaders = useCallback(() => {
-    const token = localStorage.getItem("admin_token") || localStorage.getItem("token") || "";
-    return {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    };
-  }, []);
 
   // Gọi API an toàn, chống triệt để lỗi HTML <!DOCTYPE>
   const safeAiFetch = useCallback(async (endpoint, reqOptions = {}) => {

@@ -1,7 +1,6 @@
 // src/components/Header.jsx
 // [N1] Header TUNA: avatar có vòng tiến độ màu cam (số nhiệm vụ đã xong hôm nay), lời chào, tên, chuông tròn.
 // Nền nối liền với dải PageHero của từng trang. Giữ --top-inset và chỗ cho cụm nút "… ✕" của Zalo.
-import React from "react";
 
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 

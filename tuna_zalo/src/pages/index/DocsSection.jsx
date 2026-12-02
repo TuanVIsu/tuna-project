@@ -1,8 +1,8 @@
 // tuna_zalo/src/pages/index/DocsSection.jsx
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { confirmAction } from "../../components/ConfirmSheet";
 import { ScreenBar } from "../../components/ScreenBar";
-import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
+import { PageHero, EmptyPath } from "../../components/PageHero";
 import {
   fetchDocumentsFromDB,
   saveDocumentToDB,
