@@ -3,7 +3,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
-const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
+const { requireAdmin, requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 
 // 1. Lấy danh sách đề thi kèm bộ lọc
 router.get('/admin/list', requireAdmin, async (req, res) => {
@@ -48,33 +48,39 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
 });
 
 // 2. Lấy chi tiết đề thi và câu hỏi từ bảng questions & exam_test_items
+// Lấy đề + câu hỏi theo thứ tự (dùng chung cho admin và sinh viên)
+const loadExamWithQuestions = async (id, { publishedOnly }) => {
+  const examRes = await pool.query(
+    `SELECT * FROM exam_tests WHERE id = $1${publishedOnly ? ' AND is_published = true' : ''}`,
+    [id]
+  );
+  if (examRes.rows.length === 0) return null;
+  const questionsRes = await pool.query(
+    `SELECT q.id, q.question AS "questionText", q.options,
+            q.answer AS "correctOption", q.explain AS explanation,
+            q.flashcard_data->>'front' AS "frontText",
+            q.flashcard_data->>'back' AS "backText"
+     FROM questions q
+     JOIN exam_test_items eti ON q.id = eti.question_id
+     WHERE eti.exam_id = $1
+     ORDER BY eti.order_index ASC`,
+    [id]
+  );
+  return { ...examRes.rows[0], questions: questionsRes.rows };
+};
+
+const parseExamId = (raw) => {
+  const id = Number(String(raw).replace(/^exam_/, ''));
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
 router.get('/admin/:id', requireAdmin, async (req, res) => {
+  const id = parseExamId(req.params.id);
+  if (!id) return res.status(400).json({ success: false, message: 'Mã đề không hợp lệ!' });
   try {
-    const { id } = req.params;
-    const examRes = await pool.query(`SELECT * FROM exam_tests WHERE id = $1`, [id]);
-    if (examRes.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy đề thi!' });
-    }
-
-    const questionsRes = await pool.query(
-      `SELECT q.id, q.question AS "questionText", q.options,
-              q.answer AS "correctOption", q.explain AS explanation,
-              q.flashcard_data->>'front' AS "frontText", 
-              q.flashcard_data->>'back' AS "backText"
-       FROM questions q
-       JOIN exam_test_items eti ON q.id = eti.question_id
-       WHERE eti.exam_id = $1 
-       ORDER BY eti.order_index ASC`,
-      [id]
-    );
-
-    res.json({
-      success: true,
-      data: {
-        ...examRes.rows[0],
-        questions: questionsRes.rows,
-      },
-    });
+    const data = await loadExamWithQuestions(id, { publishedOnly: false });
+    if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy đề thi!' });
+    res.json({ success: true, data });
   } catch (err) {
     console.error('Lỗi exams.routes:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
@@ -242,6 +248,21 @@ router.post('/attempt', requireUser, async (req, res) => {
   } catch (err) {
     console.error("Lỗi ghi nhận attempt:", err.message);
     res.json({ success: false, error: publicError(err) });
+  }
+});
+
+// [R3] Sinh viên mở bộ câu hỏi / đề ôn trong Thư viện số: cần đăng nhập, chỉ đề đã xuất bản
+// (trước đây app gọi nhầm API dành cho admin nên luôn bị từ chối)
+router.get('/:id', requireUser, async (req, res) => {
+  const id = parseExamId(req.params.id);
+  if (!id) return res.status(400).json({ success: false, message: 'Mã đề không hợp lệ!' });
+  try {
+    const data = await loadExamWithQuestions(id, { publishedOnly: !isAdminToken(req) });
+    if (!data) return res.status(404).json({ success: false, message: 'Đề này không tồn tại hoặc chưa được mở!' });
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('Lỗi exams.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

@@ -15,7 +15,15 @@ const { generateContentWithFallback } = require('../utils/gemini');
 const multer = require('multer');
 const xlsx = require('xlsx');
 
-const upload = multer({ storage: multer.memoryStorage() });
+// [R2] Giới hạn 10MB và chỉ nhận file Excel
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(xlsx|xls)$/i.test(file.originalname || '');
+    cb(ok ? null : new Error('Chỉ chấp nhận file Excel (.xlsx, .xls)!'), ok);
+  },
+});
 const WRR_SERVICE_URL = process.env.WRR_SERVICE_URL || 'https://tuna-wrr-service.onrender.com';
 
 // [Bảo mật] Định danh người dùng CHỈ lấy từ JWT (không tin x-user-id / userId / email do client gửi)
@@ -53,6 +61,18 @@ const parseExcelDate = (val) => {
     return formatLocalDate(parsed);
   }
   return null;
+};
+
+// Helper: Tính chỉ số học kỳ từ chữ (VD: "Học kỳ 1 (2025-2026)" -> 1 + số kỳ của các năm trước)
+const parseSemesterFromText = (text, baseYear = 2025, spy = 3) => {
+  if (!text) return null;
+  const str = String(text).trim();
+  const mYear = str.match(/(\d{4})-\d{4}/);
+  const mSem = str.match(/(?:Học kỳ|Kỳ|HK)\s*(\d+)/i);
+  if (!mSem) return null;
+  const sem = parseInt(mSem[1], 10);
+  if (!mYear) return sem;
+  return Math.max(0, parseInt(mYear[1], 10) - baseYear) * spy + sem;
 };
 
 // Helper: Chuẩn hóa schedule_type tương thích với CHECK constraint của DB
@@ -669,6 +689,230 @@ const findScheduleConflict = async (v, excludeId = null) => {
     ? `Phòng ${c.room} đã có lịch "${c.title}" ${when}!`
     : `Giảng viên ${c.teacher_name} đã có lịch "${c.title}" ${when}!`;
 };
+
+// =============================================================================
+// [R1] MÔN HỌC TRONG KHUNG CTĐT THEO NGÀNH / KHÓA / KỲ (cho hộp thoại "Xếp Lịch Mới")
+// (route bị mất ở commit 89f1a43, khôi phục và chỉ cho quản trị viên)
+// =============================================================================
+router.get('/available-subjects', requireAdmin, async (req, res) => {
+  const { major, cohort, className } = req.query;
+  const semesterIndex = Number(req.query.semesterIndex);
+  if (!major || !Number.isInteger(semesterIndex) || semesterIndex < 1) {
+    return res.status(400).json({ success: false, message: 'Thiếu thông tin ngành hoặc học kỳ!' });
+  }
+  try {
+    const params = [`%${String(major).trim()}%`, semesterIndex, className && className !== 'all' ? String(className).trim() : null];
+    let query = `
+      SELECT cp.id AS curriculum_plan_id, cp.subject_code, cp.subject_name, cp.credits,
+             cp.credits_structure, cp.subject_type, cp.prerequisite,
+             EXISTS (
+               SELECT 1 FROM schedules sch
+               WHERE sch.schedule_scope = 'academic' AND sch.curriculum_plan_id = cp.id
+                 AND ($3::text IS NULL OR sch.class_name = $3)
+             ) AS is_scheduled
+      FROM curriculum_plans cp
+      WHERE cp.major_name ILIKE $1 AND cp.semester_index = $2`;
+    if (cohort && cohort !== 'all') {
+      params.push(`%${String(cohort).replace(/\D/g, '').slice(-2)}%`);
+      query += ` AND cp.cohort ILIKE $${params.length}`;
+    }
+    query += ` ORDER BY cp.subject_type DESC, cp.subject_code ASC`;
+    const { rows } = await pool.query(query, params);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    console.error('Lỗi available-subjects:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
+  }
+});
+
+// =============================================================================
+// [R2] NHẬP THỜI KHÓA BIỂU TỪ EXCEL (khôi phục route bị mất ở commit 89f1a43)
+// Đọc & kiểm tra toàn bộ file TRƯỚC, rồi xóa dữ liệu cũ (nếu ghi đè) và nạp mới trong CÙNG MỘT transaction:
+// file lỗi giữa chừng thì dữ liệu cũ vẫn còn nguyên.
+// =============================================================================
+const HEADER_RULES = [
+  ['sem', (c) => c.includes('học kỳ') || c.includes('hoc ky') || c === 'hk'],
+  ['subCode', (c) => c.includes('mã hp') || c.includes('mã môn') || c === 'ma_hp' || c === 'code'],
+  ['subName', (c) => c.includes('tên hp') || c.includes('ten hp') || c.includes('tên học phần') || c.includes('tên môn') || c.includes('học phần')],
+  ['className', (c) => c.includes('mã lớp') || c.includes('lớp') || c === 'lop'],
+  ['date', (c) => c.includes('ngày') || c === 'date'],
+  ['startPeriod', (c) => c.includes('tiết bd') || c.includes('bắt đầu')],
+  ['endPeriod', (c) => c.includes('tiết kt') || c.includes('kết thúc')],
+  ['periods', (c) => c.includes('tiết')],
+  ['room', (c) => c.includes('phòng') || c === 'room'],
+  ['teacher', (c) => c.includes('giảng viên') || c.includes('cbgd') || c.includes('giáo viên')],
+  ['type', (c) => c.includes('loại') || c.includes('hình thức') || c.includes('phân loại')],
+  ['credits', (c) => c.includes('tín chỉ') || c.includes('số tc') || c === 'tc'],
+  ['note', (c) => c.includes('ghi chú') || c === 'note'],
+];
+
+const findHeader = (rawData) => {
+  for (let r = 0; r < Math.min(15, rawData.length); r++) {
+    const row = rawData[r] || [];
+    const rowStr = row.map((c) => String(c || '').toLowerCase()).join(' ');
+    if (!/mã hp|tên hp|học phần|phòng/.test(rowStr)) continue;
+    const colMap = {};
+    row.forEach((cell, idx) => {
+      const c = String(cell || '').trim().toLowerCase();
+      const hit = HEADER_RULES.find(([key, test]) => colMap[key] === undefined && test(c));
+      if (hit) colMap[hit[0]] = idx;
+    });
+    return { headerRowIdx: r, colMap };
+  }
+  return null;
+};
+
+router.post('/admin/upload-excel', requireAdmin, upload.single('file'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn file Excel thời khóa biểu!' });
+  }
+  const { targetMajor, targetCohort, targetClass, isOverwrite } = req.body;
+  const overwrite = String(isOverwrite) === 'true';
+
+  try {
+    const checkCohort = await validateMajorAndCohort(targetMajor, targetCohort);
+    if (!checkCohort.valid) return res.status(400).json({ success: false, message: checkCohort.message });
+
+    const major = String(targetMajor).trim();
+    const cohort = String(targetCohort).trim();
+    const shortCohort = cohort.replace(/\D/g, '').slice(-2);
+    const fixedClass = targetClass && targetClass !== 'all' ? cleanText(targetClass, 50) : null;
+
+    // 1. Đọc file
+    let rawData;
+    try {
+      const workbook = xlsx.read(req.file.buffer, { type: 'buffer', cellDates: true });
+      rawData = xlsx.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+    } catch {
+      return res.status(400).json({ success: false, message: 'Không đọc được file Excel, hãy kiểm tra lại định dạng!' });
+    }
+    const header = rawData && rawData.length >= 2 ? findHeader(rawData) : null;
+    if (!header) {
+      return res.status(400).json({ success: false, message: 'File không có dòng tiêu đề (Mã HP / Tên HP / Phòng...) hoặc không có dữ liệu!' });
+    }
+    const { headerRowIdx, colMap } = header;
+    const cell = (row, key) => (colMap[key] !== undefined ? row[colMap[key]] : undefined);
+
+    // 2. Khung CTĐT của ngành/khóa để đồng bộ mã, tên, tín chỉ
+    const curRes = await pool.query(
+      `SELECT id, subject_code, subject_name, credits FROM curriculum_plans WHERE major_name ILIKE $1 AND cohort ILIKE $2`,
+      [`%${major}%`, `%${shortCohort}%`]
+    );
+    const byCode = new Map(curRes.rows.map((p) => [String(p.subject_code).trim().toUpperCase(), p]));
+    const byName = new Map(curRes.rows.map((p) => [String(p.subject_name).trim().toLowerCase(), p]));
+    const spyRes = await pool.query(
+      `SELECT COALESCE(semesters_per_year, 3) AS spy FROM faculty_majors WHERE major_name ILIKE $1 LIMIT 1`,
+      [`%${major}%`]
+    );
+    const spy = spyRes.rows[0]?.spy || 3;
+    const baseYear = 2000 + (parseInt(shortCohort, 10) || 25);
+
+    // 3. Bóc tách + kiểm tra từng dòng (dòng sai được bỏ qua và báo lại, không tự bịa phòng/ngày)
+    const parsed = [];
+    const skipped = [];
+    for (let r = headerRowIdx + 1; r < rawData.length; r++) {
+      const row = rawData[r];
+      if (!row || row.length === 0) continue;
+      const rawCode = String(cell(row, 'subCode') || '').trim();
+      const rawName = String(cell(row, 'subName') || '').trim();
+      if (!rawCode && !rawName) continue;
+      const excelRow = r + 1;
+
+      let startPeriod = parseInt(String(cell(row, 'startPeriod') ?? '').replace(/\D/g, ''), 10);
+      let endPeriod = parseInt(String(cell(row, 'endPeriod') ?? '').replace(/\D/g, ''), 10);
+      if (!Number.isInteger(startPeriod) && cell(row, 'periods')) {
+        const m = String(cell(row, 'periods')).match(/(\d+)\s*(?:-|–|—|to|đến)\s*(\d+)/i);
+        if (m) { startPeriod = parseInt(m[1], 10); endPeriod = parseInt(m[2], 10); }
+      }
+      const rawType = String(cell(row, 'type') || '').toLowerCase();
+      const scheduleType = /thi|exam/.test(rawType) ? 'exam' : /thực hành|lab|practice/.test(rawType) ? 'practice' : 'study';
+
+      const checked = validateScheduleInput({
+        specificDate: parseExcelDate(cell(row, 'date')),
+        startPeriod,
+        endPeriod,
+        room: cell(row, 'room'),
+        teacherName: cell(row, 'teacher'),
+        scheduleType,
+        note: cell(row, 'note'),
+      });
+      if (checked.error) {
+        skipped.push(`Dòng ${excelRow}: ${checked.error.replace(/!$/, '')}`);
+        continue;
+      }
+      const v = checked.value;
+
+      const plan = byCode.get(rawCode.toUpperCase()) || byName.get(rawName.toLowerCase());
+      let credits = plan ? plan.credits : parseInt(cell(row, 'credits'), 10);
+      if (!Number.isInteger(credits) || credits <= 0) credits = 3;
+      let note = v.note;
+      const semIdx = plan ? null : parseSemesterFromText(cell(row, 'sem'), baseYear, spy);
+      if (semIdx) note = note ? `[HK${semIdx}] ${note}` : `[HK${semIdx}]`;
+
+      parsed.push([
+        major, cohort, fixedClass || cleanText(cell(row, 'className'), 50) || null, plan ? plan.id : null, credits,
+        plan ? plan.subject_code : cleanText(rawCode, 30) || null, plan ? plan.subject_name : cleanText(rawName, 255),
+        v.scheduleType, v.dayOfWeek, v.specificDate, v.startPeriod, v.endPeriod, v.room, v.teacherName, note,
+      ]);
+    }
+
+    if (parsed.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Không có dòng hợp lệ nào để nạp.${skipped.length ? `\n${skipped.slice(0, 10).join('\n')}` : ''}`,
+      });
+    }
+
+    // 4. Đã có dữ liệu cũ thì hỏi xác nhận ghi đè
+    const scopeSql = `schedule_scope = 'academic' AND faculty_major ILIKE $1 AND (cohort ILIKE $2 OR cohort ILIKE '%' || $3 || '%')${fixedClass ? ' AND class_name = $4' : ''}`;
+    const scopeParams = fixedClass ? [major, cohort, shortCohort, fixedClass] : [major, cohort, shortCohort];
+    const existingCount = Number((await pool.query(`SELECT COUNT(*) AS n FROM schedules WHERE ${scopeSql}`, scopeParams)).rows[0].n);
+    if (existingCount > 0 && !overwrite) {
+      return res.status(409).json({
+        success: false,
+        requireConfirmation: true,
+        existingCount,
+        message: `Hệ thống đã có ${existingCount} tiết học của ngành ${major} (${cohort}${fixedClass ? ` - ${fixedClass}` : ''}).\n\nBạn có muốn XÓA DỮ LIỆU CŨ và thay bằng ${parsed.length} tiết trong file không?`,
+      });
+    }
+
+    // 5. Xóa (nếu ghi đè) + nạp mới trong một transaction
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      if (overwrite && existingCount > 0) await client.query(`DELETE FROM schedules WHERE ${scopeSql}`, scopeParams);
+      for (const values of parsed) {
+        await client.query(
+          `INSERT INTO schedules
+             (schedule_scope, faculty_major, cohort, class_name, curriculum_plan_id, credits,
+              subject_code, title, schedule_type, day_of_week, specific_date,
+              start_period, end_period, room, teacher_name, note)
+           VALUES ('academic', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          values
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const skippedText = skipped.length
+      ? ` Bỏ qua ${skipped.length} dòng lỗi:\n${skipped.slice(0, 10).join('\n')}${skipped.length > 10 ? '\n…' : ''}`
+      : '';
+    res.json({
+      success: true,
+      imported: parsed.length,
+      skipped,
+      message: `Đã nạp ${parsed.length} tiết học cho ${major} (${cohort}).${skippedText}`,
+    });
+  } catch (err) {
+    console.error('Lỗi nạp Excel thời khóa biểu:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Không nạp được file thời khóa biểu, vui lòng thử lại!') });
+  }
+});
 
 router.post('/admin/create', requireAdmin, async (req, res) => {
   const { facultyMajor, cohort, className, curriculumPlanId, subjectCode, subjectName, credits } = req.body;

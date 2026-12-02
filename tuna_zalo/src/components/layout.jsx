@@ -10,7 +10,7 @@ const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69
 
 export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(1);
+  const [unreadCount, setUnreadCount] = useState(0); // [R4] số thật do NotificationModal báo lên
   // [N1] Tiến độ nhiệm vụ hôm nay cho vòng quanh avatar (Trang chủ phát sự kiện "tuna_daily_progress")
   const [dailyProgress, setDailyProgress] = useState(() => {
     try {
@@ -81,7 +81,6 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
         notificationCount={unreadCount}
         onNotificationClick={() => {
           setShowNotificationModal(true);
-          setUnreadCount(0);
         }}
       />
 
@@ -94,6 +93,7 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
       <NotificationModal
         isOpen={showNotificationModal}
         onClose={() => setShowNotificationModal(false)}
+        onUnreadChange={setUnreadCount}
         onNavigate={(tab) => {
           if (setActiveTab) setActiveTab(tab);
         }}

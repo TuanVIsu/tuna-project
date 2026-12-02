@@ -216,3 +216,19 @@ S5 — findScheduleConflict(v, excludeId): specific_date bằng nhau, start_peri
      LOWER(TRIM(room)) bằng nhau hoặc teacher_name bằng nhau (khác "Giảng viên"); ưu tiên báo trùng phòng.
 S6 — handleDeleteImpl hiện toast thành công/lỗi; 404 thì tải lại danh sách.
 Test: tests/qa.harness.js mục 7 (TC-SC01–SC12). Ảnh: scratchpad/shoot_sched.js dùng API giả ở cổng 5998.
+
+[2026-12-02 13:20 +07:00] Đợt R1–R6: khôi phục chức năng mất và hoàn chỉnh logic
+Cách tìm: liệt kê mọi URL client gọi (tuna_zalo, tuna_admin) và mọi route server, đối chiếu từng cặp.
+R1 — GET /schedules/available-subjects (requireAdmin): curriculum_plans theo major ILIKE, semester_index, cohort (2 số cuối),
+     kèm is_scheduled (EXISTS schedules academic cùng curriculum_plan_id, lọc class nếu có).
+R2 — POST /schedules/admin/upload-excel: multer 10MB, chỉ .xlsx/.xls. Thứ tự: validateMajorAndCohort -> đọc file -> findHeader
+     (HEADER_RULES) -> từng dòng qua validateScheduleInput, dòng sai vào skipped ("Dòng N: lý do") -> 0 dòng hợp lệ thì 400
+     (chưa xóa gì) -> có dữ liệu cũ mà chưa isOverwrite thì 409 requireConfirmation -> BEGIN; DELETE (nếu ghi đè); INSERT; COMMIT.
+     Môn khớp Khung CTĐT (theo mã, rồi theo tên) thì lấy mã/tên/tín chỉ chuẩn; không khớp thì ghi [HKn] vào note như bản cũ.
+R3 — exams: loadExamWithQuestions(id, {publishedOnly}), parseExamId bỏ tiền tố "exam_". GET /exams/:id (requireUser):
+     không phải admin thì chỉ is_published = true. LibraryModal gọi /exams/:id kèm Bearer.
+R4 — /student/notifications: requireUser, WHERE id = JWT id. NotificationModal: fetch khi mount + khi mở,
+     getDaily/setDaily("tuna_noti_read" / "tuna_noti_deleted"), tối đa 200 id; onUnreadChange -> layout (bỏ useState(1)).
+R5 — "CN" khi dayOfWeek = 8; btn-group lọc type dùng filterType/setFilterType sẵn có.
+R6 — git rm AutoScheduleModal.jsx (không file nào import).
+Test: tests/qa.harness.js mục 8 (TC-R01–R16); dựng file Excel trong bộ nhớ bằng xlsx, gửi FormData.

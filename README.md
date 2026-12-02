@@ -21,6 +21,21 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 13:20 +07:00] Khôi phục chức năng bị mất và hoàn chỉnh logic (R1–R6)
+
+Đối chiếu mọi lời gọi API của Mini App và Admin với các route ở server, tìm ra 3 chức năng đang hỏng hoàn toàn và vài chỗ logic còn dở. Không thêm chức năng mới ngoài phạm vi các chức năng đã có.
+
+| Mã | Lỗi | Cách sửa | File thay đổi |
+|---|---|---|---|
+| R1 | Admin › "Xếp Lịch Mới" luôn báo "Chưa có học phần nào…", không tạo được lịch | Khôi phục `GET /schedules/available-subjects` (bị mất ở commit `89f1a43`), chỉ admin dùng; ô chọn môn ghi chú "đã xếp lịch" | `tuna_server/routes/schedules.routes.js`, `tuna_admin/src/admin/ManageSchedules.jsx` |
+| R2 | Admin › "Nhập Excel TKB" lỗi 404 | Khôi phục `POST /schedules/admin/upload-excel`: đọc và kiểm tra toàn bộ file trước; ghi đè và nạp trong **một transaction** (bản cũ xóa trước rồi mới nạp, lỗi giữa chừng là mất dữ liệu); dòng sai bị bỏ qua và báo theo số dòng (bản cũ tự điền phòng C201, ngày hôm nay); giới hạn file 10MB, chỉ .xlsx/.xls | `schedules.routes.js` |
+| R3 | App › Thư viện số: mở bộ câu hỏi luôn báo "Không tải được chi tiết bộ câu hỏi!" | Thêm `GET /exams/:id` cho sinh viên đã đăng nhập, chỉ trả đề đã xuất bản; app gọi API này kèm token | `tuna_server/routes/exams.routes.js`, `tuna_zalo/src/components/LibraryModal.jsx` |
+| R4 | Chuông thông báo lúc nào cũng có chấm cam (số chưa đọc gán cứng = 1); danh sách "đã đọc" dùng chung mọi tài khoản trên máy; API thông báo nhận `?userId=` của bất kỳ ai | Tải thông báo ngay khi vào app và báo đúng số chưa đọc; danh sách đã đọc/đã xóa lưu riêng theo tài khoản; API lấy người dùng từ token | `NotificationModal.jsx`, `layout.jsx`, `tuna_server/routes/student.routes.js` |
+| R5 | Bảng thời khóa biểu ghi "Thứ 8" cho Chủ nhật; không lọc được theo loại lịch dù state và API đã có | Hiển thị "CN"; nhóm nút lọc Tất cả / Lý thuyết / Thực hành / Lịch thi | `ManageSchedules.jsx` |
+| R6 | `AutoScheduleModal.jsx` không được dùng ở đâu, lại gọi 2 API không tồn tại | Xóa file | `tuna_admin/src/admin/components/AutoScheduleModal.jsx` (xóa) |
+
+Kiểm tra: `npm run test:qa` cho 92/92 Pass (thêm TC-R01–R16, gồm trường hợp ghi đè lỗi giữa chừng phải giữ nguyên dữ liệu cũ); build Mini App và Admin thành công; chụp hộp thoại "Xếp Lịch Mới" có danh sách môn.
+
 ### [2026-12-02 12:55 +07:00] Admin sửa được thời khóa biểu (ngày, tiết, phòng, giảng viên, loại lịch) (S1–S6)
 
 Báo lỗi: trang "Thời khóa biểu & Thi" không sửa được tiết, phòng... Server đã có API sửa nhưng trang admin chưa có nút Sửa.

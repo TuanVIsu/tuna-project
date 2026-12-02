@@ -113,23 +113,19 @@ router.get('/profile/:userId', requireUser, async (req, res) => {
 });
 
 // 3. TỔNG HỢP THÔNG BÁO CHO MINI APP
-router.get('/notifications', async (req, res) => {
+// [R4] Người dùng lấy từ JWT (bỏ qua ?userId= do client gửi, trước đây xem được streak/XP của người khác)
+router.get('/notifications', requireUser, async (req, res) => {
   try {
-    const { userId } = req.query;
-    if (!userId || userId === 'undefined') {
-      return res.status(400).json({ success: false, message: 'Thiếu userId hợp lệ' });
-    }
-
-    const cleanId = String(userId).trim();
+    const authId = getAuthUserId(req);
     const notifications = [];
     const todayStr = new Date().toISOString().slice(0, 10);
 
     const userRes = await pool.query(
       `SELECT current_streak, xp_points, last_active_date 
        FROM users 
-       WHERE student_code = $1 OR zalo_id = $1 OR id::TEXT = $1 OR LOWER(COALESCE(email, '')) = LOWER($1)
+       WHERE id = $1
        LIMIT 1`,
-      [cleanId]
+      [authId]
     ).catch(() => ({ rows: [] }));
 
     const userData = userRes.rows[0];

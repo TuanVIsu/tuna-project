@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ScreenBar } from "./ScreenBar";
 import { saveDocumentToDB } from "../services/aiService";
 
-import { API_BASE } from "../config";
+import { API_BASE, getAuthToken } from "../config";
 import { useBackLayer } from "../services/backStack";
 import { friendlyError } from "../services/friendlyError";
 const ITEMS_PER_PAGE = 10;
@@ -297,12 +297,19 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
     setFlippedCardIdx(null);
     setSelectedAnswers({});
     try {
-      const res = await fetch(`${API_BASE}/exams/admin/${realExamId}`);
-      const d = await res.json();
+      // [R3] API dành cho sinh viên (cần token, chỉ đề đã xuất bản); trước đây gọi nhầm API admin nên luôn lỗi
+      const token = getAuthToken();
+      const res = await fetch(`${API_BASE}/exams/${encodeURIComponent(realExamId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const d = await res.json().catch(() => ({}));
       if (d.success && d.data) {
         setActiveQuizExam(d.data);
       } else {
-        showToast("Không tải được chi tiết bộ câu hỏi!", "error");
+        const msg = res.status === 404 && d.message
+          ? d.message
+          : friendlyError({ status: res.status, message: d.message }, "Không tải được chi tiết bộ câu hỏi!");
+        showToast(msg, "error");
       }
     } catch (err) {
       showToast("Lỗi kết nối máy chủ!", "error");

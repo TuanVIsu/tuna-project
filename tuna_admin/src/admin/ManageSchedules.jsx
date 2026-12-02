@@ -508,10 +508,32 @@ export const ManageSchedules = () => {
 
       {/* 2. BẢNG THỜI KHÓA BIỂU */}
       <div className="rounded-4 p-4 shadow-sm bg-white border" style={{ borderColor: "#f1f5f9" }}>
-        <div className="d-flex justify-content-between align-items-center mb-3">
-          <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 rounded-pill fw-bold" style={{ fontSize: "11px" }}>
-            {filterMajor} • {filterCohort || "Chưa chọn khóa"} • Năm {filterYear} (Kỳ {filterSemester})
-          </span>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 rounded-pill fw-bold" style={{ fontSize: "11px" }}>
+              {filterMajor} • {filterCohort || "Chưa chọn khóa"} • Năm {filterYear} (Kỳ {filterSemester})
+            </span>
+            {/* [R5] Lọc theo loại lịch (state & API đã có sẵn nhưng trước đây chưa có ô chọn) */}
+            <div className="btn-group btn-group-sm" role="group" aria-label="Lọc theo loại lịch">
+              {[
+                ["all", "Tất cả"],
+                ["study", "Lý thuyết"],
+                ["practice", "Thực hành"],
+                ["exam", "Lịch thi"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filterType === value}
+                  onClick={() => setFilterType(value)}
+                  className={`btn fw-semibold ${filterType === value ? "btn-primary text-white" : "btn-outline-secondary"}`}
+                  style={{ fontSize: "12px", ...(filterType === value ? { background: "#185bf0", borderColor: "#185bf0" } : {}) }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <small className="text-muted fw-semibold">Tổng: <b>{schedules.length}</b> tiết học/lịch thi</small>
         </div>
 
@@ -584,7 +606,7 @@ export const ManageSchedules = () => {
                           {item.scheduleType === "exam" ? "Lịch Thi" : item.scheduleType === "practice" ? "Thực Hành" : "Lý Thuyết"}
                         </span>
                       </td>
-                      <td>{item.specificDate} (Thứ {item.dayOfWeek})</td>
+                      <td>{item.specificDate} ({Number(item.dayOfWeek) === 8 ? "CN" : `Thứ ${item.dayOfWeek}`})</td>
                       <td>Tiết {item.startPeriod} - {item.endPeriod}</td>
                       <td><span className="badge bg-light text-dark border px-2 py-1 fw-bold">{item.room}</span></td>
                       <td className="text-secondary">{item.teacherName}</td>
@@ -698,7 +720,7 @@ export const ManageSchedules = () => {
                       >
                         {curriculumSubjects.map((s) => (
                           <option key={s.curriculum_plan_id} value={s.curriculum_plan_id}>
-                            [{s.subject_code}] {s.subject_name} ({s.credits} TC)
+                            [{s.subject_code}] {s.subject_name} ({s.credits} TC){s.is_scheduled ? " • đã xếp lịch" : ""}
                           </option>
                         ))}
                       </select>

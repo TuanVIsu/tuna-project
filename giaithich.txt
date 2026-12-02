@@ -232,3 +232,27 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     xét số dòng bị ảnh hưởng. Trùng phòng hoặc trùng giảng viên làm sinh viên đến phòng có lớp khác. Khi sửa lịch,
     phải loại chính lịch đó ra khỏi phép so trùng, nếu không lịch nào cũng tự "trùng với mình".
     "Thứ" trước đây tính bằng new Date(ngày).getDay(), kết quả phụ thuộc múi giờ máy chủ; nay tính theo UTC.
+
+
+[2026-12-02] Đợt R1–R6
+
+36. Vì sao "Xếp Lịch Mới" và "Nhập Excel TKB" hỏng?
+    Commit 89f1a43 ("hihi", 03/11/2026) viết lại toàn bộ schedules.routes.js. Bản mới thêm route cho app sinh viên
+    (OCR, nhập hàng loạt) nhưng bỏ sót hai route admin đang dùng: available-subjects và admin/upload-excel. Trang admin
+    vẫn gọi hai địa chỉ này, server trả 404, nên giao diện luôn báo "chưa có học phần" và không nạp được Excel.
+    Cách phòng: trước khi viết lại một file route, liệt kê các địa chỉ client đang gọi và kiểm tra lại sau khi viết.
+
+37. Vì sao nhập Excel phải chạy trong một transaction?
+    Bản cũ xóa toàn bộ thời khóa biểu cũ trước, rồi mới đọc file và chèn từng dòng. File lỗi ở dòng thứ 20 thì 19 dòng
+    đã vào, dữ liệu cũ đã mất. Bản mới đọc và kiểm tra hết file trước, sau đó xóa + chèn trong một transaction: lỗi bất kỳ
+    đâu thì ROLLBACK, dữ liệu cũ còn nguyên. Bản cũ còn tự điền phòng "C201" và ngày hôm nay cho dòng thiếu thông tin,
+    tạo lịch sai mà không ai biết; nay các dòng đó bị bỏ qua và được liệt kê theo số dòng để sửa file.
+
+38. Vì sao sinh viên không mở được bộ câu hỏi?
+    Thư viện số gọi API chi tiết đề dành cho admin (/exams/admin/:id) và không gửi token, nên luôn bị từ chối. Cần một API
+    riêng cho sinh viên: phải đăng nhập và chỉ thấy đề đã xuất bản. API admin vẫn giữ nguyên quyền.
+
+39. Vì sao chuông thông báo lúc nào cũng có chấm?
+    Số chưa đọc được khởi tạo bằng 1 và chỉ về 0 khi bấm chuông; thông báo chỉ được tải khi mở hộp thoại, nên chuông
+    không phản ánh dữ liệu thật. Danh sách "đã đọc" lưu ở một khóa chung nên tài khoản khác trên cùng máy thừa hưởng trạng
+    thái của người trước. API còn nhận userId từ client nên đổi số là xem được streak/XP của người khác.

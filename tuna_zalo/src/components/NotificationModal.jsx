@@ -1,28 +1,44 @@
 // src/components/NotificationModal.jsx
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 
-import { API_BASE } from "../config";
+import { API_BASE, getAuthToken } from "../config";
 import { useBackLayer } from "../services/backStack";
+import { getDaily, setDaily } from "../services/dailyProgress";
 
-export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
+// [R4] Danh sách đã đọc / đã xóa lưu RIÊNG theo tài khoản (trước đây dùng chung cho mọi tài khoản trên máy)
+const READ_KEY = "tuna_noti_read";
+const DELETED_KEY = "tuna_noti_deleted";
+const MAX_IDS = 200;
+const loadIds = (key) => {
+  try {
+    const v = JSON.parse(getDaily(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+const saveIds = (key, ids) => setDaily(key, JSON.stringify(Array.from(new Set(ids)).slice(-MAX_IDS)));
+
+export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange }) => {
   useBackLayer(isOpen, onClose);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
-
-  const myUserId = useMemo(() => {
-    return localStorage.getItem("tuna_user_id") || "";
-  }, []);
 
   // Nạp danh sách thông báo từ API & lọc bỏ các tin đã xóa
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/student/notifications?userId=${encodeURIComponent(myUserId)}`);
+      const token = getAuthToken();
+      if (!token) {
+        setNotifications([]);
+        return;
+      }
+      const res = await fetch(`${API_BASE}/student/notifications`, { headers: { Authorization: `Bearer ${token}` } });
       const json = await res.json();
 
       if (json.success && Array.isArray(json.data)) {
-        const readIds = JSON.parse(localStorage.getItem("read_notification_ids") || "[]");
-        const deletedIds = JSON.parse(localStorage.getItem("deleted_notification_ids") || "[]");
+        const readIds = loadIds(READ_KEY);
+        const deletedIds = loadIds(DELETED_KEY);
 
         // Loại bỏ các thông báo đã bị xóa
         const activeList = json.data
@@ -42,21 +58,25 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
     } finally {
       setLoading(false);
     }
-  }, [myUserId]);
+  }, []);
+
+  // [R4] Tải ngay khi vào app (để chuông hiện đúng số chưa đọc) và tải lại mỗi lần mở
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchNotifications();
-    }
+    if (isOpen) fetchNotifications();
   }, [isOpen, fetchNotifications]);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  useEffect(() => {
+    if (onUnreadChange) onUnreadChange(unreadCount);
+  }, [unreadCount, onUnreadChange]);
 
   // Click vào thông báo để chuyển hướng
   const handleItemClick = (noti) => {
-    const readIds = JSON.parse(localStorage.getItem("read_notification_ids") || "[]");
-    if (!readIds.includes(noti.id)) {
-      readIds.push(noti.id);
-      localStorage.setItem("read_notification_ids", JSON.stringify(readIds));
-    }
+    saveIds(READ_KEY, [...loadIds(READ_KEY), noti.id]);
 
     setNotifications((prev) =>
       prev.map((item) => (item.id === noti.id ? { ...item, isRead: true } : item))
@@ -70,19 +90,14 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
 
   // Đánh dấu tất cả là đã đọc
   const handleMarkAllRead = () => {
-    const allIds = notifications.map((n) => n.id);
-    localStorage.setItem("read_notification_ids", JSON.stringify(allIds));
+    saveIds(READ_KEY, [...loadIds(READ_KEY), ...notifications.map((n) => n.id)]);
     setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
   };
 
   // Xóa 1 thông báo
   const handleDeleteItem = (e, notiId) => {
     e.stopPropagation();
-    const deletedIds = JSON.parse(localStorage.getItem("deleted_notification_ids") || "[]");
-    if (!deletedIds.includes(notiId)) {
-      deletedIds.push(notiId);
-      localStorage.setItem("deleted_notification_ids", JSON.stringify(deletedIds));
-    }
+    saveIds(DELETED_KEY, [...loadIds(DELETED_KEY), notiId]);
     setNotifications((prev) => prev.filter((item) => item.id !== notiId));
   };
 
@@ -91,15 +106,9 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
     if (notifications.length === 0) return;
     if (!window.confirm("Bạn có chắc chắn muốn xóa toàn bộ thông báo?")) return;
 
-    const currentIds = notifications.map((n) => n.id);
-    const deletedIds = JSON.parse(localStorage.getItem("deleted_notification_ids") || "[]");
-    const merged = Array.from(new Set([...deletedIds, ...currentIds]));
-
-    localStorage.setItem("deleted_notification_ids", JSON.stringify(merged));
+    saveIds(DELETED_KEY, [...loadIds(DELETED_KEY), ...notifications.map((n) => n.id)]);
     setNotifications([]);
   };
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   if (!isOpen) return null;
 

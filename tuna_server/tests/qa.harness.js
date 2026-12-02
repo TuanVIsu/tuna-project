@@ -305,6 +305,79 @@ async function run() {
   r = await call('DELETE', '/api/schedules/admin/999999', { token: ADM });
   check('TC-SC12', 'Biên', 'Xóa lịch không tồn tại', 'DELETE /schedules/admin/999999', '404 kèm thông báo', r.status === 404, `${r.status} ${short(r.data)}`);
 
+  // ---------------- 8. CHỨC NĂNG HOÀN CHỈNH LOGIC (R1–R4) ----------------
+  await q(`DELETE FROM exam_test_items; DELETE FROM exam_tests; DELETE FROM questions; DELETE FROM curriculum_plans; DELETE FROM faculty_majors`);
+  await q(`INSERT INTO faculty_majors (major_code, major_name, semesters_per_year, is_active, applied_cohort) VALUES ('7480104','QA HTTT',3,true,'K23')`);
+  await q(`INSERT INTO curriculum_plans (major_code, major_name, cohort, academic_year, semester_index, semester_name, subject_code, subject_name, credits)
+           VALUES ('7480104','QA HTTT','K23','2023-2024',1,'Học kỳ 1','TT050','Tin học đại cương',3),
+                  ('7480104','QA HTTT','K23','2023-2024',2,'Học kỳ 2','TT060','Cấu trúc dữ liệu',4)`);
+
+  r = await call('GET', '/api/schedules/available-subjects?major=QA%20HTTT&cohort=Kh%C3%B3a%202023&semesterIndex=1', { token: ADM });
+  check('TC-R01', 'Đúng', 'Xếp lịch mới: lấy môn của Khung CTĐT theo kỳ', 'ngành QA HTTT, Khóa 2023, kỳ 1', '200, đúng 1 môn TT050', r.status === 200 && r.data?.data?.length === 1 && r.data.data[0].subject_code === 'TT050', `${r.status} ${short(r.data?.data)}`);
+  r = await call('GET', '/api/schedules/available-subjects?major=QA%20HTTT&semesterIndex=1', { token: A });
+  check('TC-R02', 'Phân quyền', 'Sinh viên gọi API môn học xếp lịch', 'token SV', '403', r.status === 403, r.status);
+  r = await call('GET', '/api/schedules/available-subjects?major=QA%20HTTT', { token: ADM });
+  check('TC-R03', 'Biên', 'Thiếu học kỳ', 'không có semesterIndex', '400', r.status === 400, r.status);
+
+  const XLSX = require('xlsx');
+  const uploadTkb = async (rows, extra = {}, token = ADM) => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'TKB');
+    const fd = new FormData();
+    fd.append('file', new Blob([XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })]), 'tkb.xlsx');
+    const fields = { targetMajor: 'QA HTTT', targetCohort: 'Khóa 2023', targetClass: 'all', ...extra };
+    Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+    const res = await fetch(`http://127.0.0.1:${PORT}/api/schedules/admin/upload-excel`, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
+    return { status: res.status, data: await res.json().catch(() => null) };
+  };
+  const HEAD = ['Mã HP', 'Tên HP', 'Ngày', 'Tiết BD', 'Tiết KT', 'Phòng', 'Giảng viên', 'Loại'];
+  const countQa = async () => (await q(`SELECT count(*)::int n FROM schedules WHERE faculty_major='QA HTTT'`))[0].n;
+
+  r = await uploadTkb([HEAD,
+    ['TT050', 'Tin hoc', '08/09/2025', 1, 3, 'C201', 'ThS. A', 'Lý thuyết'],
+    ['XX999', 'Môn ngoài khung', '09/09/2025', 4, 6, 'C202', '', 'Thi'],
+    ['TT050', 'Tin hoc', '10/09/2025', 6, 2, 'C201', 'ThS. A', ''],
+    ['TT050', 'Tin hoc', '11/09/2025', 1, 3, '', 'ThS. A', ''],
+  ]);
+  const imported = await q(`SELECT subject_code, title, curriculum_plan_id, schedule_type, day_of_week FROM schedules WHERE faculty_major='QA HTTT' ORDER BY specific_date`);
+  check('TC-R04', 'Đúng', 'Nhập Excel TKB: 2 dòng đúng, 2 dòng sai', '4 dòng (1 tiết 6–2, 1 thiếu phòng)', '200; nạp 2, bỏ qua 2 kèm số dòng; môn trong khung lấy tên chuẩn', r.status === 200 && r.data?.imported === 2 && r.data?.skipped?.length === 2 && imported[0]?.title === 'Tin học đại cương' && imported[0]?.curriculum_plan_id && imported[1]?.schedule_type === 'exam', `${r.status} ${short(r.data)} | ${short(imported)}`);
+  r = await call('GET', '/api/schedules/available-subjects?major=QA%20HTTT&cohort=K23&semesterIndex=1', { token: ADM });
+  check('TC-R05', 'Đúng', 'Môn đã nhập TKB được đánh dấu đã xếp', 'available-subjects kỳ 1', 'is_scheduled = true', r.data?.data?.[0]?.is_scheduled === true, short(r.data?.data?.[0]));
+  r = await uploadTkb([HEAD, ['TT050', 'Tin hoc', '15/09/2025', 1, 3, 'C301', 'ThS. A', '']]);
+  check('TC-R06', 'Biên', 'Nhập lại khi đã có dữ liệu', 'không gửi isOverwrite', '409 yêu cầu xác nhận, dữ liệu cũ giữ nguyên', r.status === 409 && r.data?.requireConfirmation === true && (await countQa()) === 2, `${r.status} còn ${await countQa()} tiết`);
+  r = await uploadTkb([HEAD, ['TT050', 'Tin hoc', '15/09/2025', 1, 3, 'C301', 'ThS. A', ''], ['ZZ1', 'Môn ngoài khung', '16/09/2025', 1, 2, 'C1', 'X', '']], { isOverwrite: 'true' });
+  const afterOverwrite = await countQa();
+  check('TC-R07', 'Đúng', 'Ghi đè TKB', 'isOverwrite=true, 2 dòng', '200, còn đúng 2 tiết mới', r.status === 200 && afterOverwrite === 2, `${r.status} còn ${afterOverwrite}`);
+  const BAD = ['Mã HP', 'Tên HP', 'Ngày', 'Tiết BD', 'Tiết KT', 'Phòng', 'Giảng viên', 'Số TC'];
+  r = await uploadTkb([BAD, ['NEW1', 'Môn A', '20/09/2025', 1, 2, 'C1', 'X', 3], ['NEW2', 'Môn B', '21/09/2025', 1, 2, 'C2', 'Y', '99999999999']], { isOverwrite: 'true' });
+  const afterFail = await countQa();
+  check('TC-R08', 'Bấm trùng', 'Ghi đè lỗi giữa chừng (số TC tràn kiểu int)', 'dòng 2 có Số TC = 99999999999', 'Lỗi, dữ liệu cũ còn nguyên (rollback)', r.status >= 400 && afterFail === 2, `${r.status} còn ${afterFail} tiết`);
+  r = await uploadTkb([['A', 'B'], ['1', '2']]);
+  check('TC-R09', 'Biên', 'File không có dòng tiêu đề', "cột 'A','B'", '400', r.status === 400, `${r.status} ${short(r.data)}`);
+  r = await uploadTkb([HEAD, ['TT050', 'x', '08/09/2025', 1, 3, 'C201', '', '']], {}, A);
+  check('TC-R10', 'Phân quyền', 'Sinh viên nhập Excel TKB', 'token SV', '403', r.status === 403, r.status);
+
+  const qid = (await q(`INSERT INTO questions (subject, question, options, answer) VALUES ('QA', '1+1=?', '["1","2","3","4"]', 'B') RETURNING id`))[0].id;
+  const exOn = (await q(`INSERT INTO exam_tests (title, subject_name, is_published) VALUES ('Đề mở', 'QA', true) RETURNING id`))[0].id;
+  const exOff = (await q(`INSERT INTO exam_tests (title, subject_name, is_published) VALUES ('Đề ẩn', 'QA', false) RETURNING id`))[0].id;
+  await q(`INSERT INTO exam_test_items (exam_id, question_id, order_index) VALUES ($1,$3,1), ($2,$3,1)`, [exOn, exOff, qid]);
+  r = await call('GET', `/api/exams/exam_${exOn}`, { token: A });
+  check('TC-R11', 'Đúng', 'Sinh viên mở bộ câu hỏi đã xuất bản', `GET /exams/exam_${exOn}`, '200 kèm câu hỏi', r.status === 200 && r.data?.data?.questions?.length === 1, `${r.status} ${short(r.data?.data?.title)}`);
+  r = await call('GET', `/api/exams/${exOff}`, { token: A });
+  check('TC-R12', 'Phân quyền', 'Sinh viên mở đề chưa xuất bản', `GET /exams/${exOff}`, '404', r.status === 404, r.status);
+  r = await call('GET', `/api/exams/${exOn}`);
+  check('TC-R13', 'Phân quyền', 'Khách mở đề', 'không token', '401', r.status === 401, r.status);
+  r = await call('GET', `/api/exams/${exOff}`, { token: ADM });
+  check('TC-R14', 'Đúng', 'Admin xem đề chưa xuất bản qua API chung', `GET /exams/${exOff}`, '200', r.status === 200, r.status);
+
+  await q(`UPDATE users SET current_streak = 7, last_active_date = NULL WHERE id = 3`);
+  await q(`UPDATE users SET current_streak = 99, last_active_date = NULL WHERE id = 4`);
+  r = await call('GET', '/api/student/notifications?userId=4', { token: A });
+  const notiTxt = JSON.stringify(r.data?.data || []);
+  check('TC-R15', 'IDOR', 'Thông báo: SV A gửi userId của B', 'GET /student/notifications?userId=4 (token A)', 'Trả dữ liệu của A (streak 7), không phải B (99)', r.status === 200 && /7 ngày/.test(notiTxt) && !/99 ngày/.test(notiTxt), `${r.status} ${notiTxt.slice(0, 120)}`);
+  r = await call('GET', '/api/student/notifications?userId=3');
+  check('TC-R16', 'Phân quyền', 'Thông báo khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
