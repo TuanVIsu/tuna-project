@@ -322,3 +322,11 @@ Mini App — aiService: generateFromDocument, questionsForDoc (docId -> 404 thì
       getDaily("daily_docs_opened_<ngày>") do DocsSection đặt khi mount (sự kiện "tuna_docs_opened").
       TasksSection: todaySubject ưu tiên focus.quiz.subject; hoàn thành trắc nghiệm gửi cả lượt kèm questionId.
 Test: TC-QB01–QB21, TC-RB01–RB05 (AI giả qua gem.__fake). Kiểm thử app: scratchpad/shoot_rb.js.
+
+[2026-12-02 22:30 +07:00] Đợt CM1: kiểm thử cuối, đồng bộ xóa tin cộng đồng
+ChatSection.jsx — thêm socket.on("message_deleted", id): lọc tin khỏi messages, đóng activeActionMsg và ảnh xem
+      trước nếu đúng tin đó. Server đã phát sự kiện này ở community.routes.js (DELETE /messages/:id, bulk-delete,
+      warn/lock kèm deleteMessageId) từ trước.
+Kiểm thử: npm run test:qa 143/143; scratchpad/routecheck.js (client 101 lời gọi ↔ 194 route, 0 lệch);
+      scratchpad/e2e.js (router thật + Socket.IO trên CSDL 55432, Chrome headless bấm từng tab, ghi HTTP >= 400, lỗi JS,
+      tràn ngang).

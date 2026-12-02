@@ -397,3 +397,8 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Luật giải thích được (mỗi gợi ý có câu "Vì sao" và mã luật), chạy tức thì, không tốn lượt AI và dễ chỉnh: muốn đổi
     ngưỡng hay thêm luật chỉ sửa studyRules.js. Khi nhiều luật cùng khớp, luật ưu tiên cao thắng (ví dụ sắp thi thắng tỉ
     lệ đúng thấp), nhưng mọi luật khớp đều cộng vào trọng số môn cho lịch WRR.
+
+65. Vì sao tin nhắn bị admin xóa vẫn còn trên máy sinh viên?
+    Server phát sự kiện "message_deleted" mỗi khi admin xóa tin, nhưng Mini App chỉ lắng nghe tin mới và tin thu hồi.
+    Hai luồng được viết ở hai thời điểm khác nhau, và không có bước nào đối chiếu tên sự kiện giữa server và client.
+    Tin chỉ biến mất khi sinh viên tải lại kênh. Nay Mini App lắng nghe sự kiện này và gỡ tin ngay.

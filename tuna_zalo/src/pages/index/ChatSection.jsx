@@ -277,6 +277,19 @@ export const ChatSection = ({ currentUser }) => {
       }
     });
 
+    // [CM1] Admin xóa tin: bỏ khỏi danh sách ngay, không chờ tải lại
+    socket.on("message_deleted", (messageId) => {
+      setMessages((prev) => prev.filter((m) => String(m.id) !== String(messageId)));
+      setActiveActionMsg((prev) => (prev && String(prev.id) === String(messageId) ? null : prev));
+      setPreviewMsgContext((prev) => {
+        if (prev && String(prev.id) === String(messageId)) {
+          setPreviewModalImg(null);
+          return null;
+        }
+        return prev;
+      });
+    });
+
     socket.on("user_typing", ({ userName, userId }) => {
       if (String(userId) === myUserId) return;
       setTypingUsers((prev) => {

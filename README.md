@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 22:30 +07:00] Kiểm thử cuối: tin bị admin xóa biến mất ngay trên Mini App (CM1)
+
+Kiểm thử lần cuối trên CSDL kiểm thử, dữ liệu giả:
+- 143/143 test API đạt; Mini App và Admin build không lỗi.
+- Đối chiếu 101 lời gọi API phía client với 194 route của server: không có lời gọi nào trả 404.
+- Duyệt từng tab Mini App bằng trình duyệt không giao diện: không có lỗi HTTP, lỗi JS hay tràn ngang.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| CM1 | **Tin bị admin xóa vẫn hiện trên máy sinh viên.** Khi admin xóa tin (xóa lẻ, xóa nhiều, hoặc xóa kèm cảnh cáo hay khóa), server phát sự kiện `message_deleted`, nhưng Mini App không lắng nghe sự kiện này. Nay tin bị gỡ khỏi danh sách ngay, đồng thời đóng menu thao tác và ảnh xem trước của tin đó nếu đang mở | `tuna_zalo/src/pages/index/ChatSection.jsx` |
+
 ### [2026-12-02 21:09 +07:00] Ngân hàng câu hỏi theo tài liệu, cập nhật khi đổi tài liệu, cố vấn học tập dựa trên luật (Q1, Q2, RB-1–RB-5)
 
 Theo yêu cầu: câu hỏi tạo từ tài liệu của admin hoặc sinh viên được lưu vào CSDL; người khác có tài liệu giống thì lấy từ CSDL thay vì gọi AI; khi tài liệu A đổi thành B thì câu hỏi được cập nhật. Kèm hệ thống dựa trên luật (theo bài "Rule-based system in AI") để chọn môn học mỗi ngày và giải thích lý do.
