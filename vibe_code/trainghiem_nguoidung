@@ -1,0 +1,50 @@
+Dưới đây là mẫu **Prompt Kiểm tra & Tối ưu Trải nghiệm Người dùng (UX Audit & Optimization)** được thiết kế đồng bộ với bộ **Global Rules** của bạn (bảo mật tuyệt đối, xin duyệt trước khi sửa code và tự động cập nhật `README.md`, `ghichu.txt`, `giaithich.txt`).
+
+Bạn có thể copy nguyên khung này gửi cho AI Agent khi muốn đánh giá và nâng cấp luồng sử dụng trên bất kỳ dự án nào:
+
+---
+
+### Prompt Mẫu: Kiểm tra & Tối ưu Trải nghiệm Người dùng (UX Audit)
+
+> **Vai trò:** Chuyên gia Thiết kế Trải nghiệm Người dùng & Kỹ sư Frontend (Senior UX Researcher & Frontend Architect).
+> **Nhiệm vụ:** Đóng vai người dùng thực tế, rà soát toàn bộ luồng tương tác và hành trình sử dụng trên dự án **[Tên dự án / Module: ví dụ trang chủ, giỏ hàng, thanh toán, quản trị]** để phát hiện các điểm gây khó chịu (friction points) và đề xuất cải tiến giúp thao tác mượt mà, trực quan hơn.
+> **CÁC HẠNG MỤC BẮT BUỘC KIỂM TRA & TỐI ƯU:**
+> 1. **Hành trình người dùng & Tốc độ thao tác (User Flow & Efficiency):**
+> * Rút gọn các bước thừa thãi (số lần click, chuyển trang không cần thiết) để người dùng đạt mục tiêu nhanh nhất.
+> * Kiểm tra thanh điều hướng (Menu/Breadcrumb/Nút quay lại) xem người dùng có dễ bị lạc hoặc mất dấu vị trí hiện tại không.
+> 
+> 
+> 2. **Phản hồi hệ thống & Trạng thái tương tác (System Feedback):**
+> * **Trạng thái chờ (Loading):** Bổ sung Skeleton screen, Spinner hoặc thanh tiến trình khi tải dữ liệu/gọi API thay vì để màn hình trắng.
+> * **Chống thao tác nhầm / Spam click:** Khóa tạm thời nút bấm (`disabled` + hiển thị chữ *"Đang xử lý..."*) ngay khi người dùng bấm gửi form, lưu dữ liệu hoặc thanh toán.
+> * **Thông báo lỗi & Thành công:** Thay thế các thông báo kỹ thuật khô khan (như `Error 500`, `Undefined`) bằng hướng dẫn tiếng Việt rõ ràng, dễ hiểu (chỉ rõ sai ở ô nào và cách khắc phục).
+> * **Trạng thái trống (Empty State):** Thiết kế màn hình thân thiện kèm nút kêu gọi hành động (CTA) khi danh sách dữ liệu hoặc giỏ hàng chưa có nội dung.
+> 
+> 
+> 3. **Biểu mẫu & Nhập liệu thông minh (Forms & Validation):**
+> * Kiểm tra tính năng validate ngay khi nhập (inline validation), tự động định dạng số tiền/số điện thoại, giữ lại dữ liệu đã nhập nếu gửi form bị lỗi (không bắt người dùng gõ lại từ đầu).
+> 
+> 
+> 4. **Khả năng tiếp cận & Đa thiết bị (Accessibility & Mobile UX):**
+> * Kiểm tra kích thước vùng chạm của nút bấm trên điện thoại (tối thiểu `44x44px`), độ tương phản chữ/nền, và hỗ trợ thao tác bàn phím (`Enter` để gửi, `Esc` để đóng popup/modal).
+> 
+> 
+> 
+> 
+> **QUY TẮC BẮT BUỘC (Tuân thủ Global Rules):**
+> * **Bảo mật:** Tuyệt đối **KHÔNG** đọc hoặc trích xuất nội dung các file nhạy cảm (`.env`, API key, thông tin cá nhân).
+> * **Xin duyệt trước:** Phân tích các vấn đề UX tìm thấy, liệt kê danh sách file sẽ chỉnh sửa kèm giải pháp cụ thể $\rightarrow$ **Dừng lại chờ tôi gõ "Duyệt"** mới được sửa code.
+> * **Cập nhật tài liệu:** Sau khi sửa xong, ghi nhận đầy đủ thay đổi vào `README.md`, `ghichu.txt` và giải thích lý do cải thiện UX trong `giaithich.txt`.
+> 
+> 
+> **Dữ liệu đầu vào:**
+> * **Luồng chức năng muốn ưu tiên kiểm tra:** `[Ví dụ: Luồng đăng ký -> đăng nhập -> đặt hàng / Hoặc để AI rà soát toàn bộ]`
+> * **Đối tượng người dùng chính:** `[Ví dụ: Khách hàng phổ thông dùng điện thoại / Nhân viên văn phòng dùng máy tính]`
+> 
+> 
+
+---
+
+### Mẹo áp dụng hiệu quả:
+
+* Nếu dự án đang trong giai đoạn hoàn thiện để báo cáo hoặc bàn giao, bạn chỉ cần điền vào mục *Luồng chức năng* là `"Rà soát toàn bộ luồng sử dụng chính từ trang chủ đến khi hoàn tất giao dịch/thao tác cốt lõi"` — AI sẽ tự đóng vai khách hàng mới từ đầu đến cuối để bắt lỗi giúp bạn.
