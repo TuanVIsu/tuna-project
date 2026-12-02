@@ -21,6 +21,31 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 21:09 +07:00] Ngân hàng câu hỏi theo tài liệu, cập nhật khi đổi tài liệu, cố vấn học tập dựa trên luật (Q1, Q2, RB-1–RB-5)
+
+Theo yêu cầu: câu hỏi tạo từ tài liệu của admin hoặc sinh viên được lưu vào CSDL; người khác có tài liệu giống thì lấy từ CSDL thay vì gọi AI; khi tài liệu A đổi thành B thì câu hỏi được cập nhật. Kèm hệ thống dựa trên luật (theo bài "Rule-based system in AI") để chọn môn học mỗi ngày và giải thích lý do.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| Q1-1 | **Ngân hàng câu theo đoạn:** server chuẩn hóa chữ (mã dấu Unicode, khoảng trắng, số trang, dòng đầu/chân trang lặp lại), cắt tài liệu thành các đoạn khoảng 2.000 ký tự theo nội dung (chèn thêm một chương không làm đổi các đoạn khác) và lấy mã băm SHA-256 từng đoạn. Câu hỏi gắn với mã đoạn, không gắn với cả tài liệu | `tuna_server/utils/chunker.js` (mới), `utils/questionBank.js` (mới), `config/migrations.js` |
+| Q1-2 | **API `POST /api/questions/from-document`** (cần đăng nhập, 15 lần/phút): nhận `docId` (tài liệu đã lưu của chính mình), `libraryId` (học liệu đã công khai) hoặc `content`; `kind` = quiz/flashcard; 1–20 câu. Chỉ gọi AI khi cả tài liệu không còn đủ câu chưa làm; mỗi đoạn tối đa 15 câu; không lặp câu người đó đã làm. Hai người gửi cùng lúc chỉ tốn 1 lượt AI (khóa theo tài liệu và theo đoạn) | `routes/questions.routes.js` (mới), `server.js`, `utils/aiQuota.js` (mới, tách từ `ai.routes.js`) |
+| Q1-3 | **Bịt rò rỉ tài liệu riêng:** trước đây mọi bài sinh viên tạo từ tài liệu riêng được tự động chép vào ngân hàng chung theo môn, gắn nhãn "đã kiểm duyệt", nên người khác nhận được câu từ tài liệu riêng đó. Đã bỏ. Bài theo môn (thử thách hằng ngày, ngân hàng theo môn) chỉ lấy câu từ học liệu công khai hoặc câu cũ | `routes/tasks.routes.js`, `routes/ai.routes.js` |
+| Q1-4 | Câu do AI sinh không còn được gắn `is_verified = TRUE`. Câu có từ 20 lượt làm mà dưới 10% đúng được tự ngừng phát (nghi sai đáp án) | `routes/ai.routes.js`, `routes/exams.routes.js` |
+| Q1-5 | AI Hub (trắc nghiệm, thẻ ghi nhớ, "Tạo thêm") và "Tạo ngay" ở trang Bài tập dùng API mới. Server chưa cập nhật thì app tự quay về cách cũ | `tuna_zalo/src/services/aiService.js`, `AIHubSection.jsx`, `TasksSection.jsx` |
+| Q2-1 | **Admin tải hoặc thay file học liệu:** server tự trích chữ (PDF, DOCX, TXT), so danh sách đoạn cũ và mới: đoạn không đổi giữ nguyên câu, chỉ sinh sẵn câu cho đoạn mới (chạy nền). Câu cũ không bị xóa, chỉ không còn phát cho học liệu mới; ai còn giữ bản cũ vẫn dùng được. Ẩn/hiện học liệu cập nhật quyền dùng câu; xóa học liệu gỡ liên kết đoạn | `routes/library.routes.js`, `utils/extractText.js` (mới), `package.json` (thêm `pdf-parse`, `mammoth`) |
+| Q2-2 | Sinh viên xóa tài liệu đã lưu thì gỡ liên kết đoạn của tài liệu đó | `routes/documents.routes.js` |
+| RB-1 | **Cơ sở tri thức:** 6 luật "NẾU … THÌ …": sắp thi trong 7 ngày (ưu tiên 100), chuỗi sắp mất sau 20 giờ (90), tỉ lệ đúng dưới 50% từ 10 câu trong 14 ngày (80), hôm nay có tiết (60), 7 ngày chưa ôn (50), xoay vòng khi không luật nào khớp. Thêm/sửa luật chỉ sửa một file | `tuna_server/rules/studyRules.js` (mới) |
+| RB-2 | **Bộ nhớ làm việc:** gom sự kiện từ lịch học/lịch thi, lượt làm bài, chuỗi ngày. Bài hằng ngày và AI Hub nay ghi từng câu đã làm (kèm mã câu) nên luật có số liệu thật | `rules/facts.js` (mới), `routes/exams.routes.js` (nhận nhiều câu một lần) |
+| RB-3 | **Bộ suy diễn:** suy diễn tiến, giải quyết xung đột theo ưu tiên → độ cụ thể → thứ tự khai báo; mỗi gợi ý kèm câu "Vì sao". API `POST /api/student/recommendations` | `rules/engine.js` (mới), `routes/student.routes.js` |
+| RB-4 | Lịch tự học WRR nhận số câu đã làm/đúng thật và trọng số môn theo luật (trước đây luôn gửi 0); khi dịch vụ Python không chạy, lịch dự phòng chia theo trọng số đó | `routes/schedules.routes.js` |
+| RB-5 | **Trang chủ:** nhiệm vụ 1 và 2 lấy môn theo luật, có dòng "Vì sao: …" (ví dụ "Còn 3 ngày nữa thi môn Mạng máy tính"). Môn chọn giữ nguyên trong ngày và trang Bài tập dùng cùng môn đó. Nhiệm vụ 3 (đọc tài liệu) chỉ xong khi mở trang Tài liệu, trước đây luôn hiện đã xong | `tuna_zalo/src/pages/index/HomeSection.jsx`, `TasksSection.jsx`, `DocsSection.jsx` |
+
+Lưu ý triển khai: chạy `npm install` cho `tuna_server` (2 gói mới); bảng mới được tạo khi server khởi động. Câu hỏi cũ chưa biết nguồn gốc nên vẫn coi là công khai. Học liệu đã tải lên trước đợt này chưa có chữ trong CSDL; cần tải lại file (Sửa → chọn file) để sinh ngân hàng câu.
+
+Kiểm tra:
+- `npm run test:qa`: 143/143 Pass (thêm TC-QB01–QB21 với AI giả, TC-RB01–RB05). Có ca hai người gửi cùng tài liệu cùng lúc (ban đầu tốn 2 lượt AI, đã sửa bằng khóa theo tài liệu), đổi A thành B, IDOR, tài liệu riêng không lọt ra ngân hàng chung.
+- Bản build Mini App đạt; chụp Trang chủ với API giả: nhiệm vụ 1 "Ôn tập trắc nghiệm Mạng máy tính — Vì sao: Còn 3 ngày nữa thi…", nhiệm vụ 3 chuyển "Đã hoàn thành" sau khi mở Tài liệu.
+
 ### [2026-12-02 16:55 +07:00] AI Hub không còn hiện bài "Thử thách hôm nay" (H1, H2)
 
 Mỗi lần bấm "Tạo ngay" ở trang Bài tập, Lịch sử tác vụ của AI Hub có thêm 1 trắc nghiệm và 1 thẻ ghi nhớ, nên danh sách dài ra mỗi ngày.

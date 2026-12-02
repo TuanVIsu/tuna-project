@@ -1,6 +1,8 @@
 // routes/schedules.routes.js
 const express = require('express');
 const router = express.Router();
+const { buildFacts, sameSubject } = require('../rules/facts'); // [RB-4]
+const { run: runRules } = require('../rules/engine');
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
@@ -1077,14 +1079,29 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
     }
 
     // 4. CHUẨN BỊ PAYLOAD CHO THUẬT TOÁN SWRR
-    const payloadSubjects = targetSubjects.map(sub => ({
-      subject_name: sub,
-      credits: 3,
-      quiz_total: 0,
-      quiz_correct: 0,
-      is_near_exam: false,
-      user_level: req.body.subjectLevels?.[sub] || 'medium'
-    }));
+    // [RB-4] Trước đây gửi cố định quiz_total = 0, quiz_correct = 0, is_near_exam = false: WRR không nhận dữ liệu thật.
+    // Nay lấy từ bộ nhớ làm việc của cố vấn (kết quả làm bài 14 ngày, lịch thi 7 ngày tới) và trọng số do luật tính.
+    let ruleFacts = null;
+    let ruleResult = null;
+    try {
+      ruleFacts = await buildFacts(userId, { subjects: targetSubjects, targetGoal: goalLevel });
+      ruleResult = runRules(ruleFacts);
+    } catch (e) {
+      console.warn('[RB-4] Không tính được sự kiện học tập:', e.message);
+    }
+    const factOf = (sub) => ruleFacts?.subjects.find((x) => sameSubject(x.name, sub)) || null;
+    const weightOf = (sub) => ruleResult?.weights.find((w) => sameSubject(w.subject, sub))?.weight || 1;
+    const payloadSubjects = targetSubjects.map(sub => {
+      const f = factOf(sub);
+      return {
+        subject_name: sub,
+        credits: 3,
+        quiz_total: f ? f.attempts14 : 0,
+        quiz_correct: f ? f.correct14 : 0,
+        is_near_exam: Boolean(f && f.daysToExam !== null && f.daysToExam <= 7),
+        user_level: req.body.subjectLevels?.[sub] || 'medium'
+      };
+    });
 
     // 5. GỌI PYTHON MICROSERVICE
     let pyData = null;
@@ -1113,15 +1130,27 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
     }
 
     // Fallback nếu Python microservice chưa kịp hồi đáp
+    // [RB-4] Xoay vòng CÓ TRỌNG SỐ (smooth weighted round-robin) theo trọng số của luật thay vì chia đều:
+    // môn sắp thi / làm sai nhiều được xếp nhiều ca hơn, nhưng các môn vẫn đan xen nhau.
     if (!pyData || !pyData.schedule_plan) {
       const slotsPerDay = goalLevel === 'HocBong' ? 3 : 2;
       const flatList = [];
-      let sIdx = 0;
+      const w = payloadSubjects.map((p) => weightOf(p.subject_name));
+      const totalW = w.reduce((a, b) => a + b, 0);
+      const cur = w.map(() => 0);
+      const nextSubject = () => {
+        let best = 0;
+        for (let i = 0; i < w.length; i++) {
+          cur[i] += w[i];
+          if (cur[i] > cur[best]) best = i;
+        }
+        cur[best] -= totalW;
+        return payloadSubjects[best].subject_name;
+      };
 
       for (let day = 0; day < 28; day++) {
         for (let slot = 0; slot < slotsPerDay; slot++) {
-          const sub = payloadSubjects[sIdx % payloadSubjects.length].subject_name;
-          sIdx++;
+          const sub = nextSubject();
           const task_type = slot === 0 ? 'doc_study' : slot === 1 ? 'quiz' : 'flashcard';
           const title = slot === 0 ? `Nghiên cứu giáo trình: ${sub}` : slot === 1 ? `Luyện đề trắc nghiệm: ${sub}` : `Ôn thuật ngữ then chốt: ${sub}`;
           flatList.push({
@@ -1136,7 +1165,7 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
 
       pyData = {
         success: true,
-        weights: payloadSubjects.map(s => ({ subject: s.subject_name, weight: 1.0 })),
+        weights: payloadSubjects.map(s => ({ subject: s.subject_name, weight: weightOf(s.subject_name) })),
         schedule_plan: flatList
       };
     }

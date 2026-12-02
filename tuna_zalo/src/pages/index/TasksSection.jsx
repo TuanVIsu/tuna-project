@@ -5,9 +5,9 @@ import { PageHero, HeroButton } from "../../components/PageHero";
 import { 
   fetchTasksFromDB, 
   saveTaskToDB, 
-  fetchDocumentsFromDB, 
-  generateQuizFromDoc, 
-  generateFlashcardsFromDoc 
+  fetchDocumentsFromDB,
+  questionsForDoc,
+  recordQuizAnswers,
 } from "../../services/aiService";
 
 import { API_BASE } from "../../config";
@@ -143,6 +143,13 @@ export const TasksSection = ({ onNavigate }) => {
     if (selectedSubject && selectedSubject !== "all" && selectedSubject !== "undefined") {
       return selectedSubject;
     }
+    // [RB-5] Môn trọng tâm hôm nay do hệ luật chọn (Trang chủ lưu lại), không còn luôn là môn đầu tiên
+    try {
+      const d = new Date();
+      const key = `tuna_today_focus_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const f = JSON.parse(getDaily(key) || "null");
+      if (f?.quiz?.subject) return f.quiz.subject;
+    } catch (e) {}
     if (userProfile?.subjects && Array.isArray(userProfile.subjects) && userProfile.subjects.length > 0) {
       return userProfile.subjects[0];
     }
@@ -220,10 +227,10 @@ export const TasksSection = ({ onNavigate }) => {
         
         try {
           const difficulty = userProfile?.targetGoal === "HocBong" ? "Nâng cao" : "Căn bản";
-          // 2. ÉP AI TẠO CÂU HỎI & FLASHCARD DỰA TRÊN NỘI DUNG TÀI LIỆU ĐÓ
+          // 2. [Q1] LẤY CÂU TỪ NGÂN HÀNG THEO ĐOẠN CỦA TÀI LIỆU ĐÓ (chỉ gọi AI cho đoạn còn thiếu)
           const [quizRes, flashRes] = await Promise.all([
-            generateQuizFromDoc(targetDoc.content, 5, difficulty),
-            generateFlashcardsFromDoc(targetDoc.content, 5, difficulty)
+            questionsForDoc(targetDoc, { kind: "quiz", count: 5, difficulty }),
+            questionsForDoc(targetDoc, { kind: "flashcard", count: 5, difficulty }),
           ]);
           
           if (quizRes && quizRes.length > 0) generatedQuestions = quizRes;
@@ -527,6 +534,15 @@ export const TasksSection = ({ onNavigate }) => {
 
       const isQuiz = activeTaskView.featureId === "quiz";
       if (isQuiz) {
+        // [RB-2] Ghi từng câu đã làm để hệ luật biết tỉ lệ đúng theo môn và không lặp lại câu cũ
+        recordQuizAnswers(
+          currentQuestions.map((q, idx) => ({
+            subject: activeTaskView.isDaily || activeTaskView.is_daily ? todaySubject : activeTaskView.docName,
+            questionId: q.id,
+            selected: selectedAnswers[idx],
+            isCorrect: selectedAnswers[idx] === (q.answer || "").trim().charAt(0).toUpperCase(),
+          }))
+        );
         setCompletedQuizDate(true);
         setDaily(`daily_quiz_completed_${todaySubject}_${todayStr}`, "true");
         setDaily(`daily_quiz_completed_${todayStr}`, "true");

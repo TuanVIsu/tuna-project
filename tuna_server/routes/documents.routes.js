@@ -126,10 +126,14 @@ router.delete('/:id', requireUser, async (req, res) => {
   }
 
   try {
-    await pool.query(
+    const del = await pool.query(
       `DELETE FROM user_documents WHERE id = $1 AND user_id = $2`,
       [req.params.id, userId]
     );
+    // [Q2] Bỏ liên kết đoạn của tài liệu (câu hỏi giữ lại cho người khác có cùng nội dung)
+    if (del.rowCount) {
+      await pool.query(`DELETE FROM doc_index WHERE doc_key = $1 AND owner_user_id = $2`, [`user:${req.params.id}`, userId]).catch(() => {});
+    }
     res.json({ success: true, message: 'Đã xóa tài liệu!' });
   } catch (error) {
     console.error("Lỗi xóa tài liệu:", error.message);

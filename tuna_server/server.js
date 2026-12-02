@@ -55,6 +55,11 @@ require('./config/migrations')
   .ensureAvatarSchema(pool)
   .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] avatar:', err.message));
 
+// [Q1] Ngân hàng câu hỏi theo đoạn tài liệu
+require('./config/migrations')
+  .ensureQuestionBankSchema(pool)
+  .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] question bank:', err.message));
+
 // Hàm kiểm tra nguồn gốc truy cập (CORS whitelist)
 // Có thể khai báo thêm domain qua biến môi trường ALLOWED_ORIGINS (phân tách bằng dấu phẩy),
 // ví dụ: ALLOWED_ORIGINS=https://tuna-admin.onrender.com,https://admin.example.com
@@ -206,6 +211,7 @@ app.use('/api/documents', require('./routes/documents.routes'));
 app.use('/api/tasks', tasksRouter);
 app.use('/api/library', require('./routes/library.routes'));
 app.use('/api/exams', require('./routes/exams.routes'));
+app.use('/api/questions', require('./routes/questions.routes')); // [Q1] ngân hàng câu hỏi theo đoạn tài liệu
 app.use('/api/community', require('./routes/community.routes'));
 app.use('/api/admin/community', require('./routes/community.routes'));
 

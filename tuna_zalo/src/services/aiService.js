@@ -379,22 +379,102 @@ export const translateFromDoc = async (content, targetLang = "Tiếng Việt") =
   return await callGemini(prompt, false, "document_translation");
 };
 
-// 3. GHI NHẬN KẾT QUẢ BÀI TẬP VỀ DB (ĐÓNG KÍN VÒNG LẶP SWRR)
-export const recordQuizAttempt = async (subject, isCorrect) => {
-  try {
-    const userId = getCurrentUserId();
-    if (userId === "guest_user") return;
+// [Q1] TẠO CÂU TỪ NGÂN HÀNG THEO ĐOẠN: server tách tài liệu thành đoạn, dùng lại câu đã có của đoạn giống nhau,
+// chỉ gọi AI cho đoạn còn thiếu. Gửi đúng 1 nguồn: docId (tài liệu đã lưu), libraryId (học liệu) hoặc content.
+export const generateFromDocument = async ({ kind = "quiz", difficulty = "Căn bản", count = 5, docId, libraryId, content, docName, subject } = {}) => {
+  const body = { kind, difficulty, count: Number(count) || 5, docName, subject };
+  if (libraryId) body.libraryId = libraryId;
+  else if (docId) body.docId = docId;
+  else body.content = content || "";
 
+  const response = await fetchWithTimeout(
+    `${API_BASE}/questions/from-document`,
+    { method: "POST", headers: getCommonHeaders(), body: JSON.stringify(body) },
+    90000
+  );
+  const data = await parseJsonResponse(response);
+  if (!response.ok || !data.success) {
+    const err = new Error(data.error || data.message || "Chưa tạo được câu hỏi từ tài liệu này.");
+    err.status = response.status;
+    throw err;
+  }
+  return data; // { data: [...], partial, stats, subject }
+};
+
+// Dùng ngân hàng câu theo đoạn cho một tài liệu trong máy. excludeIds: bỏ các câu đang có (nút "Tạo thêm").
+// Server cũ chưa có API mới (404 trang HTML) -> quay về cách gọi AI trực tiếp như trước.
+export const questionsForDoc = async (doc, { kind = "quiz", count = 5, difficulty = "Căn bản", excludeIds = [] } = {}) => {
+  const base = { kind, difficulty, docName: doc?.name, subject: doc?.subject || doc?.name };
+  const skip = new Set(excludeIds.filter((x) => x !== undefined && x !== null));
+  const want = Math.min(20, count + skip.size);
+  const pick = (res) => (res.data || []).filter((x) => !skip.has(x.id)).slice(0, count);
+  try {
+    let res;
+    try {
+      res = await generateFromDocument({ ...base, count: want, docId: doc?.id });
+    } catch (e) {
+      if (e.status !== 404 || !doc?.content) throw e; // tài liệu chưa lưu lên server -> gửi nội dung
+      res = await generateFromDocument({ ...base, count: want, content: doc.content });
+    }
+    const items = pick(res);
+    if (items.length) return items;
+    if (skip.size === 0) return [];
+  } catch (e) {
+    const oldServer = e.status === undefined && /JSON hợp lệ \(404\)/.test(e.message || "");
+    if (!oldServer) throw e;
+  }
+  return kind === "quiz"
+    ? generateQuizFromDoc(doc?.content, count, difficulty)
+    : generateFlashcardsFromDoc(doc?.content, count, difficulty);
+};
+
+// 3. GHI NHẬN KẾT QUẢ BÀI TẬP VỀ DB (ĐÓNG KÍN VÒNG LẶP: luật cố vấn + lịch WRR đọc lại các lượt này)
+export const recordQuizAttempt = async (subject, isCorrect, questionId) => {
+  try {
+    if (getCurrentUserId() === "guest_user") return;
     await fetch(`${API_BASE}/exams/attempt`, {
       method: "POST",
       headers: getAuthHeaders(),
       body: JSON.stringify({
-        userId,
         subject,
         isCorrect: Boolean(isCorrect),
+        ...(Number.isInteger(questionId) ? { questionId } : {}),
       }),
     });
   } catch (e) {
     console.warn("Không thể lưu kết quả bài tập:", e.message);
   }
+};
+
+// Gửi một lượt nhiều câu (bài hằng ngày): [{ subject, isCorrect, questionId?, selected? }]
+export const recordQuizAnswers = async (answers = []) => {
+  try {
+    if (getCurrentUserId() === "guest_user" || !answers.length) return;
+    await fetch(`${API_BASE}/exams/attempt`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        answers: answers.slice(0, 50).map((a) => ({
+          subject: a.subject,
+          isCorrect: Boolean(a.isCorrect),
+          ...(Number.isInteger(a.questionId) ? { questionId: a.questionId } : {}),
+          ...(a.selected ? { selected: String(a.selected).slice(0, 10) } : {}),
+        })),
+      }),
+    });
+  } catch (e) {
+    console.warn("Không thể lưu kết quả bài tập:", e.message);
+  }
+};
+
+// [RB] Gợi ý học hôm nay từ hệ luật ở server
+export const fetchStudyRecommendations = async ({ subjects = [], targetGoal } = {}) => {
+  const response = await fetchWithTimeout(
+    `${API_BASE}/student/recommendations`,
+    { method: "POST", headers: getCommonHeaders(), body: JSON.stringify({ subjects: subjects.slice(0, 12), targetGoal }) },
+    20000
+  );
+  const data = await parseJsonResponse(response);
+  if (!response.ok || !data.success) throw new Error(data.error || "Không lấy được gợi ý học.");
+  return data;
 };

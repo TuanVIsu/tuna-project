@@ -5,6 +5,8 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 const { DAILY_CHECKIN_XP, TODAY_VN } = require('../config/streak');
+const { buildFacts } = require('../rules/facts');
+const { run: runRules } = require('../rules/engine');
 
 // 1. LIÊN KẾT & CẬP NHẬT HỒ SƠ SINH VIÊN
 router.post('/link', requireUser, async (req, res) => {
@@ -202,6 +204,24 @@ router.get('/notifications', requireUser, async (req, res) => {
   } catch (err) {
     console.error('Lỗi lấy thông báo sinh viên:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err), data: [] });
+  }
+});
+
+// [RB-3] Cố vấn học tập dựa trên luật: gợi ý hôm nay học gì, kèm "Vì sao".
+// body: { subjects: [tên môn trong hồ sơ học tập], targetGoal }
+router.post('/recommendations', requireUser, async (req, res) => {
+  try {
+    const subjects = (Array.isArray(req.body?.subjects) ? req.body.subjects : [])
+      .map((x) => String(x || '').trim().slice(0, 150))
+      .filter((x) => x && x !== 'undefined')
+      .slice(0, 12);
+    const targetGoal = ['HocBong', 'KhaGioi', 'QuaMon'].includes(req.body?.targetGoal) ? req.body.targetGoal : 'KhaGioi';
+    const facts = await buildFacts(getAuthUserId(req), { subjects, targetGoal });
+    const result = runRules(facts);
+    res.json({ success: true, today: facts.today, ...result });
+  } catch (err) {
+    console.error('Lỗi /student/recommendations:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

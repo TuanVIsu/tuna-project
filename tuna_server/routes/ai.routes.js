@@ -16,94 +16,10 @@ const aiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 15, keyFn: byUse
 // [Bảo mật] Định danh người dùng CHỈ lấy từ JWT (không tin x-user-id / userId / email do client gửi)
 const resolveUserId = async (req) => getAuthUserId(req);
 
-// Helper: Tự động khởi tạo hoặc lấy cấu hình AI từ CSDL
-const getOrCreateAiSettings = async () => {
-  try {
-    const settingsRes = await pool.query(
-      `SELECT id, daily_token_limit_per_user, enable_ai_global, cache_ttl_hours, max_questions_per_gen 
-       FROM system_ai_settings 
-       ORDER BY id DESC LIMIT 1`
-    );
-    if (settingsRes.rows.length > 0) {
-      return settingsRes.rows[0];
-    }
-
-    const insertRes = await pool.query(
-      `INSERT INTO system_ai_settings (enable_ai_global, daily_token_limit_per_user, cache_ttl_hours, max_questions_per_gen)
-       VALUES (TRUE, 15000, 24, 5)
-       RETURNING id, daily_token_limit_per_user, enable_ai_global, cache_ttl_hours, max_questions_per_gen`
-    );
-    return insertRes.rows[0];
-  } catch (err) {
-    console.error("Lỗi khởi tạo cấu hình AI:", err.message);
-    return {
-      id: 1,
-      daily_token_limit_per_user: 15000,
-      enable_ai_global: true,
-      cache_ttl_hours: 24,
-      max_questions_per_gen: 5,
-    };
-  }
-};
-
-// Helper: Kiểm tra Gateway & Hạn mức token
-const checkUserTokenLimit = async (userId) => {
-  try {
-    const settings = await getOrCreateAiSettings();
-
-    if (!settings.enable_ai_global) {
-      return { 
-        allowed: false, 
-        reason: 'Gateway Gemini AI đang tạm dừng bởi Quản trị viên để bảo trì hệ thống!' 
-      };
-    }
-
-    if (!userId) {
-      // [Bảo mật] Không xác định được người dùng thì không cấp quyền gọi AI (chống lạm dụng quota)
-      return { allowed: false, reason: 'Vui lòng đăng nhập để sử dụng tính năng AI!' };
-    }
-
-    const todayUsageRes = await pool.query(
-      `SELECT COALESCE(SUM(total_tokens), 0)::BIGINT AS used_today 
-       FROM ai_token_logs 
-       WHERE user_id = $1 
-         AND created_at >= CURRENT_DATE`,
-      [userId]
-    );
-
-    const usedToday = parseInt(todayUsageRes.rows[0]?.used_today || 0, 10);
-    const limit = parseInt(settings.daily_token_limit_per_user || 15000, 10);
-
-    if (usedToday >= limit) {
-      return { 
-        allowed: false, 
-        reason: `Bạn đã sử dụng hết định mức AI trong ngày (${usedToday.toLocaleString()} / ${limit.toLocaleString()} tokens). Vui lòng quay lại vào ngày mai!` 
-      };
-    }
-
-    return { allowed: true, settings, usedToday };
-  } catch (err) {
-    console.error("Lỗi kiểm tra hạn mức AI:", err.message);
-    return { allowed: true, settings: { cache_ttl_hours: 24, max_questions_per_gen: 5 } };
-  }
-};
-
-// Helper: Chuẩn hóa options thành dạng mảng chuỗi ["A. ...", "B. ...", "C. ...", "D. ..."]
-const normalizeOptions = (rawOptions) => {
-  if (!Array.isArray(rawOptions)) return [];
-  return rawOptions.map((opt, idx) => {
-    const letter = String.fromCharCode(65 + idx);
-    if (typeof opt === 'string') {
-      const match = opt.trim().match(/^[A-D][\.\:\s]+(.*)/i);
-      return match ? `${letter}. ${match[1].trim()}` : `${letter}. ${opt.trim()}`;
-    }
-    if (typeof opt === 'object' && opt !== null) {
-      const text = opt.text || opt.value || opt.label || Object.values(opt)[0] || '';
-      return `${letter}. ${String(text).trim()}`;
-    }
-    return `${letter}. ${String(opt).trim()}`;
-  });
-};
+// [Q1] Cấu hình AI, hạn mức token, chuẩn hóa đáp án: dùng chung với routes/questions.routes.js
+const { getOrCreateAiSettings, checkUserTokenLimit, normalizeOptions } = require('../utils/aiQuota');
+// [Q1] Bài hằng ngày theo môn chỉ lấy câu từ nguồn công khai (không lộ tài liệu riêng của sinh viên)
+const { PUBLIC_BANK_SQL } = require('../utils/questionBank');
 
 // =============================================================================
 // 1. APIS QUẢN TRỊ ADMIN (AdminDashboard & ManageAI)
@@ -354,8 +270,8 @@ router.get('/bank-questions', async (req, res) => {
   try {
     let query = `
       SELECT id, subject, question, options, answer, explain, flashcard_data AS "flashcardData"
-      FROM questions 
-      WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1))
+      FROM questions q
+      WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) AND q.kind = 'quiz' AND ${PUBLIC_BANK_SQL('q')}
     `;
     const params = [`%${subject.trim()}%`];
 
@@ -441,8 +357,8 @@ router.post(['/daily-quiz/generate', '/ai/daily-quiz/generate'], requireUser, ai
     // Người A tạo câu hỏi trước đó thì người B sẽ lấy thẳng tại đây
     const dbQuiz = await pool.query(
       `SELECT id, question, options, answer, explain 
-       FROM questions 
-       WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) 
+       FROM questions q
+       WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) AND q.kind = 'quiz' AND ${PUBLIC_BANK_SQL('q')}
        ORDER BY RANDOM() LIMIT $2`,
       [`%${cleanSubject}%`, numQuestions]
     ).catch(() => ({ rows: [] }));
@@ -467,9 +383,9 @@ router.post(['/daily-quiz/generate', '/ai/daily-quiz/generate'], requireUser, ai
     // Lấy thẻ flashcard có sẵn từ CSDL
     const dbFlash = await pool.query(
       `SELECT flashcard_data->>'front' AS front, flashcard_data->>'back' AS back 
-       FROM questions
+       FROM questions q
        WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) 
-         AND flashcard_data IS NOT NULL
+         AND flashcard_data IS NOT NULL AND ${PUBLIC_BANK_SQL('q')}
        ORDER BY RANDOM() LIMIT 4`,
       [`%${cleanSubject}%`]
     ).catch(() => ({ rows: [] }));
@@ -531,10 +447,13 @@ YÊU CẦU: Trả về duy nhất một chuỗi JSON hợp lệ không bọc tro
             const q = newQuizNormalized[i];
             const matchingFlash = newFlashcards[i] || null;
 
-            pool.query(
-              `INSERT INTO questions (subject, difficulty, question, options, answer, explain, flashcard_data, is_verified, usage_count)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 1)
-               ON CONFLICT (subject, question) DO NOTHING`,
+            // [RB-4] Chờ ghi xong để trả kèm id: app ghi kết quả làm bài theo từng câu
+            const ins = await pool.query(
+              // [Q1] Câu AI sinh theo môn (không từ tài liệu riêng): công khai nhưng CHƯA duyệt
+              `INSERT INTO questions (subject, difficulty, question, options, answer, explain, flashcard_data, is_verified, usage_count, origin, visibility)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, 1, 'ai', 'public')
+               ON CONFLICT (subject, question) DO NOTHING
+               RETURNING id`,
               [
                 cleanSubject, 
                 difficulty, 
@@ -544,7 +463,8 @@ YÊU CẦU: Trả về duy nhất một chuỗi JSON hợp lệ không bọc tro
                 q.explain,
                 matchingFlash ? JSON.stringify(matchingFlash) : null
               ]
-            ).catch(() => {});
+            ).catch(() => ({ rows: [] }));
+            if (ins.rows[0]) q.id = ins.rows[0].id;
           }
 
           // Ghép phần có sẵn và phần mới tạo
@@ -589,14 +509,16 @@ YÊU CẦU: Trả về duy nhất một chuỗi JSON hợp lệ không bọc tro
 
     // TẦNG 4: NẾU GEMINI THẤT BẠI, LẤY BẤT KỲ CÂU NÀO CÓ TRONG QUESTIONS
     const fallbackDb = await pool.query(
-      `SELECT question, options, answer, explain 
-       FROM questions 
+      `SELECT id, question, options, answer, explain 
+       FROM questions q
+       WHERE q.kind = 'quiz' AND ${PUBLIC_BANK_SQL('q')}
        ORDER BY RANDOM() LIMIT $1`,
       [numQuestions]
     ).catch(() => ({ rows: [] }));
 
     if (fallbackDb.rows.length > 0) {
       questions = fallbackDb.rows.map(q => ({
+        id: q.id,
         question: q.question,
         options: normalizeOptions(typeof q.options === 'string' ? JSON.parse(q.options) : q.options),
         answer: q.answer,

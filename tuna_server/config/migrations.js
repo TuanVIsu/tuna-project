@@ -13,4 +13,52 @@ const ensureAvatarSchema = (pool) =>
     );
   `);
 
-module.exports = { ensureAvatarSchema };
+// [Q1] Ngân hàng câu hỏi theo ĐOẠN tài liệu (an toàn khi chạy nhiều lần; chỉ THÊM bảng/cột, không sửa dữ liệu cũ).
+//  - doc_index : mỗi tài liệu (của SV "user:<id>", học liệu admin "lib:<id>", nội dung gửi thẳng "content:<hash>")
+//  - doc_chunks: tài liệu gồm những đoạn nào (hash đoạn + vị trí). Câu hỏi gắn với HASH ĐOẠN, không gắn với tài liệu,
+//                nên tài liệu khác có cùng đoạn dùng lại được, và tài liệu đổi nội dung chỉ cần đổi danh sách đoạn.
+//  - chunk_texts: nội dung chữ của đoạn thuộc tài liệu CÔNG KHAI (học liệu admin) để sinh câu chạy nền.
+//                Đoạn của tài liệu riêng của SV KHÔNG lưu ở đây.
+//  - questions : thêm chunk_hash, kind (quiz/flashcard), prompt_version, status, visibility, origin, report_count.
+//                Câu cũ giữ nguyên (origin 'legacy', visibility 'public' như trước).
+const ensureQuestionBankSchema = (pool) =>
+  pool.query(`
+    CREATE TABLE IF NOT EXISTS doc_index (
+      doc_key VARCHAR(160) PRIMARY KEY,
+      owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      visibility VARCHAR(10) NOT NULL DEFAULT 'private',
+      title VARCHAR(255),
+      subject VARCHAR(150),
+      doc_hash CHAR(64) NOT NULL,
+      chunk_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS doc_chunks (
+      doc_key VARCHAR(160) NOT NULL REFERENCES doc_index(doc_key) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      chunk_hash CHAR(64) NOT NULL,
+      char_count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (doc_key, position)
+    );
+    CREATE INDEX IF NOT EXISTS idx_doc_chunks_hash ON doc_chunks (chunk_hash);
+    CREATE TABLE IF NOT EXISTS chunk_texts (
+      chunk_hash CHAR(64) PRIMARY KEY,
+      text TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS library_texts (
+      library_id INTEGER PRIMARY KEY,
+      text TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS chunk_hash CHAR(64);
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS kind VARCHAR(16) NOT NULL DEFAULT 'quiz';
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS prompt_version INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS status VARCHAR(16) NOT NULL DEFAULT 'active';
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS visibility VARCHAR(10) NOT NULL DEFAULT 'public';
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS origin VARCHAR(16) NOT NULL DEFAULT 'legacy';
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS report_count INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX IF NOT EXISTS idx_questions_chunk ON questions (chunk_hash, kind, difficulty) WHERE chunk_hash IS NOT NULL;
+  `);
+
+module.exports = { ensureAvatarSchema, ensureQuestionBankSchema };

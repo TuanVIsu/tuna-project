@@ -24,6 +24,7 @@ process.env.DB_USER = QA_DB.user; process.env.DB_HOST = QA_DB.host; process.env.
 process.env.DB_PORT = QA_DB.port; process.env.DB_PASSWORD = QA_DB.password;
 delete process.env.DATABASE_URL; delete process.env.GOOGLE_CLIENT_ID; delete process.env.BREVO_API_KEY;
 delete process.env.SMTP_USER; delete process.env.GEMINI_API_KEY; delete process.env.NODE_ENV;
+process.env.WRR_SERVICE_URL = 'http://127.0.0.1:9'; // [RB-4] không gọi dịch vụ WRR thật: luôn dùng lịch dự phòng
 
 const req = (m) => require(m);
 const express = req('express');
@@ -44,6 +45,7 @@ app.use('/api/documents', R('documents.routes'));
 app.use('/api/tasks', R('tasks.routes'));
 app.use('/api/library', R('library.routes'));
 app.use('/api/exams', R('exams.routes'));
+app.use('/api/questions', R('questions.routes'));
 app.use('/api/community', R('community.routes'));
 app.use('/api/admin/community', R('community.routes'));
 app.use('/api/admin/users', usersRoutes);
@@ -469,13 +471,185 @@ async function run() {
   r = await call('GET', '/api/student/notifications');
   check('TC-NT07', 'Phân quyền', 'Xem thông báo khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
 
+  // ---------------- 12. NGÂN HÀNG CÂU HỎI THEO ĐOẠN (Q1, Q2) ----------------
+  // AI giả: đếm số lần gọi và số đoạn được yêu cầu; mỗi đoạn thêm 1 mục sai cấu trúc để thử bước kiểm tra
+  const gem = require(path.join(SERVER, 'utils', 'gemini'));
+  const realGen = gem.generateContentWithFallback;
+  const ai = { calls: 0, blocks: [], fail: false };
+  gem.__fake = true;
+  gem.generateContentWithFallback = async (prompt) => {
+    ai.calls += 1;
+    if (ai.fail) throw new Error('AI giả: lỗi');
+    const isFlash = /thẻ ghi nhớ/.test(prompt);
+    const items = [];
+    const re = /<doan id="(d\d+)" so_cau="(\d+)">\n([\s\S]*?)\n<\/doan>/g;
+    let m;
+    while ((m = re.exec(prompt))) {
+      ai.blocks.push(m[3]);
+      const tag = m[3].slice(0, 40).replace(/\s+/g, ' ');
+      for (let i = 0; i < Number(m[2]); i++) {
+        const uid = `${ai.calls}-${m[1]}-${i}-${Math.random().toString(36).slice(2, 7)}`;
+        items.push(isFlash
+          ? { doan: m[1], front: `Thuật ngữ ${uid}`, back: `Giải thích ${tag}` }
+          : { doan: m[1], question: `Câu hỏi ${uid} về: ${tag}?`, options: ['A. Một', 'B. Hai', 'C. Ba', 'D. Bốn'], answer: 'B', explain: 'Vì B' });
+      }
+      items.push({ doan: m[1], question: 'Câu lỗi thiếu đáp án?', options: ['A. x', 'B. y', 'C. z'], answer: 'E' });
+    }
+    return JSON.stringify({ items });
+  };
+
+  const para = (ch, i) => `Nội dung chương ${ch} đoạn ${i}. ` + 'Cơ sở dữ liệu quan hệ gồm các bảng, khóa chính và khóa ngoại liên kết dữ liệu với nhau theo mô hình thực thể. '.repeat(3 + (i % 3));
+  const chap = (n) => `Chương ${n}. Tiêu đề chương ${n}\n\n` + Array.from({ length: 12 }, (_, i) => para(n, i)).join('\n\n');
+  const DOC_A = [1, 2, 3, 4, 5].map(chap).join('\n\n');
+  const DOC_A_VARIANT = DOC_A.replace(/ /g, '  ').normalize('NFD') + '\n\nTrang 3';
+  const DOC_B = [1, 2, '2b', 3, 4].map(chap).join('\n\n'); // thêm chương 2b, bỏ chương 5
+  const QA_SUBJ = 'QA Môn Riêng';
+  const fromDoc = (token, body) => call('POST', '/api/questions/from-document', { token, body: { kind: 'quiz', difficulty: 'Căn bản', count: 5, subject: QA_SUBJ, ...body } });
+
+  await q(`DELETE FROM questions WHERE subject LIKE 'QA %'`);
+  await q(`DELETE FROM doc_index WHERE doc_key LIKE 'content:%' OR doc_key LIKE 'lib:%' OR doc_key LIKE 'user:%'`);
+  const qaUsers = await q(`INSERT INTO users (email,name,role,is_active,faculty) VALUES
+    ('qb1@student.ctuet.edu.vn','QA QB 1','student',true,'QA Khoa'),
+    ('qb2@student.ctuet.edu.vn','QA QB 2','student',true,'QA Khoa'),
+    ('qb3@student.ctuet.edu.vn','QA QB 3','student',true,'QA Khoa') RETURNING id`);
+  const [U1, U2, U3] = qaUsers.map((x) => x.id);
+  const T1 = tok(U1), T2 = tok(U2), T3 = tok(U3);
+
+  ai.calls = 0;
+  r = await fromDoc(T1, { content: DOC_A });
+  const firstIds = (r.data?.data || []).map((x) => x.id);
+  check('TC-QB01', 'Đúng', 'Tài liệu mới: sinh câu bằng AI và lưu vào ngân hàng', 'SV1 gửi tài liệu A, 5 câu', '200, đủ 5 câu có id, có gọi AI', r.status === 200 && firstIds.length === 5 && firstIds.every(Boolean) && r.data.stats.aiCalls >= 1, `${r.status} ${short(r.data?.stats)}`);
+  const okShape = (r.data?.data || []).every((x) => x.options.length === 4 && 'ABCD'.includes(x.answer));
+  const bad = await q(`SELECT COUNT(*)::int n FROM questions WHERE subject = $1 AND (answer NOT IN ('A','B','C','D') OR jsonb_array_length(options) <> 4)`, [QA_SUBJ]);
+  check('TC-QB02', 'Biên', 'Kết quả AI sai cấu trúc bị loại', 'AI giả trả thêm câu 3 đáp án, đáp án "E"', 'Không lưu câu sai cấu trúc', okShape && bad[0].n === 0, `sai cấu trúc trong CSDL: ${bad[0].n}`);
+
+  ai.calls = 0;
+  r = await fromDoc(T2, { content: DOC_A_VARIANT });
+  check('TC-QB03', 'Đúng', 'Người khác có tài liệu giống (khác khoảng trắng, mã dấu, số trang)', 'SV2 gửi bản biến thể của A', '200, 5 câu, KHÔNG gọi AI', r.status === 200 && (r.data?.data || []).length === 5 && ai.calls === 0, `${r.status} AI=${ai.calls} ${short(r.data?.stats)}`);
+
+  // Câu đã làm không lặp lại khi còn câu khác
+  await call('POST', '/api/exams/attempt', { token: T1, body: { answers: firstIds.map((id) => ({ questionId: id, subject: QA_SUBJ, isCorrect: true, selected: 'B' })) } });
+  r = await fromDoc(T1, { content: DOC_A });
+  const again = (r.data?.data || []).map((x) => x.id);
+  check('TC-QB04', 'Đúng', 'Không lặp lại câu đã làm', 'SV1 đã làm 5 câu, xin 5 câu nữa', 'Không trùng câu đã làm', again.length === 5 && again.every((id) => !firstIds.includes(id)), `trùng: ${again.filter((id) => firstIds.includes(id)).length}`);
+
+  // Hai người cùng gửi một tài liệu mới cùng lúc: chỉ 1 lượt gọi AI
+  ai.calls = 0;
+  const DOC_C = [7, 8, 9].map(chap).join('\n\n');
+  const par = await Promise.all([fromDoc(T2, { content: DOC_C, count: 3 }), fromDoc(T3, { content: DOC_C, count: 3 })]);
+  check('TC-QB05', 'Bấm trùng', 'Hai người cùng gửi tài liệu mới cùng lúc', '2 yêu cầu song song, tài liệu C', 'Cả hai có câu, chỉ 1 lượt gọi AI', par.every((x) => x.status === 200 && x.data.data.length === 3) && ai.calls === 1, `AI=${ai.calls}, mã: ${par.map((x) => x.status).join(',')}`);
+
+  r = await fromDoc(T2, { content: DOC_A, kind: 'flashcard', count: 3 });
+  check('TC-QB06', 'Đúng', 'Thẻ ghi nhớ từ tài liệu', 'kind=flashcard', '200, 3 thẻ có mặt trước/sau', r.status === 200 && (r.data?.data || []).length === 3 && r.data.data.every((x) => x.front && x.back), `${r.status} ${short(r.data?.data?.[0])}`);
+
+  r = await call('POST', '/api/questions/from-document', { body: { kind: 'quiz', content: DOC_A } });
+  check('TC-QB07', 'Phân quyền', 'Tạo câu khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+  await q(`INSERT INTO user_documents (id, user_id, name, content, subject) VALUES ('qa_doc_u1', $1, 'Tài liệu SV1', $2, $3)`, [U1, DOC_A, QA_SUBJ]);
+  r = await fromDoc(T2, { docId: 'qa_doc_u1' });
+  check('TC-QB08', 'IDOR', 'Dùng tài liệu của người khác', 'SV2 gửi docId của SV1', '404', r.status === 404, r.status);
+  r = await fromDoc(T1, { docId: 'qa_doc_u1' });
+  check('TC-QB09', 'Đúng', 'Tạo câu từ tài liệu đã lưu của chính mình', 'SV1 gửi docId của mình', '200 và dùng lại câu sẵn có', r.status === 200 && r.data.data.length === 5, `${r.status} ${short(r.data?.stats)}`);
+  r = await fromDoc(T1, { content: DOC_A, kind: 'essay' });
+  check('TC-QB10', 'Biên', 'Loại bài không hợp lệ', "kind='essay'", '400', r.status === 400, r.status);
+
+  r = await call('GET', `/api/ai/bank-questions?subject=${encodeURIComponent(QA_SUBJ)}&count=20`);
+  check('TC-QB11', 'Bảo mật', 'Câu từ tài liệu RIÊNG không lọt vào ngân hàng chung theo môn', `GET /ai/bank-questions?subject=${QA_SUBJ}`, '0 câu', r.status === 200 && r.data.totalFound === 0, `${r.status} tìm thấy ${r.data?.totalFound}`);
+
+  // Câu "nghi sai đáp án": >= 20 lượt, < 10% đúng -> ngừng phát
+  const victim = again[0];
+  await call('POST', '/api/exams/attempt', { token: T3, body: { answers: Array.from({ length: 20 }, () => ({ questionId: victim, subject: QA_SUBJ, isCorrect: false, selected: 'A' })) } });
+  await new Promise((res) => setTimeout(res, 200));
+  const st = await q(`SELECT status FROM questions WHERE id = $1`, [victim]);
+  check('TC-QB12', 'Đúng', 'Câu gần như không ai làm đúng bị ngừng phát', '20 lượt sai cho 1 câu', "status = 'suspect'", st[0]?.status === 'suspect', st[0]?.status);
+
+  // ---- Q2: học liệu admin, thay tài liệu A bằng B ----
+  const lib = await q(`INSERT INTO admin_library_resources (faculty_majors, subject_name, resource_type, title, is_published)
+                       VALUES ('{QA}', 'QA Môn Công Khai', 'doc', 'QA Giáo trình', true) RETURNING id`);
+  const LIB = lib[0].id;
+  const putLib = async (text, name) => {
+    const fd = new FormData();
+    fd.append('title', 'QA Giáo trình'); fd.append('subject', 'QA Môn Công Khai'); fd.append('facultyMajors', JSON.stringify(['QA']));
+    fd.append('year', '1'); fd.append('semester', '1'); fd.append('isPublished', 'true'); fd.append('subCategory', 'lecture_slide');
+    fd.append('file', new Blob([text], { type: 'text/plain' }), name);
+    const res = await fetch(`http://127.0.0.1:${PORT}/api/library/${LIB}`, { method: 'PUT', headers: { Authorization: 'Bearer ' + ADM }, body: fd });
+    return { status: res.status, data: await res.json() };
+  };
+  const waitFor = async (fn, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await new Promise((res) => setTimeout(res, 100)); } return false; };
+  const libChunks = async () => (await q(`SELECT chunk_hash FROM doc_chunks WHERE doc_key = $1`, [`lib:${LIB}`])).map((x) => x.chunk_hash.trim());
+
+  ai.calls = 0;
+  r = await putLib(DOC_A, 'giaotrinh-A.txt');
+  const chunksA = await libChunks();
+  const pregen = await waitFor(async () => (await q(`SELECT COUNT(DISTINCT chunk_hash)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND kind='quiz'`, [chunksA]))[0].n === chunksA.length);
+  check('TC-QB13', 'Đúng', 'Admin tải giáo trình: tách đoạn và sinh sẵn câu cho mọi đoạn', 'PUT /library/:id với file A.txt', 'Đã tách đoạn; mọi đoạn đều có câu', r.status === 200 && r.data.questionBank?.indexed && chunksA.length > 1 && pregen, `${r.status} ${short(r.data?.questionBank)} sinh sẵn đủ: ${pregen}`);
+
+  ai.calls = 0;
+  r = await call('POST', '/api/questions/from-document', { token: T2, body: { kind: 'quiz', difficulty: 'Căn bản', count: 10, libraryId: LIB } });
+  check('TC-QB14', 'Đúng', 'SV làm bài từ học liệu đã sinh sẵn', 'libraryId, 10 câu', '200, 10 câu, không gọi AI', r.status === 200 && r.data.data.length === 10 && ai.calls === 0, `${r.status} AI=${ai.calls}`);
+  r = await call('GET', `/api/ai/bank-questions?subject=${encodeURIComponent('QA Môn Công Khai')}&count=5`);
+  check('TC-QB15', 'Đúng', 'Câu từ học liệu công khai được dùng cho bài theo môn', 'GET /ai/bank-questions', '> 0 câu', r.status === 200 && r.data.totalFound > 0, `tìm thấy ${r.data?.totalFound}`);
+
+  const qBefore = await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[])`, [chunksA]);
+  ai.calls = 0; ai.blocks = [];
+  r = await putLib(DOC_B, 'giaotrinh-B.txt');
+  const chunksB = await libChunks();
+  const removed = chunksA.filter((h) => !chunksB.includes(h));
+  const addedB = chunksB.filter((h) => !chunksA.includes(h));
+  await waitFor(async () => (await q(`SELECT COUNT(DISTINCT chunk_hash)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND kind='quiz'`, [addedB]))[0].n === addedB.length);
+  const onlyNew = ai.blocks.length > 0 && ai.blocks.every((b) => /chương 2b|chương 4|chương 2 /i.test(b));
+  check('TC-QB16', 'Đúng', 'Thay A bằng B: giữ câu đoạn không đổi, chỉ sinh câu cho đoạn mới', 'B = A thêm chương 2b, bỏ chương 5', 'kept > 0, added > 0, removed > 0; AI chỉ nhận đoạn mới', r.data.questionBank?.kept > 0 && addedB.length > 0 && removed.length > 0 && ai.blocks.length === addedB.length && onlyNew, `${short(r.data?.questionBank)} AI nhận ${ai.blocks.length} đoạn`);
+  const qAfter = await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[])`, [chunksA]);
+  check('TC-QB17', 'Đúng', 'Đổi tài liệu không xóa câu cũ', 'đếm câu của các đoạn của A', 'Không giảm', qAfter[0].n >= qBefore[0].n, `${qBefore[0].n} → ${qAfter[0].n}`);
+
+  r = await call('POST', '/api/questions/from-document', { token: T3, body: { kind: 'quiz', difficulty: 'Căn bản', count: 20, libraryId: LIB } });
+  const servedChunks = (await q(`SELECT DISTINCT chunk_hash FROM questions WHERE id = ANY($1::int[])`, [(r.data?.data || []).map((x) => x.id)])).map((x) => x.chunk_hash.trim());
+  check('TC-QB18', 'Đúng', 'Học liệu B không còn phát câu của đoạn đã bỏ', 'libraryId sau khi thay bằng B, 20 câu', 'Mọi câu thuộc đoạn của B', r.status === 200 && servedChunks.length > 0 && servedChunks.every((h) => chunksB.includes(h)) && servedChunks.every((h) => !removed.includes(h)), `${r.status} đoạn ngoài B: ${servedChunks.filter((h) => !chunksB.includes(h)).length}`);
+
+  ai.calls = 0;
+  r = await fromDoc(T3, { content: DOC_A, count: 20 });
+  check('TC-QB19', 'Đúng', 'Người còn giữ bản A vẫn dùng được câu của chương 5', 'SV3 gửi nội dung A (có chương 5)', '200, không gọi AI', r.status === 200 && r.data.data.length === 20 && ai.calls === 0, `${r.status} AI=${ai.calls}`);
+
+  r = await call('DELETE', `/api/library/${LIB}`, { token: ADM });
+  const leftIdx = await q(`SELECT COUNT(*)::int n FROM doc_index WHERE doc_key = $1`, [`lib:${LIB}`]);
+  r = await call('GET', `/api/ai/bank-questions?subject=${encodeURIComponent('QA Môn Công Khai')}&count=5`);
+  check('TC-QB20', 'Đúng', 'Xóa học liệu: gỡ liên kết đoạn, câu không còn vào bài theo môn', 'DELETE /library/:id', 'doc_index bị xóa, ngân hàng theo môn 0 câu', leftIdx[0].n === 0 && r.data.totalFound === 0, `doc_index=${leftIdx[0].n}, theo môn=${r.data?.totalFound}`);
+
+  ai.fail = true;
+  r = await fromDoc(T3, { content: [11, 12].map(chap).join('\n\n'), count: 3 });
+  check('TC-QB21', 'Biên', 'AI lỗi và ngân hàng chưa có câu', 'tài liệu mới, AI giả báo lỗi', '503, thông báo dễ hiểu', r.status === 503 && /AI chưa tạo được/.test(r.data?.message || ''), `${r.status} ${short(r.data?.message)}`);
+  ai.fail = false;
+  gem.generateContentWithFallback = realGen; gem.__fake = false;
+
+  // ---------------- 13. CỐ VẤN HỌC TẬP DỰA TRÊN LUẬT (RB) ----------------
+  const rbU = (await q(`INSERT INTO users (email,name,role,is_active,faculty) VALUES ('rb@student.ctuet.edu.vn','QA RB','student',true,'QA RB Khoa') RETURNING id`))[0].id;
+  const RB = tok(rbU);
+  const VNd = `(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+  r = await call('POST', '/api/student/recommendations', { token: RB, body: { subjects: ['QA Môn X', 'QA Môn Y', 'QA Môn Z'] } });
+  check('TC-RB01', 'Đúng', 'Chưa có dữ liệu: xoay vòng các môn', '3 môn, chưa làm bài, chưa có lịch', 'focus.quiz theo luật R6_ROTATE', r.status === 200 && r.data.focus?.quiz?.ruleId === 'R6_ROTATE' && ['QA Môn X', 'QA Môn Y', 'QA Môn Z'].includes(r.data.focus.quiz.subject), `${r.status} ${short(r.data?.focus)}`);
+
+  await q(`INSERT INTO quiz_answer_attempts (user_id, subject, is_correct) SELECT $1, 'QA Môn Y', g <= 4 FROM generate_series(1, 12) g`, [rbU]);
+  r = await call('POST', '/api/student/recommendations', { token: RB, body: { subjects: ['QA Môn X', 'QA Môn Y', 'QA Môn Z'] } });
+  const r3 = (r.data?.recommendations || []).find((x) => x.ruleId === 'R3_LOW_ACCURACY');
+  check('TC-RB02', 'Đúng', 'Tỉ lệ đúng thấp thì gợi ý ôn lại', 'Môn Y: đúng 4/12 trong 14 ngày', 'Luật R3 cho môn Y, có câu "4/12"', r3?.subject === 'QA Môn Y' && /4\/12/.test(r3.reason) && r.data.focus.quiz.subject === 'QA Môn Y', `${short(r3)}`);
+
+  await q(`INSERT INTO schedules (user_id, title, schedule_type, specific_date, start_period, end_period) VALUES ($1, 'QA Môn Z', 'exam', ${VNd} + 3, 1, 3)`, [rbU]);
+  r = await call('POST', '/api/student/recommendations', { token: RB, body: { subjects: ['QA Môn X', 'QA Môn Y', 'QA Môn Z'] } });
+  check('TC-RB03', 'Đúng', 'Sắp thi thắng tỉ lệ đúng thấp (giải quyết xung đột theo ưu tiên)', 'Môn Z thi sau 3 ngày, môn Y đúng 4/12', 'focus.quiz = môn Z (R1), có lý do "Còn 3 ngày"', r.data.focus?.quiz?.subject === 'QA Môn Z' && r.data.focus.quiz.ruleId === 'R1_EXAM_SOON' && /Còn 3 ngày/.test(r.data.focus.quiz.reason), short(r.data?.focus?.quiz));
+
+  r = await call('POST', '/api/timelines/generate-wrr-plan', { token: RB, body: { subjects: ['QA Môn X', 'QA Môn Y', 'QA Môn Z'], goalLevel: 'KhaGioi' } });
+  const dist = await q(`SELECT subject, COUNT(*)::int n FROM learning_timelines WHERE user_id = $1 GROUP BY subject`, [rbU]);
+  const nOf = (sname) => dist.find((d) => d.subject === sname)?.n || 0;
+  check('TC-RB04', 'Đúng', 'Lịch WRR dự phòng theo trọng số của luật', 'Z sắp thi (trọng số 4), Y yếu (3), X (1)', 'Z > Y > X số ca', nOf('QA Môn Z') > nOf('QA Môn Y') && nOf('QA Môn Y') > nOf('QA Môn X') && nOf('QA Môn X') > 0, `X=${nOf('QA Môn X')} Y=${nOf('QA Môn Y')} Z=${nOf('QA Môn Z')} (mã ${r.status})`);
+  r = await call('POST', '/api/student/recommendations', { body: { subjects: ['A'] } });
+  check('TC-RB05', 'Phân quyền', 'Xin gợi ý khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
 async function ensureSchema() {
-  const { ensureAvatarSchema } = require(path.join(SERVER, 'config', 'migrations'));
+  const { ensureAvatarSchema, ensureQuestionBankSchema } = require(path.join(SERVER, 'config', 'migrations'));
   const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);
-  if (rows[0].t) return ensureAvatarSchema(pool);
+  if (rows[0].t) { await ensureAvatarSchema(pool); return ensureQuestionBankSchema(pool); }
   const fs = require('fs');
   let pending = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8')
     .split(/;\s*\n/)
@@ -490,6 +664,7 @@ async function ensureSchema() {
   }
   if (pending.length) throw new Error(`Không dựng được ${pending.length} câu lệnh trong tests/schema.sql`);
   await ensureAvatarSchema(pool);
+  await ensureQuestionBankSchema(pool);
 }
 
 // Chạy toàn bộ kịch bản, trả về mảng { id, group, name, input, expected, status, actual }

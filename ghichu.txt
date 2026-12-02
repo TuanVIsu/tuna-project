@@ -293,3 +293,32 @@ H1 — AIHubSection.jsx: isDailyTask(t) = t.isDaily || t.is_daily || docName b�
      visibleTasks = tasks lọc !hiddenInHistory && !isDailyTask (dùng cho tiêu đề "N tác vụ đã tạo" và danh sách Lịch sử).
 H2 — handleClearAllHistory bỏ qua isDailyTask (không DELETE, không đặt hiddenInHistory) và giữ chúng trong state.
 Kiểm thử: scratchpad/shoot_hub.js (API giả trả 5 tác vụ, ghi lại các request ghi/xóa).
+
+[2026-12-02 21:09 +07:00] Đợt Q1, Q2, RB: ngân hàng câu theo đoạn, cập nhật khi đổi tài liệu, cố vấn dựa trên luật
+Bảng mới (ensureQuestionBankSchema): doc_index(doc_key 'lib:<id>' | 'user:<id>' | 'content:<sha>', owner, visibility
+      public/draft/private, doc_hash), doc_chunks(doc_key, position, chunk_hash), chunk_texts (chỉ lưu chữ của tài liệu công khai),
+      library_texts. questions thêm chunk_hash, kind, prompt_version, status (active/suspect), visibility, origin, report_count.
+chunker.js — chuẩn hóa (NFC, khoảng trắng, nháy/gạch, số trang, dòng lặp đầu/chân trang) -> cắt theo nội dung
+      (TARGET 2000, MIN 600, MAX 2600; cắt ở tiêu đề hoặc khi sha256 % 3 == 0) -> sha256 dạng chuẩn.
+questionBank.js — câu khóa theo (chunk_hash, kind, difficulty, prompt_version). Câu chỉ phát cho tài liệu D khi đoạn còn
+      trong danh sách đoạn hiện tại của D -> đổi tài liệu chỉ thay danh sách, không xóa câu.
+      pickQuestions: chọn đoạn rải đều, ưu tiên đoạn gần nhất còn câu chưa làm; gọi AI khi tổng câu chưa làm < count.
+      Khóa: pg_advisory_xact_lock('gen:<sha danh sách đoạn>:kind:diff') rồi khóa từng đoạn, tải lại và chọn lại sau khi khóa.
+      CAP_PER_CHUNK 15, EXTRA 2, MAX_CHARS_PER_CALL 12000, MAX_AI_CALLS 4. Prompt bọc nội dung trong <doan> (chống chèn lệnh),
+      kiểm tra cấu trúc kết quả. PUBLIC_BANK_SQL: câu cũ (chunk_hash NULL, visibility public) hoặc đoạn thuộc tài liệu public.
+questions.routes.js — POST /api/questions/from-document; 400 kind sai, 404 docId của người khác, 413 >400k ký tự,
+      422 học liệu chưa có chữ, 503 AI lỗi và chưa có câu.
+tasks.routes.js — bỏ khối "tự động đóng góp vào ngân hàng câu hỏi chung".
+ai.routes.js — bank-questions/daily-quiz lọc kind='quiz' AND PUBLIC_BANK_SQL; câu AI hằng ngày is_verified FALSE, origin 'ai'.
+exams.routes.js — /exams/attempt nhận {answers:[...]} tối đa 50; đánh dấu suspect (>= 20 lượt, < 10% đúng, origin 'ai').
+library.routes.js — indexLibraryFile sau COMMIT: extractText -> syncDocument('lib:<id>') -> pregenerateForLibrary chạy nền
+      cho đoạn mới. PUT không có file: cập nhật visibility/title/subject. DELETE: removeDocument + xóa library_texts.
+rules/ — facts.js (buildFacts), studyRules.js (R1–R6), engine.js (run). student.routes.js: POST /student/recommendations.
+      schedules.routes.js generate-wrr-plan: quiz_total/quiz_correct/is_near_exam thật, fallback smooth WRR theo trọng số luật.
+Mini App — aiService: generateFromDocument, questionsForDoc (docId -> 404 thì gửi content; server cũ trả trang HTML 404 thì
+      quay về generateQuizFromDoc/generateFlashcardsFromDoc), recordQuizAttempt(subject, isCorrect, questionId),
+      recordQuizAnswers, fetchStudyRecommendations.
+      HomeSection: getDaily("tuna_today_focus_<ngày>") giữ môn cả ngày, chỉ cập nhật urgent; dòng "Vì sao"; nhiệm vụ 3 theo
+      getDaily("daily_docs_opened_<ngày>") do DocsSection đặt khi mount (sự kiện "tuna_docs_opened").
+      TasksSection: todaySubject ưu tiên focus.quiz.subject; hoàn thành trắc nghiệm gửi cả lượt kèm questionId.
+Test: TC-QB01–QB21, TC-RB01–RB05 (AI giả qua gem.__fake). Kiểm thử app: scratchpad/shoot_rb.js.

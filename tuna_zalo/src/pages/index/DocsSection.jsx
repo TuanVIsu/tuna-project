@@ -14,6 +14,7 @@ import { API_BASE } from "../../config";
 import DOMPurify from "dompurify";
 import { AppToast, useToast } from "../../components/AppToast";
 import { useBackLayer } from "../../services/backStack";
+import { setDaily } from "../../services/dailyProgress";
 
 // CƠ CHẾ LƯU TRỮ TỆP NHỊ PHÂN TRONG INDEXEDDB (KHÔNG GIỚI HẠN 5MB, KHÔNG MẤT KHI TẢI LẠI TRANG)
 const IDB_NAME = "TunaFileStorageDB";
@@ -67,6 +68,13 @@ const deleteBlobFromIDB = async (id) => {
 };
 
 export const DocsSection = ({ onNavigateToAIHub }) => {
+  // [RB-5] Mở Tài liệu = hoàn thành nhiệm vụ 3 của Trang chủ hôm nay
+  useEffect(() => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    setDaily(`daily_docs_opened_${today}`, "true");
+    window.dispatchEvent(new Event("tuna_docs_opened"));
+  }, []);
   const { toast, showToast, hideToast } = useToast();
   const [documents, setDocuments] = useState(() => {
     try {

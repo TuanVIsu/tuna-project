@@ -8,6 +8,44 @@ const path = require('path');
 const fs = require('fs');
 const xlsx = require('xlsx');
 const { requireAdmin, isAdminToken } = require('../middlewares/auth');
+const { getAuthUserId } = require('../middlewares/auth');
+const { extractText } = require('../utils/extractText');
+const { syncDocument, removeDocument, pregenerateForLibrary } = require('../utils/questionBank');
+
+// [Q2] Tách chữ của file học liệu -> danh sách đoạn (doc_key "lib:<id>") -> sinh sẵn câu cho đoạn MỚI (chạy nền).
+// File không đọc được chữ (ảnh, slide, video) thì bỏ liên kết đoạn cũ: câu của nội dung cũ không còn phát cho học liệu này.
+const MIN_TEXT = 200;
+const indexLibraryFile = async ({ libraryId, file, subject, title, published, adminUserId }) => {
+  const docKey = `lib:${libraryId}`;
+  const text = file ? await extractText(file.path, file.originalname) : '';
+  if (text.replace(/\s+/g, '').length < MIN_TEXT) {
+    await removeDocument(docKey).catch(() => {});
+    await pool.query(`DELETE FROM library_texts WHERE library_id = $1`, [libraryId]).catch(() => {});
+    return { indexed: false };
+  }
+  await pool.query(
+    `INSERT INTO library_texts (library_id, text, updated_at) VALUES ($1, $2, CURRENT_TIMESTAMP)
+     ON CONFLICT (library_id) DO UPDATE SET text = EXCLUDED.text, updated_at = CURRENT_TIMESTAMP`,
+    [libraryId, text]
+  );
+  const diff = await syncDocument({
+    docKey,
+    visibility: published ? 'public' : 'draft',
+    storeText: true,
+    title,
+    subject,
+    text,
+  });
+  if (diff.added.length) {
+    setImmediate(() => {
+      pregenerateForLibrary({ libraryId, subject, adminUserId, hashes: diff.added }).catch((e) =>
+        console.warn(`[Q2] Sinh sẵn câu cho học liệu ${libraryId} lỗi:`, e.message)
+      );
+    });
+  }
+  return { indexed: true, chunks: diff.chunks.length, kept: diff.kept, added: diff.added.length, removed: diff.removed.length };
+};
+
 
 const uploadDir = path.join(__dirname, '../uploads/library');
 if (!fs.existsSync(uploadDir)) {
@@ -233,6 +271,7 @@ router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
 
     let fileIndex = 0;
     const insertedIds = [];
+    const toIndex = [];
 
     // Bọc trong transaction: lỗi giữa chừng không để lại dữ liệu nửa vời
     client = await pool.connect();
@@ -245,8 +284,10 @@ router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
       let embedUrl = item.embedUrl || null;
       let duration = item.duration || null;
 
+      let itemFile = null;
       if (item.resourceType === 'doc' && uploadedFiles[fileIndex]) {
         const f = uploadedFiles[fileIndex];
+        itemFile = f;
         downloadUrl = `/uploads/library/${f.filename}`;
         fileType = path.extname(f.originalname).replace('.', '').toUpperCase() || 'FILE';
         const sizeMB = f.size / (1024 * 1024);
@@ -284,10 +325,30 @@ router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
         ]
       );
       insertedIds.push(insertRes.rows[0].id);
+      if (itemFile) {
+        toIndex.push({
+          libraryId: insertRes.rows[0].id,
+          file: itemFile,
+          subject: subject.trim(),
+          title: (item.title || subject).trim(),
+          published: isPublished === 'true' || isPublished === true,
+        });
+      }
     }
 
     await client.query('COMMIT');
-    res.json({ success: true, count: insertedIds.length, ids: insertedIds });
+
+    // [Q2] Tách chữ + chia đoạn cho các file vừa tải (lỗi ở bước này không làm hỏng việc lưu học liệu)
+    const adminUserId = getAuthUserId(req);
+    let indexed = 0;
+    for (const job of toIndex) {
+      const r = await indexLibraryFile({ ...job, adminUserId }).catch((e) => {
+        console.warn('[Q2] Không tách được chữ học liệu', job.libraryId, e.message);
+        return { indexed: false };
+      });
+      if (r.indexed) indexed += 1;
+    }
+    res.json({ success: true, count: insertedIds.length, ids: insertedIds, indexed });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     // Dọn các file đã ghi xuống đĩa nếu lưu CSDL thất bại
@@ -591,7 +652,34 @@ router.put('/:id', requireAdmin, upload.single('file'), async (req, res) => {
       return res.status(404).json({ success: false, error: 'Không tìm thấy học liệu!' });
     }
 
-    res.json({ success: true, message: 'Cập nhật học liệu thành công!', data: rows[0] });
+    // [Q2] Thay file (tài liệu A -> B): chia đoạn lại, giữ câu của đoạn không đổi, đoạn mới thì sinh sẵn câu.
+    // Không thay file: chỉ cập nhật trạng thái đăng (đoạn của học liệu chưa đăng không cấp câu cho bài hằng ngày).
+    const published = isPublished === 'true' || isPublished === true;
+    let questionBank = null;
+    if (req.file) {
+      questionBank = await indexLibraryFile({
+        libraryId: realId,
+        file: req.file,
+        subject: subject.trim(),
+        title: title.trim(),
+        published,
+        adminUserId: getAuthUserId(req),
+      }).catch((e) => {
+        console.warn('[Q2] Không tách được chữ học liệu', realId, e.message);
+        return { indexed: false };
+      });
+    } else {
+      await pool
+        .query(`UPDATE doc_index SET visibility = $1, title = $2, subject = $3, updated_at = CURRENT_TIMESTAMP WHERE doc_key = $4`, [
+          published ? 'public' : 'draft',
+          title.trim().slice(0, 255),
+          subject.trim().slice(0, 150),
+          `lib:${realId}`,
+        ])
+        .catch(() => {});
+    }
+
+    res.json({ success: true, message: 'Cập nhật học liệu thành công!', data: rows[0], questionBank });
   } catch (error) {
     console.error('Lỗi library.routes:', error);
     res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
@@ -619,6 +707,9 @@ router.delete('/:id', requireAdmin, async (req, res) => {
         }
       }
       await pool.query(`DELETE FROM admin_library_resources WHERE id = $1`, [realId]);
+      // [Q2] Bỏ liên kết đoạn (câu hỏi KHÔNG bị xóa: tài liệu khác có cùng đoạn vẫn dùng được)
+      await removeDocument(`lib:${realId}`).catch(() => {});
+      await pool.query(`DELETE FROM library_texts WHERE library_id = $1`, [realId]).catch(() => {});
     }
 
     res.json({ success: true, message: 'Đã xóa thành công' });

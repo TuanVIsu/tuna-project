@@ -7,8 +7,6 @@ import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import {
   computeContentHash,
-  generateQuizFromDoc,
-  generateFlashcardsFromDoc,
   summarizeFromDoc,
   translateFromDoc,
   checkPostgresCache,
@@ -20,6 +18,7 @@ import {
   saveTaskToDB,
   deleteTaskFromDB,
   recordQuizAttempt,
+  questionsForDoc,
 } from "../../services/aiService";
 
 const shuffleQuizCompletely = (questions) => {
@@ -323,9 +322,10 @@ export const AIHubSection = () => {
     try {
       let output = null;
       if (featureId === "quiz") {
-        output = await generateQuizFromDoc(activeDoc.content, questionCount, difficulty);
+        // [Q1] Lấy từ ngân hàng câu theo đoạn, chỉ gọi AI cho đoạn còn thiếu
+        output = await questionsForDoc(activeDoc, { kind: "quiz", count: questionCount, difficulty });
       } else if (featureId === "flashcard") {
-        output = await generateFlashcardsFromDoc(activeDoc.content, questionCount, difficulty);
+        output = await questionsForDoc(activeDoc, { kind: "flashcard", count: questionCount, difficulty });
       } else if (featureId === "summary") {
         output = await summarizeFromDoc(activeDoc.content);
       } else if (featureId === "translate") {
@@ -448,7 +448,12 @@ export const AIHubSection = () => {
     setIsGeneratingMore(true);
     try {
       if (activeTask.featureId === "quiz") {
-        const newItems = await generateQuizFromDoc(activeDoc.content, 3, activeTask.config?.difficulty || "Căn bản");
+        const newItems = await questionsForDoc(activeDoc, {
+          kind: "quiz",
+          count: 3,
+          difficulty: activeTask.config?.difficulty || "Căn bản",
+          excludeIds: currentQuestions.map((x) => x.id),
+        });
         if (Array.isArray(newItems) && newItems.length > 0) {
           const merged = [...currentQuestions, ...newItems];
           setCurrentQuestions(merged);
@@ -459,7 +464,12 @@ export const AIHubSection = () => {
           showToast("Đã bổ sung 3 câu hỏi trắc nghiệm mới!");
         }
       } else if (activeTask.featureId === "flashcard") {
-        const newItems = await generateFlashcardsFromDoc(activeDoc.content, 3, activeTask.config?.difficulty || "Căn bản");
+        const newItems = await questionsForDoc(activeDoc, {
+          kind: "flashcard",
+          count: 3,
+          difficulty: activeTask.config?.difficulty || "Căn bản",
+          excludeIds: currentCards.map((x) => x.id),
+        });
         if (Array.isArray(newItems) && newItems.length > 0) {
           const merged = [...currentCards, ...newItems];
           setCurrentCards(merged);
@@ -725,7 +735,7 @@ export const AIHubSection = () => {
                               const isCorrect = correctLetter === optLetter;
                               setSelectedAnswers((prev) => ({ ...prev, [idx]: optLetter }));
                               if (activeTask?.docName) {
-                                recordQuizAttempt(activeTask.docName, isCorrect);
+                                recordQuizAttempt(activeTask.docName, isCorrect, q.id);
                               }
                             }}
                             className={`w-100 text-start rounded-3 p-2.5 small font-bold transition border ${btnStyle}`}

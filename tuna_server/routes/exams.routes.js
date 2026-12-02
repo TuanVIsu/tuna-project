@@ -223,31 +223,68 @@ router.delete('/admin/:id', requireAdmin, async (req, res) => {
 });
 
 // 6. Ghi nhận nỗ lực làm bài tập / trắc nghiệm (user_id INTEGER)
+// [RB-4] Ghi kết quả làm bài. Nhận 1 câu ({ subject, isCorrect, questionId? }) hoặc nhiều câu
+// ({ answers: [{ subject, isCorrect, questionId?, selected? }] }, tối đa 50) — bài "Thử thách hôm nay" gửi một lần.
+// [Q1] Câu có >= 20 lượt làm mà dưới 10% làm đúng: nhiều khả năng sai đáp án -> chuyển 'suspect', ngừng phát.
+const SUSPECT_MIN_ATTEMPTS = 20;
+const SUSPECT_MAX_RATE = 0.1;
 router.post('/attempt', requireUser, async (req, res) => {
   try {
     // [Bảo mật] Định danh từ JWT, không tin userId / x-user-id do client gửi
     const userId = getAuthUserId(req);
-
     if (!userId) {
       return res.status(401).json({ success: false, message: 'Cần đăng nhập để ghi nhận bài tập' });
     }
 
-    const { subject, isCorrect, questionId = null } = req.body;
-
-    if (!subject) {
+    const raw = Array.isArray(req.body?.answers) ? req.body.answers.slice(0, 50) : [req.body || {}];
+    const rows = raw
+      .map((a) => ({
+        subject: String(a?.subject || '').trim().slice(0, 150),
+        isCorrect: Boolean(a?.isCorrect),
+        questionId: Number.isInteger(Number(a?.questionId)) && Number(a.questionId) > 0 ? Number(a.questionId) : null,
+        selected: a?.selected ? String(a.selected).trim().charAt(0).toUpperCase() : null,
+      }))
+      .filter((a) => a.subject);
+    if (!rows.length) {
       return res.status(400).json({ success: false, message: 'Thiếu thông tin môn học' });
     }
 
+    // question_id không tồn tại -> ghi NULL (không làm hỏng cả lô vì khóa ngoại)
+    const ids = [...new Set(rows.map((r) => r.questionId).filter(Boolean))];
+    const valid = new Set();
+    if (ids.length) {
+      const { rows: found } = await pool.query(`SELECT id FROM questions WHERE id = ANY($1::int[])`, [ids]);
+      found.forEach((f) => valid.add(f.id));
+    }
     await pool.query(
-      `INSERT INTO quiz_answer_attempts (user_id, question_id, subject, is_correct)
-       VALUES ($1, $2, $3, $4)`,
-      [userId, questionId ? Number(questionId) : null, String(subject).trim(), Boolean(isCorrect)]
+      `INSERT INTO quiz_answer_attempts (user_id, question_id, subject, is_correct, selected_answer)
+       SELECT $1, q, s, c, sel FROM unnest($2::int[], $3::text[], $4::bool[], $5::text[]) AS t(q, s, c, sel)`,
+      [
+        userId,
+        rows.map((r) => (valid.has(r.questionId) ? r.questionId : null)),
+        rows.map((r) => r.subject),
+        rows.map((r) => r.isCorrect),
+        rows.map((r) => r.selected),
+      ]
     );
 
-    res.json({ success: true, message: 'Đã ghi nhận kết quả bài làm thành công!' });
+    if (valid.size) {
+      pool
+        .query(
+          `UPDATE questions q SET status = 'suspect'
+           FROM (SELECT question_id, COUNT(*) AS n, AVG(CASE WHEN is_correct THEN 1 ELSE 0 END) AS rate
+                 FROM quiz_answer_attempts WHERE question_id = ANY($1::int[]) GROUP BY question_id) s
+           WHERE q.id = s.question_id AND q.status = 'active' AND q.origin = 'ai'
+             AND s.n >= $2 AND s.rate < $3`,
+          [[...valid], SUSPECT_MIN_ATTEMPTS, SUSPECT_MAX_RATE]
+        )
+        .catch(() => {});
+    }
+
+    res.json({ success: true, recorded: rows.length, message: 'Đã ghi nhận kết quả bài làm thành công!' });
   } catch (err) {
     console.error("Lỗi ghi nhận attempt:", err.message);
-    res.json({ success: false, error: publicError(err) });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

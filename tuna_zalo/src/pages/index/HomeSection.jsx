@@ -7,6 +7,7 @@ import { LibraryModal } from "../../components/LibraryModal";
 import { API_BASE } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
 import { useBackLayer } from "../../services/backStack";
+import { fetchStudyRecommendations } from "../../services/aiService";
 import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
 
 export const HomeSection = ({ currentUser, onNavigate }) => {
@@ -145,6 +146,46 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     fetchTodayTimeline();
   }, [fetchTodayTimeline]);
 
+  // [RB-5] Trọng tâm hôm nay do hệ luật ở server chọn (sắp thi, tỉ lệ đúng thấp, có tiết hôm nay…).
+  // Môn đã chọn giữ nguyên cả ngày để bài hằng ngày bên Bài tập không đổi môn giữa chừng; chỉ cập nhật cảnh báo gấp.
+  const focusKey = `tuna_today_focus_${todayStr}`;
+  const [focus, setFocus] = useState(() => {
+    try {
+      return JSON.parse(getDaily(focusKey) || "null");
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    const subjects = (academicProfile?.subjects || []).filter((s) => s && String(s).trim() !== "" && String(s) !== "undefined");
+    if (!myUserId || !subjects.length) return undefined;
+    let cancelled = false;
+    fetchStudyRecommendations({ subjects, targetGoal: academicProfile?.targetGoal })
+      .then((r) => {
+        if (cancelled || !r?.focus) return;
+        let saved = null;
+        try {
+          saved = JSON.parse(getDaily(focusKey) || "null");
+        } catch {}
+        const next = saved?.quiz || saved?.flashcard ? { ...saved, urgent: r.focus.urgent || null } : r.focus;
+        setDaily(focusKey, JSON.stringify(next));
+        setFocus(next);
+      })
+      .catch(() => {}); // không có gợi ý -> dùng thứ tự môn trong hồ sơ như trước
+    return () => {
+      cancelled = true;
+    };
+  }, [academicProfile, myUserId, focusKey]);
+
+  // [RB-5] Nhiệm vụ 3 chỉ xong khi sinh viên thật sự mở Tài liệu hôm nay (trước đây luôn tính là xong)
+  const docsKey = `daily_docs_opened_${todayStr}`;
+  const [docsOpened, setDocsOpened] = useState(() => getDaily(docsKey) === "true");
+  useEffect(() => {
+    const sync = () => setDocsOpened(getDaily(docsKey) === "true");
+    window.addEventListener("tuna_docs_opened", sync);
+    return () => window.removeEventListener("tuna_docs_opened", sync);
+  }, [docsKey]);
+
   // Kiểm tra trạng thái hoàn thành đồng bộ với TasksSection
   const checkTaskCompletion = useCallback((subjectName, type = "quiz") => {
     const keyQuiz1 = `daily_quiz_completed_${subjectName}_${todayStr}`;
@@ -243,9 +284,11 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     );
 
     const fallbackSub = "Xây dựng và triển khai TMĐT";
-    const sub1 = subjects[0] || fallbackSub;
-    const sub2 = subjects[1] || sub1;
-    const sub3 = subjects[2] || sub1;
+    const sub1 = focus?.quiz?.subject || subjects[0] || fallbackSub;
+    const sub2 = focus?.flashcard?.subject || subjects.find((x) => x !== sub1) || sub1;
+    const sub3 = subjects.find((x) => x !== sub1 && x !== sub2) || sub1;
+    const why1 = focus?.urgent?.reason || (focus?.quiz?.subject === sub1 ? focus.quiz.reason : "");
+    const why2 = focus?.flashcard?.subject === sub2 ? focus.flashcard.reason : "";
 
     const isQuizDone = checkTaskCompletion(sub1, "quiz");
     const isFlashDone = checkTaskCompletion(sub2, "flash");
@@ -261,6 +304,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         desc: isQuizDone
           ? `Bạn đã hoàn thành thử thách môn ${sub1} hôm nay và nhận trọn vẹn điểm thưởng XP.`
           : `Luyện đề trắc nghiệm AI bám sát giáo trình Thư viện theo thời lượng ${paceTime} phút/ngày.`,
+        why: isQuizDone ? "" : why1,
         current: isQuizDone ? 1 : 0,
         total: 1,
         isCompleted: isQuizDone,
@@ -274,6 +318,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         desc: isFlashDone
           ? `Đã hoàn tất phiên ghi nhớ thuật ngữ của ngày hôm nay!`
           : `Ghi nhớ các khái niệm cốt lõi của môn ${sub2} để chuẩn bị kiến thức thi kết thúc học phần.`,
+        why: isFlashDone ? "" : why2,
         current: isFlashDone ? 1 : 0,
         total: 1,
         isCompleted: isFlashDone,
@@ -281,24 +326,24 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       },
       {
         id: "daily_task_3",
-        tag: "Tài liệu học tập",
-        tagBg: "bg-amber-600 text-white",
+        tag: docsOpened ? "Đã hoàn thành" : "Tài liệu học tập",
+        tagBg: docsOpened ? "bg-emerald-600 text-white" : "bg-amber-600 text-white",
         title: `Đọc đề cương & slide ${sub3}`,
         desc: `Mở thư viện khoa để tải tài liệu chính khóa và tóm tắt bài giảng môn ${sub3}.`,
-        current: 1,
+        current: docsOpened ? 1 : 0,
         total: 1,
-        isCompleted: true,
-        actionTarget: "docs",
+        isCompleted: docsOpened,
+        actionTarget: docsOpened ? "done" : "docs",
       },
     ];
-  }, [academicProfile, checkTaskCompletion]);
+  }, [academicProfile, checkTaskCompletion, focus, docsOpened]);
 
   const activeTask = dynamicTaskList[currentTaskIdx] || dynamicTaskList[0];
 
   const handleTaskAction = () => {
     if (activeTask.actionTarget === "survey") setShowSurveyModal(true);
     else if (activeTask.actionTarget === "tasks") onNavigate && onNavigate("tasks");
-    else if (activeTask.actionTarget === "docs") onNavigate && onNavigate("docs");
+    else if (activeTask.actionTarget === "docs") onNavigate && onNavigate("docs"); // Tài liệu tự đánh dấu đã mở
   };
 
   // [M3] Danh mục đủ 9 chức năng; Trang chủ hiện 6 mục do sinh viên tự chọn
@@ -691,6 +736,11 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
               </button>
             )}
           </div>
+          {activeTask.why && (
+            <p className="m-0 mt-1.5 text-[12px] leading-snug text-slate-600 line-clamp-2">
+              <span className="font-bold text-slate-700">Vì sao:</span> {activeTask.why}
+            </p>
+          )}
         </div>
 
         {dynamicTaskList.length > 1 && (

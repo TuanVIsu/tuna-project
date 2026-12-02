@@ -119,35 +119,9 @@ router.post('/', requireUser, async (req, res) => {
       return res.status(409).json({ success: false, message: 'Mã tác vụ đã tồn tại, vui lòng thử lại!' });
     }
 
-    // Tự động đóng góp vào ngân hàng câu hỏi chung
-    if ((featureId === 'quiz' || featureId === 'daily_quiz') && Array.isArray(parsedResult) && parsedResult.length > 0) {
-      const subjectClean = (docName || '')
-        .replace(/^\[Hôm nay\]\s*|^\[Trắc nghiệm\]\s*|\.pdf|\.docx|\.doc/gi, '')
-        .trim();
-
-      if (subjectClean && subjectClean.length > 2) {
-        const difficulty = parsedConfig?.difficulty || 'Căn bản';
-
-        for (const q of parsedResult) {
-          if (q.question && Array.isArray(q.options) && q.answer) {
-            pool.query(
-              `INSERT INTO public.questions (subject, difficulty, question, options, answer, explain, is_verified, usage_count)
-               VALUES ($1, $2, $3, $4, $5, $6, TRUE, 1)
-               ON CONFLICT (subject, question) DO UPDATE 
-               SET usage_count = questions.usage_count + 1`,
-              [
-                subjectClean,
-                difficulty,
-                q.question.trim(),
-                JSON.stringify(q.options),
-                String(q.answer).trim().charAt(0).toUpperCase(),
-                q.explain || ''
-              ]
-            ).catch(() => {});
-          }
-        }
-      }
-    }
+    // [Q1] Đã bỏ "tự động đóng góp vào ngân hàng câu hỏi chung" theo tên môn: câu sinh từ tài liệu RIÊNG của
+    // sinh viên bị phát cho cả lớp qua bài hằng ngày (lộ nội dung) và bị gắn is_verified = TRUE dù chưa ai duyệt.
+    // Câu hỏi nay được lưu vào ngân hàng theo đoạn tài liệu ngay lúc tạo (routes/questions.routes.js).
 
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {
