@@ -1,0 +1,301 @@
+# CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
+
+> Cập nhật lần cuối: 02/12/2026 22:45 · commit `6d90ae2`
+> Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
+
+## 1. Tổng quan
+- TUNA là ứng dụng học tập cho sinh viên CTUT, chạy trong Zalo:
+  - đăng nhập bằng email trường và mã OTP;
+  - thời khóa biểu, lịch thi, lộ trình tự học;
+  - kho tài liệu, tạo trắc nghiệm và thẻ ghi nhớ bằng Gemini;
+  - chuỗi ngày học, XP, bảng xếp hạng;
+  - kênh chat cộng đồng;
+  - nhiệm vụ hằng ngày do hệ dựa trên luật chọn.
+- Trang quản trị phục vụ cán bộ: người dùng, chương trình đào tạo, lịch, học liệu, đề thi, AI, kiểm duyệt cộng đồng, nhân sự.
+- Stack:
+  - **tuna_server:** Node.js, Express 5, pg (PostgreSQL), JWT, Multer, Socket.IO 4, Nodemailer, `@google/genai`, pdf-parse, mammoth.
+  - **tuna_zalo:** React 18, ZMP SDK, zmp-ui, Tailwind 3 cùng Bootstrap 5, Vite 5.
+  - **tuna_admin:** React 19, Bootstrap 5, Vite.
+  - **tuna_python:** Flask và gunicorn, dịch vụ chia ca tự học theo Smooth Weighted Round-Robin.
+  - Triển khai trên Render.
+- Lệnh:
+  - **Server:** cài bằng `cd tuna_server && npm install`; chạy dev bằng `npm run dev`; chạy thật bằng `npm start`.
+  - **Kiểm thử:** `npm run test:qa`. Lệnh cần các biến `QA_DB_USER`, `QA_DB_NAME` (tên phải chứa "test"), `QA_DB_PORT`, và chỉ chạy trên CSDL kiểm thử riêng.
+  - **Mini App:** `cd tuna_zalo && npm run dev`, triển khai bằng `npm run deploy`. Build thử: `npx vite build`.
+  - **Admin:** `cd tuna_admin && npm run dev`, build bằng `npm run build`.
+  - **Python:** `pip install -r tuna_python/requirements.txt`, rồi `python tuna_python/wrr_service.py`.
+
+## 2. Cây thư mục
+```
+TUNA/
+├── tuna_server/
+│   ├── server.js          # Express + Socket.IO, gắn route, CORS, chạy migration khi khởi động
+│   ├── config/            # db.js (pool pg), migrations.js (bảng bổ sung), streak.js (XP, ngày giờ VN)
+│   ├── middlewares/       # auth.js (JWT, phân quyền, gia hạn phiên), rateLimit.js
+│   ├── routes/            # 17 file *.routes.js — xem mục 5
+│   ├── rules/             # hệ dựa trên luật: facts.js, studyRules.js, engine.js
+│   ├── sockets/           # chat.socket.js (kênh cộng đồng thời gian thực)
+│   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError
+│   └── tests/             # qa.harness.js (142 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu)
+├── tuna_zalo/src/
+│   ├── app.jsx, config.js # API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
+│   ├── pages/index/       # index.jsx (đăng nhập + điều hướng tab) và các Section
+│   ├── components/        # Header, BottomBar, các Modal, ConfirmSheet, AppToast
+│   └── services/          # aiService, authService, session, dailyProgress, avatar, backStack, lazyPage
+├── tuna_admin/src/
+│   ├── App.jsx, main.jsx
+│   └── admin/             # AdminLayout (menu) + AdminLogin + Manage*.jsx, useBusy, components/AdminToast
+├── tuna_python/wrr_service.py
+├── README.md, ghichu.txt, giaithich.txt   # nhật ký thay đổi / kỹ thuật / nguyên nhân gốc rễ
+├── baocao_doan4/          # LaTeX báo cáo đồ án (chưa commit)
+└── vibe_code/             # ghi chú cá nhân (KHÔNG commit)
+```
+
+## 3. Bản đồ file
+
+### 3.1 tuna_server
+| File | Vai trò | Hàm / export chính | Phụ thuộc |
+|---|---|---|---|
+| server.js | Khởi động HTTP + Socket.IO, CORS, `/uploads`, gắn route, gọi migration | — | routes/*, sockets/chat.socket, config/migrations |
+| config/db.js | Pool PostgreSQL (`DATABASE_URL` hoặc `DB_*`) | pool | pg |
+| config/migrations.js | Tạo bảng/cột bổ sung khi khởi động | `ensureAvatarSchema`, `ensureQuestionBankSchema` | db |
+| config/streak.js | Hằng số XP điểm danh, biểu thức "hôm nay" giờ VN | `DAILY_CHECKIN_XP` (10), `TODAY_VN` | — |
+| middlewares/auth.js | Ký/kiểm JWT; SV 30 ngày, còn < 7 ngày thì trả `X-Renewed-Token`; 401 `SESSION_EXPIRED` | `signStudentToken`, `verifyToken`, `optionalAuth`, `requireUser`, `requireAdmin`, `requireSuperAdmin`, `requireRole`, `getAuthUserId`, `isAdminToken` | jsonwebtoken, db |
+| middlewares/rateLimit.js | Giới hạn tần suất trong bộ nhớ | `createRateLimiter`, `byUserOrIp` | — |
+| routes/auth.routes.js | OTP email SV (5 phút, sai 5 lần hủy mã), đăng nhập admin bằng mật khẩu/Google, xin quyền, xin đặt lại mật khẩu | — | nodemailer/Brevo, auth |
+| routes/student.routes.js | Liên kết MSSV, hồ sơ, thông báo chuông, gợi ý theo luật | — | rules/*, streak |
+| routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch, lập lộ trình WRR (gọi Python, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
+| routes/timelines.routes.js | CRUD ca tự học của SV | — | auth |
+| routes/documents.routes.js | Tài liệu cá nhân của SV | — | db |
+| routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`) | — | db |
+| routes/ai.routes.js | Sinh nội dung AI (bộ đệm theo `content_hash`), ngân hàng câu theo môn, bài thử thách hằng ngày, cấu hình/thống kê AI cho admin | — | gemini, aiQuota, questionBank |
+| routes/questions.routes.js | `POST /from-document`: lấy câu theo đoạn, thiếu mới gọi AI | — | questionBank, chunker, aiQuota |
+| routes/exams.routes.js | Đề thi admin; `/attempt` ghi lượt trả lời, đánh dấu câu `suspect` | — | db |
+| routes/library.routes.js | Học liệu: tải lên lô, sửa, ẩn/hiện, xóa; trích chữ rồi đồng bộ đoạn `lib:<id>`, sinh sẵn câu chạy nền; nhập đề Excel | — | multer, extractText, questionBank |
+| routes/community.routes.js | Tin nhắn (gửi, thu hồi ≤ 60 phút), trạng thái khóa; admin: xem, xóa, cảnh cáo, khóa/mở khóa | — | io (`app.get('io')`) |
+| routes/users.routes.js | Admin: danh sách, duyệt, sửa, xóa SV; SV: đồng bộ hồ sơ, ảnh đại diện | — | db |
+| routes/staff.routes.js | (super admin) nhân sự, duyệt quyền, đặt lại mật khẩu | — | db |
+| routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành | — | db |
+| routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
+| routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
+| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày, lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey` | db |
+| rules/studyRules.js | Cơ sở tri thức R1–R6 | mảng luật | — |
+| rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
+| sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
+| utils/chunker.js | Chuẩn hóa chữ, chia đoạn theo nội dung (600/2000/2600 ký tự), SHA-256 | `normalizeText`, `chunkText`, `hashChunk`, `analyzeDocument`, `canonical`, `sha256` | crypto |
+| utils/questionBank.js | Đồng bộ chỉ mục tài liệu, chọn câu chưa làm, gọi AI theo lô, sinh sẵn cho học liệu | `syncDocument`, `removeDocument`, `pickQuestions`, `pregenerateForLibrary`, `aiAvailable`, `KINDS`, `PUBLIC_BANK_SQL` | chunker, gemini |
+| utils/gemini.js | Gọi Gemini, thử `gemini-3.6-flash` rồi `gemini-3.5-flash-lite` | `generateContentWithFallback` | @google/genai |
+| utils/aiQuota.js | Cấu hình AI, hạn mức token/ngày, ghi `ai_token_logs` | `getOrCreateAiSettings`, `checkUserTokenLimit`, `normalizeOptions`, `logAiTokens` | db |
+| utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
+| utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
+| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 142 ca | `runQa` | toàn bộ routes |
+
+### 3.2 tuna_zalo/src
+| File | Vai trò |
+|---|---|
+| config.js | `API_BASE` (`VITE_API_BASE`), `installAuthFetch`: gắn `Authorization` cho mọi fetch tới backend, lưu `X-Renewed-Token`, phát sự kiện hết phiên |
+| app.jsx | Gốc ứng dụng ZMP, cài auth fetch |
+| pages/index/index.jsx | Màn đăng nhập OTP; sau đăng nhập: điều hướng tab (`home`, `aihub`, `docs`, `community`, `profile`, cùng `timeline`, `tasks`, `streak`) và modal (`schedule`, `library`) |
+| pages/index/HomeSection.jsx | Trang chủ: 3 nhiệm vụ/ngày từ `/student/recommendations`, dòng "Vì sao", trọng tâm lưu theo ngày |
+| pages/index/AIHubSection.jsx | Chọn tài liệu nguồn, tạo trắc nghiệm / thẻ ghi nhớ / tóm tắt, lịch sử tác vụ |
+| pages/index/TasksSection.jsx | Làm bài trắc nghiệm, lật thẻ; gửi lượt trả lời kèm `questionId` |
+| pages/index/DocsSection.jsx | Kho tài liệu cá nhân; mở mục này đánh dấu nhiệm vụ 3 |
+| pages/index/ChatSection.jsx | Kênh cộng đồng qua Socket.IO: gửi, trả lời, thu hồi, gõ phím, bị cảnh cáo/khóa, tin bị admin xóa |
+| pages/index/TimelinePage.jsx | Lộ trình tự học, tạo lịch WRR, CRUD ca tự học |
+| pages/index/StreakLeaderboardSection.jsx | Chuỗi ngày học, bảng xếp hạng |
+| pages/index/ProfileSection.jsx | Hồ sơ, ảnh đại diện, đăng xuất |
+| components/Header.jsx, BottomBar.jsx, layout.jsx, PageHero.jsx, ScreenBar.jsx | Khung giao diện, thanh tab, chuông thông báo |
+| components/NotificationModal.jsx | Ngăn trượt thông báo (`/student/notifications`) |
+| components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân |
+| components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu |
+| components/AcademicSurveyModal.jsx | Khảo sát hồ sơ học tập (ngành, năm, môn, mục tiêu), lưu `user_academic_profile` |
+| components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
+| services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ |
+| services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; hồ sơ người dùng hiện tại |
+| services/dailyProgress.js | `getDaily` / `setDaily` theo ngày |
+| services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của Zalo, tải trang lười, câu lỗi dễ hiểu |
+
+### 3.3 tuna_admin/src/admin
+| File | Vai trò |
+|---|---|
+| AdminLogin.jsx | Đăng nhập mật khẩu/Google (`VITE_GOOGLE_CLIENT_ID`), xin quyền, quên mật khẩu |
+| AdminLayout.jsx | Khung, menu, chuông thông báo; lưu `admin_token`, `admin_profile` |
+| AdminDashboard.jsx | Thống kê tổng quan |
+| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`) |
+| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình, ngành |
+| ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel |
+| ManageLibrary.jsx | Học liệu, đề thi Excel |
+| ManageAI.jsx | Cấu hình AI, xóa bộ đệm, thống kê token |
+| ManageCommunity.jsx | Kiểm duyệt tin nhắn (làm mới định kỳ), cảnh cáo, khóa |
+| ManageStaff.jsx | Nhân sự, duyệt quyền (super admin) |
+| useBusy.js, components/AdminToast.jsx | Chống bấm trùng, thông báo nổi |
+
+### 3.4 tuna_python/wrr_service.py
+- **Đường dẫn:** `POST /api/schedule/wrr`, cùng `/` và `/health`.
+- **Trọng số môn:** `0.7·tín chỉ + 2.2·tự đánh giá·khuếch đại + 2.5·(1 − tỉ lệ đúng) + 1.5·sắp thi`.
+- **Chia ca:** hàm `smooth_weighted_round_robin` (Smooth Weighted Round-Robin).
+
+## 4. Luồng xử lý chính
+
+**Đăng nhập và giữ phiên**
+```mermaid
+flowchart LR
+  A[index.jsx nhập email] --> B[POST /api/auth/send-otp] --> M[Email OTP 5 phút]
+  A2[nhập OTP] --> C[POST /api/auth/verify-otp] --> T[JWT 30 ngày -> localStorage token]
+  T --> F[config.js gắn Bearer mọi fetch] --> G[middlewares/auth: còn <7 ngày -> X-Renewed-Token; hết hạn -> 401 SESSION_EXPIRED]
+```
+
+**Tạo câu hỏi từ tài liệu (ngân hàng theo đoạn)**
+```mermaid
+flowchart LR
+  UI[AIHub/Tasks: questionsForDoc] --> API[POST /api/questions/from-document]
+  API --> CH[chunker: chuẩn hóa, chia đoạn, SHA-256] --> SY[questionBank.syncDocument -> doc_index, doc_chunks]
+  SY --> PK[pickQuestions: advisory lock, câu chưa làm theo chunk_hash]
+  PK -->|đủ| R[trả câu]
+  PK -->|thiếu| AI[gemini theo lô ≤12.000 ký tự, ≤4 lượt] --> Q[(questions)] --> R
+  R --> AT[POST /api/exams/attempt -> quiz_answer_attempts -> suspect nếu ≥20 lượt & <10% đúng]
+```
+
+**Nhiệm vụ hằng ngày (hệ dựa trên luật)**
+```mermaid
+flowchart LR
+  H[HomeSection] --> P[POST /api/student/recommendations] --> FA[rules/facts.buildFacts] --> EN[rules/engine.run R1–R6]
+  EN --> H2[focus quiz/flashcard/urgent + Vì sao, lưu tuna_today_focus_ngày]
+  EN --> W[weights -> schedules generate-wrr-plan dự phòng]
+```
+
+**Học liệu của admin**
+```mermaid
+flowchart LR
+  ML[ManageLibrary] --> UP[POST /api/library/batch, PUT /:id] --> EX[extractText] --> LT[(library_texts, chunk_texts)]
+  EX --> SD[syncDocument lib:id] --> PG[pregenerateForLibrary chạy nền]
+```
+
+**Cộng đồng**
+```mermaid
+flowchart LR
+  CS[ChatSection] --> PM[POST /api/community/messages] --> DB[(community_messages)] --> E1[io: receive_message, admin_new_message]
+  AD[ManageCommunity] --> DEL[DELETE /api/admin/community/messages/:id, warn, lock] --> E2[io: message_deleted, user_warned, user_locked]
+  E1 & E2 --> CS
+```
+
+## 5. API / Routes
+Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng viên, **SA** = super admin, — = công khai.
+
+| Tiền tố | Route (method path [quyền]) | File |
+|---|---|---|
+| /api/auth | POST send-otp, verify-otp, admin-password-login, admin-google-login, admin-request-access, admin-request-reset-password, zalo-login (cổng cũ) [—] | auth.routes |
+| /api/student | POST /link, GET /profile/:userId, GET /notifications, POST /recommendations [U] | student.routes |
+| /api/documents | GET /, POST /, DELETE /:id [U] | documents.routes |
+| /api/tasks | GET /, POST /, DELETE /:id, DELETE / [U] | tasks.routes |
+| /api/questions | POST /from-document [U] | questions.routes |
+| /api/exams | GET /admin/list, GET /admin/:id, POST /admin/create, PATCH /admin/:id/toggle, DELETE /admin/:id [A]; POST /attempt, GET /:id [U] | exams.routes |
+| /api/library | GET /, GET /curriculum-sync-subjects, GET /majors [—]; POST /batch, PUT /:id, PATCH /:id/toggle-status, DELETE /:id, POST /exams/upload-excel [A] | library.routes |
+| /api/community (+ /api/admin/community) | GET /messages/:category, GET /categories [—]; POST /messages, POST /messages/recall, GET /user-status/:userId [U]; GET /messages, DELETE /messages/:id, POST /messages/bulk-delete, POST /user/warn, /user/lock, /user/unlock [A] | community.routes |
+| /api/users (+ /api/admin/users) | GET /, GET /pending, POST /verify, PUT /:id, DELETE /:id [A]; POST /sync, /student/link, PUT·DELETE /me/avatar [U]; GET /avatar/:id [—] | users.routes |
+| /api/admin/staff | GET·POST /, PUT·DELETE /:id, PATCH /:id/toggle, GET /access-requests, /password-resets, /notifications, POST /approve-access, /approve-reset-password [SA] | staff.routes |
+| /api/admin | GET /stats, POST /toggle-ai [A] | admin.routes |
+| /api/admin/ai, /api/ai, /api | GET stats, POST toggle, PUT settings, POST clear-cache [A]; POST /generate, POST /daily-quiz/generate [U]; GET /bank-questions [—] | ai.routes |
+| /api/curriculum | GET /meta-options, GET / [—]; POST /upload-excel, POST·PUT·DELETE /subject[/:id] [A] | curriculum.routes |
+| /api/majors | GET / [—]; POST, PUT /:id, DELETE /:id [A] | major.routes |
+| /api/timelines | GET /, POST /, PUT /:id, DELETE /:id [U] | timelines.routes |
+| /api/streak, /api | GET /leaderboard (= /top/ranks), GET /:userId [—]; POST /check-in [U] | streak.routes |
+| /api/schedules, /api | GET /student-schedule, POST /, DELETE /:id, POST /ocr-parse, /bulk-import, /generate-wrr-plan (= /timelines/generate-wrr-plan), /streak/complete [U]; GET /admin/list, /admin/meta-options, /available-subjects, POST /admin/upload-excel, /admin/create, PUT·DELETE /admin/:id [A]; GET /streak/:userId [—] | schedules.routes |
+
+**Sự kiện Socket.IO**
+- Client gửi: `join_room`, `leave_room`, `send_message`, `recall_message`, `typing`, `stop_typing`, `admin_warn_user`.
+- Server phát:
+  - tin nhắn: `receive_message`, `admin_new_message`, `message_recalled`, `message_deleted`;
+  - người dùng: `user_typing`, `user_stop_typing`, `user_warned`, `admin_warning_received`, `user_locked`, `user_unlocked`, `student_profile_updated`;
+  - giới hạn và xác thực: `rate_limited`, `auth_required`.
+
+## 6. Database (PostgreSQL)
+Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng bổ sung được tạo trong `config/migrations.js`.
+
+| Bảng | Cột chính | Quan hệ |
+|---|---|---|
+| users | email, role, student_code, class_name, faculty, xp_points, current_streak, longest_streak, is_locked, lock_until, warning_count, otp_code, otp_expires_at, avatar_version | gốc của hầu hết bảng |
+| user_avatars (mig) | user_id, mime, dữ liệu ảnh | 1–1 users |
+| schedules | schedule_scope (academic/personal), user_id, faculty_major, class_name, title, schedule_type (study/exam/…), day_of_week 2–8, specific_date, start/end_period | n–1 users |
+| learning_timelines | user_id, subject, timeline_date, time_slot, task_type, is_completed | n–1 users |
+| streak_logs | user_id, activity_date (UNIQUE theo user), xp_earned | n–1 users |
+| user_documents | id (chuỗi), user_id, name, subject, content | n–1 users |
+| admin_library_resources | faculty_majors[], subject_name, resource_type doc/video, title, download_url, is_published | 1–1 library_texts |
+| library_texts (mig) | library_id, text | |
+| doc_index (mig) | doc_key (`user:<id>`, `lib:<id>`, `content:<sha>`), owner_user_id, visibility, doc_hash | 1–n doc_chunks |
+| doc_chunks (mig) | (doc_key, position), chunk_hash | n–1 chunk_texts |
+| chunk_texts (mig) | chunk_hash, text (chỉ của tài liệu công khai) | |
+| questions | subject, difficulty, question, options, answer, explain, flashcard_data, chunk_hash, kind, prompt_version, status (active/suspect), visibility, origin | liên kết logic qua chunk_hash |
+| quiz_answer_attempts | user_id, question_id, subject, is_correct | n–1 users, questions |
+| exam_tests, exam_test_items | đề thi; (exam_id, question_id) UNIQUE | n–n questions |
+| ai_tasks | id, user_id, feature_id, content_hash (bộ đệm), status, result_data, is_daily, daily_date, hidden_in_history | n–1 users |
+| ai_token_logs, system_ai_settings | token theo lần gọi; hạn mức 15000/ngày, cache_ttl_hours 24 | |
+| community_messages | user_id, category, content, image_url, reply_to, is_recalled | n–1 users |
+| faculty_broadcasts | thông báo của khoa | |
+| faculty_majors, academic_cohorts, curriculum_plans, student_course_grades | ngành, khóa, khung CTĐT, điểm | |
+| curriculum_roadmap_templates, subject_learning_weights | mẫu lộ trình dùng chung, trọng số môn | |
+| admin_audit_logs, admin_access_requests | nhật ký quản trị, yêu cầu cấp quyền | |
+
+## 7. Biến môi trường (chỉ tên)
+- **tuna_server:**
+  - CSDL: `DATABASE_URL` hoặc `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, kèm `PGSSLMODE`;
+  - xác thực: `JWT_SECRET`, `GOOGLE_CLIENT_ID`;
+  - dịch vụ ngoài: `GEMINI_API_KEY`, `BREVO_API_KEY`, `SMTP_USER`, `WRR_SERVICE_URL`;
+  - CORS: `ALLOWED_ORIGINS`, `ALLOW_ONRENDER_ORIGINS`;
+  - chạy: `PORT`, `NODE_ENV`, `DEBUG_AUTH`;
+  - chỉ dùng khi kiểm thử: `QA_DB_HOST`, `QA_DB_PORT`, `QA_DB_NAME`, `QA_DB_USER`, `QA_DB_PASSWORD`, `QA_PORT`.
+- **tuna_zalo:** `VITE_API_BASE`.
+- **tuna_admin:** `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID`.
+- **tuna_python:** `PORT`, `WRR_ALLOWED_ORIGINS`.
+
+## 8. Quy ước & lưu ý
+- **Quy trình làm việc:**
+  - đề xuất trước, chờ người dùng gõ "Duyệt" rồi mới sửa;
+  - sau mỗi lần sửa, ghi `README.md`, `ghichu.txt`, `giaithich.txt` (đánh số mục tiếp theo) và cập nhật file này;
+  - chỉ commit trên máy, người dùng tự push;
+  - không commit `vibe_code/`.
+- **Bảo mật:**
+  - không đọc `.env`;
+  - chỉ kiểm thử trên CSDL riêng (tên có chữ "test"), không chạm CSDL thật.
+- **Giao diện Mini App:**
+  - nạp đồng thời Tailwind và Bootstrap, nên các class như `px-5` của Bootstrap đè lên Tailwind;
+  - muốn chắc chắn thì dùng giá trị cụ thể như `px-[20px]`.
+- **Ngày giờ:**
+  - server và CSDL chạy giờ UTC;
+  - mọi phép tính "hôm nay" phải dùng `TODAY_VN` trong `config/streak.js`.
+- **Route gắn nhiều tiền tố:**
+  - một số router gắn ở nhiều tiền tố (`/api` và `/api/xxx`) để tương thích client cũ;
+  - khi thêm route, kiểm tra cả hai đường dẫn.
+- **Quyền truy cập dữ liệu:**
+  - quyền lấy từ JWT (`getAuthUserId`), không tin `x-user-id` hay `userId` do client gửi lên;
+  - khi đọc hoặc sửa tài nguyên phải lọc theo `user_id`, nếu không sẽ thành lỗi IDOR (đã có test TC-I).
+- **Ngân hàng câu hỏi:**
+  - câu từ tài liệu riêng không được lọt vào bài theo môn;
+  - mọi truy vấn ngân hàng chung phải dùng `PUBLIC_BANK_SQL`.
+- **Nợ kỹ thuật đã biết:**
+  - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
+  - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect.
+
+## 9. Tra cứu nhanh: "muốn sửa X thì mở file nào"
+- **Đăng nhập OTP, email gửi mã** → `tuna_server/routes/auth.routes.js`, `tuna_zalo/src/pages/index/index.jsx`
+- **Hết phiên / gia hạn token** → `tuna_server/middlewares/auth.js`, `tuna_zalo/src/config.js`, `services/session.js`
+- **Nhiệm vụ Trang chủ, dòng "Vì sao"** → `HomeSection.jsx`, `tuna_server/routes/student.routes.js` (recommendations)
+- **Thêm hoặc đổi luật gợi ý** → `tuna_server/rules/studyRules.js` (không cần sửa `engine.js`); sự kiện đầu vào nằm trong `rules/facts.js`
+- **Tạo trắc nghiệm / thẻ ghi nhớ từ tài liệu** → `services/aiService.js` (`questionsForDoc`), `routes/questions.routes.js`, `utils/questionBank.js`
+- **Cách chia đoạn, ngưỡng độ dài** → `utils/chunker.js`
+- **Đổi mô hình hoặc prompt Gemini** → `utils/gemini.js`; prompt sinh câu theo đoạn ở `utils/questionBank.js`; các chức năng AI khác ở `routes/ai.routes.js`
+- **Hạn mức token, bộ đệm AI** → `utils/aiQuota.js`, `routes/ai.routes.js`, `tuna_admin/src/admin/ManageAI.jsx`
+- **Làm bài, chấm điểm, câu nghi sai** → `TasksSection.jsx`, `routes/exams.routes.js` (`/attempt`)
+- **Học liệu của trường** → `tuna_admin/.../ManageLibrary.jsx`, `routes/library.routes.js`, `utils/extractText.js`, `tuna_zalo/src/components/LibraryModal.jsx`
+- **Thời khóa biểu, lịch thi** → `components/ScheduleModal.jsx`, `routes/schedules.routes.js`, `tuna_admin/.../ManageSchedules.jsx`
+- **Lộ trình tự học WRR** → `TimelinePage.jsx`, `routes/schedules.routes.js` (`generate-wrr-plan`), `tuna_python/wrr_service.py`, `routes/timelines.routes.js`
+- **Chuỗi, XP, bảng xếp hạng** → `StreakLeaderboardSection.jsx`, `routes/streak.routes.js`, `config/streak.js`
+- **Chuông thông báo** → `components/NotificationModal.jsx`, `Header.jsx`, `routes/student.routes.js` (`/notifications`)
+- **Chat cộng đồng** → `ChatSection.jsx`, `routes/community.routes.js`, `sockets/chat.socket.js`; phía admin ở `ManageCommunity.jsx`
+- **Ảnh đại diện** → `services/avatar.js`, `ProfileSection.jsx`, `routes/users.routes.js` (`/me/avatar`), bảng `user_avatars`
+- **Duyệt sinh viên, quản lý người dùng** → `ManageUsers.jsx`, `routes/users.routes.js`
+- **Nhân sự, phân quyền admin** → `ManageStaff.jsx`, `routes/staff.routes.js`, `middlewares/auth.js` (`requireRole`)
+- **Khung CTĐT, ngành** → `ManageCurriculum.jsx`, `ManageMajors.jsx`, `routes/curriculum.routes.js`, `routes/major.routes.js`
+- **Thêm bảng hoặc cột** → `config/migrations.js` (tạo khi khởi động) và `tests/schema.sql` (cho bộ kiểm thử)
+- **Thêm test API** → `tuna_server/tests/qa.harness.js` (hàm `check('TC-xx', …)`)
+- **Hộp xác nhận, thông báo nổi** → `components/ConfirmSheet.jsx`, `AppToast.jsx`; admin dùng `components/AdminToast.jsx`, `useBusy.js`
