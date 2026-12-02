@@ -21,6 +21,20 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 13:45 +07:00] Sinh viên tự đổi ảnh đại diện (A1–A5)
+
+Theo yêu cầu: thêm chức năng đổi avatar trong Mini App, **không** đồng bộ ảnh sang trang Admin.
+
+| Mã | Hạng mục | File thay đổi |
+|---|---|---|
+| A1 | Hồ sơ của tôi: ảnh đại diện có nút 📷, bấm mở bảng "Chọn ảnh từ máy / Dùng ảnh mặc định / Hủy"; xem trước tròn, "Chọn ảnh khác" hoặc "Lưu ảnh"; ảnh cắt vuông giữa, thu về 256×256 JPEG (~3–40KB), tự xoay theo EXIF; đóng bằng Back/Esc | `tuna_zalo/src/pages/index/ProfileSection.jsx`, `tuna_zalo/src/services/avatar.js` (mới) |
+| A2 | Ảnh mới hiện ngay ở Header và Bảng xếp hạng (ProfileSection nay gọi `onUserUpdated`, trước đây prop này bị bỏ qua) | `components/layout.jsx`, `StreakLeaderboardSection.jsx`, `ProfileSection.jsx` |
+| A3 | API: `PUT /api/users/me/avatar` (chỉ đổi ảnh của chính mình; JPEG/PNG/WebP nhận diện theo nội dung file; ≤ 300KB; 10 lần/giờ), `DELETE /api/users/me/avatar`, `GET /api/users/avatar/:id` (nosniff, lưu đệm lâu theo `?v=`) | `tuna_server/routes/users.routes.js` |
+| A4 | Ảnh lưu trong bảng `user_avatars` (tự tạo khi khởi động); `users.avatar_version` đánh dấu phiên bản. Cột `users.avatar` mà trang Admin đọc **không bị thay đổi** | `tuna_server/config/migrations.js` (mới), `server.js`, `streak.routes.js`, `student.routes.js` |
+| A5 | 10 test case TC-AV01–AV10 (đổi ảnh, tải ảnh, ảnh giả SVG đổi đuôi, quá 300KB, không đăng nhập, IDOR, bảng xếp hạng, Admin không nhận ảnh, xóa ảnh) | `tuna_server/tests/qa.harness.js` |
+
+Kiểm tra: `npm run test:qa` cho 102/102 Pass; build Mini App thành công; chụp bảng đổi ảnh, bản xem trước và Header sau khi lưu ở 375px; nút Back đóng bảng. Không sửa file nào của `tuna_admin`.
+
 ### [2026-12-02 13:20 +07:00] Khôi phục chức năng bị mất và hoàn chỉnh logic (R1–R6)
 
 Đối chiếu mọi lời gọi API của Mini App và Admin với các route ở server, tìm ra 3 chức năng đang hỏng hoàn toàn và vài chỗ logic còn dở. Không thêm chức năng mới ngoài phạm vi các chức năng đã có.

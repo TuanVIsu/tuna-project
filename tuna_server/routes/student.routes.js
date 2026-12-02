@@ -68,7 +68,7 @@ router.get('/profile/:userId', requireUser, async (req, res) => {
     const cleanId = String(userId).trim();
 
     const userRes = await pool.query(
-      `SELECT id, name, email, student_code, class_name, faculty, role, is_verified, verification_status,
+      `SELECT id, name, email, student_code, class_name, faculty, role, is_verified, verification_status, avatar_version,
               COALESCE(current_streak, 0) AS current_streak,
               COALESCE(xp_points, 0) AS xp_points
        FROM users 
@@ -81,7 +81,7 @@ router.get('/profile/:userId', requireUser, async (req, res) => {
     const isSelfOrAdmin = user && (Number(user.id) === getAuthUserId(req) || isAdminToken(req));
     if (user && !isSelfOrAdmin) {
       user = /^\d+$/.test(cleanId) && String(user.id) === cleanId
-        ? { id: user.id, name: user.name, role: user.role, current_streak: user.current_streak, xp_points: user.xp_points }
+        ? { id: user.id, name: user.name, role: user.role, avatar_version: user.avatar_version, current_streak: user.current_streak, xp_points: user.xp_points }
         : null;
     }
     const streak = user?.current_streak || 0;

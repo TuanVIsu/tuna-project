@@ -7,10 +7,33 @@ import { getCurrentUser } from "../../services/authService";
 import { API_BASE } from "../../config";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
+import { avatarUrlOf, makeAvatarDataUrl } from "../../services/avatar";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
-export const ProfileSection = ({ currentUser: initialUser }) => {
+export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
   const [user, setUser] = useState(() => initialUser || getCurrentUser());
+
+  // [A2] Báo thông tin mới (ảnh, tên, trạng thái duyệt…) lên index để Header cập nhật ngay
+  const onUserUpdatedRef = useRef(onUserUpdated);
+  onUserUpdatedRef.current = onUserUpdated;
+  useEffect(() => {
+    if (user && onUserUpdatedRef.current) onUserUpdatedRef.current(user);
+  }, [user]);
+
+  // [A1] Đổi ảnh đại diện: bảng chọn -> xem trước -> lưu
+  const avatarInputRef = useRef(null);
+  const [avatarSheet, setAvatarSheet] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const hasCustomAvatar = !!(user?.avatarVersion ?? user?.avatar_version);
+  const closeAvatarSheet = useCallback(() => {
+    if (avatarBusy) return;
+    setAvatarSheet(false);
+    setAvatarPreview(null);
+    setAvatarError("");
+  }, [avatarBusy]);
+  useBackLayer(avatarSheet, closeAvatarSheet);
   
   const [stats, setStats] = useState(() => {
     const cachedStreak = Number(localStorage.getItem("user_current_streak") || 0);
@@ -64,6 +87,69 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
     } catch (e) {}
   }, [getAuthHeaders]);
 
+  const applyAvatarVersion = (version) => {
+    setUser((prev) => {
+      const updated = { ...prev, avatarVersion: version, avatar_version: version };
+      localStorage.setItem("user", JSON.stringify(updated));
+      localStorage.setItem("user_info", JSON.stringify(updated));
+      localStorage.setItem("tuna_current_user", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleAvatarPicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // chọn lại cùng một ảnh vẫn kích hoạt onChange
+    if (!file) return;
+    setAvatarError("");
+    try {
+      setAvatarPreview(await makeAvatarDataUrl(file));
+    } catch (err) {
+      setAvatarError(err.message);
+    }
+  };
+
+  const saveAvatar = async () => {
+    if (!avatarPreview || avatarBusy) return;
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const res = await fetch(`${API_BASE}/users/me/avatar`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ image: avatarPreview }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw Object.assign(new Error(d.message || `HTTP ${res.status}`), { status: res.status });
+      applyAvatarVersion(d.avatarVersion);
+      setAvatarSheet(false);
+      setAvatarPreview(null);
+      showToast("Đã cập nhật ảnh đại diện!", "success");
+    } catch (err) {
+      setAvatarError(friendlyError(err, "Không lưu được ảnh, thử lại sau ít phút."));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const removeAvatar = async () => {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
+    setAvatarError("");
+    try {
+      const res = await fetch(`${API_BASE}/users/me/avatar`, { method: "DELETE", headers: getAuthHeaders() });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw Object.assign(new Error(d.message || `HTTP ${res.status}`), { status: res.status });
+      applyAvatarVersion(null);
+      setAvatarSheet(false);
+      showToast("Đã chuyển về ảnh mặc định.", "success");
+    } catch (err) {
+      setAvatarError(friendlyError(err, "Không đổi được ảnh, thử lại sau ít phút."));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   const fetchProfileAndStats = useCallback(async () => {
     if (!myUserId) return;
     try {
@@ -85,7 +171,10 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
               is_verified: serverUser.is_verified ?? serverUser.isVerified ?? false,
               isVerified: serverUser.is_verified ?? serverUser.isVerified ?? false,
               verification_status: serverUser.verification_status || serverUser.verificationStatus || "pending",
-              verificationStatus: serverUser.verification_status || serverUser.verificationStatus || "pending"
+              verificationStatus: serverUser.verification_status || serverUser.verificationStatus || "pending",
+              // [A2] phiên bản ảnh tự tải lên (null = chưa đổi ảnh)
+              avatar_version: serverUser.avatar_version ?? null,
+              avatarVersion: serverUser.avatar_version ?? null,
             };
             localStorage.setItem("user", JSON.stringify(merged));
             localStorage.setItem("user_info", JSON.stringify(merged));
@@ -361,12 +450,101 @@ const handleSaveProfile = async (e) => {
 
       <PageHero title="Hồ sơ của tôi" subtitle="Tài khoản sinh viên TUNA" />
 
+      <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarPicked} />
+
+      {/* [A1] Bảng đổi ảnh đại diện */}
+      {avatarSheet && (
+        <div className="backdrop-enter fixed inset-0 z-[60] bg-slate-900/50 flex items-end" onClick={closeAvatarSheet}>
+          <div
+            role="dialog"
+            aria-label="Đổi ảnh đại diện"
+            className="sheet-enter w-full bg-white rounded-t-[28px] px-4 pt-2 shadow-2xl"
+            style={{ paddingBottom: "calc(var(--sab, 0px) + 16px)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-3" aria-hidden="true"></div>
+            <h3 className="section-title mb-3">Ảnh đại diện</h3>
+
+            <div className="flex flex-col items-center gap-2 pb-3">
+              <div className="w-28 h-28 rounded-full p-1 bg-gradient-to-br from-amber-400 to-orange-500 shadow-md">
+                <img
+                  src={avatarPreview || avatarUrlOf(user) || DEFAULT_AVATAR}
+                  alt="Xem trước ảnh đại diện"
+                  className="w-full h-full rounded-full object-cover border-4 border-white bg-slate-100"
+                  onError={(e) => { e.target.src = DEFAULT_AVATAR; }}
+                />
+              </div>
+              <p className="m-0 text-xs text-slate-500 text-center">
+                {avatarPreview ? "Ảnh được cắt vuông ở giữa. Bấm Lưu ảnh để dùng." : "Ảnh hiển thị ở đầu trang và bảng xếp hạng."}
+              </p>
+              {avatarError && (
+                <p role="alert" className="m-0 text-xs font-semibold text-rose-600 text-center">{avatarError}</p>
+              )}
+            </div>
+
+            {avatarPreview ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setAvatarPreview(null); setAvatarError(""); }}
+                  disabled={avatarBusy}
+                  className="press h-12 rounded-2xl bg-slate-100 text-slate-700 text-sm font-bold border-0"
+                >
+                  Chọn ảnh khác
+                </button>
+                <button type="button" onClick={saveAvatar} disabled={avatarBusy} className="press btn-tuna !h-12 !rounded-2xl justify-center">
+                  {avatarBusy ? "Đang lưu..." : "Lưu ảnh"}
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={avatarBusy}
+                  className="press btn-tuna !h-12 !rounded-2xl justify-center"
+                >
+                  <i className="bi bi-image" aria-hidden="true"></i> Chọn ảnh từ máy
+                </button>
+                {hasCustomAvatar && (
+                  <button
+                    type="button"
+                    onClick={removeAvatar}
+                    disabled={avatarBusy}
+                    className="press h-12 rounded-2xl bg-slate-100 text-slate-700 text-sm font-bold border-0"
+                  >
+                    {avatarBusy ? "Đang xử lý..." : "Dùng ảnh mặc định"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={closeAvatarSheet}
+                  className="press h-11 rounded-2xl bg-transparent text-slate-500 text-sm font-semibold border-0"
+                >
+                  Hủy
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Thẻ thông tin cá nhân */}
       <div className="hero-overlap card-soft p-4 flex flex-col gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-[#0045ce] p-0.5 shadow-xs shrink-0 bg-blue-50 flex items-center justify-center">
-            <img src={user?.avatar || DEFAULT_AVATAR} alt="Avatar" className="w-full h-full object-cover rounded-full" onError={(e) => { e.target.src = DEFAULT_AVATAR; }} />
-          </div>
+          <button
+            type="button"
+            onClick={() => setAvatarSheet(true)}
+            aria-label="Đổi ảnh đại diện"
+            className="press relative w-14 h-14 shrink-0 rounded-full border-0 bg-transparent p-0"
+          >
+            <span className="block w-14 h-14 rounded-full overflow-hidden border-2 border-[#0045ce] p-0.5 shadow-xs bg-blue-50">
+              <img src={avatarUrlOf(user) || DEFAULT_AVATAR} alt="" className="w-full h-full object-cover rounded-full" onError={(e) => { e.target.src = DEFAULT_AVATAR; }} />
+            </span>
+            <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#0045ce] text-white border-2 border-white flex items-center justify-center shadow-sm" aria-hidden="true">
+              <i className="bi bi-camera-fill text-[11px]"></i>
+            </span>
+          </button>
           <div className="flex flex-col flex-1 overflow-hidden min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h6 className="font-black text-slate-900 mb-0 text-[15px] truncate min-w-0 max-w-full">{user?.name || "Sinh viên"}</h6>

@@ -232,3 +232,18 @@ R4 — /student/notifications: requireUser, WHERE id = JWT id. NotificationModal
 R5 — "CN" khi dayOfWeek = 8; btn-group lọc type dùng filterType/setFilterType sẵn có.
 R6 — git rm AutoScheduleModal.jsx (không file nào import).
 Test: tests/qa.harness.js mục 8 (TC-R01–R16); dựng file Excel trong bộ nhớ bằng xlsx, gửi FormData.
+
+[2026-12-02 13:45 +07:00] Đợt A1–A5: đổi ảnh đại diện (chỉ Mini App, không đồng bộ sang Admin)
+Lưu trữ: user_avatars(user_id PK FK users ON DELETE CASCADE, mime, data BYTEA, updated_at) + users.avatar_version BIGINT,
+         tạo bằng config/migrations.js ensureAvatarSchema() lúc khởi động (và trong tests/qa.harness.js).
+         users.avatar giữ nguyên -> Admin (ManageUsers, ManageCommunity) vẫn hiện ảnh cũ / ảnh chữ cái như trước.
+API (users.routes, gắn ở /api/users):
+  PUT /me/avatar  body {image: dataURL}; regex data:image/...;base64; giới hạn độ dài base64 trước khi giải mã;
+                  sniffImageMime theo byte đầu (FFD8FF, 89PNG, RIFF....WEBP); transaction upsert ảnh + avatar_version = Date.now().
+  DELETE /me/avatar  xóa ảnh, avatar_version = NULL.
+  GET /avatar/:id  Content-Type theo mime đã lưu, nosniff, CSP default-src 'none', CORP cross-origin, max-age 1 năm immutable.
+Trả avatarVersion ở: /leaderboard ("avatarVersion"), /student/profile (avatar_version), /users/sync ("avatarVersion"); verify-otp RETURNING * đã có sẵn.
+App: services/avatar.js avatarUrlOf(u) = SERVER_URL/api/users/avatar/<id>?v=<version> nếu có version, ngược lại u.avatar;
+     makeAvatarDataUrl(file): createImageBitmap(imageOrientation from-image), cắt vuông giữa, nền trắng, JPEG 0.85, 256px.
+     ProfileSection: useEffect(user) -> onUserUpdated (index cập nhật currentUser -> Header).
+Ảnh chụp: scratchpad/shoot_avatar.js (API giả cổng 5999, ảnh giả vẽ bằng canvas).

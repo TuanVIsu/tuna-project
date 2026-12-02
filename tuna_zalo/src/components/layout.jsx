@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { Header } from "./Header";
 import { BottomBar } from "./BottomBar";
+import { avatarUrlOf } from "../services/avatar";
 import { NotificationModal } from "./NotificationModal";
 import logoImg from "../static/logo.png";
 
@@ -61,11 +62,11 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
   const rawName = getRawName();
   const shortName = formatDisplayName(rawName);
 
-  // Lấy avatar từ tài khoản, nếu không có thì dùng avatar 3D
-  const userAvatar = currentUser?.avatar || (() => {
+  // [A2] Ảnh tự tải lên (avatarVersion) ưu tiên trước, rồi tới avatar cũ, cuối cùng là ảnh mặc định
+  const userAvatar = avatarUrlOf(currentUser) || (() => {
     try {
       const stored = localStorage.getItem("user");
-      if (stored) return JSON.parse(stored).avatar;
+      if (stored) return avatarUrlOf(JSON.parse(stored));
     } catch (e) {}
     return null;
   })() || DEFAULT_AVATAR;

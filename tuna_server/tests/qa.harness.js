@@ -378,12 +378,46 @@ async function run() {
   r = await call('GET', '/api/student/notifications?userId=3');
   check('TC-R16', 'Phân quyền', 'Thông báo khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
 
+  // ---------------- 9. ẢNH ĐẠI DIỆN (A1–A5) ----------------
+  // JPEG 1x1 hợp lệ (dữ liệu giả)
+  const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+  const adminAvatarBefore = (await q(`SELECT avatar FROM users WHERE id = 3`))[0].avatar;
+  r = await call('PUT', '/api/users/me/avatar', { token: A, body: { image: 'data:image/jpeg;base64,' + JPG } });
+  const av = (await q(`SELECT u.avatar_version, u.avatar, a.mime, length(a.data) AS n FROM users u LEFT JOIN user_avatars a ON a.user_id = u.id WHERE u.id = 3`))[0];
+  check('TC-AV01', 'Đúng', 'Đổi ảnh đại diện', 'JPEG hợp lệ (token A)', '200; lưu ảnh, có avatarVersion; cột users.avatar (Admin đọc) giữ nguyên', r.status === 200 && !!r.data?.avatarVersion && av.mime === 'image/jpeg' && av.n > 0 && av.avatar === adminAvatarBefore, `${r.status} ${short(av)}`);
+  const v1 = r.data?.avatarVersion;
+  let img = await fetch(`http://127.0.0.1:${PORT}/api/users/avatar/3?v=${v1}`);
+  check('TC-AV02', 'Đúng', 'Tải ảnh đại diện', 'GET /users/avatar/3', '200 image/jpeg, nosniff, cache lâu', img.status === 200 && img.headers.get('content-type') === 'image/jpeg' && img.headers.get('x-content-type-options') === 'nosniff' && /immutable/.test(img.headers.get('cache-control') || ''), `${img.status} ${img.headers.get('content-type')}`);
+  r = await call('PUT', '/api/users/me/avatar', { token: A, body: { image: 'data:image/png;base64,' + Buffer.from('<svg onload=alert(1)>').toString('base64') } });
+  check('TC-AV03', 'Bảo mật', 'Ảnh giả (SVG/HTML đổi đuôi thành PNG)', "data:image/png chứa '<svg onload=…>'", '400', r.status === 400, `${r.status} ${short(r.data)}`);
+  r = await call('PUT', '/api/users/me/avatar', { token: A, body: { image: 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(320 * 1024)]).toString('base64') } });
+  check('TC-AV04', 'Biên', 'Ảnh quá 300KB', 'JPEG ~320KB', '413', r.status === 413, r.status);
+  r = await call('PUT', '/api/users/me/avatar', { token: A, body: { image: 'không phải ảnh' } });
+  check('TC-AV05', 'Biên', 'Dữ liệu không phải ảnh', "image='không phải ảnh'", '400', r.status === 400, r.status);
+  r = await call('PUT', '/api/users/me/avatar', { body: { image: 'data:image/jpeg;base64,' + JPG } });
+  check('TC-AV06', 'Phân quyền', 'Đổi ảnh khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+  r = await call('PUT', '/api/users/me/avatar', { token: B, body: { image: 'data:image/jpeg;base64,' + JPG, userId: 3 } });
+  const avA = (await q(`SELECT avatar_version FROM users WHERE id = 3`))[0].avatar_version;
+  const avB = (await q(`SELECT avatar_version FROM users WHERE id = 4`))[0].avatar_version;
+  check('TC-AV07', 'IDOR', 'SV B gửi userId của A khi đổi ảnh', 'token B, userId=3', 'Chỉ ảnh của B đổi, ảnh A giữ nguyên', String(avA) === String(v1) && !!avB, `A=${avA}, B=${avB}`);
+  r = await call('GET', '/api/leaderboard', { token: B });
+  const lbA = (r.data?.leaderboard || []).find((x) => x.user_id === 3);
+  check('TC-AV08', 'Đúng', 'Bảng xếp hạng trả phiên bản ảnh', 'GET /leaderboard', 'avatarVersion của A khớp', lbA && String(lbA.avatarVersion) === String(v1), short(lbA));
+  r = await call('GET', '/api/admin/users', { token: ADM });
+  const admTxt = JSON.stringify(r.data);
+  check('TC-AV09', 'Đúng', 'Trang Admin không nhận ảnh tự tải lên', 'GET /admin/users', 'Không có đường dẫn /users/avatar/', r.status === 200 && !/users\/avatar\//.test(admTxt), r.status);
+  r = await call('DELETE', '/api/users/me/avatar', { token: A });
+  img = await fetch(`http://127.0.0.1:${PORT}/api/users/avatar/3?v=${v1}`);
+  const avAfter = (await q(`SELECT avatar_version FROM users WHERE id = 3`))[0].avatar_version;
+  check('TC-AV10', 'Đúng', 'Dùng lại ảnh mặc định', 'DELETE /users/me/avatar', '200; ảnh bị xóa (404), avatarVersion = null', r.status === 200 && img.status === 404 && avAfter === null, `${r.status} img=${img.status} v=${avAfter}`);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
 async function ensureSchema() {
+  const { ensureAvatarSchema } = require(path.join(SERVER, 'config', 'migrations'));
   const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);
-  if (rows[0].t) return;
+  if (rows[0].t) return ensureAvatarSchema(pool);
   const fs = require('fs');
   let pending = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8')
     .split(/;\s*\n/)
@@ -397,6 +431,7 @@ async function ensureSchema() {
     pending = failed;
   }
   if (pending.length) throw new Error(`Không dựng được ${pending.length} câu lệnh trong tests/schema.sql`);
+  await ensureAvatarSchema(pool);
 }
 
 // Chạy toàn bộ kịch bản, trả về mảng { id, group, name, input, expected, status, actual }

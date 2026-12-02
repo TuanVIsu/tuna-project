@@ -40,6 +40,7 @@ router.get(['/leaderboard', '/top/ranks'], async (req, res) => {
         COALESCE(u.name, 'Sinh viên TUNA') AS user_name,
         COALESCE(u.student_code, '') AS student_code,
         u.avatar,
+        u.avatar_version AS "avatarVersion",
         COALESCE(u.class_name, 'Chưa xếp lớp') AS class_name,
         COALESCE(u.xp_points, 0) AS xp,
         COALESCE(u.current_streak, 0) AS streak,

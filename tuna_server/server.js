@@ -50,6 +50,11 @@ const pool = require('./config/db');
   }
 })();
 
+// [A4] Bảng ảnh đại diện (chạy riêng để lỗi ở khối trên không chặn khối này và ngược lại)
+require('./config/migrations')
+  .ensureAvatarSchema(pool)
+  .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] avatar:', err.message));
+
 // Hàm kiểm tra nguồn gốc truy cập (CORS whitelist)
 // Có thể khai báo thêm domain qua biến môi trường ALLOWED_ORIGINS (phân tách bằng dấu phẩy),
 // ví dụ: ALLOWED_ORIGINS=https://tuna-admin.onrender.com,https://admin.example.com

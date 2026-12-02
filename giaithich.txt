@@ -256,3 +256,26 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Số chưa đọc được khởi tạo bằng 1 và chỉ về 0 khi bấm chuông; thông báo chỉ được tải khi mở hộp thoại, nên chuông
     không phản ánh dữ liệu thật. Danh sách "đã đọc" lưu ở một khóa chung nên tài khoản khác trên cùng máy thừa hưởng trạng
     thái của người trước. API còn nhận userId từ client nên đổi số là xem được streak/XP của người khác.
+
+
+[2026-12-02] Đợt A1–A5
+
+40. Vì sao ảnh đại diện lưu trong CSDL mà không lưu vào thư mục uploads?
+    Server chạy trên Render: ổ đĩa bị làm mới sau mỗi lần deploy hoặc khởi động lại, ảnh trong uploads/ sẽ mất. Ảnh sau
+    khi thu nhỏ chỉ vài chục KB nên lưu thẳng vào PostgreSQL (BYTEA) là đủ. Không lưu nguyên ảnh base64 vào users.avatar vì
+    bảng xếp hạng (50 người) và các danh sách khác sẽ phải tải kèm ảnh của mọi người; thay vào đó chỉ trả số phiên bản,
+    trình duyệt tải ảnh riêng qua URL có ?v= và lưu đệm lâu.
+
+41. Vì sao ảnh không hiện bên trang Admin?
+    Theo yêu cầu không đồng bộ ảnh sang Admin. Trang Admin đọc cột users.avatar, nên ảnh tự tải lên được lưu ở chỗ khác
+    (user_avatars + avatar_version) và cột users.avatar giữ nguyên. Nếu ghi đường dẫn mới vào users.avatar, trang Admin
+    (chạy ở tên miền khác) còn hiện ảnh lỗi vì đường dẫn tương đối không trỏ đúng server.
+
+42. Vì sao kiểm tra định dạng theo nội dung file?
+    Phần đuôi và kiểu "image/png" do trình duyệt gửi lên có thể bị sửa tùy ý. Một tệp SVG/HTML đổi đuôi thành .png nếu
+    được phục vụ lại có thể chạy mã độc. Server đọc vài byte đầu (chữ ký JPEG/PNG/WebP), chỉ nhận ba định dạng ảnh này,
+    và trả ảnh kèm nosniff + CSP chặn mọi tài nguyên.
+
+43. Vì sao trước đây đổi thông tin trong Hồ sơ mà Header không đổi theo?
+    index.jsx truyền onUserUpdated cho ProfileSection nhưng ProfileSection không nhận prop này, nên Header vẫn giữ dữ liệu
+    cũ tới lần mở app sau. Nay mỗi khi thông tin người dùng trong Hồ sơ đổi (ảnh, tên, trạng thái duyệt) đều báo lên index.

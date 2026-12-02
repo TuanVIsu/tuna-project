@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { PageHero, HeroButton } from "../../components/PageHero";
 
 import { API_BASE, getAuthToken } from "../../config";
+import { avatarUrlOf } from "../../services/avatar";
 
 const authHeaders = () => {
   const token = getAuthToken();
@@ -351,7 +352,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
                       </span>
 
                       <img
-                        src={user.avatar || DEFAULT_AVATAR}
+                        src={avatarUrlOf(user) || DEFAULT_AVATAR}
                         alt="Avatar"
                         className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
                         onError={(e) => { e.target.src = DEFAULT_AVATAR; }}

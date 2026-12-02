@@ -5,6 +5,7 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
+const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
 router.get('/', requireAdmin, async (req, res) => {
@@ -288,7 +289,7 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
            verification_status = 'pending'
        WHERE id = $5 
        RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, 
-                 avatar, role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
+                 avatar, avatar_version AS "avatarVersion", role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
       [cleanName, cleanCode, cleanClass, cleanFaculty, existingUser.id]
     );
     const updatedUser = updateRes.rows[0];
@@ -307,6 +308,89 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   } catch (err) {
     console.error("Lỗi /api/users/sync:", err);
     return res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Lỗi máy chủ, vui lòng thử lại!') });
+  }
+});
+
+// =============================================================================
+// [A3] ẢNH ĐẠI DIỆN DO SINH VIÊN TỰ TẢI LÊN (chỉ app sinh viên dùng; trang Admin vẫn đọc users.avatar như cũ)
+// =============================================================================
+const MAX_AVATAR_BYTES = 300 * 1024;
+const avatarLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10, keyFn: byUserOrIp, message: 'Bạn đổi ảnh quá nhiều lần, vui lòng thử lại sau!' });
+
+// Nhận diện định dạng theo nội dung thật của file (không tin phần đuôi hay mime do client khai báo)
+const sniffImageMime = (buf) => {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+};
+
+router.put('/me/avatar', requireUser, avatarLimiter, async (req, res) => {
+  const raw = String(req.body?.image || '');
+  const m = raw.match(/^data:image\/[a-z+.-]+;base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!m) return res.status(400).json({ success: false, message: 'Vui lòng chọn một tệp ảnh!' });
+  if (m[1].length > Math.ceil(MAX_AVATAR_BYTES / 3) * 4 + 16) {
+    return res.status(413).json({ success: false, message: 'Ảnh quá lớn (tối đa 300KB), hãy chọn ảnh khác!' });
+  }
+  const buf = Buffer.from(m[1], 'base64');
+  if (buf.length === 0 || buf.length > MAX_AVATAR_BYTES) {
+    return res.status(413).json({ success: false, message: 'Ảnh quá lớn (tối đa 300KB), hãy chọn ảnh khác!' });
+  }
+  const mime = sniffImageMime(buf);
+  if (!mime) return res.status(400).json({ success: false, message: 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP!' });
+
+  const userId = getAuthUserId(req);
+  const version = Date.now();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO user_avatars (user_id, mime, data, updated_at) VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, updated_at = NOW()`,
+      [userId, mime, buf]
+    );
+    await client.query(`UPDATE users SET avatar_version = $1 WHERE id = $2`, [version, userId]);
+    await client.query('COMMIT');
+    res.json({ success: true, message: 'Đã cập nhật ảnh đại diện!', avatarVersion: version });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Lỗi đổi ảnh đại diện:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Không lưu được ảnh, vui lòng thử lại!') });
+  } finally {
+    client.release();
+  }
+});
+
+router.delete('/me/avatar', requireUser, async (req, res) => {
+  const userId = getAuthUserId(req);
+  try {
+    await pool.query(`DELETE FROM user_avatars WHERE user_id = $1`, [userId]);
+    await pool.query(`UPDATE users SET avatar_version = NULL WHERE id = $1`, [userId]);
+    res.json({ success: true, message: 'Đã chuyển về ảnh mặc định!', avatarVersion: null });
+  } catch (err) {
+    console.error('Lỗi xóa ảnh đại diện:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
+  }
+});
+
+// Ảnh công khai như trên bảng xếp hạng; URL kèm ?v=<phiên bản> nên được lưu đệm lâu mà không hiện ảnh cũ
+router.get('/avatar/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).end();
+  try {
+    const { rows } = await pool.query(`SELECT mime, data FROM user_avatars WHERE user_id = $1`, [id]);
+    if (!rows[0]) return res.status(404).end();
+    res.set({
+      'Content-Type': rows[0].mime,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    res.send(rows[0].data);
+  } catch (err) {
+    console.error('Lỗi tải ảnh đại diện:', err);
+    res.status(500).end();
   }
 });
 
