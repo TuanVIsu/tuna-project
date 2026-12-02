@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { generateContentWithFallback } = require('../utils/gemini');
 
 // Helper: Phân giải user_id (INTEGER) từ request
@@ -184,7 +185,7 @@ router.get(['/stats', '/admin/stats', '/admin/ai/stats'], requireAdmin, async (r
     });
   } catch (err) {
     console.error("Lỗi lấy dữ liệu thống kê AI:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -208,7 +209,7 @@ router.post(['/toggle', '/admin/toggle-ai', '/admin/ai/toggle'], requireAdmin, a
     });
   } catch (err) {
     console.error("Lỗi toggle AI:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -237,7 +238,7 @@ router.put(['/settings', '/admin/settings', '/admin/ai/settings'], requireAdmin,
     res.json({ success: true, message: 'Đã cập nhật chính sách hạn mức AI thành công!' });
   } catch (err) {
     console.error("Lỗi cập nhật settings AI:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -247,7 +248,7 @@ router.post(['/clear-cache', '/admin/clear-cache', '/admin/ai/clear-cache'], req
     res.json({ success: true, message: `Đã dọn dẹp ${delRes.rowCount || 0} bản ghi bộ nhớ đệm AI!` });
   } catch (err) {
     console.error("Lỗi xóa cache:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -333,7 +334,7 @@ router.post('/generate', requireUser, aiLimiter, async (req, res) => {
     res.json({ success: true, text, cached: false });
   } catch (error) {
     console.error('❌ Lỗi Gemini API:', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -384,7 +385,7 @@ router.get('/bank-questions', async (req, res) => {
     });
   } catch (err) {
     console.error("Lỗi lấy câu hỏi từ ngân hàng CSDL:", err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 
@@ -623,7 +624,7 @@ YÊU CẦU: Trả về duy nhất một chuỗi JSON hợp lệ không bọc tro
 
   } catch (err) {
     console.error("Lỗi controller daily-quiz:", err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 

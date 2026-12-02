@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 
 // Helper: Phân giải user_id (INTEGER) từ header / token / query / body
 const { requireUser, getAuthUserId } = require('../middlewares/auth');
@@ -38,7 +39,7 @@ router.get('/', requireUser, async (req, res) => {
     res.json({ success: true, data: rows });
   } catch (error) {
     console.error("Lỗi lấy danh sách tài liệu:", error.message);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -111,7 +112,7 @@ router.post('/', requireUser, async (req, res) => {
     res.json({ success: true, message: 'Đã lưu tài liệu thành công!' });
   } catch (error) {
     console.error("Lỗi lưu tài liệu:", error.message);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -132,7 +133,7 @@ router.delete('/:id', requireUser, async (req, res) => {
     res.json({ success: true, message: 'Đã xóa tài liệu!' });
   } catch (error) {
     console.error("Lỗi xóa tài liệu:", error.message);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 

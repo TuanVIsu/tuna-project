@@ -1,0 +1,311 @@
+// tests/qa.harness.js
+// [P10] Bộ kiểm thử QA (Happy path, biên, phân quyền/IDOR, SQLi/XSS, rò rỉ, bấm trùng) chạy router thật
+// trên một CSDL PostgreSQL KIỂM THỬ RIÊNG. Không nạp .env, không dùng DATABASE_URL, chỉ dùng dữ liệu giả.
+// Chạy qua: npm run test:qa (xem tests/README.md).
+const path = require('path');
+const SERVER = path.join(__dirname, '..');
+
+const QA_DB = {
+  user: process.env.QA_DB_USER,
+  host: process.env.QA_DB_HOST || '127.0.0.1',
+  name: process.env.QA_DB_NAME,
+  port: process.env.QA_DB_PORT,
+  password: process.env.QA_DB_PASSWORD || '',
+};
+if (!QA_DB.user || !QA_DB.name || !QA_DB.port) {
+  throw new Error('Thiếu QA_DB_USER / QA_DB_NAME / QA_DB_PORT. Bộ test chỉ chạy trên CSDL kiểm thử riêng.');
+}
+if (!/test/i.test(QA_DB.name)) {
+  throw new Error(`QA_DB_NAME="${QA_DB.name}" không chứa chữ "test". Từ chối chạy để tránh xoá nhầm dữ liệu thật (seed sẽ TRUNCATE bảng).`);
+}
+
+process.env.JWT_SECRET = 'qa_only_secret_value_1234567890abcdefXYZ';
+process.env.DB_USER = QA_DB.user; process.env.DB_HOST = QA_DB.host; process.env.DB_NAME = QA_DB.name;
+process.env.DB_PORT = QA_DB.port; process.env.DB_PASSWORD = QA_DB.password;
+delete process.env.DATABASE_URL; delete process.env.GOOGLE_CLIENT_ID; delete process.env.BREVO_API_KEY;
+delete process.env.SMTP_USER; delete process.env.GEMINI_API_KEY; delete process.env.NODE_ENV;
+
+const req = (m) => require(m);
+const express = req('express');
+const jwt = req('jsonwebtoken');
+const { optionalAuth } = require(path.join(SERVER, 'middlewares', 'auth'));
+const pool = require(path.join(SERVER, 'config', 'db'));
+const R = (n) => require(path.join(SERVER, 'routes', n));
+
+const app = express();
+app.use(express.json({ limit: '50mb' }));
+app.use(optionalAuth);
+app.set('io', { to: () => ({ emit() {} }), emit() {} });
+const streakRouter = R('streak.routes'), schedulesRouter = R('schedules.routes'), aiRouter = R('ai.routes'), usersRoutes = R('users.routes');
+app.use('/api/admin', R('admin.routes'));
+app.use('/api/auth', R('auth.routes'));
+app.use('/api/student', R('student.routes'));
+app.use('/api/documents', R('documents.routes'));
+app.use('/api/tasks', R('tasks.routes'));
+app.use('/api/library', R('library.routes'));
+app.use('/api/exams', R('exams.routes'));
+app.use('/api/community', R('community.routes'));
+app.use('/api/admin/community', R('community.routes'));
+app.use('/api/admin/users', usersRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api/admin/staff', R('staff.routes'));
+app.use('/api/curriculum', R('curriculum.routes'));
+app.use('/api/majors', R('major.routes'));
+app.use('/api/timelines', R('timelines.routes'));
+app.use('/api/streak', streakRouter); app.use('/api', streakRouter);
+app.use('/api/schedules', schedulesRouter); app.use('/api', schedulesRouter);
+app.use('/api/admin/ai', aiRouter); app.use('/api/ai', aiRouter); app.use('/api', aiRouter);
+app.use((err, _req, res, _next) => res.status(err.status || 500).json({ success: false, message: 'Lỗi hệ thống', _handler: true }));
+
+const tok = (id, role = 'student', secret = process.env.JWT_SECRET) => jwt.sign({ id, role }, secret, { expiresIn: '10m' });
+const results = [];
+const PORT = Number(process.env.QA_PORT) || 5997;
+const call = async (method, p, { token, body, raw } = {}) => {
+  const r = await fetch(`http://127.0.0.1:${PORT}${p}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body !== undefined ? (raw ? body : JSON.stringify(body)) : undefined,
+  });
+  let data; const text = await r.text();
+  try { data = JSON.parse(text); } catch { data = text; }
+  return { status: r.status, data };
+};
+const check = (id, group, name, input, expected, pass, actual) => {
+  results.push({ id, group, name, input, expected, status: pass ? 'Pass' : 'Fail', actual });
+};
+const q = (sql, p) => pool.query(sql, p).then((r) => r.rows);
+const short = (x) => String(JSON.stringify(x)).slice(0, 160);
+
+async function seed() {
+  await q(`TRUNCATE users, streak_logs, user_documents, schedules, ai_tasks, community_messages, learning_timelines RESTART IDENTITY CASCADE`);
+  await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,password_hash) VALUES
+    ('admin@ctuet.edu.vn','QA Super','super_admin',true,true,'approved','$2a$10$abcdefghijklmnopqrstuuJ8m0yq1sQ9rWQbqF1u3kq3v5x6y7z8a'),
+    ('gv@ctuet.edu.vn','QA Teacher','teacher',true,true,'approved',null),
+    ('a@student.ctuet.edu.vn','QA Student A','student',true,false,'pending',null),
+    ('b@student.ctuet.edu.vn','QA Student B','student',true,false,'pending',null),
+    ('gv2@ctuet.edu.vn','QA Teacher Pending','teacher',true,false,'pending',null),
+    ('c@student.ctuet.edu.vn','QA Student Locked','student',true,false,'pending',null)`);
+  await q(`UPDATE users SET student_code='SVA001', class_name='HTTT2311' WHERE id=3`);
+  await q(`UPDATE users SET student_code='SVB002' WHERE id=4`);
+  await q(`UPDATE users SET is_locked=true, lock_reason='QA: spam', warning_count=2, warning_reason='QA: ngôn từ' WHERE id=6`);
+}
+
+async function run() {
+  await seed();
+  const ADM = tok(1, 'super_admin'), GV = tok(2, 'teacher'), A = tok(3), B = tok(4), GVP = tok(5, 'teacher');
+
+  // ---------------- 1. AUTH ----------------
+  let r = await call('POST', '/api/auth/send-otp', { body: { email: 'x@gmail.com' } });
+  check('TC-A01', 'Biên', 'Gửi OTP email ngoài trường', 'x@gmail.com', '400', r.status === 400, r.status);
+  r = await call('POST', '/api/auth/send-otp', { body: {} });
+  check('TC-A02', 'Biên', 'Gửi OTP bỏ trống email', '{}', '400', r.status === 400, r.status);
+  const before = (await q(`SELECT count(*)::int n FROM users`))[0].n;
+  r = await call('POST', '/api/auth/send-otp', { body: { email: 'new1@student.ctuet.edu.vn' } });
+  const after = (await q(`SELECT count(*)::int n FROM users`))[0].n;
+  check('TC-A03', 'Biên', 'Gửi OTP khi máy chủ email chưa cấu hình', 'new1@student.ctuet.edu.vn', '500 và KHÔNG tạo tài khoản rác', r.status === 500 && after === before, `${r.status}, users ${before}→${after}`);
+  r = await call('POST', '/api/auth/send-otp', { body: { email: 'new1@student.ctuet.edu.vn' } });
+  check('TC-C01', 'Bấm trùng', 'Gửi OTP lần 2 trong 60 giây', 'cùng email', '429', r.status === 429, r.status);
+  r = await call('POST', '/api/auth/send-otp', { body: { email: 'admin@ctuet.edu.vn' } });
+  check('TC-A04', 'Bảo mật', 'Gửi OTP cho email admin', 'admin@ctuet.edu.vn', '400 (admin không dùng OTP)', r.status === 400, r.status);
+
+  // verify-otp
+  await q(`UPDATE users SET otp_code='123456', otp_expires_at=NOW()+interval '5 min' WHERE id=3`);
+  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'a@student.ctuet.edu.vn', otp: 'RESET_REQ', userCode: 'SVA001' } });
+  check('TC-A05', 'Bảo mật', 'Xác thực bằng mã nội bộ RESET_REQ', 'otp=RESET_REQ', '400', r.status === 400, r.status);
+  r = await call('POST', '/api/auth/verify-otp', { body: { email: "a@student.ctuet.edu.vn' OR '1'='1", otp: '123456' } });
+  check('TC-S01', 'Bảo mật', 'SQL Injection ở email khi xác thực', "email=…' OR '1'='1", 'Không đăng nhập được', r.status !== 200 || !r.data.token, r.status);
+  const both = await Promise.all([1, 2, 3].map(() => call('POST', '/api/auth/verify-otp', { body: { email: 'a@student.ctuet.edu.vn', otp: '123456', userCode: 'SVA001', name: 'QA Student A' } })));
+  const okCount = both.filter((x) => x.data?.token).length;
+  check('TC-C02', 'Bấm trùng', 'Xác thực cùng 1 OTP 3 lần đồng thời', '3 request song song', 'Chỉ 1 token được cấp (OTP dùng 1 lần)', okCount === 1, `${okCount} token`);
+  const okResp = both.find((x) => x.data?.token);
+  check('TC-A06', 'Chuẩn', 'Xác thực OTP đúng', 'OTP 123456', '200 + token, không trả otp_code/password_hash', !!okResp && !('otp_code' in okResp.data.user) && !('password_hash' in okResp.data.user), okResp ? Object.keys(okResp.data.user).length + ' trường' : 'none');
+  await q(`UPDATE users SET otp_code='654321', otp_expires_at=NOW()+interval '5 min' WHERE id=4`);
+  for (let i = 0; i < 5; i++) await call('POST', '/api/auth/verify-otp', { body: { email: 'b@student.ctuet.edu.vn', otp: '000000' } });
+  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'b@student.ctuet.edu.vn', otp: '654321' } });
+  const otpLeft = (await q(`SELECT otp_code FROM users WHERE id=4`))[0].otp_code;
+  check('TC-A07', 'Bảo mật', 'Dò OTP: sai 5 lần rồi nhập đúng', '5 × 000000, rồi mã đúng', '429 và OTP bị huỷ', r.status === 429 && otpLeft === null, `${r.status}, otp=${otpLeft}`);
+  await q(`UPDATE users SET otp_code='111111', otp_expires_at=NOW()+interval '5 min' WHERE id=6`);
+  const longName = '<img src=x onerror=alert(1)>' + 'A'.repeat(5000);
+  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'c@student.ctuet.edu.vn', otp: '111111', userCode: 'SVC003', name: longName } });
+  const storedName = (await q(`SELECT length(name) l FROM users WHERE id=6`))[0].l;
+  check('TC-E01', 'Biên', 'Họ tên 5.000+ ký tự kèm thẻ HTML khi đăng nhập', 'name dài 5028 ký tự', '200, tên được cắt ≤ 100 ký tự, bỏ thẻ HTML', r.status === 200 && storedName <= 100 && !(await q(`SELECT name FROM users WHERE id=6`))[0].name.includes('<'), `${r.status}, lưu ${storedName} ký tự`);
+  r = await call('POST', '/api/auth/admin-google-login', { body: { credential: 'x' } });
+  check('TC-A08', 'Bảo mật', 'Đăng nhập Google khi thiếu GOOGLE_CLIENT_ID', 'credential giả', '503', r.status === 503, r.status);
+  r = await call('POST', '/api/auth/admin-password-login', { body: { email: "admin@ctuet.edu.vn' --", password: 'x' } });
+  check('TC-S02', 'Bảo mật', 'SQL Injection ở đăng nhập admin', "email=…' --", '401/400, không token', !r.data?.token && r.status >= 400, r.status);
+  r = await call('POST', '/api/auth/zalo-login', { body: {} });
+  check('TC-A09', 'Bảo mật', 'Cổng zalo-login cũ', '{}', '410 (đã khóa)', r.status === 410, r.status);
+
+  // ---------------- 2. PHÂN QUYỀN ----------------
+  r = await call('GET', '/api/documents');
+  check('TC-Z01', 'Phân quyền', 'Gọi API tài liệu không token', 'không Authorization', '401', r.status === 401, r.status);
+  r = await call('GET', '/api/documents', { token: tok(3, 'student', 'wrong_secret_wrong_secret_wrong_secret') });
+  check('TC-Z02', 'Phân quyền', 'Token ký bằng khóa giả', 'JWT sai chữ ký', '403', r.status === 403, r.status);
+  const noneTok = Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url') + '.' + Buffer.from('{"id":1,"role":"super_admin"}').toString('base64url') + '.';
+  r = await call('GET', '/api/admin/stats', { token: noneTok });
+  check('TC-Z03', 'Phân quyền', 'Token alg=none giả admin', 'alg none', '401/403', r.status === 401 || r.status === 403, r.status);
+  r = await call('GET', '/api/admin/stats', { token: A });
+  check('TC-Z04', 'Phân quyền', 'Sinh viên gọi thống kê admin', 'token SV', '403', r.status === 403, r.status);
+  r = await call('GET', '/api/admin/stats', { token: tok(3, 'super_admin') });
+  check('TC-Z05', 'Phân quyền', 'SV tự sửa role trong token (giữ id SV)', 'role=super_admin, id=3', '403 (role lấy từ CSDL)', r.status === 403, r.status);
+  r = await call('GET', '/api/admin/users', { token: A });
+  check('TC-Z06', 'Phân quyền', 'SV xem danh sách người dùng', 'token SV', '403', r.status === 403, r.status);
+  r = await call('GET', '/api/admin/staff', { token: GV });
+  check('TC-Z07', 'Phân quyền', 'Giảng viên vào quản lý nhân sự (chỉ super admin)', 'token GV', '403', r.status === 403, r.status);
+  r = await call('GET', '/api/admin/users', { token: GVP });
+  check('TC-Z08', 'Phân quyền', 'Giảng viên chưa được duyệt vào trang admin', 'GV pending', '403', r.status === 403, r.status);
+  r = await call('GET', '/api/admin/staff', { token: ADM });
+  check('TC-Z09', 'Chuẩn', 'Super admin xem nhân sự', 'token super', '200', r.status === 200, r.status);
+  const leakHash = JSON.stringify(r.data).includes('password_hash') || JSON.stringify(r.data).includes('$2a$');
+  check('TC-L01', 'Rò rỉ', 'API nhân sự không trả mật khẩu băm', 'GET /admin/staff', 'Không có password_hash', !leakHash, leakHash ? 'CÓ lộ' : 'không');
+  r = await call('GET', '/api/admin/users', { token: ADM });
+  const leak2 = /password_hash|otp_code|\$2a\$/.test(JSON.stringify(r.data));
+  check('TC-L02', 'Rò rỉ', 'API người dùng không trả mật khẩu băm/OTP', 'GET /admin/users', 'Không có password_hash/otp_code', !leak2, leak2 ? 'CÓ lộ' : 'không');
+  r = await call('POST', '/api/documents', { token: tok(9999), body: { id: 'qa_ghost', name: 'x', content: 'x' } });
+  check('TC-Z10', 'Phân quyền', 'Token của tài khoản đã bị xoá', 'id=9999', '401/403', r.status === 401 || r.status === 403, `${r.status} ${short(r.data)}`);
+
+  // ---------------- 3. IDOR ----------------
+  await call('POST', '/api/documents', { token: A, body: { id: 'docA1', name: 'A.pdf', content: 'noi dung A', size: '1KB' } });
+  r = await call('POST', '/api/documents', { token: B, body: { id: 'docA1', name: 'HACKED', content: 'b' } });
+  let doc = (await q(`SELECT user_id, name FROM user_documents WHERE id='docA1'`))[0];
+  check('TC-I01', 'IDOR', 'SV B ghi đè tài liệu của A (trùng id)', 'id=docA1', 'Không đổi tài liệu của A', doc?.user_id === 3 && doc?.name === 'A.pdf', short(doc));
+  await call('DELETE', '/api/documents/docA1', { token: B });
+  doc = (await q(`SELECT id FROM user_documents WHERE id='docA1'`))[0];
+  check('TC-I02', 'IDOR', 'SV B xoá tài liệu của A', 'DELETE docA1', 'Vẫn còn', !!doc, doc ? 'còn' : 'MẤT');
+  r = await call('GET', '/api/documents', { token: B });
+  check('TC-I03', 'IDOR', 'SV B liệt kê tài liệu', 'GET', 'Không thấy tài liệu của A', !JSON.stringify(r.data).includes('docA1'), short(r.data));
+  r = await call('POST', '/api/timelines', { token: A, body: { title: 'Ôn CSDL', timelineDate: '2026-12-10' } });
+  const tlA = r.data?.data?.id;
+  check('TC-H01', 'Chuẩn', 'Thêm ca tự học', 'title, ngày hợp lệ', '200', r.status === 200 && !!tlA, r.status);
+  r = await call('PUT', `/api/timelines/${tlA}`, { token: B, body: { title: 'HACK' } });
+  check('TC-I04', 'IDOR', 'SV B sửa ca tự học của A', `PUT /timelines/${tlA}`, '404', r.status === 404, r.status);
+  r = await call('DELETE', `/api/timelines/${tlA}`, { token: B });
+  const tlLeft = (await q(`SELECT id FROM learning_timelines WHERE id=$1`, [tlA])).length;
+  check('TC-I05', 'IDOR', 'SV B xoá ca tự học của A', `DELETE /timelines/${tlA}`, 'Vẫn còn', tlLeft === 1, tlLeft ? 'còn' : 'MẤT');
+  await q(`INSERT INTO schedules (schedule_scope,user_id,title,specific_date,start_period,end_period) VALUES ('personal',3,'Lịch A','2026-12-10',1,3)`);
+  const schA = (await q(`SELECT id FROM schedules WHERE user_id=3`))[0].id;
+  await call('DELETE', `/api/schedules/${schA}`, { token: B });
+  const schLeft = (await q(`SELECT id FROM schedules WHERE id=$1`, [schA])).length;
+  check('TC-I06', 'IDOR', 'SV B xoá lịch học của A', `DELETE /schedules/${schA}`, 'Vẫn còn', schLeft === 1, schLeft ? 'còn' : 'MẤT');
+  r = await call('GET', '/api/student/profile/a@student.ctuet.edu.vn');
+  const prof = r.data?.data?.user;
+  check('TC-I07', 'IDOR', 'Khách (không token) tra hồ sơ theo email', 'GET /student/profile/<email>', '401 hoặc không lộ họ tên/MSSV/lớp', !prof || (!prof.name && !prof.student_code), prof ? `lộ: ${['name', 'student_code', 'class_name', 'faculty', 'role'].filter((k) => prof[k]).join(', ')}` : `${r.status}, không lộ`);
+  r = await call('GET', '/api/student/profile/3', { token: B });
+  const pB = r.data?.data?.user;
+  check('TC-I07b', 'IDOR', 'SV B xem hồ sơ SV A theo id', 'GET /student/profile/3 (token B)', 'Chỉ có tên + thống kê, không MSSV/lớp/email', r.status === 200 && pB && !pB.student_code && !pB.class_name && !pB.email, `${r.status} ${short(pB)}`);
+  r = await call('GET', '/api/student/profile/SVA001', { token: B });
+  check('TC-I07c', 'IDOR', 'SV B dò hồ sơ theo MSSV', 'GET /student/profile/SVA001 (token B)', 'user = null', r.data?.data?.user === null, short(r.data?.data?.user));
+  r = await call('GET', '/api/student/profile/3', { token: A });
+  check('TC-H02', 'Đúng', 'SV A xem hồ sơ của chính mình', 'GET /student/profile/3 (token A)', 'Đủ MSSV + lớp', r.data?.data?.user?.student_code === 'SVA001' && r.data?.data?.user?.class_name === 'HTTT2311', short(r.data?.data?.user));
+  r = await call('GET', '/api/community/user-status/6');
+  check('TC-I08', 'IDOR', 'Khách xem trạng thái khóa/cảnh cáo của người khác', 'GET /community/user-status/6', '401 hoặc không lộ lý do', !r.data?.lockReason && !r.data?.warningReason, `${r.status}, lockReason=${r.data?.lockReason}, warningReason=${r.data?.warningReason}`);
+  r = await call('GET', '/api/community/user-status/6', { token: B });
+  check('TC-I08b', 'IDOR', 'SV B xem trạng thái khóa của người khác', 'GET /community/user-status/6 (token B)', '403', r.status === 403, r.status);
+  r = await call('GET', '/api/community/user-status/6', { token: tok(6) });
+  check('TC-H03', 'Đúng', 'Chính chủ xem trạng thái khóa của mình', 'GET /community/user-status/6 (token 6)', '200, có lý do khóa', r.status === 200 && r.data?.isLocked === true && !!r.data?.lockReason, `${r.status} lockReason=${r.data?.lockReason}`);
+  r = await call('POST', '/api/users/sync', { token: B, body: { userId: 3, name: 'Đổi tên A', studentCode: 'SVB002', className: 'X' } });
+  const nameA = (await q(`SELECT name FROM users WHERE id=3`))[0].name;
+  check('TC-I09', 'IDOR', 'SV B gửi userId của A khi cập nhật hồ sơ', 'body.userId=3', 'Chỉ sửa hồ sơ B', nameA !== 'Đổi tên A', `tên A = ${nameA}`);
+
+  // ---------------- 4. BIÊN & NGOẠI LỆ ----------------
+  r = await call('POST', '/api/timelines', { token: A, body: { title: 'x', timelineDate: '2026-13-45' } });
+  check('TC-E02', 'Biên', 'Ngày không hợp lệ', '2026-13-45', '400', r.status === 400, `${r.status} ${short(r.data)}`);
+  r = await call('POST', '/api/timelines', { token: A, body: { title: 'x', timelineDate: '2026-12-11', durationMinutes: -50 } });
+  check('TC-E03', 'Biên', 'Thời lượng âm', 'durationMinutes=-50', 'Kẹp về 5', r.data?.data?.durationMinutes === 5, r.data?.data?.durationMinutes);
+  r = await call('POST', '/api/timelines', { token: A, body: { title: 'T'.repeat(10000), timelineDate: '2026-12-11' } });
+  check('TC-E04', 'Biên', 'Tiêu đề 10.000 ký tự', 'title dài', 'Cắt còn ≤ 255', (r.data?.data?.title || '').length <= 255 && r.status === 200, `${r.status}, ${(r.data?.data?.title || '').length}`);
+  r = await call('POST', '/api/timelines', { token: A, body: { title: '   ', timelineDate: '2026-12-11' } });
+  check('TC-E05', 'Biên', 'Tiêu đề chỉ có khoảng trắng', "'   '", '400', r.status === 400, r.status);
+  r = await call('PUT', '/api/timelines/abc', { token: A, body: { title: 'x' } });
+  check('TC-E06', 'Biên', 'Id không phải số', 'PUT /timelines/abc', '400', r.status === 400, r.status);
+  r = await call('POST', '/api/timelines', { token: A, body: '{"title":', raw: true });
+  check('TC-E07', 'Biên', 'JSON hỏng', "'{\"title\":'", '400, không lộ stack', r.status === 400 && !JSON.stringify(r.data).includes('at '), `${r.status} ${short(r.data)}`);
+  r = await call('POST', '/api/community/messages', { token: A, body: { content: '' } });
+  check('TC-E08', 'Biên', 'Tin nhắn rỗng', "content=''", '400', r.status === 400, r.status);
+  r = await call('POST', '/api/community/messages', { token: A, body: { content: 'x'.repeat(20000) } });
+  check('TC-E09', 'Biên', 'Tin nhắn quá dài', '20.000 ký tự', '400', r.status === 400, r.status);
+  r = await call('POST', '/api/community/messages', { token: A, body: { content: 'hi', imageUrl: 'javascript:alert(1)' } });
+  check('TC-E10', 'Bảo mật', 'Ảnh đính kèm dạng javascript:', "imageUrl='javascript:…'", '400', r.status === 400, r.status);
+  r = await call('POST', '/api/community/messages', { token: A, body: { content: '<script>alert(1)</script>' } });
+  const stored = (await q(`SELECT content FROM community_messages ORDER BY id DESC LIMIT 1`))[0]?.content;
+  check('TC-S03', 'Bảo mật', 'XSS trong tin nhắn cộng đồng', '<script>…', 'Lưu dạng văn bản, React tự escape khi hiển thị', r.status === 200 && stored === '<script>alert(1)</script>', `${r.status}; giao diện không dùng dangerouslySetInnerHTML cho chat`);
+  r = await call('POST', '/api/community/messages', { token: tok(6), body: { content: 'tôi bị khóa' } });
+  check('TC-Z11', 'Phân quyền', 'Tài khoản bị khóa chat gửi tin', 'SV id 6 (is_locked)', '403', r.status === 403, r.status);
+  r = await call('POST', '/api/documents', { token: A, body: { id: 'd2', name: 'x' } });
+  check('TC-E11', 'Biên', 'Lưu tài liệu thiếu nội dung', 'không content', '400', r.status === 400, r.status);
+  r = await call('GET', "/api/timelines?startDate=2026-01-01' OR 1=1--", { token: A });
+  check('TC-S04', 'Bảo mật', 'SQL Injection ở tham số ngày', "startDate=…' OR 1=1--", 'Bỏ qua tham số, chỉ trả lịch của A', r.status === 200 && (r.data.data || []).every((x) => x.user_id === undefined || x.user_id === 3), r.status);
+  r = await call('GET', "/api/student/profile/1' OR '1'='1");
+  check('TC-S05', 'Bảo mật', 'SQL Injection ở userId hồ sơ', "1' OR '1'='1", 'Không trả hồ sơ', !r.data?.data?.user, short(r.data));
+  r = await call('POST', '/api/streak/check-in');
+  check('TC-E12', 'Phân quyền', 'Điểm danh không token', '—', '401', r.status === 401, r.status);
+
+  // ---------------- 5. BẤM TRÙNG ----------------
+  const ci = await Promise.all([1, 2, 3, 4, 5].map(() => call('POST', '/api/streak/check-in', { token: B })));
+  const xpB = (await q(`SELECT xp_points FROM users WHERE id=4`))[0].xp_points;
+  check('TC-C03', 'Bấm trùng', 'Điểm danh 5 lần trong 1 giây', '5 request song song', 'XP chỉ +10, 1 dòng streak_logs', xpB === 10, `XP=${xpB}, mã: ${ci.map((x) => x.status).join(',')}`);
+  const dd = await Promise.all([1, 2, 3].map(() => call('POST', '/api/documents', { token: A, body: { id: 'dupDoc', name: 'D.pdf', content: 'c' } })));
+  const nDoc = (await q(`SELECT count(*)::int n FROM user_documents WHERE id='dupDoc'`))[0].n;
+  check('TC-C04', 'Bấm trùng', 'Lưu cùng tài liệu 3 lần đồng thời', 'id=dupDoc ×3', '1 bản ghi', nDoc === 1, `${nDoc} bản ghi, mã ${dd.map((x) => x.status).join(',')}`);
+  const tt = await Promise.all([1, 2, 3].map(() => call('POST', '/api/timelines', { token: A, body: { title: 'Trùng', timelineDate: '2026-12-20', timeSlot: '19:30 - 20:15' } })));
+  const nTl = (await q(`SELECT count(*)::int n FROM learning_timelines WHERE title='Trùng'`))[0].n;
+  check('TC-C05', 'Bấm trùng', 'Thêm cùng ca tự học 3 lần đồng thời', 'cùng ngày/giờ/tiêu đề ×3', '1 bản ghi, cả 3 đều 200', nTl === 1 && tt.every((x) => x.status === 200), `${nTl} bản ghi, mã ${tt.map((x) => x.status).join(',')}`);
+  const cm = await Promise.all([1, 2, 3, 4, 5, 6].map(() => call('POST', '/api/community/messages', { token: B, body: { content: 'spam' } })));
+  const nSpam = (await q(`SELECT count(*)::int n FROM community_messages WHERE content='spam'`))[0].n;
+  check('TC-C06', 'Bấm trùng', 'Gửi 6 tin giống nhau trong 1 giây', '6 request song song', 'Tối đa 5 tin lưu, còn lại 429', nSpam <= 5 && nSpam >= 1 && cm.some((x) => x.status === 429), `${nSpam}/6 được lưu, mã ${cm.map((x) => x.status).join(',')}`);
+
+  // ---------------- 6. RÒ RỈ LỖI ----------------
+  r = await call('GET', '/api/exams/admin/abc', { token: ADM });
+  const leakDb = /invalid input syntax|relation|column|syntax error/i.test(JSON.stringify(r.data));
+  check('TC-L03', 'Rò rỉ', 'Lỗi CSDL trả về client', 'GET /exams/admin/abc', 'Thông báo chung, không lộ câu lỗi PostgreSQL', !leakDb, `${r.status} ${short(r.data)}`);
+  r = await call('DELETE', '/api/curriculum/subject/abc', { token: ADM });
+  const leakDb2 = /invalid input syntax|relation|column|syntax error/i.test(JSON.stringify(r.data));
+  check('TC-L04', 'Rò rỉ', 'Lỗi CSDL ở xoá học phần', 'DELETE /curriculum/subject/abc', 'Không lộ câu lỗi PostgreSQL', !leakDb2, `${r.status} ${short(r.data)}`);
+  await q(`UPDATE users SET xp_points = 50, student_code = 'SVA001' WHERE id = 3`);
+  r = await call('GET', '/api/leaderboard', { token: B });
+  const lbTxt = JSON.stringify(r.data);
+  const lbLeak = /email|otp|password|SVA001/i.test(lbTxt);
+  check('TC-L05', 'Rò rỉ', 'Bảng xếp hạng: SV B xem', 'GET /leaderboard (token B)', 'Không lộ email; MSSV người khác bị che', !lbLeak && /SV\*\*01/.test(lbTxt), lbLeak ? 'CÓ lộ' : `không, ${short(r.data?.leaderboard?.[0])}`);
+  r = await call('GET', '/api/leaderboard', { token: A });
+  const meRow = (r.data?.leaderboard || []).find((x) => x.is_me);
+  check('TC-H04', 'Đúng', 'Bảng xếp hạng: SV A thấy chính mình', 'GET /leaderboard (token A)', 'is_me=true, MSSV đầy đủ', meRow?.student_code === 'SVA001', short(meRow));
+
+}
+
+// Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
+async function ensureSchema() {
+  const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);
+  if (rows[0].t) return;
+  const fs = require('fs');
+  let pending = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8')
+    .split(/;\s*\n/)
+    .map((x) => x.replace(/^\s*--.*$/gm, '').trim())
+    .filter(Boolean);
+  for (let pass = 0; pass < 5 && pending.length; pass++) {
+    const failed = [];
+    for (const stmt of pending) {
+      try { await pool.query(stmt); } catch (e) { if (e.code !== '42P07' && e.code !== '42710') failed.push(stmt); }
+    }
+    pending = failed;
+  }
+  if (pending.length) throw new Error(`Không dựng được ${pending.length} câu lệnh trong tests/schema.sql`);
+}
+
+// Chạy toàn bộ kịch bản, trả về mảng { id, group, name, input, expected, status, actual }
+const runQa = () =>
+  new Promise((resolve, reject) => {
+    const srv = app.listen(PORT, '127.0.0.1', async () => {
+      try {
+        await ensureSchema();
+        await run();
+        resolve(results);
+      } catch (e) {
+        reject(e);
+      } finally {
+        srv.close();
+        await pool.end().catch(() => {});
+      }
+    });
+  });
+
+module.exports = { runQa };

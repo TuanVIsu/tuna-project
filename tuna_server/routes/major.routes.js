@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin } = require('../middlewares/auth');
 
 // Tự động kiểm tra và thêm cột nếu CSDL chưa có
@@ -39,7 +40,8 @@ router.get('/', async (req, res) => {
     `);
     res.json({ success: true, data: result.rows });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi major.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -82,7 +84,8 @@ router.post('/', requireAdmin, async (req, res) => {
     if (error.code === '23505') {
       return res.status(400).json({ success: false, message: 'Mã ngành đã tồn tại!' });
     }
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi major.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -157,7 +160,8 @@ router.put('/:id', requireAdmin, async (req, res) => {
 
     res.json({ success: true, message: 'Cập nhật ngành đào tạo thành công!', data: result.rows[0] });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi major.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -182,7 +186,8 @@ router.delete('/:id', requireAdmin, async (req, res) => {
     await pool.query('DELETE FROM faculty_majors WHERE id = $1', [id]);
     res.json({ success: true, message: 'Đã xóa ngành thành công!' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi major.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 

@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 
@@ -203,7 +204,7 @@ YÊU CẦU: Trả về DUY NHẤT một chuỗi JSON hợp lệ không bọc tro
     });
   } catch (error) {
     console.error("Lỗi OCR nhiều ảnh:", error);
-    res.status(500).json({ success: false, message: "Không thể phân tích ảnh: " + error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error, 'Không thể phân tích ảnh, vui lòng thử lại!') });
   }
 });
 
@@ -259,7 +260,7 @@ router.post('/bulk-import', requireUser, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     console.error("Lỗi bulk-import:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   } finally {
     client.release();
   }
@@ -315,7 +316,7 @@ router.get('/admin/meta-options', requireAdmin, async (req, res) => {
     });
   } catch (err) {
     console.error("Lỗi lấy meta options:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -513,7 +514,7 @@ router.post(['/', '/schedules'], requireUser, async (req, res) => {
     res.json({ success: true, data: result.rows[0] });
   } catch (error) {
     console.error("Lỗi POST /schedules:", error.message);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -530,7 +531,8 @@ router.delete(['/:id', '/schedules/:id'], requireUser, async (req, res) => {
 
     res.json({ success: true, message: 'Đã xóa lịch học thành công!' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi schedules.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -606,7 +608,8 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
     const { rows } = await pool.query(query, params);
     res.json({ success: true, data: rows });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi schedules.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -661,7 +664,8 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
 
     res.json({ success: true, message: 'Đã lưu lịch vào hệ thống!', id: insertRes.rows[0].id });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi schedules.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -690,7 +694,8 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
     );
     res.json({ success: true, message: 'Cập nhật lịch thành công!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi schedules.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -699,7 +704,8 @@ router.delete('/admin/:id', requireAdmin, async (req, res) => {
     await pool.query(`DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'academic'`, [req.params.id]);
     res.json({ success: true, message: 'Đã xóa lịch khỏi hệ thống!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi schedules.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -932,7 +938,7 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
     });
   } catch (err) {
     console.error('Lỗi controller /generate-wrr-plan:', err.message);
-    res.status(500).json({ success: false, message: 'Lỗi máy chủ: ' + err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Lỗi máy chủ, vui lòng thử lại!') });
   }
 });
 

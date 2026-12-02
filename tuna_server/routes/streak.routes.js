@@ -2,7 +2,8 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { requireUser, getAuthUserId } = require('../middlewares/auth');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
+const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 
 const DAILY_CHECKIN_XP = 10;
 
@@ -87,10 +88,18 @@ router.get(['/leaderboard', '/top/ranks'], async (req, res) => {
       }
     }
 
-    res.json({ success: true, leaderboard: rows, me });
+    // [P6] Bảng xếp hạng ai cũng xem được: MSSV của người khác được che bớt (SV**01), chỉ chính chủ/admin thấy đủ
+    const viewerIsAdmin = isAdminToken(req);
+    const maskCode = (code) => (code.length <= 4 ? '*'.repeat(code.length) : `${code.slice(0, 2)}${'*'.repeat(code.length - 4)}${code.slice(-2)}`);
+    const leaderboard = rows.map((r) => {
+      const isMe = viewerId != null && Number(r.user_id) === viewerId;
+      return { ...r, is_me: isMe, student_code: isMe || viewerIsAdmin || !r.student_code ? r.student_code : maskCode(r.student_code) };
+    });
+
+    res.json({ success: true, leaderboard, me });
   } catch (err) {
     console.error("Lỗi GET /api/leaderboard:", err);
-    res.status(500).json({ success: false, error: err.message, leaderboard: [] });
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err), leaderboard: [] });
   }
 });
 
@@ -159,7 +168,7 @@ router.get('/:userId', async (req, res) => {
     });
   } catch (err) {
     console.error("Lỗi GET /api/streak/:userId:", err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 

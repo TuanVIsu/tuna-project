@@ -181,3 +181,25 @@ N7 — ScreenBar thay khối header ở Schedule/Library/Survey; Docs viewer và
      giữ tầng 2 công cụ. Tasks study: hero-surface + khoảng chừa 96px cho cụm Zalo (trước đây nút Lưu bài nằm dưới cụm này).
 N8 — EmptyPath ở Trang chủ (Sắp tới), Tài liệu, AI Hub; "Làm ngay" -> .btn-accent; "Tải tệp" AI Hub -> .btn-tuna.
 Kiểm tra: build OK; ảnh 375px các tab/trang con/màn toàn màn hình; back_test.js đạt.
+
+[2026-12-02 12:27 +07:00] Đợt P1–P10: kiểm thử QA và vá lỗi
+Môi trường: PostgreSQL 17 tạm ở cổng 55432, DB tunatest, nạp cấu trúc từ schema; router chạy riêng, không nạp .env.
+Kết quả: trước 47/58 Pass, sau 64/64 Pass (thêm TC-I07b, I07c, I08b, H02, H03, H04).
+P1 — send-otp: khối kiểm tra SMTP_USER/BREVO_API_KEY chuyển lên trước SELECT/INSERT users.
+P2 — utils/validate.js cleanText(value,max): bỏ <...>, ký tự điều khiển, gộp khoảng trắng, slice(max).
+     verify-otp: name 100, userCode 30. users/sync: name 100, studentCode 30, className 50, faculty 100.
+P3 — middlewares/auth.js: requireUser = [authenticateToken, ensureUserExists] (SELECT 1 FROM users WHERE id).
+P4 — GET /api/student/profile/:userId thêm requireUser; không phải chính chủ/admin -> chỉ {id,name,role,current_streak,xp_points},
+     và chỉ khi tham số là id số; tra theo email/MSSV/zalo_id của người khác -> user = null.
+P5 — GET /api/community/user-status/:userId thêm requireUser; khác id và không phải admin -> 403.
+     ChatSection.checkMyPenaltyStatus gửi Authorization: Bearer.
+P6 — /leaderboard: thêm is_me; student_code người khác che dạng 2 ký tự đầu + * + 2 ký tự cuối (admin thấy đủ).
+     StreakLeaderboardSection gửi token và dùng user.is_me khi tô sáng.
+P7 — timelines: DATE_REGEX -> isValidDate (Date.UTC so lại năm/tháng/ngày).
+P8 — utils/publicError.js: publicError(err, fallback) + errorStatus(err) (22P02/22007/22008/22001/22003 -> 400).
+     78 dòng thay bằng script; chỗ catch chưa có log được thêm console.error. exams "ghi nhận attempt" giữ status 200 như cũ.
+P9 — POST /timelines: BEGIN; pg_advisory_xact_lock(hashtext('learning_timelines'), userId); trùng (ngày, time_slot, title)
+     -> trả bản ghi cũ kèm duplicate:true. Chat: burstLimiter 5 tin/10 giây đặt trước messageLimiter 20/phút.
+P10 — tuna_server/tests/: qa.harness.js, qa.test.js, schema.sql (chỉ cấu trúc), README.md; script "test:qa".
+     Bắt buộc QA_DB_USER/QA_DB_NAME/QA_DB_PORT, tên DB phải chứa "test" (seed TRUNCATE bảng).
+Chạy: QA_DB_USER=tester QA_DB_NAME=tunatest QA_DB_PORT=55432 npm run test:qa

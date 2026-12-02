@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 
 // 1. Lấy danh sách đề thi kèm bộ lọc
@@ -41,7 +42,8 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
     const { rows } = await pool.query(query, params);
     res.json({ success: true, data: rows });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi exams.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -74,7 +76,8 @@ router.get('/admin/:id', requireAdmin, async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi exams.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -179,7 +182,8 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
     res.json({ success: true, message: 'Đã tạo đề thi thành công!', examId });
   } catch (err) {
     await client.query('ROLLBACK');
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi exams.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   } finally {
     client.release();
   }
@@ -195,7 +199,8 @@ router.patch('/admin/:id/toggle', requireAdmin, async (req, res) => {
     );
     res.json({ success: true, isPublished: result.rows[0].isPublished });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi exams.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -206,7 +211,8 @@ router.delete('/admin/:id', requireAdmin, async (req, res) => {
     await pool.query(`DELETE FROM exam_tests WHERE id = $1`, [id]);
     res.json({ success: true, message: 'Đã xóa đề thi khỏi hệ thống!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi exams.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -235,7 +241,7 @@ router.post('/attempt', requireUser, async (req, res) => {
     res.json({ success: true, message: 'Đã ghi nhận kết quả bài làm thành công!' });
   } catch (err) {
     console.error("Lỗi ghi nhận attempt:", err.message);
-    res.json({ success: false, error: err.message });
+    res.json({ success: false, error: publicError(err) });
   }
 });
 

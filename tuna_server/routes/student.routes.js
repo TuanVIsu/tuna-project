@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 
 // 1. LIÊN KẾT & CẬP NHẬT HỒ SƠ SINH VIÊN
@@ -50,12 +51,14 @@ router.post('/link', requireUser, async (req, res) => {
     });
   } catch (error) {
     console.error('Lỗi student/link:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
 // 2. LẤY HỒ SƠ VÀ THỐNG KÊ (STREAK, XP, RANK TỪ BẢNG USERS)
-router.get('/profile/:userId', async (req, res) => {
+// [P4] Bắt buộc đăng nhập. Người khác (không phải chủ tài khoản/admin) chỉ thấy tên, vai trò và thống kê,
+// không thấy email, MSSV, lớp, khoa; và chỉ tra theo id số (không dò được theo email/MSSV).
+router.get('/profile/:userId', requireUser, async (req, res) => {
   try {
     const { userId } = req.params;
     if (!userId || userId === 'undefined') {
@@ -75,11 +78,11 @@ router.get('/profile/:userId', async (req, res) => {
     );
 
     let user = userRes.rows[0] || null;
-    // [Quyền riêng tư] Chỉ chủ tài khoản hoặc quản trị viên mới xem được email
-    if (user && Number(user.id) !== getAuthUserId(req) && !isAdminToken(req)) {
-      const publicUser = { ...user };
-      delete publicUser.email;
-      user = publicUser;
+    const isSelfOrAdmin = user && (Number(user.id) === getAuthUserId(req) || isAdminToken(req));
+    if (user && !isSelfOrAdmin) {
+      user = /^\d+$/.test(cleanId) && String(user.id) === cleanId
+        ? { id: user.id, name: user.name, role: user.role, current_streak: user.current_streak, xp_points: user.xp_points }
+        : null;
     }
     const streak = user?.current_streak || 0;
     const xp = user?.xp_points || 0;
@@ -105,7 +108,7 @@ router.get('/profile/:userId', async (req, res) => {
     });
   } catch (err) {
     console.error('Lỗi lấy hồ sơ sinh viên:', err.message);
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -181,7 +184,7 @@ router.get('/notifications', async (req, res) => {
     res.json({ success: true, data: notifications });
   } catch (err) {
     console.error('Lỗi lấy thông báo sinh viên:', err);
-    res.status(500).json({ success: false, message: err.message, data: [] });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err), data: [] });
   }
 });
 

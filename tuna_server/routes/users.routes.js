@@ -2,7 +2,9 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
+const { cleanText } = require('../utils/validate');
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
 router.get('/', requireAdmin, async (req, res) => {
@@ -75,7 +77,8 @@ router.get('/', requireAdmin, async (req, res) => {
     const { rows } = await pool.query(query, params);
     res.json({ success: true, total: rows.length, data: rows });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi users.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -105,7 +108,8 @@ router.get('/pending', requireAdmin, async (req, res) => {
     );
     res.json({ success: true, data: rows });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('Lỗi users.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 
@@ -151,7 +155,8 @@ router.post('/verify', requireAdmin, async (req, res) => {
       data: result.rows[0],
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('Lỗi users.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 
@@ -209,7 +214,8 @@ router.put('/:id', requireAdmin, async (req, res) => {
       data: result.rows[0] 
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi máy chủ: ' + error.message });
+    console.error('Lỗi users.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error, 'Lỗi máy chủ, vui lòng thử lại!') });
   }
 });
 
@@ -225,7 +231,8 @@ router.delete('/:id', requireAdmin, async (req, res) => {
     await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
     res.json({ success: true, message: 'Đã xóa sinh viên và toàn bộ dữ liệu liên quan khỏi hệ thống!' });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi khi xóa: ' + error.message });
+    console.error('Lỗi users.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error, 'Lỗi khi xóa, vui lòng thử lại!') });
   }
 });
 
@@ -234,14 +241,15 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   try {
     const { name, studentCode, className, faculty } = req.body;
 
-    if (!name?.trim() || !studentCode?.trim()) {
+    // [P2] Làm sạch & giới hạn độ dài theo cột trong DB (name 100, student_code 30, class_name 50, faculty 100)
+    const cleanName = cleanText(name, 100);
+    const cleanCode = cleanText(studentCode, 30).toUpperCase();
+    const cleanClass = cleanText(className, 50).toUpperCase() || null;
+    const cleanFaculty = cleanText(faculty, 100) || 'Hệ Thống Thông Tin';
+
+    if (!cleanName || !cleanCode) {
       return res.status(400).json({ success: false, message: 'Vui lòng cung cấp Họ tên và Mã số sinh viên (MSSV)!' });
     }
-
-    const cleanName = name.trim();
-    const cleanCode = studentCode.trim().toUpperCase();
-    const cleanClass = className ? className.trim().toUpperCase() : null;
-    const cleanFaculty = faculty ? faculty.trim() : 'Hệ Thống Thông Tin';
 
     // [Bảo mật] Chỉ cập nhật hồ sơ của chính người đang đăng nhập (xác định qua JWT)
     const authId = getAuthUserId(req);
@@ -298,7 +306,7 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
     });
   } catch (err) {
     console.error("Lỗi /api/users/sync:", err);
-    return res.status(500).json({ success: false, message: 'Lỗi máy chủ: ' + err.message });
+    return res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Lỗi máy chủ, vui lòng thử lại!') });
   }
 });
 

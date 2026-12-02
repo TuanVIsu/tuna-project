@@ -1,0 +1,36 @@
+# Bộ kiểm thử QA – tuna_server
+
+Chạy các router thật của server trên một **CSDL PostgreSQL kiểm thử riêng**, dữ liệu giả lập 100%.
+Không nạp `.env`, không dùng `DATABASE_URL`. Bộ test sẽ **TRUNCATE** các bảng nên tên CSDL bắt buộc chứa chữ `test`.
+
+## Chuẩn bị (một lần)
+
+```bash
+createdb -p 55432 -U tester tunatest     # hoặc bất kỳ CSDL trống nào có tên chứa "test"
+```
+
+Bảng được tạo tự động từ `tests/schema.sql` khi CSDL còn trống.
+
+## Chạy
+
+```bash
+# Git Bash / Linux / macOS
+QA_DB_USER=tester QA_DB_NAME=tunatest QA_DB_PORT=55432 npm run test:qa
+
+# PowerShell
+$env:QA_DB_USER="tester"; $env:QA_DB_NAME="tunatest"; $env:QA_DB_PORT="55432"; npm run test:qa
+```
+
+Biến tùy chọn: `QA_DB_HOST` (mặc định 127.0.0.1), `QA_DB_PASSWORD`, `QA_PORT` (cổng HTTP tạm, mặc định 5997).
+
+## Phạm vi (64 test case)
+
+| Nhóm | Ví dụ |
+|---|---|
+| Đúng (Happy path) | Thêm ca tự học, xem hồ sơ/trạng thái của chính mình, bảng xếp hạng |
+| Biên | OTP sai định dạng, tên 5.000 ký tự, ngày 2026-13-45, thời lượng âm, JSON hỏng |
+| Phân quyền | Token giả / alg=none / tự sửa role, SV gọi API admin, token của tài khoản đã xoá |
+| IDOR | SV B sửa/xoá/xem dữ liệu của SV A, dò hồ sơ theo email/MSSV |
+| Bảo mật | SQL Injection, XSS trong chat, ảnh `javascript:` |
+| Rò rỉ | Không trả mật khẩu băm/OTP, không lộ câu lỗi PostgreSQL, che MSSV trên bảng xếp hạng |
+| Bấm trùng | OTP dùng 3 lần đồng thời, điểm danh 5 lần/giây, thêm ca học ×3, gửi 6 tin/giây |

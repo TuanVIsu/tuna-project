@@ -72,7 +72,24 @@ const requireRole = (...roles) => async (req, res, next) => {
   }
 };
 
-const requireUser = authenticateToken;
+// [P3] Token còn hạn nhưng tài khoản đã bị xóa → 401 (trước đây lọt vào route và gây lỗi 500 khóa ngoại)
+const ensureUserExists = async (req, res, next) => {
+  const id = Number(req.user?.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(401).json({ success: false, message: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại!' });
+  }
+  try {
+    const { rows } = await pool.query('SELECT 1 FROM users WHERE id = $1 LIMIT 1', [id]);
+    if (rows.length === 0) {
+      return res.status(401).json({ success: false, message: 'Tài khoản không còn tồn tại, vui lòng đăng nhập lại!' });
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+const requireUser = [authenticateToken, ensureUserExists];
 const requireAdmin = [authenticateToken, requireRole(...ADMIN_ROLES)];
 const requireSuperAdmin = [authenticateToken, requireRole('super_admin')];
 

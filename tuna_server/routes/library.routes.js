@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -141,7 +142,8 @@ router.get('/', async (req, res) => {
     const { rows } = await pool.query(query, params);
     res.json({ success: true, all: rows, total: rows.length });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -166,7 +168,8 @@ router.get('/curriculum-sync-subjects', async (req, res) => {
     const { rows } = await pool.query(query);
     res.json({ success: true, data: rows });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -192,7 +195,8 @@ router.patch('/:id/toggle-status', requireAdmin, async (req, res) => {
     }
     res.json({ success: true, isPublished: result.rows[0].isPublished });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -290,7 +294,8 @@ router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
     (req.files || []).forEach((f) => {
       try { if (f.path && fs.existsSync(f.path)) fs.unlinkSync(f.path); } catch (e) {}
     });
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   } finally {
     if (client) client.release();
   }
@@ -480,7 +485,7 @@ router.post('/exams/upload-excel', requireAdmin, memoryUpload.single('file'), as
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Lỗi upload Excel câu hỏi:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   } finally {
     client.release();
   }
@@ -588,7 +593,8 @@ router.put('/:id', requireAdmin, upload.single('file'), async (req, res) => {
 
     res.json({ success: true, message: 'Cập nhật học liệu thành công!', data: rows[0] });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -617,7 +623,8 @@ router.delete('/:id', requireAdmin, async (req, res) => {
 
     res.json({ success: true, message: 'Đã xóa thành công' });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 
@@ -640,7 +647,8 @@ router.get('/majors', async (req, res) => {
       data: majors.length > 0 ? majors : ["Hệ Thống Thông Tin"]
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
   }
 });
 

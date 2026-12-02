@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin } = require('../middlewares/auth');
 
 // [Bảo mật] Toàn bộ API tại đây chỉ dành cho quản trị viên
@@ -153,7 +154,7 @@ router.get('/stats', async (req, res) => {
     });
   } catch (error) {
     console.error("Lỗi /admin/stats:", error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -171,7 +172,8 @@ router.post('/toggle-ai', async (req, res) => {
 
     res.json({ success: true, enabled });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi admin.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 

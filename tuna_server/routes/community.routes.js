@@ -2,11 +2,14 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
+const { requireAdmin, requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 
 // Chống spam: tối đa 20 tin / phút / người
 const messageLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 20, keyFn: byUserOrIp, message: 'Bạn gửi tin nhắn quá nhanh, vui lòng chậm lại!' });
+// [P9] Chặn gửi dồn dập: tối đa 5 tin / 10 giây / người (giới hạn 20 tin/phút ở trên không chặn được 6 tin trong 1 giây)
+const burstLimiter = createRateLimiter({ windowMs: 10 * 1000, max: 5, keyFn: (req) => `burst:${byUserOrIp(req)}`, message: 'Bạn gửi tin nhắn quá nhanh, vui lòng chậm lại!' });
 const MAX_CONTENT_LENGTH = 4000;
 const MAX_IMAGE_LENGTH = 3 * 1024 * 1024; // ~3MB chuỗi base64/URL
 
@@ -66,12 +69,12 @@ router.get('/messages/:category', async (req, res) => {
     res.json({ success: true, messages: rows });
   } catch (err) {
     console.error("Lỗi nạp tin nhắn phòng chat:", err);
-    res.status(500).json({ success: false, error: err.message, messages: [] });
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err), messages: [] });
   }
 });
 
 // POST /messages - Gửi tin nhắn qua HTTP POST
-router.post('/messages', requireUser, messageLimiter, async (req, res) => {
+router.post('/messages', requireUser, burstLimiter, messageLimiter, async (req, res) => {
   try {
     const { category = 'all', userName, avatar, content, imageUrl, replyTo, isAnonymous } = req.body;
     if ((!content || !String(content).trim()) && !imageUrl) {
@@ -138,7 +141,7 @@ router.post('/messages', requireUser, messageLimiter, async (req, res) => {
     res.json({ success: true, message: savedMsg });
   } catch (err) {
     console.error("Lỗi gửi tin nhắn HTTP:", err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 
@@ -185,17 +188,22 @@ router.post('/messages/recall', requireUser, async (req, res) => {
 
     res.json({ success: true, message: 'Thu hồi tin nhắn thành công!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
 // GET /user-status/:userId
-router.get('/user-status/:userId', async (req, res) => {
+// [P5] Bắt buộc đăng nhập; chỉ chính chủ hoặc quản trị viên xem được lý do khóa/cảnh cáo
+router.get('/user-status/:userId', requireUser, async (req, res) => {
   try {
     const { userId } = req.params;
     const numericUserId = await resolveUserId(userId);
     if (!numericUserId) {
       return res.json({ success: true, isLocked: false, warningCount: 0 });
+    }
+    if (numericUserId !== getAuthUserId(req) && !isAdminToken(req)) {
+      return res.status(403).json({ success: false, message: 'Bạn chỉ xem được trạng thái của chính mình!' });
     }
 
     const { rows } = await pool.query(
@@ -228,7 +236,8 @@ router.get('/user-status/:userId', async (req, res) => {
       lastWarningReason: warnReason
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
   }
 });
 
@@ -270,7 +279,8 @@ router.get('/categories', async (req, res) => {
 
     res.json({ success: true, categories });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -374,7 +384,8 @@ router.get('/messages', requireAdmin, async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -386,7 +397,8 @@ router.delete('/messages/:id', requireAdmin, async (req, res) => {
     if (io) io.emit('message_deleted', Number(id));
     res.json({ success: true, message: 'Đã xóa tin nhắn!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -401,7 +413,8 @@ router.post('/messages/bulk-delete', requireAdmin, async (req, res) => {
     if (io) ids.forEach((id) => io.emit('message_deleted', Number(id)));
     res.json({ success: true, message: `Đã xóa ${ids.length} tin nhắn!` });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -467,7 +480,7 @@ router.post('/user/warn', requireAdmin, async (req, res) => {
     res.json({ success: true, message: `Đã gửi cảnh báo (Lần ${newWarnCount}) tới ${userName}!`, warningCount: newWarnCount });
   } catch (err) {
     console.error("Lỗi cảnh báo:", err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -524,7 +537,8 @@ router.post('/user/lock', requireAdmin, async (req, res) => {
     }
     res.json({ success: true, message: `Đã khóa tài khoản (${durationText}) thành công!`, lockUntil });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -564,7 +578,8 @@ router.post('/user/unlock', requireAdmin, async (req, res) => {
     }
     res.json({ success: true, message: `Đã mở khóa và xóa cảnh báo cho ${userName}!` });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi community.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

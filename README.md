@@ -21,6 +21,25 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 12:27 +07:00] Kiểm thử QA & vá lỗ hổng: lộ thông tin, kiểm tra đầu vào, chống bấm trùng (P1–P10)
+
+Kiểm thử 58 kịch bản trên CSDL kiểm thử riêng với dữ liệu giả. Kết quả trước khi vá: 47 Pass, 11 Fail. Không có lỗi vượt quyền, SQL Injection hay XSS. Sau khi vá: **64/64 Pass**, bao gồm 6 kịch bản mới để kiểm tra các bản vá.
+
+| Mã | Lỗi (TC) | Cách sửa | File thay đổi |
+|---|---|---|---|
+| P1 | Gửi OTP khi chưa cấu hình email vẫn tạo tài khoản rác (TC-A03) | Kiểm tra cấu hình email trước khi ghi user/OTP | `tuna_server/routes/auth.routes.js` |
+| P2 | Họ tên dài 5.000 ký tự gây lỗi 500 (TC-E01) | `cleanText`: bỏ thẻ HTML, cắt theo độ dài cột (tên 100, MSSV 30, lớp 50, khoa 100) ở `verify-otp` và `users/sync` | `utils/validate.js` (mới), `auth.routes.js`, `users.routes.js` |
+| P3 | Token của tài khoản đã xoá gây 500 và lộ lỗi khóa ngoại (TC-Z10) | `requireUser` kiểm tra tài khoản còn tồn tại, nếu không thì trả 401 | `tuna_server/middlewares/auth.js` |
+| P4 | Khách tra được họ tên, MSSV, lớp, khoa theo email (TC-I07) | Bắt buộc đăng nhập. Người khác chỉ thấy tên, vai trò và thống kê, chỉ tra theo id số | `tuna_server/routes/student.routes.js` |
+| P5 | Khách xem được lý do khóa/cảnh cáo của người khác (TC-I08) | Bắt buộc đăng nhập, chỉ chính chủ hoặc admin xem. App gửi kèm token | `community.routes.js`, `tuna_zalo/.../ChatSection.jsx` |
+| P6 | Bảng xếp hạng lộ MSSV của mọi người (TC-L05) | MSSV người khác được che (`SV**01`), thêm cờ `is_me`. App gửi kèm token để nhận ra chính mình | `streak.routes.js`, `tuna_zalo/.../StreakLeaderboardSection.jsx` |
+| P7 | Ngày `2026-13-45` gây 500 (TC-E02) | `isValidDate` kiểm tra ngày có thật, trả 400 | `utils/validate.js`, `timelines.routes.js` |
+| P8 | 72 chỗ trả nguyên câu lỗi PostgreSQL/thư viện về client (TC-L03, L04) | `publicError` chỉ giữ câu tiếng Việt do code tự ném ra; lỗi sai kiểu dữ liệu (22P02…) trả 400; chi tiết chỉ ghi log | `utils/publicError.js` (mới), 14 file `routes/*.js` |
+| P9 | Thêm cùng ca tự học 3 lần đồng thời tạo 3 bản ghi (TC-C05); gửi 6 tin trong 1 giây đều lưu hết (TC-C06) | Khóa theo người dùng trong transaction (`pg_advisory_xact_lock`) và trả lại bản ghi trùng; chat thêm giới hạn 5 tin / 10 giây | `timelines.routes.js`, `community.routes.js` |
+| P10 | Chưa có bộ test chạy lại được | `npm run test:qa` (node:test, 64 TC). Chỉ chạy khi tên CSDL chứa "test", không nạp `.env` | `tuna_server/tests/` (mới), `package.json` |
+
+Kiểm tra: `npm run test:qa` cho 64/64 Pass, kể cả khi chạy trên CSDL trống (tự dựng bảng từ `tests/schema.sql`); `node --check` tất cả route; build Mini App thành công.
+
 ### [2026-12-02 11:58 +07:00] Bản sắc riêng "đường và nút" từ logo TUNA, đồng bộ mọi trang (N1–N8)
 
 Đợt M bám ảnh mẫu quá sát. Đợt này lấy ngôn ngữ thiết kế từ chính logo TUNA (vòng quỹ đạo, các nút nối bằng đường, mũi tên cam đi lên): xanh `#0045ce` là màu chính, cam `#f59e0b → #f97316` là màu nhấn. Không đổi API, cơ sở dữ liệu hay hàm xử lý.

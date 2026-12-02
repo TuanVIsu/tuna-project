@@ -172,3 +172,44 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     màn hình lúc nền xanh lúc nền trắng. Mỗi lần chuyển màn, người dùng phải định hướng lại. Hai thành phần dùng
     chung bảo đảm cùng màu, cùng vị trí nút quay lại, cùng khoảng chừa cho cụm "… ✕" của Zalo; sửa một chỗ là đổi
     được tất cả.
+
+
+[2026-12-02] Đợt P1–P10 (kiểm thử QA)
+
+26. Gửi OTP tạo tài khoản rác (P1)
+    Route ghi user và mã OTP vào CSDL trước, sau đó mới kiểm tra máy chủ email có được cấu hình hay không. Khi thiếu
+    cấu hình, người dùng nhận lỗi nhưng bản ghi "Sinh viên XXX" vẫn nằm lại. Nguyên tắc: kiểm tra điều kiện có thể
+    thất bại trước, chỉ ghi dữ liệu khi chắc chắn làm tiếp được.
+
+27. Tên quá dài và ngày không tồn tại gây lỗi 500 (P2, P7)
+    Server tin vào dữ liệu client gửi lên. Tên 5.000 ký tự vượt varchar(255) nên PostgreSQL báo lỗi. Ngày "2026-13-45"
+    khớp regex \d{4}-\d{2}-\d{2} vì regex chỉ kiểm tra hình dạng, không kiểm tra tháng 13 có tồn tại không. Lỗi do
+    người dùng nhập sai phải được chặn ở cửa (400 kèm câu hướng dẫn), không để CSDL từ chối rồi thành 500.
+
+28. Token của tài khoản đã xoá gây 500 (P3)
+    JWT chỉ chứng minh token do server ký và còn hạn, không chứng minh tài khoản còn tồn tại. requireUser trước đây
+    chỉ kiểm tra chữ ký, nên request đi tiếp và khi ghi dữ liệu thì vi phạm khóa ngoại. Thêm bước tra CSDL để trả
+    401, giúp app hiểu là cần đăng nhập lại.
+
+29. API công khai lộ thông tin cá nhân (P4, P5, P6)
+    Ba API được viết để app tự gọi cho chính mình nên không bắt đăng nhập. Nhưng ai biết đường dẫn cũng gọi được:
+    tra hồ sơ theo email để biết MSSV, lớp; xem lý do bị khóa chat của người khác; lấy MSSV cả top 50. Kiểm tra chỉ
+    ở giao diện (app chỉ hỏi cho chính mình) không phải là phân quyền. Phân quyền phải nằm ở server: cần đăng nhập,
+    và phải là chính chủ hoặc admin mới thấy dữ liệu riêng.
+
+30. Trả err.message về client (P8)
+    Thói quen "res.json({ message: err.message })" tiện khi phát triển nhưng để lộ cấu trúc bên trong (tên bảng, cột,
+    kiểu dữ liệu, câu lỗi thư viện), giúp người tấn công dò hệ thống và làm người dùng thấy câu tiếng Anh khó hiểu.
+    Gom vào một hàm publicError: câu tiếng Việt do code tự ném vẫn hiện, còn lại dùng câu chung; chi tiết vẫn có
+    trong log server để sửa lỗi.
+
+31. Bấm trùng tạo nhiều bản ghi (P9)
+    App đã chặn bấm 2 lần (F2), nhưng mạng chậm, gửi lại hoặc gọi API trực tiếp vẫn có thể gửi nhiều request cùng lúc.
+    Nếu chỉ "SELECT xem có chưa rồi INSERT", các request song song cùng thấy "chưa có" rồi cùng chèn. Khóa
+    advisory theo người dùng bắt các request của cùng một người chạy lần lượt nên kiểm tra trùng mới có tác dụng.
+    Chat có giới hạn 20 tin/phút nhưng 6 tin trong 1 giây vẫn lọt, nên thêm giới hạn ngắn 5 tin/10 giây.
+
+32. Vì sao bộ test nằm trong repo và chỉ chạy trên CSDL có chữ "test" (P10)
+    Kiểm thử chỉ có giá trị khi chạy lại được sau mỗi lần sửa. Bộ test xoá sạch các bảng để nạp dữ liệu giả, nên có
+    chốt chặn: thiếu biến QA_DB_* hoặc tên CSDL không chứa "test" thì từ chối chạy, và không bao giờ đọc .env hay
+    DATABASE_URL. Nhờ vậy không thể vô tình chạy vào CSDL thật.

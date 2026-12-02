@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { requireSuperAdmin } = require('../middlewares/auth');
@@ -31,7 +32,8 @@ router.get('/', async (req, res) => {
     );
     res.json({ success: true, data: rows });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -76,7 +78,8 @@ router.post('/', async (req, res) => {
     if (err.code === '23505') {
       return res.status(400).json({ success: false, message: 'Email hoặc Tên đăng nhập đã tồn tại trong hệ thống!' });
     }
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -126,7 +129,8 @@ router.put('/:id', async (req, res) => {
 
     res.json({ success: true, message: 'Cập nhật tài khoản thành công!', data: updateRes.rows[0] });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -152,7 +156,8 @@ router.patch('/:id/toggle', async (req, res) => {
       message: newStatus ? 'Đã kích hoạt lại tài khoản' : 'Đã tạm khóa tài khoản' 
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -171,7 +176,8 @@ router.delete('/:id', async (req, res) => {
     await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
     res.json({ success: true, message: 'Đã xóa tài khoản khỏi hệ thống!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -235,7 +241,8 @@ router.post('/approve-access', async (req, res) => {
 
     res.json({ success: true, message: `Đã duyệt và kích hoạt tài khoản thành công!` });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -272,7 +279,8 @@ router.post('/approve-reset-password', async (req, res) => {
       ...(providedPassword ? {} : { tempPassword: finalPassword }),
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi staff.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

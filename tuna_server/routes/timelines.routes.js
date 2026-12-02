@@ -6,7 +6,7 @@ const router = express.Router();
 const pool = require('../config/db');
 const { requireUser, getAuthUserId } = require('../middlewares/auth');
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const { isValidDate } = require('../utils/validate'); // [P7] kiểm tra ngày có thật, không chỉ đúng định dạng
 const TASK_TYPES = ['doc_study', 'quiz', 'flashcard', 'review', 'custom'];
 const MAX_RANGE_DAYS = 120;
 
@@ -32,11 +32,11 @@ router.get('/', async (req, res) => {
     const params = [userId];
     let where = 'user_id = $1';
 
-    if (startDate && DATE_REGEX.test(startDate)) {
+    if (startDate && isValidDate(startDate)) {
       params.push(startDate);
       where += ` AND timeline_date >= $${params.length}::date`;
     }
-    if (endDate && DATE_REGEX.test(endDate)) {
+    if (endDate && isValidDate(endDate)) {
       params.push(endDate);
       where += ` AND timeline_date <= $${params.length}::date`;
     }
@@ -68,34 +68,54 @@ router.post('/', async (req, res) => {
   if (!title || !String(title).trim()) {
     return res.status(400).json({ success: false, message: 'Vui lòng nhập tiêu đề ca học!' });
   }
-  if (!timelineDate || !DATE_REGEX.test(timelineDate)) {
+  if (!timelineDate || !isValidDate(timelineDate)) {
     return res.status(400).json({ success: false, message: 'Ngày học không hợp lệ (định dạng YYYY-MM-DD)!' });
   }
 
+  // [P9] Bấm "Thêm" nhiều lần cùng lúc chỉ tạo 1 bản ghi: khóa theo user trong transaction rồi kiểm tra trùng
+  // (cùng ngày, khung giờ, tiêu đề). Trùng thì trả lại bản ghi đã có.
+  const type = normalizeTaskType(taskType);
+  const values = [
+    userId,
+    cleanText(subject, 255) || 'Tự học',
+    cleanText(goalLevel, 50) || 'KhaGioi',
+    timelineDate,
+    cleanText(timeSlot, 50) || '19:30 - 20:15',
+    type,
+    cleanText(title, 255),
+    cleanText(description, 2000) || '',
+    clampDuration(durationMinutes),
+    actionTargetOf(type),
+  ];
+  const client = await pool.connect();
   try {
-    const type = normalizeTaskType(taskType);
-    const { rows } = await pool.query(
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('learning_timelines'), $1)`, [userId]);
+    const dup = await client.query(
+      `SELECT ${RETURNING_COLUMNS} FROM learning_timelines
+       WHERE user_id = $1 AND timeline_date = $2 AND time_slot = $3 AND title = $4
+       LIMIT 1`,
+      [userId, timelineDate, values[4], values[6]]
+    );
+    if (dup.rows.length > 0) {
+      await client.query('COMMIT');
+      return res.json({ success: true, duplicate: true, message: 'Ca tự học này đã có trong lịch!', data: dup.rows[0] });
+    }
+    const { rows } = await client.query(
       `INSERT INTO learning_timelines
          (user_id, subject, goal_level, timeline_date, time_slot, task_type, title, description, duration_minutes, is_completed, action_target)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10)
        RETURNING ${RETURNING_COLUMNS}`,
-      [
-        userId,
-        cleanText(subject, 255) || 'Tự học',
-        cleanText(goalLevel, 50) || 'KhaGioi',
-        timelineDate,
-        cleanText(timeSlot, 50) || '19:30 - 20:15',
-        type,
-        cleanText(title, 255),
-        cleanText(description, 2000) || '',
-        clampDuration(durationMinutes),
-        actionTargetOf(type),
-      ]
+      values
     );
+    await client.query('COMMIT');
     res.json({ success: true, message: 'Đã thêm ca tự học!', data: rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('Lỗi POST /timelines:', err.message);
     res.status(500).json({ success: false, message: 'Không thể thêm ca tự học!' });
+  } finally {
+    client.release();
   }
 });
 
@@ -111,7 +131,7 @@ router.put('/:id', async (req, res) => {
   if (title !== undefined && !String(title).trim()) {
     return res.status(400).json({ success: false, message: 'Tiêu đề không được để trống!' });
   }
-  if (timelineDate !== undefined && !DATE_REGEX.test(String(timelineDate))) {
+  if (timelineDate !== undefined && !isValidDate(String(timelineDate))) {
     return res.status(400).json({ success: false, message: 'Ngày học không hợp lệ!' });
   }
 

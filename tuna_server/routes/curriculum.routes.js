@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const multer = require('multer');
 const xlsx = require('xlsx');
 
@@ -68,7 +69,7 @@ router.get('/meta-options', async (req, res) => {
     });
   } catch (error) {
     console.error("Lỗi truy vấn meta-options:", error.message);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -122,7 +123,8 @@ router.get('/', async (req, res) => {
 
     res.json({ success: true, total: result.rows.length, data: result.rows });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Lỗi curriculum.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -225,7 +227,8 @@ router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, re
       message: `Đã nạp thành công ${parsedSubjects.length} học phần cho ${target_major} - ${target_cohort}!`,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Lỗi nạp file: ' + err.message });
+    console.error('Lỗi curriculum.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Lỗi nạp file, vui lòng thử lại!') });
   }
 });
 
@@ -313,7 +316,7 @@ router.post('/subject', requireAdmin, async (req, res) => {
     res.json({ success: true, message: 'Đã lưu học phần thành công!', data: result.rows[0] });
   } catch (error) {
     console.error('Lỗi thêm học phần:', error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });
 
@@ -328,7 +331,7 @@ router.put('/subject/:id', requireAdmin, async (req, res) => {
     );
     if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
     res.json({ success: true, message: 'Cập nhật học phần thành công!', data: result.rows[0] });
-  } catch (error) { res.status(500).json({ success: false, message: error.message }); }
+  } catch (error) { console.error('Lỗi curriculum.routes:', error); res.status(errorStatus(error)).json({ success: false, message: publicError(error) }); }
 });
 
 router.delete('/subject/:id', requireAdmin, async (req, res) => {
@@ -336,7 +339,7 @@ router.delete('/subject/:id', requireAdmin, async (req, res) => {
     const result = await pool.query(`DELETE FROM curriculum_plans WHERE id = $1 RETURNING id`, [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
     res.json({ success: true, message: 'Đã xóa học phần!' });
-  } catch (error) { res.status(500).json({ success: false, message: error.message }); }
+  } catch (error) { console.error('Lỗi curriculum.routes:', error); res.status(errorStatus(error)).json({ success: false, message: publicError(error) }); }
 });
 
 module.exports = router;

@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 
 const { requireUser, getAuthUserId } = require('../middlewares/auth');
 
@@ -151,7 +152,7 @@ router.post('/', requireUser, async (req, res) => {
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {
     console.error('Lỗi POST /api/tasks:', err.message);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -161,7 +162,8 @@ router.delete('/:id', requireUser, async (req, res) => {
     await pool.query(`DELETE FROM ai_tasks WHERE id = $1 AND user_id = $2`, [req.params.id, userId]);
     res.json({ success: true, message: 'Đã xóa tác vụ thành công!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi tasks.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -177,7 +179,8 @@ router.delete('/', requireUser, async (req, res) => {
     );
     res.json({ success: true, message: 'Đã dọn dẹp lịch sử, các bài tập đã lưu vẫn được bảo vệ nguyên vẹn!' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('Lỗi tasks.routes:', err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

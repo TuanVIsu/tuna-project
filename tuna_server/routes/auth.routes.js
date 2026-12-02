@@ -8,6 +8,7 @@ const { OAuth2Client } = require('google-auth-library');
 const pool = require('../config/db');
 const { JWT_SECRET } = require('../middlewares/auth');
 const { createRateLimiter } = require('../middlewares/rateLimit');
+const { cleanText } = require('../utils/validate');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || '');
 
@@ -49,6 +50,12 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
         success: false,
         message: 'Hệ thống chỉ dành cho thành viên có email kết thúc bằng .ctuet.edu.vn!',
       });
+    }
+
+    // [P1] Kiểm tra cấu hình email TRƯỚC khi ghi user/OTP, tránh tạo tài khoản rác khi không gửi được mail
+    if (!process.env.SMTP_USER || !process.env.BREVO_API_KEY) {
+      console.error('❌ [Brevo API] Thiếu cấu hình SMTP_USER hoặc BREVO_API_KEY.');
+      return res.status(500).json({ success: false, message: 'Hệ thống gửi email chưa được cấu hình!' });
     }
 
     const otp = crypto.randomInt(100000, 1000000).toString();
@@ -96,11 +103,6 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
       `,
     };
 
-    if (!process.env.SMTP_USER || !process.env.BREVO_API_KEY) {
-      console.error('❌ [Brevo API] Thiếu cấu hình SMTP_USER hoặc BREVO_API_KEY.');
-      return res.status(500).json({ success: false, message: 'Hệ thống gửi email chưa được cấu hình!' });
-    }
-
     fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
@@ -130,8 +132,10 @@ router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
     }
 
     const cleanEmail = normalizeEmail(email);
-    const cleanCode = String(userCode || cleanEmail.split('@')[0]).trim().toUpperCase();
+    const cleanCode = cleanText(userCode || cleanEmail.split('@')[0], 30).toUpperCase();
     const cleanOtp = String(otp).trim();
+    // [P2] Họ tên: bỏ thẻ HTML, cắt ≤ 100 ký tự (trước đây tên quá dài làm lỗi 500 do vượt varchar(255))
+    const cleanName = cleanText(name, 100) || null;
 
     // Chỉ chấp nhận OTP đúng 6 chữ số (chặn dùng mã đánh dấu nội bộ như RESET_REQ)
     if (!OTP_REGEX.test(cleanOtp)) {
@@ -181,7 +185,7 @@ router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
            student_code = $2 
        WHERE id = $3 
        RETURNING *`,
-      [name || null, cleanCode, otpCheck.rows[0].id]
+      [cleanName, cleanCode, otpCheck.rows[0].id]
     );
 
     const finalUser = updateRes.rows[0];

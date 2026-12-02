@@ -116,7 +116,11 @@ export const ChatSection = ({ currentUser }) => {
   const checkMyPenaltyStatus = useCallback(async () => {
     if (!myUserId) return;
     try {
-      const res = await fetch(`${SOCKET_SERVER}/api/community/user-status/${encodeURIComponent(myUserId)}`);
+      // [P5] API trạng thái phạt giờ yêu cầu đăng nhập
+      const token = getAuthToken();
+      const res = await fetch(`${SOCKET_SERVER}/api/community/user-status/${encodeURIComponent(myUserId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const data = await res.json();
       if (data.success) {
         if (data.isLocked) {

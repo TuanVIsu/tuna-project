@@ -2,7 +2,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { PageHero, HeroButton } from "../../components/PageHero";
 
-import { API_BASE } from "../../config";
+import { API_BASE, getAuthToken } from "../../config";
+
+const authHeaders = () => {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=128&q=80";
 
 export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
@@ -66,7 +71,8 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
       const queryId = myIdentifiers.id || myIdentifiers.code || myIdentifiers.email;
 
       const [lbRes, streakRes] = await Promise.all([
-        fetch(`${API_BASE}/leaderboard`).catch(() => null),
+        // [P6] Gửi token để server nhận ra chính mình (MSSV của người khác bị che bớt)
+        fetch(`${API_BASE}/leaderboard`, { headers: authHeaders() }).catch(() => null),
         queryId ? fetch(`${API_BASE}/streak/${encodeURIComponent(queryId)}`).catch(() => null) : null
       ]);
 
@@ -313,6 +319,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
                 const itemName = String(user.user_name || "").toLowerCase().trim();
 
                 const isMe = 
+                  user.is_me === true ||
                   (myIdentifiers.id && itemUserId === myIdentifiers.id) ||
                   (myIdentifiers.code && itemCode && itemCode === myIdentifiers.code) ||
                   (myIdentifiers.name && itemName === myIdentifiers.name);
