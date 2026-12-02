@@ -1,9 +1,12 @@
 // src/admin/ManageAI.jsx
 import React, { useState, useEffect, useCallback } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageAI = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -111,7 +114,9 @@ export const ManageAI = () => {
   };
 
   // Toggle trạng thái AI
-  const handleToggleGlobalAI = async () => {
+  const handleToggleGlobalAI = (...args) => runBusy("handleToggleGlobalAI", () => handleToggleGlobalAIImpl(...args));
+
+  const handleToggleGlobalAIImpl = async () => {
     const nextStatus = !settingsForm.enable_ai_global;
     setSettingsForm((prev) => ({ ...prev, enable_ai_global: nextStatus }));
 
@@ -133,7 +138,10 @@ export const ManageAI = () => {
     }
   };
 
-  const handleClearCache = async () => {
+  const handleClearCache = (...args) => runBusy("handleClearCache", () => handleClearCacheImpl(...args));
+
+
+  const handleClearCacheImpl = async () => {
     if (!window.confirm("Xác nhận làm sạch toàn bộ bộ nhớ đệm (Cache 24h)?")) return;
     setIsClearingCache(true);
     try {
@@ -151,7 +159,10 @@ export const ManageAI = () => {
     }
   };
 
-  const handleTestAPI = async () => {
+  const handleTestAPI = (...args) => runBusy("handleTestAPI", () => handleTestAPIImpl(...args));
+
+
+  const handleTestAPIImpl = async () => {
     setIsTesting(true);
     setTestLatency(null);
     try {
@@ -239,7 +250,7 @@ export const ManageAI = () => {
             <button
               type="button"
               disabled={isTesting}
-              onClick={handleTestAPI}
+              onClick={handleTestAPI} disabled={isBusy("handleTestAPI")}
               className="btn btn-sm btn-light border rounded-pill px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 bg-white shadow-none cursor-pointer custom-btn-hover"
               style={{ fontSize: "12px", borderColor: "#e2e8f0" }}
             >
@@ -250,7 +261,7 @@ export const ManageAI = () => {
             <button
               type="button"
               disabled={isClearingCache}
-              onClick={handleClearCache}
+              onClick={handleClearCache} disabled={isBusy("handleClearCache")}
               className="btn btn-sm btn-light border rounded-pill px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 bg-white shadow-none cursor-pointer custom-btn-hover"
               style={{ fontSize: "12px", borderColor: "#e2e8f0" }}
             >
@@ -271,7 +282,7 @@ export const ManageAI = () => {
                   type="checkbox"
                   role="switch"
                   checked={settingsForm.enable_ai_global}
-                  onChange={handleToggleGlobalAI}
+                  onChange={handleToggleGlobalAI} disabled={isBusy("handleToggleGlobalAI")}
                   style={{ width: "34px", height: "18px" }}
                 />
               </div>

@@ -1,6 +1,7 @@
 // src/admin/ManageUsers.jsx
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { io } from "socket.io-client";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -16,6 +17,8 @@ const removeVietnameseTones = (str) => {
 };
 
 export const ManageUsers = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [activeTab, setActiveTab] = useState("all");
   const [users, setUsers] = useState([]);
   const [pendingUsers, setPendingUsers] = useState([]);
@@ -301,7 +304,10 @@ const parsedNL = useMemo(() => {
     });
   }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, selectedClass]);
 
-  const handleVerify = async (userId, action) => {
+  const handleVerify = (...args) => runBusy("handleVerify", () => handleVerifyImpl(...args));
+
+
+  const handleVerifyImpl = async (userId, action) => {
     setActiveMenuData(null);
     try {
       const d = await safeFetchUsersApi(`/verify`, {
@@ -318,7 +324,10 @@ const parsedNL = useMemo(() => {
     }
   };
 
-  const handleDeleteUser = async (userId, name) => {
+  const handleDeleteUser = (...args) => runBusy("handleDeleteUser", () => handleDeleteUserImpl(...args));
+
+
+  const handleDeleteUserImpl = async (userId, name) => {
     setActiveMenuData(null);
     if (!window.confirm(`Xác nhận xóa vĩnh viễn tài khoản "${name}" khỏi cơ sở dữ liệu?`)) return;
 
@@ -348,7 +357,13 @@ const parsedNL = useMemo(() => {
     });
   };
 
-  const handleSaveEdit = async (e) => {
+  const handleSaveEdit = (e, ...rest) => {
+    e?.preventDefault?.(); // luôn chặn reload trang, kể cả khi lần submit này bị bỏ qua vì đang xử lý
+    return runBusy("handleSaveEdit", () => handleSaveEditImpl(e, ...rest));
+  };
+
+
+  const handleSaveEditImpl = async (e) => {
     e.preventDefault();
     if (!editingUser) return;
     try {
@@ -577,10 +592,11 @@ const parsedNL = useMemo(() => {
             </thead>
             <tbody style={{ fontSize: "13px" }}>
               {loading ? (
-                <tr><td colSpan={7} className="text-center py-5 text-muted">Đang nạp dữ liệu...</td></tr>
+                <tr><td colSpan={7} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
               ) : paginatedData.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-5 text-muted">
+                    <i className="bi bi-people fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>
                     {activeTab === "pending" ? "Không có sinh viên nào đang chờ duyệt vào lớp." : "Không tìm thấy sinh viên nào phù hợp."}
                   </td>
                 </tr>
@@ -732,8 +748,8 @@ const parsedNL = useMemo(() => {
             <>
               <button 
                 type="button" 
-                onClick={() => handleVerify(activeMenuData.user.id, "approve")} 
-                disabled={!activeMenuData.user.studentCode}
+                onClick={() => handleVerify(activeMenuData.user.id, "approve")}
+                disabled={isBusy("handleVerify") || !activeMenuData.user.studentCode}
                 className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-success border-0 bg-transparent fw-bold cursor-pointer"
               >
                 <i className="bi bi-check-circle-fill"></i>
@@ -741,7 +757,7 @@ const parsedNL = useMemo(() => {
               </button>
               <button 
                 type="button" 
-                onClick={() => handleVerify(activeMenuData.user.id, "reject")} 
+                onClick={() => handleVerify(activeMenuData.user.id, "reject")} disabled={isBusy("handleVerify")} 
                 className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent fw-bold cursor-pointer"
               >
                 <i className="bi bi-x-circle-fill"></i>
@@ -764,7 +780,7 @@ const parsedNL = useMemo(() => {
 
           <button 
             type="button" 
-            onClick={() => handleDeleteUser(activeMenuData.user.id, activeMenuData.user.name)} 
+            onClick={() => handleDeleteUser(activeMenuData.user.id, activeMenuData.user.name)} disabled={isBusy("handleDeleteUser")} 
             className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent cursor-pointer fw-semibold"
           >
             <i className="bi bi-trash3"></i>
@@ -828,7 +844,7 @@ const parsedNL = useMemo(() => {
 
                 <div className="modal-footer border-0 px-4 pt-1 pb-4 d-flex justify-content-end gap-2">
                   <button type="button" onClick={() => setEditingUser(null)} className="btn btn-light rounded-pill px-3.5 py-1.5 small border cursor-pointer">Hủy</button>
-                  <button type="submit" className="btn btn-primary rounded-pill px-4 py-1.5 small border-0 text-white cursor-pointer" style={{ background: "#185bf0" }}>Lưu & Đưa về chờ duyệt</button>
+                  <button type="submit" disabled={isBusy("handleSaveEdit")} className="btn btn-primary rounded-pill px-4 py-1.5 small border-0 text-white cursor-pointer" style={{ background: "#185bf0" }}>{isBusy("handleSaveEdit") ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang lưu…</> : "Lưu & Đưa về chờ duyệt"}</button>
                 </div>
               </form>
             </div>

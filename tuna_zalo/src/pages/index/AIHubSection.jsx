@@ -533,7 +533,7 @@ export const AIHubSection = () => {
           <div 
             className="fixed top-24 left-3 right-3 z-50 flex items-center justify-between p-3.5 rounded-2xl shadow-xl border animate-in slide-in-from-top duration-300 backdrop-blur-md"
             style={{
-              backgroundColor: toastMessage.type === "error" ? "rgba(239, 68, 68, 0.95)" : "rgba(16, 185, 129, 0.95)",
+              backgroundColor: toastMessage.type === "error" ? "rgba(185, 28, 28, 0.97)" : "rgba(4, 120, 87, 0.97)",
               color: "white",
               borderColor: toastMessage.type === "error" ? "#f87171" : "#34d399",
             }}
@@ -942,7 +942,7 @@ export const AIHubSection = () => {
         <div 
           className="fixed top-24 left-3 right-3 z-50 flex items-center justify-between p-3.5 rounded-2xl shadow-xl border animate-in slide-in-from-top duration-300 backdrop-blur-md"
           style={{
-            backgroundColor: toastMessage.type === "error" ? "rgba(239, 68, 68, 0.95)" : "rgba(16, 185, 129, 0.95)",
+            backgroundColor: toastMessage.type === "error" ? "rgba(185, 28, 28, 0.97)" : "rgba(4, 120, 87, 0.97)",
             color: "white",
             borderColor: toastMessage.type === "error" ? "#f87171" : "#34d399",
           }}

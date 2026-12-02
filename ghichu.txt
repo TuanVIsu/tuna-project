@@ -50,3 +50,48 @@ Chưa làm:
   - E5: xóa tuna_admin/src/index.css và App.css (không được import). Lệnh xóa bị chặn, cần xóa thủ công
   - Mini App đang nạp cả Bootstrap lẫn Tailwind: ghi nhận, chưa xử lý vì rủi ro cao
   - Trạng thái loading, empty state, skeleton cho nút và danh sách: chưa nằm trong đợt này
+
+[2026-12-02 10:38 +07:00] Đợt F1–F4: trải nghiệm tương tác
+Nguyên tắc: chỉ thêm state hiển thị, disabled, spinner, thông báo; không đổi endpoint, payload hay ID.
+
+F1 — Toast và nút chữ trắng
+  - rgba(16,185,129) -> rgba(4,120,87)    thành công
+  - rgba(239,68,68)  -> rgba(185,28,28)   lỗi
+  - rgba(245,158,11) -> rgba(180,83,9)    cảnh báo
+  - rgba(59,130,246) -> rgba(29,78,216)   thông tin
+  - ChatSection toast: #10b981/#ef4444 -> #047857/#b91c1c
+  - Nút chữ trắng trên amber-500 -> chữ slate-900 (AcademicSurvey "Vừa", Chat, Streak);
+    nền emerald-500 -> emerald-700 (TimelinePage); "Yếu" rose-500 -> rose-600
+
+F2 — Chống bấm trùng
+  Mini App:
+    - ScheduleModal: busyAction = "bulk" | "add" | "del:<id>"; spinner và "Đang lưu…"
+    - TasksSection: completingRef + isCompleting cho cả 2 nút "+10 XP"
+    - TimelinePage: busyAction = "save" | "delete"; báo lỗi khi data.success = false
+    - app.scss: button:disabled mờ 0.6, cursor not-allowed, không nhận chạm
+    - Bỏ qua (báo nhầm): Chat gửi/thu hồi (ô nhập bị xóa và menu đóng ngay khi bấm),
+      ScheduleModal quét ảnh (đã có isScanning)
+  Admin (hook src/admin/useBusy.js: ref chặn đồng bộ + state để render):
+    - Bọc 20 hàm: H = (...args) => runBusy("H", () => HImpl(...args))
+    - 5 form (AutoSchedule, Community penalty, Staff tạo/sửa, Users sửa): wrapper gọi
+      e.preventDefault() trước, để lần submit bị chặn không làm tải lại trang
+    - Thêm disabled={isBusy("H")} cho 15 nút/toggle; 4 nút submit có spinner và "Đang lưu…/Đang tạo…"
+
+F3 — Trạng thái chờ tải và trống
+  - Admin: Library, Schedules, Staff (3 bảng), Users: spinner + role="status" khi tải;
+    icon + câu hướng dẫn khi trống
+  - Chat Mini App: historyStatus loading/ready/error; skeleton bong bóng; lỗi + nút "Thử lại"
+
+F4 — alert() -> toast (Mini App)
+  - components/AppToast.jsx: useToast() + <AppToast />, role=alert/status, tự ẩn sau 3.2 giây
+  - ScheduleModal: 7 chỗ; DocsSection: 1 chỗ
+  - Giữ lại: ProfileSection force_logout (cần chặn màn hình để người dùng đọc lý do trước khi đăng xuất)
+
+Kiểm tra:
+  - Build Mini App và Admin thành công; chụp Mini App ở 375px (5 tab), không tràn ngang
+  - Chat với API giả lập mất mạng: hiện "Chưa tải được tin nhắn" + "Thử lại"
+
+Phát hiện khi rà soát (chưa sửa, cần chủ dự án quyết định):
+  - ManageStaff.jsx: form tạo giảng viên điền sẵn mật khẩu "Admin@123" (mật khẩu dễ đoán)
+  - ScheduleModal.handleDelete: khi lỗi mạng vẫn xóa môn khỏi danh sách trên máy (dữ liệu hiển thị sai)
+  - Admin còn khoảng 110 chỗ alert() (để đợt riêng)

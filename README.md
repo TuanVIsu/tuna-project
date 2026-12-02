@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 10:38 +07:00] Trải nghiệm tương tác: toast dễ đọc, chống bấm trùng, trạng thái chờ tải và trống (F1–F4)
+
+Phạm vi: chỉ thêm state hiển thị, thuộc tính `disabled`, spinner và thông báo. Không đổi endpoint, payload, tên biến form hay ID. Chi tiết xem `ghichu.txt`; lý do xem `giaithich.txt`.
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| F1 | Toast trong Mini App dùng sắc đậm cùng tông: thành công `#047857`, lỗi `#b91c1c`, cảnh báo `#b45309`, thông tin `#1d4ed8`. Nút chữ trắng trên nền `amber-500` đổi sang chữ `slate-900`; nền `emerald-500` đổi sang `emerald-700`; nút "Yếu" dùng `rose-600` | `AcademicSurveyModal.jsx`, `LibraryModal.jsx`, `AIHubSection.jsx`, `ChatSection.jsx`, `ProfileSection.jsx`, `TasksSection.jsx`, `TimelinePage.jsx`, `StreakLeaderboardSection.jsx` | Chữ trắng trên `emerald-500` chỉ đạt 2.54:1, trên `red-500` đạt 3.76:1, trên `amber-500` đạt 2.15:1, đều dưới mức 4.5:1 |
+| F2 | Chống gửi trùng: Mini App có 4 luồng (ScheduleModal lưu hàng loạt/thêm/xóa, TasksSection nộp bài +XP, TimelinePage lưu/xóa); Admin có 20 thao tác qua hook `useBusy` mới. Trong lúc chờ, nút bị khóa, có spinner và chữ "Đang lưu…". Wrapper của form luôn gọi `preventDefault` trước. Thêm style `:disabled` chung cho Mini App. TimelinePage báo lỗi khi server từ chối thay vì đóng form im lặng | Mini App: `ScheduleModal.jsx`, `TasksSection.jsx`, `TimelinePage.jsx`, `app.scss`. Admin: `useBusy.js` (mới), `AdminDashboard.jsx`, `AutoScheduleModal.jsx`, `ManageAI.jsx`, `ManageCommunity.jsx`, `ManageCurriculum.jsx`, `ManageLibrary.jsx`, `ManageMajors.jsx`, `ManageSchedules.jsx`, `ManageStaff.jsx`, `ManageUsers.jsx` | Bấm nhanh hai lần gửi hai request: tạo trùng lịch, cộng XP hai lần, xóa hai lần |
+| F3 | Admin: ManageLibrary, ManageSchedules, ManageStaff, ManageUsers dùng cùng mẫu với các trang đã tốt (spinner khi tải; icon kèm câu hướng dẫn khi trống). Cảnh báo "chưa có khóa tuyển sinh" đổi từ chữ đỏ sang màu cảnh báo. Mini App Chat: khung chờ hình bong bóng khi đang tải lịch sử, kèm thông báo lỗi và nút "Thử lại" | `ManageLibrary.jsx`, `ManageSchedules.jsx`, `ManageStaff.jsx`, `ManageUsers.jsx`, `ChatSection.jsx` | Trước đây bảng chỉ có chữ trơn. Chat hiện "Gửi lời chào…" ngay cả khi đang tải hoặc mất mạng, khiến người dùng tưởng phòng trống |
+| F4 | Mini App: thay 8 chỗ `alert()` bằng toast trong app (component `AppToast` mới) và viết lại lời nhắn theo hướng "chuyện gì xảy ra và làm gì tiếp" | `components/AppToast.jsx` (mới), `ScheduleModal.jsx`, `DocsSection.jsx` | Trong Zalo, `alert()` hiện hộp thoại kèm tên miền và chặn toàn màn hình. Giữ lại `alert` báo bị khóa tài khoản ở `ProfileSection.jsx` vì ngay sau đó app đăng xuất, người dùng cần thấy lý do |
+
 ### [2026-12-02 10:26 +07:00] Tinh chỉnh giao diện: tương phản chữ, thang cỡ chữ, khoảng cách & responsive (E1–E4)
 
 Phạm vi: chỉ sửa `className` và `style` trong giao diện. Bảng màu thương hiệu giữ nguyên (`#0045ce` cho Mini App, `#185bf0` cho Admin). Không đổi ID, handler, tên biến form hay luồng gọi API. Chi tiết xem `ghichu.txt`; lý do bố cục và CSS xem `giaithich.txt`.

@@ -1,5 +1,6 @@
 // src/admin/ManageLibrary.jsx
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useBusy } from "./useBusy";
 // Đưa hàm gọi AI import vào từ service (đã được bạn nâng cấp ở aiService)
 
 
@@ -23,6 +24,8 @@ const detectCategoryFromName = (name) => {
 };
 
 export const ManageLibrary = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [resources, setResources] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -187,7 +190,10 @@ export const ManageLibrary = () => {
 
   const toggleSubjectAccordion = (key) => setExpandedSubjects((prev) => ({ ...prev, [key]: prev[key] === undefined ? false : !prev[key] }));
 
-  const handleToggleStatus = async (id) => {
+  const handleToggleStatus = (...args) => runBusy("handleToggleStatus", () => handleToggleStatusImpl(...args));
+
+
+  const handleToggleStatusImpl = async (id) => {
     try {
       const res = await fetch(`${API_BASE}/library/${id}/toggle-status`, { method: "PATCH", headers: getHeaders() });
       const d = await res.json();
@@ -456,7 +462,10 @@ const handleProcessAiText = async () => {
     } catch (e) { alert("Lỗi tải câu hỏi đề thi"); }
   };
 
-  const handleDelete = async (item) => {
+  const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
+
+
+  const handleDeleteImpl = async (item) => {
     setActiveMenuData(null);
     if (!window.confirm(`Bạn có chắc muốn xóa "${item.title}"?`)) return;
     try {
@@ -661,7 +670,7 @@ const handleProcessAiText = async () => {
                                 </td>
                                 <td style={{ width: "160px" }}><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "11px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
                                 <td className="text-center" style={{ width: "100px" }}>
-                                  <button onClick={() => handleToggleStatus(item.id)} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
+                                  <button onClick={() => handleToggleStatus(item.id)} disabled={isBusy("handleToggleStatus")} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
                                 </td>
                                 <td className="text-end pe-3" style={{ width: "80px" }}>
                                   <button type="button" onClick={(e) => toggleActionMenu(e, item)} className="btn btn-sm btn-light rounded-circle d-inline-flex align-items-center justify-content-center p-0 border" style={{ width: "30px", height: "30px", color: "#64748b" }}><i className="bi bi-three-dots-vertical"></i></button>
@@ -695,9 +704,9 @@ const handleProcessAiText = async () => {
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan="6" className="text-center py-5 text-muted">Đang nạp dữ liệu...</td></tr>
+                  <tr><td colSpan="6" className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
                 ) : resources.length === 0 ? (
-                  <tr><td colSpan="6" className="text-center py-5 text-muted">Không tìm thấy tài liệu hoặc đề thi nào.</td></tr>
+                  <tr><td colSpan="6" className="text-center py-5 text-muted"><i className="bi bi-folder2-open fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Không tìm thấy tài liệu hoặc đề thi nào.<br /><span className="small">Thử đổi bộ lọc hoặc bấm tải lên để thêm học liệu mới.</span></td></tr>
                 ) : (
                   currentItems.map((item) => {
                     const isQuiz = item.resourceType === "quiz" || String(item.id).startsWith("exam_");
@@ -722,7 +731,7 @@ const handleProcessAiText = async () => {
                         <td><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "11px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
                         <td className="text-center"><small className="fw-semibold text-secondary">Năm {item.year} • K{item.semester}</small></td>
                         <td className="text-center">
-                          <button onClick={() => handleToggleStatus(item.id)} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
+                          <button onClick={() => handleToggleStatus(item.id)} disabled={isBusy("handleToggleStatus")} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
                         </td>
                         <td className="text-end pe-3">
                           <button type="button" onClick={(e) => toggleActionMenu(e, item)} className="btn btn-sm btn-light rounded-circle d-inline-flex align-items-center justify-content-center p-0 border" style={{ width: "32px", height: "32px", color: "#64748b" }}><i className="bi bi-three-dots-vertical fs-6"></i></button>
@@ -798,7 +807,7 @@ const handleProcessAiText = async () => {
 
           <div className="dropdown-divider my-1 border-top" style={{ borderColor: "#f1f5f9" }}></div>
 
-          <button type="button" onClick={() => handleDelete(activeMenuData.item)} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent">
+          <button type="button" onClick={() => handleDelete(activeMenuData.item)} disabled={isBusy("handleDelete")} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent">
             <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "11px" }}></i><span>Xóa mục này</span>
           </button>
         </div>

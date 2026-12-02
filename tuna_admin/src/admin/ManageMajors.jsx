@@ -1,9 +1,12 @@
 // src/admin/ManageMajors.jsx
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageMajors = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [majors, setMajors] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -127,7 +130,10 @@ export const ManageMajors = () => {
     }
   };
 
-  const handleDelete = async (item) => {
+  const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
+
+
+  const handleDeleteImpl = async (item) => {
     if (Number(item.subject_count) > 0) {
       alert(`Không thể xóa ngành "${item.major_name}" vì đang có ${item.subject_count} học phần trong khung CTĐT!`);
       return;
@@ -369,7 +375,7 @@ export const ManageMajors = () => {
                             <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "11px" }}></i>
                           </button>
                           <button
-                            onClick={() => handleDelete(item)}
+                            onClick={() => handleDelete(item)} disabled={isBusy("handleDelete")}
                             className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                             style={{ width: "30px", height: "30px" }}
                             title="Xóa ngành"

@@ -481,8 +481,15 @@ export const TasksSection = ({ onNavigate }) => {
     });
   }
 
+  // [F2] Chống bấm 2 lần (cộng XP 2 lần): ref chặn đồng bộ, state để khóa nút
+  const completingRef = useRef(false);
+  const [isCompleting, setIsCompleting] = useState(false);
+
   const handleConfirmCompletion = async () => {
-    if (!activeTaskView) return;
+    if (!activeTaskView || completingRef.current) return;
+    completingRef.current = true;
+    setIsCompleting(true);
+    try {
 
     const isQuiz = activeTaskView.featureId === "quiz";
     const bonusXp = 10;
@@ -522,6 +529,10 @@ export const TasksSection = ({ onNavigate }) => {
     window.dispatchEvent(new Event("tuna_study_task_completed"));
     showToast(`Chúc mừng! Bạn nhận được +${bonusXp} XP!`, "success");
     setActiveTaskView(null);
+    } finally {
+      completingRef.current = false;
+      setIsCompleting(false);
+    }
   };
 
   const handleToggleMastered = (cardIndex, isMastered) => {
@@ -639,9 +650,10 @@ export const TasksSection = ({ onNavigate }) => {
                   <div className="pt-1">
                     <button
                       onClick={handleConfirmCompletion}
+                      disabled={isCompleting}
                       className="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black border-0 shadow-md active:scale-95 transition cursor-pointer flex items-center justify-center gap-1"
                     >
-                      <i className="bi bi-check-circle-fill"></i> Nộp bài & Nhận +10 XP
+                      {isCompleting ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-check-circle-fill"></i>} {isCompleting ? "Đang nộp…" : "Nộp bài & Nhận +10 XP"}
                     </button>
                   </div>
                 </div>
@@ -835,9 +847,10 @@ export const TasksSection = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={handleConfirmCompletion}
+                    disabled={isCompleting}
                     className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1"
                   >
-                    <i className="bi bi-check2-circle"></i> Xong thẻ (+10 XP)
+                    {isCompleting ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-check2-circle"></i>} {isCompleting ? "Đang lưu…" : "Xong thẻ (+10 XP)"}
                   </button>
                 )}
 
@@ -866,7 +879,7 @@ export const TasksSection = ({ onNavigate }) => {
         <div 
           className="fixed top-24 left-3 right-3 z-50 flex items-center justify-between p-3.5 rounded-2xl shadow-xl border animate-in slide-in-from-top duration-300 backdrop-blur-md"
           style={{
-            backgroundColor: toastMessage.type === "error" ? "rgba(239, 68, 68, 0.95)" : toastMessage.type === "info" ? "rgba(59, 130, 246, 0.95)" : "rgba(16, 185, 129, 0.95)",
+            backgroundColor: toastMessage.type === "error" ? "rgba(185, 28, 28, 0.97)" : toastMessage.type === "info" ? "rgba(29, 78, 216, 0.97)" : "rgba(4, 120, 87, 0.97)",
             color: "white",
             borderColor: toastMessage.type === "error" ? "#f87171" : toastMessage.type === "info" ? "#60a5fa" : "#34d399",
           }}

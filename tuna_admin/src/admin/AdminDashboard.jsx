@@ -1,9 +1,12 @@
 // src/admin/AdminDashboard.jsx
 import React, { useState, useEffect, useMemo } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [loading, setLoading] = useState(false);
   const [togglingAi, setTogglingAi] = useState(false);
   const [actionAlert, setActionAlert] = useState("");
@@ -74,7 +77,9 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
   }, []);
 
   // Bật / tắt AI: Chặn ngay nếu không phải Super Admin
-  const handleToggleAi = async () => {
+  const handleToggleAi = (...args) => runBusy("handleToggleAi", () => handleToggleAiImpl(...args));
+
+  const handleToggleAiImpl = async () => {
     if (!isSuperAdmin) {
       setActionAlert("Bạn không có quyền thay đổi trạng thái Gemini AI Gateway. Quyền này chỉ dành cho Super Admin!");
       return;
@@ -428,7 +433,7 @@ export const AdminDashboard = ({ onNavigate, currentAdmin }) => {
                   role="switch"
                   checked={aiData.enabled}
                   disabled={togglingAi || !isSuperAdmin}
-                  onChange={handleToggleAi}
+                  onChange={handleToggleAi} disabled={isBusy("handleToggleAi")}
                 />
                 <label className="form-check-label small fw-bold text-secondary">
                   {aiData.enabled ? "Đang bật" : "Tạm dừng"}

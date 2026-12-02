@@ -418,8 +418,8 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
           style={{
             backgroundColor:
               toastMessage.type === "error"
-                ? "rgba(239, 68, 68, 0.96)"
-                : "rgba(16, 185, 129, 0.96)",
+                ? "rgba(185, 28, 28, 0.97)"
+                : "rgba(4, 120, 87, 0.97)",
             color: "white",
             borderColor: toastMessage.type === "error" ? "#f87171" : "#34d399",
           }}
@@ -751,7 +751,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                               label: "Yếu",
                               color:
                                 currentLvl === "weak"
-                                  ? "bg-rose-500 text-white border-rose-500"
+                                  ? "bg-rose-600 text-white border-rose-600"
                                   : "bg-white text-rose-600 border-rose-200",
                             },
                             {
@@ -759,7 +759,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                               label: "Vừa",
                               color:
                                 currentLvl === "medium"
-                                  ? "bg-amber-500 text-white border-amber-500"
+                                  ? "bg-amber-500 text-slate-900 border-amber-500"
                                   : "bg-white text-amber-700 border-amber-200",
                             },
                             {

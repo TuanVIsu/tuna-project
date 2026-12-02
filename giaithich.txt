@@ -51,3 +51,30 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
    - Pill, nhãn ngắn và nút dùng whitespace-nowrap để không bị bẻ giữa chữ ("Streak 0 / ngày").
    - Dashboard Admin đặt padding bằng clamp(): 40px trên desktop, giảm dần theo bề rộng màn hình
      (khoảng 10px ở 390px), để thẻ thống kê có thêm chỗ trên điện thoại.
+
+[2026-12-02] Đợt F1–F4
+
+7. Vì sao toast dùng sắc đậm hơn mà không đổi chữ sang màu tối?
+   Toast cần nổi bật trên mọi nền, nên giữ chữ trắng và tăng độ đậm của nền cùng tông màu:
+   xanh lá vẫn là "thành công", đỏ vẫn là "lỗi". Riêng nút cam (Streak) là màu nhận diện, nên
+   giữ nền cam và đổi chữ sang slate-900 (khoảng 8:1) thay vì làm cam tối đi.
+
+8. Chống bấm trùng: vì sao dùng cả ref lẫn state?
+   setState của React không cập nhật ngay. Hai cú chạm cách nhau vài mili giây có thể cùng thấy
+   busy = false và cùng gửi request. useRef thay đổi đồng bộ nên chặn được lần thứ hai ngay lập tức;
+   state chỉ dùng để vẽ lại nút (disabled, spinner, "Đang lưu…").
+   Với form, nếu lần submit thứ hai bị bỏ qua mà không gọi preventDefault, trình duyệt sẽ gửi form
+   theo cách truyền thống và tải lại cả trang. Vì vậy wrapper luôn gọi preventDefault trước.
+
+9. Trạng thái chờ và trạng thái trống
+   - Đang tải mà hiện "trống" là thông tin sai: người dùng tưởng không có dữ liệu. Vì vậy tách riêng
+     ba trạng thái loading / error / empty.
+   - Khung chờ (skeleton) có hình bong bóng chat giống nội dung thật, giúp màn hình không giật khi
+     dữ liệu về. Nếu người dùng bật giảm chuyển động, animate-pulse tự tắt theo app.scss.
+   - Màn trống luôn kèm việc cần làm tiếp (tải lên, tạo tài khoản, thử lại), không chỉ báo "không có".
+
+10. Vì sao thay alert() bằng toast?
+   Trong WebView của Zalo, alert() hiện hộp thoại hệ thống có tiêu đề là tên miền, chặn mọi thao tác
+   và trông như lỗi. Toast không chặn màn hình, có màu theo mức độ và tự ẩn sau 3.2 giây.
+   Ngoại lệ: thông báo bị khóa tài khoản vẫn dùng alert, vì app đăng xuất ngay sau đó và người dùng
+   phải đọc được lý do.

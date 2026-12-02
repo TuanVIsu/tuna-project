@@ -1,9 +1,12 @@
 // src/admin/ManageStaff.jsx
 import React, { useState, useEffect, useRef } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageStaff = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [subTab, setSubTab] = useState("staff_list");
   const [loading, setLoading] = useState(false);
   const [staffList, setStaffList] = useState([]);
@@ -89,7 +92,13 @@ export const ManageStaff = () => {
     setActiveMenuId(null);
   }, [subTab]);
 
-  const handleCreateStaff = async (e) => {
+  const handleCreateStaff = (e, ...rest) => {
+    e?.preventDefault?.(); // luôn chặn reload trang, kể cả khi lần submit này bị bỏ qua vì đang xử lý
+    return runBusy("handleCreateStaff", () => handleCreateStaffImpl(e, ...rest));
+  };
+
+
+  const handleCreateStaffImpl = async (e) => {
     e.preventDefault();
     try {
       const res = await fetch(`${API_BASE}/admin/staff`, {
@@ -122,7 +131,13 @@ export const ManageStaff = () => {
     setActiveMenuId(null);
   };
 
-  const handleSaveEdit = async (e) => {
+  const handleSaveEdit = (e, ...rest) => {
+    e?.preventDefault?.(); // luôn chặn reload trang, kể cả khi lần submit này bị bỏ qua vì đang xử lý
+    return runBusy("handleSaveEdit", () => handleSaveEditImpl(e, ...rest));
+  };
+
+
+  const handleSaveEditImpl = async (e) => {
     e.preventDefault();
     if (!editingStaff) return;
 
@@ -153,7 +168,10 @@ export const ManageStaff = () => {
     }
   };
 
-  const handleToggleStaff = async (st) => {
+  const handleToggleStaff = (...args) => runBusy("handleToggleStaff", () => handleToggleStaffImpl(...args));
+
+
+  const handleToggleStaffImpl = async (st) => {
     setActiveMenuId(null);
     if (!window.confirm(`Đổi trạng thái hoạt động của "${st.fullName}"?`)) return;
     try {
@@ -169,7 +187,10 @@ export const ManageStaff = () => {
     }
   };
 
-  const handleDeleteStaff = async (st) => {
+  const handleDeleteStaff = (...args) => runBusy("handleDeleteStaff", () => handleDeleteStaffImpl(...args));
+
+
+  const handleDeleteStaffImpl = async (st) => {
     setActiveMenuId(null);
     if (!window.confirm(`Xóa vĩnh viễn tài khoản "${st.fullName}"?`)) return;
     try {
@@ -386,9 +407,9 @@ export const ManageStaff = () => {
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan={6} className="text-center py-5 text-muted">Đang nạp danh sách...</td></tr>
+                  <tr><td colSpan={6} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp danh sách...</td></tr>
                 ) : paginatedData.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-5 text-muted">Không có tài khoản nào.</td></tr>
+                  <tr><td colSpan={6} className="text-center py-5 text-muted"><i className="bi bi-person-badge fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Chưa có tài khoản giảng viên nào.<br /><span className="small">Bấm tạo tài khoản để thêm giảng viên đầu tiên.</span></td></tr>
                 ) : (
                   paginatedData.map((st, index) => {
                     const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
@@ -458,11 +479,11 @@ export const ManageStaff = () => {
                                   <button onClick={() => handleOpenEdit(st)} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-dark border-0 bg-transparent">
                                     <i className="bi bi-pencil text-primary"></i> <span>Chỉnh sửa</span>
                                   </button>
-                                  <button onClick={() => handleToggleStaff(st)} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 border-0 bg-transparent" style={{ color: st.isActive ? "#d97706" : "#059669" }}>
+                                  <button onClick={() => handleToggleStaff(st)} disabled={isBusy("handleToggleStaff")} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 border-0 bg-transparent" style={{ color: st.isActive ? "#d97706" : "#059669" }}>
                                     <i className={`bi ${st.isActive ? "bi-lock" : "bi-unlock"}`}></i> <span>{st.isActive ? "Khóa" : "Kích hoạt"}</span>
                                   </button>
                                   <div className="dropdown-divider my-1 border-top"></div>
-                                  <button onClick={() => handleDeleteStaff(st)} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent">
+                                  <button onClick={() => handleDeleteStaff(st)} disabled={isBusy("handleDeleteStaff")} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent">
                                     <i className="bi bi-trash3"></i> <span>Xóa</span>
                                   </button>
                                 </div>
@@ -499,9 +520,9 @@ export const ManageStaff = () => {
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan={8} className="text-center py-5 text-muted">Đang tải...</td></tr>
+                  <tr><td colSpan={8} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang tải...</td></tr>
                 ) : paginatedData.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-5 text-muted">Chưa có yêu cầu nào.</td></tr>
+                  <tr><td colSpan={8} className="text-center py-5 text-muted"><i className="bi bi-check2-all fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Chưa có yêu cầu nào cần xử lý.</td></tr>
                 ) : (
                   paginatedData.map((r, index) => {
                     const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
@@ -573,9 +594,9 @@ export const ManageStaff = () => {
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan={7} className="text-center py-5 text-muted">Đang nạp yêu cầu...</td></tr>
+                  <tr><td colSpan={7} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp yêu cầu...</td></tr>
                 ) : paginatedData.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-5 text-muted">Không có yêu cầu nào.</td></tr>
+                  <tr><td colSpan={7} className="text-center py-5 text-muted"><i className="bi bi-check2-all fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Không có yêu cầu nào cần xử lý.</td></tr>
                 ) : (
                   paginatedData.map((p, index) => {
                     const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
@@ -718,8 +739,8 @@ export const ManageStaff = () => {
                   <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-light rounded-pill px-3 py-1.5 small border">
                     Hủy
                   </button>
-                  <button type="submit" className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white" style={{ background: "#185bf0" }}>
-                    Lưu tài khoản
+                  <button type="submit" disabled={isBusy("handleCreateStaff")} className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white" style={{ background: "#185bf0" }}>
+                    {isBusy("handleCreateStaff") ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang tạo…</> : "Lưu tài khoản"}
                   </button>
                 </div>
               </form>
@@ -789,8 +810,8 @@ export const ManageStaff = () => {
                   <button type="button" onClick={() => setEditingStaff(null)} className="btn btn-light rounded-pill px-3 py-1.5 small border">
                     Hủy
                   </button>
-                  <button type="submit" className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white" style={{ background: "#185bf0" }}>
-                    Lưu thay đổi
+                  <button type="submit" disabled={isBusy("handleSaveEdit")} className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white" style={{ background: "#185bf0" }}>
+                    {isBusy("handleSaveEdit") ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang lưu…</> : "Lưu thay đổi"}
                   </button>
                 </div>
               </form>

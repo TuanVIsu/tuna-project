@@ -9,6 +9,7 @@ import {
 
 import { API_BASE } from "../../config";
 import DOMPurify from "dompurify";
+import { AppToast, useToast } from "../../components/AppToast";
 
 // CƠ CHẾ LƯU TRỮ TỆP NHỊ PHÂN TRONG INDEXEDDB (KHÔNG GIỚI HẠN 5MB, KHÔNG MẤT KHI TẢI LẠI TRANG)
 const IDB_NAME = "TunaFileStorageDB";
@@ -62,6 +63,7 @@ const deleteBlobFromIDB = async (id) => {
 };
 
 export const DocsSection = ({ onNavigateToAIHub }) => {
+  const { toast, showToast, hideToast } = useToast();
   const [documents, setDocuments] = useState(() => {
     try {
       const cached = localStorage.getItem("tuna_cached_docs");
@@ -276,7 +278,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
     const isMatch = validExts.some((ext) => fileNameLower.endsWith(ext));
 
     if (!isMatch) {
-      alert("Vui lòng chọn tệp tài liệu: PDF, DOC, DOCX, TXT, PPTX hoặc XLSX!");
+      showToast("Tệp này chưa được hỗ trợ. Hãy chọn PDF, DOC, DOCX, TXT, PPTX hoặc XLSX.", "error");
       e.target.value = '';
       return;
     }
@@ -555,6 +557,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
   return (
     <div className="flex flex-col gap-3 pb-24 px-1 w-full max-w-full">
+      <AppToast toast={toast} onClose={hideToast} />
       <div className="bg-gradient-to-br from-[#0045ce] via-blue-700 to-indigo-900 text-white rounded-3xl p-4 shadow-md flex flex-wrap items-center justify-between gap-3">
         <div className="flex-1 min-w-[170px]">
           <span className="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-white/20 text-blue-100 text-[11px] font-black uppercase tracking-wide border border-white/20">

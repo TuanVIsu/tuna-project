@@ -1,9 +1,12 @@
 // src/admin/ManageSchedules.jsx
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageSchedules = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -309,7 +312,10 @@ export const ManageSchedules = () => {
     }
   };
 
-  const handleDelete = async (item) => {
+  const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
+
+
+  const handleDeleteImpl = async (item) => {
     setActiveMenuData(null);
     if (!window.confirm(`Xác nhận xóa tiết học môn "${item.subjectName}"?`)) return;
     try {
@@ -477,16 +483,18 @@ export const ManageSchedules = () => {
             </thead>
             <tbody style={{ fontSize: "13px" }}>
               {loading ? (
-                <tr><td colSpan={8} className="text-center py-5 text-muted">Đang nạp dữ liệu...</td></tr>
+                <tr><td colSpan={8} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
               ) : activeCohorts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 text-danger fw-bold">
+                  <td colSpan={8} className="text-center py-5 fw-semibold" style={{ color: "#92400e" }}>
+                    <i className="bi bi-exclamation-triangle fs-2 d-block text-warning mb-1" aria-hidden="true"></i>
                     Ngành "{filterMajor}" chưa có khóa tuyển sinh nào trong Quản Lý Ngành. Vui lòng tạo khóa trước!
                   </td>
                 </tr>
               ) : paginatedData.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center py-5 text-muted">
+                    <i className="bi bi-calendar-x fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>
                     Chưa có lịch cho tiêu chí này. Bấm <b>"Nhập Excel TKB"</b> hoặc <b>"Xếp Lịch Mới"</b>.
                   </td>
                 </tr>
@@ -521,7 +529,7 @@ export const ManageSchedules = () => {
                       <td className="text-end pe-3">
                         <button
                           type="button"
-                          onClick={() => handleDelete(item)}
+                          onClick={() => handleDelete(item)} disabled={isBusy("handleDelete")}
                           className="btn btn-sm btn-light rounded-circle border text-danger p-0"
                           style={{ width: "30px", height: "30px" }}
                         >

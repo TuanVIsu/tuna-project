@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
 import { API_BASE } from "../config";
+import { AppToast, useToast } from "./AppToast";
 
 const getScheduleHeaders = () => {
   const token = localStorage.getItem("token") || localStorage.getItem("user_token");
@@ -105,6 +106,9 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
   // States quét AI hỗ trợ nhiều ảnh
   const fileInputRef = useRef(null);
   const [isScanning, setIsScanning] = useState(false);
+  // [F2] Thao tác đang chạy ("bulk" | "add" | "del:<id>") — khóa nút, chống gửi trùng
+  const [busyAction, setBusyAction] = useState(null);
+  const { toast, showToast, hideToast } = useToast();
   const [scanStatusText, setScanStatusText] = useState("");
   const [previewParsedSchedules, setPreviewParsedSchedules] = useState(null);
 
@@ -216,10 +220,10 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       if (d.success && Array.isArray(d.data) && d.data.length > 0) {
         setPreviewParsedSchedules(d.data);
       } else {
-        alert(d.message || "Không thể nhận diện lịch học. Vui lòng chụp rõ nét hơn!");
+        showToast(d.message || "Không nhận diện được lịch học. Hãy chụp ảnh rõ nét hơn rồi thử lại.", "error");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ khi phân tích ảnh!");
+      showToast("Không kết nối được máy chủ để phân tích ảnh. Kiểm tra mạng rồi thử lại.", "error");
     } finally {
       setIsScanning(false);
       setScanStatusText("");
@@ -228,7 +232,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
   };
 
   const handleConfirmBulkSave = async () => {
-    if (!previewParsedSchedules) return;
+    if (!previewParsedSchedules || busyAction) return;
+    setBusyAction("bulk");
     try {
       const res = await fetch(`${API_BASE}/schedules/bulk-import`, {
         method: "POST",
@@ -237,14 +242,16 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       });
       const d = await res.json();
       if (d.success) {
-        alert(d.message || "Đã lưu toàn bộ lịch học vào thời khóa biểu!");
+        showToast(d.message || "Đã lưu toàn bộ lịch học vào thời khóa biểu.");
         setPreviewParsedSchedules(null);
         fetchStudentSchedules();
       } else {
-        alert(d.message || "Không thể lưu lịch học!");
+        showToast(d.message || "Chưa lưu được lịch học. Vui lòng thử lại.", "error");
       }
     } catch (err) {
-      alert("Lỗi máy chủ khi lưu danh sách lịch học!");
+      showToast("Không kết nối được máy chủ để lưu lịch học. Vui lòng thử lại.", "error");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -312,8 +319,9 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || busyAction) return;
 
+    setBusyAction("add");
     try {
       const res = await fetch(`${API_BASE}/schedules`, {
         method: "POST",
@@ -339,15 +347,19 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
         setTeacher("");
         fetchStudentSchedules();
       } else {
-        alert(data.error || data.message || "Không thể lưu lịch biểu");
+        showToast(data.error || data.message || "Chưa lưu được lịch biểu. Vui lòng thử lại.", "error");
       }
     } catch (err) {
-      alert("Lỗi kết nối máy chủ");
+      showToast("Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.", "error");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleDelete = async (id) => {
+    if (busyAction) return;
     if (!window.confirm("Bạn muốn xóa tiết học/sự kiện này?")) return;
+    setBusyAction(`del:${id}`);
     try {
       const res = await fetch(`${API_BASE}/schedules/${id}`, {
         method: "DELETE",
@@ -363,6 +375,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       const nextList = schedules.filter((s) => s.id !== id);
       setSchedules(nextList);
       syncToLocalAndApp(nextList);
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -393,6 +407,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column z-50 animate-in fade-in duration-200"
       style={{ overflowY: "auto", overflowX: "hidden" }}
     >
+      <AppToast toast={toast} onClose={hideToast} />
       {/* Input hỗ trợ chọn NHIỀU ẢNH cùng lúc */}
       <input
         type="file"
@@ -661,9 +676,11 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
             <button
               type="submit"
-              className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md active:scale-95 transition border-0 cursor-pointer mt-1"
+              disabled={busyAction === "add"}
+              className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md active:scale-95 transition border-0 cursor-pointer mt-1 flex items-center justify-center gap-1.5"
             >
-              Lưu vào lịch học
+              {busyAction === "add" && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+              {busyAction === "add" ? "Đang lưu…" : "Lưu vào lịch học"}
             </button>
           </form>
         </div>
@@ -766,10 +783,16 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
                       <button
                         onClick={() => handleDelete(item.id)}
+                        disabled={busyAction === `del:${item.id}`}
+                        aria-label="Xóa môn này"
                         className="w-7 h-7 rounded-full bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border border-slate-200 shrink-0 cursor-pointer"
                         title="Xóa môn này"
                       >
-                        <i className="bi bi-trash3"></i>
+                        {busyAction === `del:${item.id}` ? (
+                          <span className="spinner-border spinner-border-sm" style={{ width: "12px", height: "12px" }} aria-hidden="true"></span>
+                        ) : (
+                          <i className="bi bi-trash3"></i>
+                        )}
                       </button>
                     </div>
                   );
@@ -843,10 +866,15 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
               <button
                 type="button"
                 onClick={handleConfirmBulkSave}
+                disabled={busyAction === "bulk"}
                 className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black border-0 cursor-pointer shadow-md active:scale-95 transition flex items-center justify-center gap-1.5"
               >
-                <i className="bi bi-check2-circle"></i>
-                <span>Lưu toàn bộ ({previewParsedSchedules.length} môn)</span>
+                {busyAction === "bulk" ? (
+                  <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                ) : (
+                  <i className="bi bi-check2-circle"></i>
+                )}
+                <span>{busyAction === "bulk" ? "Đang lưu…" : `Lưu toàn bộ (${previewParsedSchedules.length} môn)`}</span>
               </button>
             </div>
           </div>

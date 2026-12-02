@@ -27,6 +27,9 @@ const ANIMATION_STYLES = `
 
 export const ChatSection = ({ currentUser }) => {
   const [messages, setMessages] = useState([]);
+  // [F3] Trạng thái nạp lịch sử: "loading" | "ready" | "error"
+  const [historyStatus, setHistoryStatus] = useState("loading");
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
   const [inputValue, setInputValue] = useState("");
   const [selectedImage, setSelectedImage] = useState(null);
   const [selectedImageName, setSelectedImageName] = useState("");
@@ -288,18 +291,23 @@ export const ChatSection = ({ currentUser }) => {
 
   useEffect(() => {
     const fetchHistory = async () => {
+      setHistoryStatus("loading");
       try {
         const res = await fetch(`${SOCKET_SERVER}/api/community/messages/all`);
         const data = await res.json();
         if (data.success && Array.isArray(data.messages)) {
           setMessages(data.messages);
+          setHistoryStatus("ready");
+        } else {
+          setHistoryStatus("error");
         }
       } catch (err) {
         console.error("Lỗi nạp tin nhắn:", err);
+        setHistoryStatus("error");
       }
     };
     fetchHistory();
-  }, []);
+  }, [historyReloadKey]);
 
   useEffect(() => {
     scrollToBottom("smooth");
@@ -523,7 +531,7 @@ export const ChatSection = ({ currentUser }) => {
       {toastMessage && (
         <div 
           className="fixed top-20 left-4 right-4 z-50 p-3 rounded-2xl shadow-xl flex items-center justify-between text-xs font-bold text-white msg-bubble-anim"
-          style={{ backgroundColor: toastMessage.type === "error" ? "#ef4444" : "#10b981" }}
+          style={{ backgroundColor: toastMessage.type === "error" ? "#b91c1c" : "#047857" }}
         >
           <span>{toastMessage.message}</span>
           <button onClick={() => setToastMessage(null)} className="w-5 h-5 rounded-full bg-white/20 text-white border-0 cursor-pointer text-xs">✕</button>
@@ -565,7 +573,7 @@ export const ChatSection = ({ currentUser }) => {
                 }
                 setAdminWarning(null);
               }}
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition"
+              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition"
             >
               Tôi Đã Đọc & Hiểu
             </button>
@@ -598,7 +606,29 @@ export const ChatSection = ({ currentUser }) => {
 
       {/* 4. KHU VỰC DANH SÁCH TIN NHẮN */}
       <div className="flex-1 overflow-y-auto space-y-3.5 p-3 pr-2 no-scrollbar">
-        {messages.length === 0 ? (
+        {messages.length === 0 && historyStatus === "loading" ? (
+          <div className="space-y-3 py-2" role="status" aria-label="Đang tải tin nhắn">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className={`flex items-end gap-2 ${i % 2 ? "justify-end" : ""}`}>
+                {i % 2 === 0 && <div className="w-8 h-8 rounded-full bg-slate-200 animate-pulse shrink-0" />}
+                <div className={`h-10 rounded-2xl bg-slate-200 animate-pulse ${i % 2 ? "w-2/5" : "w-3/5"}`} />
+              </div>
+            ))}
+          </div>
+        ) : messages.length === 0 && historyStatus === "error" ? (
+          <div className="text-center py-20 text-slate-600">
+            <i className="bi bi-wifi-off text-3xl mb-2 block text-slate-500" aria-hidden="true"></i>
+            <p className="text-xs font-bold mb-1">Chưa tải được tin nhắn</p>
+            <p className="text-xs mb-3">Kiểm tra kết nối mạng rồi thử lại.</p>
+            <button
+              type="button"
+              onClick={() => setHistoryReloadKey((k) => k + 1)}
+              className="px-4 py-2 rounded-xl bg-[#0045ce] text-white text-xs font-bold border-0 cursor-pointer active:scale-95 transition"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : messages.length === 0 ? (
           <div className="text-center py-20 text-slate-500">
             <i className="bi bi-chat-dots text-4xl mb-2 block opacity-70"></i>
             <p className="text-xs font-bold mb-0.5">Phòng thảo luận cộng đồng</p>

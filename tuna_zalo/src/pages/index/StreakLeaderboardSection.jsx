@@ -319,7 +319,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
                       <span
                         className={`w-7 h-7 rounded-xl flex items-center justify-center font-black shrink-0 ${
                           isTop1
-                            ? "bg-amber-500 text-white shadow-xs text-sm"
+                            ? "bg-amber-500 text-slate-900 shadow-xs text-sm"
                             : isTop2
                             ? "bg-slate-400 text-white text-sm"
                             : isTop3

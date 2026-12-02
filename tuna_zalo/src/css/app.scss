@@ -91,6 +91,15 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+/* Nút đang bị khóa (đang gọi API / không hợp lệ): mờ đi, không nhận chạm, không co giãn */
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed !important;
+  opacity: 0.6;
+  transform: none !important;
+  pointer-events: none;
+}
+
 /* Hiệu ứng chuyển slide */
 @keyframes slideFadeIn {
   from {

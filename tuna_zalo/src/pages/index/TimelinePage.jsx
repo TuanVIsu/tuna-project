@@ -206,10 +206,14 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
     }
   }, [loading, dbTimelines.length, handleTriggerWRRPlan]);
 
+  // [F2] Thao tác đang chạy ("save" | "delete") — khóa nút, chống gửi trùng
+  const [busyAction, setBusyAction] = useState(null);
+
   const handleSaveItem = async (e) => {
     e.preventDefault();
-    if (!formData.title.trim()) return;
+    if (!formData.title.trim() || busyAction) return;
 
+    setBusyAction("save");
     try {
       if (editingItem) {
         const res = await fetch(`${API_BASE}/timelines/${editingItem.id}`, {
@@ -221,10 +225,12 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
           body: JSON.stringify(formData),
         });
         const data = await res.json();
-        if (data.success) {
-          await fetchTimelines();
-          showToast("Cập nhật thành công!");
+        if (!data.success) {
+          showToast(data.message || "Chưa cập nhật được ca học. Vui lòng thử lại.", "error");
+          return;
         }
+        await fetchTimelines();
+        showToast("Cập nhật thành công!");
       } else {
         const res = await fetch(`${API_BASE}/timelines`, {
           method: "POST",
@@ -241,22 +247,28 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
           }),
         });
         const data = await res.json();
-        if (data.success) {
-          await fetchTimelines();
-          showToast("Thêm ca học thành công!");
+        if (!data.success) {
+          showToast(data.message || "Chưa thêm được ca học. Vui lòng thử lại.", "error");
+          return;
         }
+        await fetchTimelines();
+        showToast("Thêm ca học thành công!");
       }
       setShowItemModal(false);
       setEditingItem(null);
     } catch (err) {
-      showToast("Lỗi khi lưu lịch trình!", "error");
+      showToast("Không kết nối được máy chủ để lưu ca học. Vui lòng thử lại.", "error");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleDeleteItem = async (e, id) => {
     e.stopPropagation();
+    if (busyAction) return;
     if (!window.confirm("Bạn có chắc chắn muốn xóa ca học này?")) return;
 
+    setBusyAction("delete");
     try {
       const res = await fetch(`${API_BASE}/timelines/${id}`, { 
         method: "DELETE",
@@ -267,9 +279,13 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
         setDbTimelines((prev) => prev.filter((item) => item.id !== id));
         if (viewingDetailTask?.id === id) setViewingDetailTask(null);
         showToast("Đã xóa khỏi lịch trình!");
+      } else {
+        showToast(data.message || "Chưa xóa được ca học. Vui lòng thử lại.", "error");
       }
     } catch (err) {
-      showToast("Lỗi khi xóa ca học!", "error");
+      showToast("Không kết nối được máy chủ để xóa ca học. Vui lòng thử lại.", "error");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -347,7 +363,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
         <div 
           className="fixed top-20 left-4 right-4 z-[1200] flex items-center justify-between p-3.5 rounded-2xl shadow-xl border animate-in slide-in-from-top duration-300 backdrop-blur-md"
           style={{
-            backgroundColor: toastMessage.type === "error" ? "rgba(239, 68, 68, 0.96)" : "rgba(16, 185, 129, 0.96)",
+            backgroundColor: toastMessage.type === "error" ? "rgba(185, 28, 28, 0.97)" : "rgba(4, 120, 87, 0.97)",
             color: "white",
             borderColor: toastMessage.type === "error" ? "#f87171" : "#34d399",
           }}
@@ -394,7 +410,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             <button
               onClick={() => handleTriggerWRRPlan(false)}
               disabled={isWrrGenerating}
-              className="h-8 px-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-xs active:scale-95 transition border-0 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+              className="h-8 px-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-black shadow-xs active:scale-95 transition border-0 cursor-pointer flex items-center gap-1 whitespace-nowrap"
             >
               {isWrrGenerating ? (
                 <span className="spinner-border spinner-border-sm text-[11px]"></span>
@@ -724,10 +740,12 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
               <button
                 type="button"
                 onClick={(e) => handleDeleteItem(e, viewingDetailTask.id)}
+                disabled={busyAction === "delete"}
+                aria-label="Xóa ca học"
                 className="h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border-0 cursor-pointer flex items-center justify-center gap-1"
                 title="Xóa"
               >
-                <i className="bi bi-trash3"></i>
+                {busyAction === "delete" ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-trash3"></i>}
                 <span>Xóa</span>
               </button>
 
@@ -833,9 +851,11 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-xl bg-[#0b57d0] text-white font-bold border-0 cursor-pointer shadow-xs active:scale-95 transition"
+                  disabled={busyAction === "save"}
+                  className="flex-1 py-2 rounded-xl bg-[#0b57d0] text-white font-bold border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
                 >
-                  {editingItem ? "Lưu thay đổi" : "Thêm ca học"}
+                  {busyAction === "save" && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+                  {busyAction === "save" ? "Đang lưu…" : editingItem ? "Lưu thay đổi" : "Thêm ca học"}
                 </button>
               </div>
             </form>

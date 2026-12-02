@@ -1,9 +1,12 @@
 // src/admin/components/AutoScheduleModal.jsx
 import React, { useState, useEffect } from "react";
+import { useBusy } from "../useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onSaveSuccess }) => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState("");
@@ -70,7 +73,13 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e, ...rest) => {
+    e?.preventDefault?.(); // luôn chặn reload trang, kể cả khi lần submit này bị bỏ qua vì đang xử lý
+    return runBusy("handleSubmit", () => handleSubmitImpl(e, ...rest));
+  };
+
+
+  const handleSubmitImpl = async (e) => {
     e.preventDefault();
     try {
       const res = await fetch(`${API_BASE}/admin/schedules`, {
@@ -274,11 +283,11 @@ export const AutoScheduleModal = ({ show, onClose, className, semesterIndex, onS
               </button>
               <button
                 type="submit"
-                disabled={subjects.length === 0}
+                disabled={subjects.length === 0 || isBusy("handleSubmit")}
                 className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white shadow-xs"
                 style={{ background: "#185bf0" }}
               >
-                Lưu Vào Thời Khóa Biểu
+                {isBusy("handleSubmit") ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang lưu…</> : "Lưu Vào Thời Khóa Biểu"}
               </button>
             </div>
           </form>

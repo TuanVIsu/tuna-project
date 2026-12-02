@@ -1,9 +1,12 @@
 // src/admin/ManageCurriculum.jsx
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 export const ManageCurriculum = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [majorMap, setMajorMap] = useState({});
   const [majors, setMajors] = useState([]);
   const [availableClasses, setAvailableClasses] = useState(["all"]);
@@ -188,7 +191,9 @@ export const ManageCurriculum = () => {
   };
 
   // 6. Xóa học phần
-  const handleDelete = async (id, name) => {
+  const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
+
+  const handleDeleteImpl = async (id, name) => {
     if (!window.confirm(`Xác nhận xóa môn "${name}" khỏi Học kỳ ${selectedSemester}?`)) return;
     try {
       const res = await fetch(`${API_BASE}/curriculum/subject/${id}`, { method: "DELETE", headers: getHeaders() });
@@ -548,7 +553,7 @@ export const ManageCurriculum = () => {
                           <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "11px" }}></i>
                         </button>
                         <button
-                          onClick={() => handleDelete(item.id, item.subject_name)}
+                          onClick={() => handleDelete(item.id, item.subject_name)} disabled={isBusy("handleDelete")}
                           className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                           style={{ width: "30px", height: "30px" }}
                           title="Xóa"

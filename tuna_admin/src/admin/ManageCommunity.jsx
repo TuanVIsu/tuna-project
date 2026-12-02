@@ -1,5 +1,6 @@
 // src/admin/ManageCommunity.jsx
 import React, { useState, useEffect, useCallback } from "react";
+import { useBusy } from "./useBusy";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -12,6 +13,8 @@ const REASON_TEMPLATES = [
 ];
 
 export const ManageCommunity = () => {
+  // [F2] Khóa nút khi đang gọi API, chặn gửi trùng
+  const { run: runBusy, isBusy } = useBusy();
   const [categories, setCategories] = useState([
     { id: "all", label: "Tất cả chuyên mục", color: "bg-secondary-subtle text-secondary" }
   ]);
@@ -129,7 +132,10 @@ export const ManageCommunity = () => {
     return () => clearInterval(interval);
   }, [autoRefresh, fetchMessages]);
 
-  const handleDelete = async (msgId) => {
+  const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
+
+
+  const handleDeleteImpl = async (msgId) => {
     if (!window.confirm("Xác nhận xóa vĩnh viễn tin nhắn này khỏi phòng thảo luận?")) return;
     try {
       const data = await safeFetchCommunity(`/messages/${msgId}`, { method: "DELETE" });
@@ -158,7 +164,10 @@ export const ManageCommunity = () => {
     });
   };
 
-  const handleQuickUnlock = async (userId, userName) => {
+  const handleQuickUnlock = (...args) => runBusy("handleQuickUnlock", () => handleQuickUnlockImpl(...args));
+
+
+  const handleQuickUnlockImpl = async (userId, userName) => {
     if (!window.confirm(`MỞ KHÓA & GỠ CẢNH BÁO cho sinh viên: ${userName}?`)) return;
     try {
       const data = await safeFetchCommunity(`/user/unlock`, {
@@ -175,7 +184,13 @@ export const ManageCommunity = () => {
     }
   };
 
-  const handleConfirmPenalty = async (e) => {
+  const handleConfirmPenalty = (e, ...rest) => {
+    e?.preventDefault?.(); // luôn chặn reload trang, kể cả khi lần submit này bị bỏ qua vì đang xử lý
+    return runBusy("handleConfirmPenalty", () => handleConfirmPenaltyImpl(e, ...rest));
+  };
+
+
+  const handleConfirmPenaltyImpl = async (e) => {
     e.preventDefault();
     const { targetMessage, actionType, reason, customReason, alsoDeleteMessage } = penaltyModal;
     if (!targetMessage) return;
@@ -708,7 +723,7 @@ export const ManageCommunity = () => {
                               {isLocked ? (
                                 <button
                                   type="button"
-                                  onClick={() => handleQuickUnlock(m.user_id, m.user_name)}
+                                  onClick={() => handleQuickUnlock(m.user_id, m.user_name)} disabled={isBusy("handleQuickUnlock")}
                                   className="btn btn-sm btn-success rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-none"
                                   style={{ width: "28px", height: "28px" }}
                                   title="Mở khóa tài khoản ngay"
@@ -731,7 +746,7 @@ export const ManageCommunity = () => {
 
                           <button
                             type="button"
-                            onClick={() => handleDelete(m.id)}
+                            onClick={() => handleDelete(m.id)} disabled={isBusy("handleDelete")}
                             className="btn btn-sm btn-light border rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-none"
                             style={{ width: "28px", height: "28px", borderColor: "#fecaca", backgroundColor: "#fef2f2" }}
                             title="Xóa tin nhắn"
