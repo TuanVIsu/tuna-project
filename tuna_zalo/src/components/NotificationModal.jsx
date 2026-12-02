@@ -2,8 +2,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 
 import { API_BASE } from "../config";
+import { useBackLayer } from "../services/backStack";
 
 export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
+  useBackLayer(isOpen, onClose);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -129,14 +131,14 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
           <div className="flex items-center gap-1.5">
             <button
               onClick={fetchNotifications}
-              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white border-0 flex items-center justify-center cursor-pointer transition active:scale-90"
-              title="Làm mới"
+              className="tap-target w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white border-0 flex items-center justify-center cursor-pointer transition active:scale-90"
+              aria-label="Làm mới" title="Làm mới"
             >
               <i className={`bi bi-arrow-clockwise text-xs ${loading ? "animate-spin" : ""}`}></i>
             </button>
             <button
-              onClick={onClose}
-              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white border-0 flex items-center justify-center cursor-pointer transition active:scale-90"
+              onClick={onClose} aria-label="Đóng"
+              className="tap-target w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white border-0 flex items-center justify-center cursor-pointer transition active:scale-90"
             >
               ✕
             </button>
@@ -162,7 +164,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
               <button
                 onClick={handleClearAll}
                 className="text-rose-600 hover:text-rose-700 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-xs p-0 flex items-center gap-1"
-                title="Xóa sạch danh sách"
+                aria-label="Xóa sạch danh sách" title="Xóa sạch danh sách"
               >
                 <i className="bi bi-trash3 text-xs"></i> Xóa tất cả
               </button>
@@ -227,8 +229,8 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
                 <button
                   type="button"
                   onClick={(e) => handleDeleteItem(e, item.id)}
-                  className="w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0 transition active:scale-90"
-                  title="Xóa thông báo này"
+                  className="tap-target w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0 transition active:scale-90"
+                  aria-label="Xóa thông báo này" title="Xóa thông báo này"
                 >
                   <i className="bi bi-x text-sm leading-none font-bold"></i>
                 </button>

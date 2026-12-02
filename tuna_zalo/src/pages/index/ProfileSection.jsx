@@ -4,6 +4,8 @@ import { io } from "socket.io-client";
 import { getCurrentUser } from "../../services/authService";
 
 import { API_BASE } from "../../config";
+import { useBackLayer } from "../../services/backStack";
+import { friendlyError } from "../../services/friendlyError";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
 export const ProfileSection = ({ currentUser: initialUser }) => {
@@ -24,6 +26,8 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
   };
 
   const [showEditModal, setShowEditModal] = useState(false);
+  // [L5] Lỗi hiển thị ngay dưới từng ô của form hồ sơ
+  const [profileErrors, setProfileErrors] = useState({});
   const [nameInput, setNameInput] = useState("");
   const [studentCodeInput, setStudentCodeInput] = useState("");
   const [classNameInput, setClassNameInput] = useState("");
@@ -137,7 +141,7 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
     };
   }, [fetchFaculties, fetchProfileAndStats]);
 
-  const onLogoutClick = useCallback(() => {
+  const onLogoutClick = useCallback((opts) => {
     localStorage.removeItem("user_token");
     localStorage.removeItem("token");
     localStorage.removeItem("user_role");
@@ -147,6 +151,8 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
     localStorage.removeItem("tuna_user_id");
     // [J3] Xóa số liệu tạm của tài khoản cũ để người đăng nhập sau không thấy XP/chuỗi ngày của người trước
     ["user_study_xp", "user_current_streak", "tuna_user_name", "user_academic_profile"].forEach((k) => localStorage.removeItem(k));
+    // [L3] Chủ động đăng xuất thì quên luôn email/MSSV đã ghi nhớ ở màn đăng nhập
+    if (opts?.forgetLogin) localStorage.removeItem("tuna_login_prefill");
     setUser(null);
     window.location.reload();
   }, []);
@@ -224,6 +230,7 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
       showToast("Vui lòng xác thực tài khoản trước!", "error");
       return;
     }
+    setProfileErrors({});
     setNameInput(user.name || "");
     setStudentCodeInput(user.student_code || user.studentCode || "");
     setClassNameInput(user.class_name || user.className || "");
@@ -239,10 +246,14 @@ const handleSaveProfile = async (e) => {
   const cleanClass = classNameInput.trim().toUpperCase();
   const cleanFaculty = facultyInput.trim();
 
-  if (!cleanName || !cleanCode || !cleanClass) {
-    showToast("Vui lòng nhập đầy đủ thông tin!", "error");
-    return;
-  }
+  const errors = {
+    name: cleanName ? "" : "Nhập họ và tên",
+    code: cleanCode ? "" : "Nhập MSSV",
+    className: cleanClass ? "" : "Nhập lớp",
+  };
+  setProfileErrors(errors);
+  if (errors.name || errors.code || errors.className) return;
+  if (isUpdating) return;
 
   setIsUpdating(true);
   try {
@@ -268,7 +279,7 @@ const handleSaveProfile = async (e) => {
     try {
       data = JSON.parse(text);
     } catch (parseErr) {
-      throw new Error("Phản hồi từ server không hợp lệ");
+      throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
     }
 
     if (res.ok && data.success) {
@@ -304,7 +315,7 @@ const handleSaveProfile = async (e) => {
       showToast(data.message || "Không thể cập nhật hồ sơ!", "error");
     }
   } catch (err) {
-    showToast(err.message || "Lỗi kết nối máy chủ đào tạo!", "error");
+    showToast(friendlyError(err), "error");
   } finally {
     setIsUpdating(false);
   }
@@ -313,6 +324,9 @@ const handleSaveProfile = async (e) => {
   const isApproved = user?.verification_status === "approved" || user?.verificationStatus === "approved" || 
     (Boolean(user?.is_verified ?? user?.isVerified) && (user?.verification_status !== "pending" && user?.verificationStatus !== "pending"));
   const isRejected = user?.verification_status === "rejected" || user?.verificationStatus === "rejected";
+
+  // [L1][L7] Back / Esc đóng hộp sửa hồ sơ
+  useBackLayer(!!showEditModal, () => setShowEditModal(false));
 
   return (
     <div className="flex flex-col gap-3.5 pb-8 px-1 w-full relative">
@@ -340,7 +354,7 @@ const handleSaveProfile = async (e) => {
             </span>
             <span className="text-xs font-black truncate leading-snug">{toastMessage.message}</span>
           </div>
-          <button onClick={() => setToastMessage(null)} className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2">✕</button>
+          <button onClick={() => setToastMessage(null)} aria-label="Đóng thông báo" className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2">✕</button>
         </div>
       )}
 
@@ -375,13 +389,12 @@ const handleSaveProfile = async (e) => {
         <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 text-center">
           <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
           <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Điểm thưởng</span><span className="text-xs font-black text-[#0045ce]">⚡ {stats.xp} XP</span></div>
-          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-700">{stats.rank && stats.rank !== "-" ? `🏆 Top ${stats.rank}` : "Chưa xếp hạng"}</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-700">{stats.rank && stats.rank !== "-" ? `🏆 Top ${stats.rank}` : "Chưa có"}</span></div>
         </div>
       </div>
 
       {/* Cài đặt tài khoản */}
-      <div className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 space-y-2.5">
-        <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-1">Tài khoản & Hồ sơ sinh viên</p>
+      <div className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 space-y-1.5">
         <div onClick={handleOpenEdit} className="flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 active:scale-98 transition cursor-pointer border border-transparent hover:border-slate-200/80">
           <div className="flex items-center gap-3 overflow-hidden min-w-0 flex-1">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-lg shrink-0 border border-blue-100"><i className="bi bi-person-badge"></i></div>
@@ -399,7 +412,7 @@ const handleSaveProfile = async (e) => {
       </div>
 
       {user && (
-        <button onClick={onLogoutClick} className="w-full py-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-black rounded-2xl border border-rose-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer text-xs shadow-2xs mt-2">
+        <button type="button" onClick={() => onLogoutClick({ forgetLogin: true })} className="w-full py-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-black rounded-2xl border border-rose-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer text-xs shadow-2xs mt-2">
           <i className="bi bi-box-arrow-right"></i> Đăng xuất tài khoản
         </button>
       )}
@@ -407,36 +420,45 @@ const handleSaveProfile = async (e) => {
       {/* Modal Sửa Hồ Sơ */}
       {showEditModal && (
         <div className="fixed inset-0 flex items-center justify-center p-3 z-50 animate-fade-in" style={{ backgroundColor: "rgba(15, 23, 42, 0.65)", backdropFilter: "blur(4px)" }}>
-          <div className="bg-white p-5 rounded-3xl shadow-2xl w-full border border-slate-200" style={{ maxWidth: "400px" }}>
+          <div className="sheet-enter bg-white p-5 rounded-3xl shadow-2xl w-full border border-slate-200" style={{ maxWidth: "400px" }}>
             <div className="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
-              <h6 className="font-black text-slate-900 mb-0 flex items-center gap-2 text-sm"><i className="bi bi-person-vcard text-[#0045ce] text-lg"></i> Hồ Sơ Sinh Viên</h6>
-              <button type="button" onClick={() => setShowEditModal(false)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer">✕</button>
+              <h6 className="font-bold text-slate-900 mb-0 text-sm">Sửa hồ sơ</h6>
+              <button type="button" onClick={() => setShowEditModal(false)} aria-label="Đóng" className="tap-target w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center border-0"><i className="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="flex flex-col gap-3">
+            <form noValidate onSubmit={handleSaveProfile} className="flex flex-col gap-3">
               <div>
-                <label className="text-slate-500 text-xs font-bold mb-1 block">Họ và Tên Sinh Viên *</label>
-                <input type="text" required placeholder="VD: Nguyễn Văn A" value={nameInput} onChange={(e) => setNameInput(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-[#0045ce]" />
+                <label htmlFor="pf-name" className="text-slate-600 text-xs font-bold mb-1 block">Họ và tên</label>
+                <input id="pf-name" type="text" autoComplete="name" placeholder="Nguyễn Văn A" value={nameInput} aria-invalid={!!profileErrors.name}
+                  onChange={(e) => { setNameInput(e.target.value); if (profileErrors.name) setProfileErrors((p) => ({ ...p, name: "" })); }}
+                  className={`w-full h-11 px-3 border rounded-xl text-sm font-semibold text-slate-900 focus:outline-none ${profileErrors.name ? "border-rose-500" : "border-slate-200 focus:border-[#0045ce]"}`} />
+                {profileErrors.name && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.name}</p>}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-500 text-xs font-bold mb-1 block">Mã Sinh Viên (MSSV) *</label>
-                  <input type="text" required placeholder="VD: HTTT2311052" value={studentCodeInput} onChange={(e) => handleStudentCodeChange(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-[#0045ce] font-mono uppercase focus:outline-none focus:border-[#0045ce]" />
+                  <label htmlFor="pf-code" className="text-slate-600 text-xs font-bold mb-1 block">MSSV</label>
+                  <input id="pf-code" type="text" placeholder="HTTT2311052" value={studentCodeInput} aria-invalid={!!profileErrors.code}
+                    onChange={(e) => { handleStudentCodeChange(e.target.value); if (profileErrors.code) setProfileErrors((p) => ({ ...p, code: "" })); }}
+                    className={`w-full h-11 px-3 border rounded-xl text-sm font-semibold text-[#0045ce] font-mono uppercase focus:outline-none ${profileErrors.code ? "border-rose-500" : "border-slate-200 focus:border-[#0045ce]"}`} />
+                  {profileErrors.code && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.code}</p>}
                 </div>
                 <div>
-                  <label className="text-slate-500 text-xs font-bold mb-1 block">Lớp Sinh Hoạt *</label>
-                  <input type="text" required placeholder="VD: HTTT2311" value={classNameInput} onChange={(e) => setClassNameInput(e.target.value.toUpperCase())} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 font-mono uppercase focus:outline-none focus:border-[#0045ce]" />
+                  <label htmlFor="pf-class" className="text-slate-600 text-xs font-bold mb-1 block">Lớp</label>
+                  <input id="pf-class" type="text" placeholder="HTTT2311" value={classNameInput} aria-invalid={!!profileErrors.className}
+                    onChange={(e) => { setClassNameInput(e.target.value.toUpperCase()); if (profileErrors.className) setProfileErrors((p) => ({ ...p, className: "" })); }}
+                    className={`w-full h-11 px-3 border rounded-xl text-sm font-semibold text-slate-800 font-mono uppercase focus:outline-none ${profileErrors.className ? "border-rose-500" : "border-slate-200 focus:border-[#0045ce]"}`} />
+                  {profileErrors.className && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.className}</p>}
                 </div>
               </div>
               <div>
-                <label className="text-slate-500 text-xs font-bold mb-1 block">Chuyên Ngành *</label>
-                <select value={facultyInput} onChange={(e) => setFacultyInput(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#0045ce] bg-white">
+                <label htmlFor="pf-faculty" className="text-slate-600 text-xs font-bold mb-1 block">Chuyên ngành</label>
+                <select id="pf-faculty" value={facultyInput} onChange={(e) => setFacultyInput(e.target.value)} className="w-full h-11 px-3 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#0045ce] bg-white">
                   {availableFaculties.length > 0 ? availableFaculties.map((f, i) => <option key={i} value={f}>{f}</option>) : <option value={facultyInput || "Hệ Thống Thông Tin"}>{facultyInput || "Hệ Thống Thông Tin"}</option>}
                 </select>
               </div>
               <div className="flex gap-2 mt-2 pt-2 border-t border-slate-100">
-                <button type="button" onClick={() => setShowEditModal(false)} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold bg-slate-50 cursor-pointer">Hủy</button>
-                <button type="submit" disabled={isUpdating} className="flex-1 py-2.5 rounded-xl border-0 text-white text-xs font-black bg-[#0045ce] hover:bg-blue-700 cursor-pointer shadow-xs">{isUpdating ? "Đang lưu..." : "Cập nhật ngay"}</button>
+                <button type="button" onClick={() => setShowEditModal(false)} className="press flex-1 h-11 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold bg-slate-50">Hủy</button>
+                <button type="submit" disabled={isUpdating} className="press flex-1 h-11 rounded-xl border-0 text-white text-sm font-bold bg-[#0045ce] shadow-xs flex items-center justify-center gap-2">{isUpdating && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}{isUpdating ? "Đang lưu…" : "Lưu hồ sơ"}</button>
               </div>
             </form>
           </div>

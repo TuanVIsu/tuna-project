@@ -1,5 +1,5 @@
 // tuna_zalo/src/pages/index/index.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Layout from "../../components/layout";
 import { HomeSection } from "./HomeSection";
 import { AIHubSection } from "./AIHubSection";
@@ -14,6 +14,19 @@ import { LibraryModal } from "../../components/LibraryModal";
 import { autoZaloLogin, getInitialUser } from "../../services/authService";
 
 import { API_BASE } from "../../config";
+import { useBackLayer } from "../../services/backStack";
+import { friendlyError } from "../../services/friendlyError";
+
+const LOGIN_PREFILL_KEY = "tuna_login_prefill";
+const EMAIL_DOMAIN = ".ctuet.edu.vn";
+
+const validateEmail = (value) => {
+  const v = value.trim().toLowerCase();
+  if (!v) return "Nhập email trường";
+  if (!/^[^\s@]+@[^\s@]+$/.test(v)) return "Email chưa đúng định dạng";
+  if (!v.endsWith(EMAIL_DOMAIN)) return `Email phải kết thúc bằng ${EMAIL_DOMAIN}`;
+  return "";
+};
 
 function IndexPage() {
   const [activeTab, setActiveTab] = useState("home");
@@ -21,9 +34,20 @@ function IndexPage() {
   const [showSchedule, setShowSchedule] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
 
-  const [email, setEmail] = useState("");
-  const [userCode, setUserCode] = useState("");
-  const [fullName, setFullName] = useState("");
+  // [L3] Ghi nhớ thông tin đăng nhập lần trước (xóa khi người dùng chủ động đăng xuất)
+  const prefill = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(LOGIN_PREFILL_KEY) || "{}") || {};
+    } catch {
+      return {};
+    }
+  })();
+  const [email, setEmail] = useState(prefill.email || "");
+  const [userCode, setUserCode] = useState(prefill.userCode || "");
+  const [fullName, setFullName] = useState(prefill.fullName || "");
+  // [L5] Lỗi hiển thị ngay dưới từng ô
+  const [fieldErrors, setFieldErrors] = useState({});
+  const otpInputRef = useRef(null);
   const [otpValue, setOtpValue] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -54,22 +78,17 @@ function IndexPage() {
     if (e) e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanEmail) {
-      setStatusMsg({ text: "Vui lòng nhập địa chỉ email của bạn!", type: "error" });
+    const errors = {
+      email: validateEmail(cleanEmail),
+      userCode: userCode.trim() ? "" : "Nhập MSSV hoặc mã cán bộ",
+      fullName: fullName.trim() ? "" : "Nhập họ và tên",
+    };
+    setFieldErrors(errors);
+    if (errors.email || errors.userCode || errors.fullName) {
+      setStatusMsg({ text: "", type: "" });
       return;
     }
-    if (!cleanEmail.endsWith(".ctuet.edu.vn")) {
-      setStatusMsg({ text: "Email phải có đuôi kết thúc bằng .ctuet.edu.vn!", type: "error" });
-      return;
-    }
-    if (!userCode.trim()) {
-      setStatusMsg({ text: "Vui lòng nhập MSSV hoặc Mã định danh!", type: "error" });
-      return;
-    }
-    if (!fullName.trim()) {
-      setStatusMsg({ text: "Vui lòng nhập Họ và tên!", type: "error" });
-      return;
-    }
+    if (loading) return;
 
     setLoading(true);
     setStatusMsg({ text: "", type: "" });
@@ -83,28 +102,36 @@ function IndexPage() {
       const data = await res.json();
 
       if (data.success) {
+        localStorage.setItem(
+          LOGIN_PREFILL_KEY,
+          JSON.stringify({ email: cleanEmail, userCode: userCode.trim().toUpperCase(), fullName: fullName.trim() })
+        );
         setOtpSent(true);
+        setOtpValue("");
         setCountdown(60);
         setStatusMsg({
-          text: `Mã OTP đã gửi về ${data.targetEmail || cleanEmail}`,
+          text: `Đã gửi mã tới ${data.targetEmail || cleanEmail}`,
           type: "success",
         });
       } else {
         setStatusMsg({ text: data.message || "Không thể gửi OTP!", type: "error" });
       }
     } catch (err) {
-      setStatusMsg({ text: "Không thể kết nối máy chủ xác thực!", type: "error" });
+      setStatusMsg({ text: friendlyError(err), type: "error" });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    if (!otpValue || otpValue.trim().length < 6) {
-      setStatusMsg({ text: "Vui lòng nhập đủ 6 chữ số OTP!", type: "error" });
+  const handleVerifyOtp = async (e, codeOverride) => {
+    if (e) e.preventDefault();
+    const code = String(codeOverride ?? otpValue).trim();
+    if (code.length < 6) {
+      setFieldErrors((prev) => ({ ...prev, otp: "Nhập đủ 6 chữ số" }));
       return;
     }
+    if (loading) return;
+    setFieldErrors((prev) => ({ ...prev, otp: "" }));
 
     setLoading(true);
     setStatusMsg({ text: "", type: "" });
@@ -119,7 +146,7 @@ function IndexPage() {
         body: JSON.stringify({
           email: cleanEmail,
           userCode: cleanCode,
-          otp: otpValue.trim(),
+          otp: code,
           name: fullName.trim(),
         }),
       });
@@ -144,10 +171,12 @@ function IndexPage() {
 
         setCurrentUser(finalUser);
       } else {
-        setStatusMsg({ text: data.message || "Mã OTP không đúng hoặc đã hết hạn!", type: "error" });
+        setFieldErrors((prev) => ({ ...prev, otp: data.message || "Mã không đúng hoặc đã hết hạn" }));
+        setOtpValue("");
+        setTimeout(() => otpInputRef.current?.focus(), 0);
       }
     } catch (err) {
-      setStatusMsg({ text: "Lỗi kết nối máy chủ khi xác thực!", type: "error" });
+      setStatusMsg({ text: friendlyError(err), type: "error" });
     } finally {
       setLoading(false);
     }
@@ -163,92 +192,138 @@ function IndexPage() {
     }
   };
 
+  // [L1][L7] Đang ở tab phụ: Back / Esc quay về Trang chủ thay vì thoát app
+  useBackLayer(!!currentUser && activeTab !== "home", () => setActiveTab("home"));
+
   if (!currentUser) {
+    const inputCls = (hasError) =>
+      `w-full h-11 px-3 rounded-xl border text-sm font-semibold text-slate-900 bg-slate-50 focus:outline-none focus:bg-white disabled:opacity-60 ${
+        hasError ? "border-rose-500 focus:border-rose-500" : "border-slate-200 focus:border-[#0045ce]"
+      }`;
+    const FieldError = ({ id, text }) =>
+      text ? (
+        <p id={id} className="text-xs text-rose-700 font-semibold m-0 mt-1">
+          {text}
+        </p>
+      ) : null;
+
     return (
       <div className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column align-items-center justify-content-center p-3 z-50">
         <div className="w-100 max-w-sm bg-white rounded-3xl p-5 shadow-2xl border border-slate-200">
-          <div className="text-center mb-3">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-2xl mx-auto mb-2 shadow-inner">
-              <i className="bi bi-shield-check"></i>
+          <div className="text-center mb-4">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-xl mx-auto mb-2">
+              <i className="bi bi-shield-check" aria-hidden="true"></i>
             </div>
-            <h4 className="font-black text-slate-900 text-sm m-0">Xác Thực Thành Viên CTUT</h4>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">
-              Dành cho tài khoản email kết thúc bằng <b>.ctuet.edu.vn</b>
-            </p>
+            <h1 className="font-bold text-slate-900 text-base m-0">Đăng nhập TUNA</h1>
+            <p className="text-xs text-slate-500 m-0 mt-0.5">Dùng email {EMAIL_DOMAIN}</p>
           </div>
 
           {statusMsg.text && (
             <div
-              className={`p-2.5 rounded-xl text-xs font-semibold mb-3 leading-snug break-all break-words overflow-hidden ${
+              role={statusMsg.type === "error" ? "alert" : "status"}
+              className={`p-2.5 rounded-xl text-xs font-semibold mb-3 leading-snug break-words ${
                 statusMsg.type === "error"
-                  ? "bg-rose-50 text-rose-600 border border-rose-200"
-                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                  : "bg-emerald-50 text-emerald-800 border border-emerald-200"
               }`}
             >
               {statusMsg.text}
             </div>
           )}
 
-          <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="space-y-2.5">
+          <form noValidate onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="space-y-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">
-                Địa chỉ Email trường *
-              </label>
+              <label htmlFor="login-email" className="text-xs font-bold text-slate-700 block mb-1">Email trường</label>
               <input
+                id="login-email"
                 type="email"
-                required
+                inputMode="email"
+                autoComplete="email"
                 disabled={otpSent}
-                placeholder="Nhập đầy đủ email .ctuet.edu.vn"
+                placeholder={`ten${EMAIL_DOMAIN}`}
                 value={email}
-                onChange={(e) => setEmail(e.target.value.trim().toLowerCase())}
-                className="w-full py-2.5 px-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-black text-[#0045ce] focus:outline-none disabled:opacity-60"
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={fieldErrors.email ? "err-email" : undefined}
+                onChange={(e) => {
+                  setEmail(e.target.value.trim().toLowerCase());
+                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
+                }}
+                onBlur={(e) => {
+                  if (e.target.value) setFieldErrors((p) => ({ ...p, email: validateEmail(e.target.value) }));
+                }}
+                className={inputCls(fieldErrors.email)}
               />
+              <FieldError id="err-email" text={fieldErrors.email} />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">
-                Mã Số Sinh Viên / Mã Cán Bộ *
-              </label>
+              <label htmlFor="login-code" className="text-xs font-bold text-slate-700 block mb-1">MSSV / Mã cán bộ</label>
               <input
+                id="login-code"
                 type="text"
-                required
+                autoComplete="username"
+                autoCapitalize="characters"
                 disabled={otpSent}
-                placeholder="Nhập mã số cá nhân"
                 value={userCode}
-                onChange={(e) => setUserCode(e.target.value.toUpperCase())}
-                className="w-full p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none uppercase disabled:opacity-60"
+                aria-invalid={!!fieldErrors.userCode}
+                aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
+                onChange={(e) => {
+                  setUserCode(e.target.value.toUpperCase());
+                  if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
+                }}
+                className={`${inputCls(fieldErrors.userCode)} uppercase`}
               />
+              <FieldError id="err-code" text={fieldErrors.userCode} />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">
-                Họ và Tên *
-              </label>
+              <label htmlFor="login-name" className="text-xs font-bold text-slate-700 block mb-1">Họ và tên</label>
               <input
+                id="login-name"
                 type="text"
-                required
+                autoComplete="name"
                 disabled={otpSent}
-                placeholder="Nhập đầy đủ họ và tên"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full p-2 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none disabled:opacity-60"
+                aria-invalid={!!fieldErrors.fullName}
+                aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
+                }}
+                className={inputCls(fieldErrors.fullName)}
               />
+              <FieldError id="err-name" text={fieldErrors.fullName} />
             </div>
 
             {otpSent && (
-              <div className="pt-1">
-                <label className="text-xs font-bold text-emerald-700 block mb-1">
-                  Nhập mã OTP (6 chữ số trong email) *
-                </label>
+              <div className="pt-1 animate-in slide-in-from-top">
+                <label htmlFor="login-otp" className="text-xs font-bold text-emerald-800 block mb-1">Mã OTP (6 số trong email)</label>
                 <input
+                  id="login-otp"
+                  ref={otpInputRef}
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
                   maxLength={6}
-                  required
+                  autoFocus
                   placeholder="••••••"
                   value={otpValue}
-                  onChange={(e) => setOtpValue(e.target.value)}
-                  className="w-full p-2.5 bg-emerald-50 rounded-xl border border-emerald-300 text-center text-lg font-black tracking-widest text-[#0045ce] focus:outline-none"
+                  disabled={loading}
+                  aria-invalid={!!fieldErrors.otp}
+                  aria-describedby={fieldErrors.otp ? "err-otp" : undefined}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    setOtpValue(digits);
+                    if (fieldErrors.otp) setFieldErrors((p) => ({ ...p, otp: "" }));
+                    // Đủ 6 số thì tự xác nhận, không cần bấm nút
+                    if (digits.length === 6) handleVerifyOtp(null, digits);
+                  }}
+                  className={`w-full h-12 rounded-xl border text-center text-xl font-bold tracking-[0.4em] text-[#0045ce] focus:outline-none ${
+                    fieldErrors.otp ? "bg-rose-50 border-rose-500" : "bg-emerald-50 border-emerald-300 focus:border-emerald-600"
+                  }`}
                 />
+                <FieldError id="err-otp" text={fieldErrors.otp} />
               </div>
             )}
 
@@ -256,53 +331,55 @@ function IndexPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 bg-[#0045ce] hover:bg-blue-700 text-white font-black rounded-xl text-xs border-0 cursor-pointer shadow-md active:scale-95 transition mt-2 flex items-center justify-center gap-1.5"
+                className="press w-full h-12 bg-[#0045ce] text-white font-bold rounded-xl text-sm border-0 shadow-md mt-1 flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <span className="spinner-border spinner-border-sm"></span>
-                ) : (
                   <>
-                    <i className="bi bi-send-fill"></i>
-                    <span>Nhận mã OTP qua Email</span>
+                    <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span>Đang gửi…</span>
                   </>
+                ) : (
+                  <span>Nhận mã OTP</span>
                 )}
               </button>
             ) : (
-              <div className="space-y-2 pt-1">
+              <div className="space-y-1 pt-1">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs border-0 cursor-pointer shadow-md active:scale-95 transition flex items-center justify-center gap-1.5"
+                  className="press w-full h-12 bg-emerald-700 text-white font-bold rounded-xl text-sm border-0 shadow-md flex items-center justify-center gap-2"
                 >
                   {loading ? (
-                    <span className="spinner-border spinner-border-sm"></span>
-                  ) : (
                     <>
-                      <i className="bi bi-check-circle-fill"></i>
-                      <span>Xác nhận & Vào ứng dụng</span>
+                      <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                      <span>Đang xác nhận…</span>
                     </>
+                  ) : (
+                    <span>Vào ứng dụng</span>
                   )}
                 </button>
 
-                <div className="flex items-center justify-between text-xs pt-1">
+                <div className="flex items-center justify-between text-xs">
                   <button
                     type="button"
                     onClick={() => {
                       setOtpSent(false);
                       setOtpValue("");
+                      setFieldErrors({});
+                      setStatusMsg({ text: "", type: "" });
                     }}
-                    className="text-slate-500 hover:text-slate-600 font-bold border-0 bg-transparent cursor-pointer p-0"
+                    className="h-11 px-1 text-slate-600 font-bold border-0 bg-transparent"
                   >
-                    ← Sửa lại thông tin
+                    Sửa thông tin
                   </button>
 
                   <button
                     type="button"
-                    disabled={countdown > 0}
+                    disabled={countdown > 0 || loading}
                     onClick={handleSendOtp}
-                    className="text-[#0045ce] disabled:text-slate-400 font-bold border-0 bg-transparent cursor-pointer p-0"
+                    className="h-11 px-1 text-[#0045ce] font-bold border-0 bg-transparent"
                   >
-                    {countdown > 0 ? `Gửi lại sau (${countdown}s)` : "Gửi lại OTP"}
+                    {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã"}
                   </button>
                 </div>
               </div>

@@ -50,7 +50,7 @@ export const AppToast = ({ toast, onClose }) => {
         type="button"
         onClick={onClose}
         aria-label="Đóng thông báo"
-        className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0"
+        className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0"
       >
         <i className="bi bi-x text-sm" aria-hidden="true"></i>
       </button>

@@ -1,5 +1,7 @@
 // src/pages/index/AIHubSection.jsx
 import React, { useState, useEffect } from "react";
+import { useBackLayer } from "../../services/backStack";
+import { friendlyError } from "../../services/friendlyError";
 import {
   computeContentHash,
   generateQuizFromDoc,
@@ -352,11 +354,11 @@ export const AIHubSection = () => {
       const failedTask = {
         ...newTask,
         status: "error",
-        errorMessage: err.message || "Lỗi xử lý AI",
+        errorMessage: friendlyError(err, "AI chưa xử lý được tài liệu này. Thử lại sau."),
       };
       setTasks((prev) => [failedTask, ...prev.filter((t) => t.id !== taskId)]);
       await saveTaskToDB(failedTask);
-      showToast(err.message || "Lỗi xử lý AI!", "error");
+      showToast(friendlyError(err, "AI chưa xử lý được tài liệu này. Thử lại sau."), "error");
     }
   };
 
@@ -455,7 +457,7 @@ export const AIHubSection = () => {
         }
       }
     } catch (e) {
-      showToast(`Lỗi tạo thêm: ${e.message}`, "error");
+      showToast(friendlyError(e, "Chưa tạo thêm được. Thử lại sau."), "error");
     } finally {
       setIsGeneratingMore(false);
     }
@@ -490,15 +492,15 @@ export const AIHubSection = () => {
     {
       id: "quiz",
       title: "Tạo trắc nghiệm",
-      desc: "Luyện đề thông minh theo cấp độ Dễ / Căn bản / Nâng cao.",
+      desc: "Luyện đề theo 3 mức độ",
       gradient: "bg-gradient-to-br from-[#0045ce] to-indigo-700 text-white shadow-md shadow-blue-500/25",
       badgeColor: "bg-blue-100 text-blue-800 font-extrabold",
       iconClass: "bi bi-journal-check",
     },
     {
       id: "flashcard",
-      title: "Tạo thẻ ghi nhớ (Flashcards)",
-      desc: "Trích xuất thuật ngữ cốt lõi thành thẻ học lật 2 mặt.",
+      title: "Thẻ ghi nhớ",
+      desc: "Thẻ lật học thuật ngữ",
       gradient: "bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md shadow-emerald-500/25",
       badgeColor: "bg-emerald-100 text-emerald-800 font-extrabold",
       iconClass: "bi bi-collection-play",
@@ -506,7 +508,7 @@ export const AIHubSection = () => {
     {
       id: "summary",
       title: "Tóm tắt văn bản",
-      desc: "Tổng hợp các ý chính trọng tâm theo bố cục rõ ràng.",
+      desc: "Rút gọn ý chính",
       gradient: "bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/25",
       badgeColor: "bg-amber-100 text-amber-800 font-extrabold",
       iconClass: "bi bi-file-earmark-text",
@@ -514,6 +516,10 @@ export const AIHubSection = () => {
   ];
 
   const visibleTasks = tasks.filter((t) => !t.hiddenInHistory);
+
+  // [L1][L7] Back / Esc đóng màn chi tiết và bảng cấu hình
+  useBackLayer(!!activeTask, handleExitStudyView);
+  useBackLayer(!!configModal, () => setConfigModal(null));
 
   // MÀN HÌNH XEM CHI TIẾT TÁC VỤ
   if (activeTask) {
@@ -547,8 +553,8 @@ export const AIHubSection = () => {
               </span>
             </div>
             <button
-              onClick={() => setToastMessage(null)}
-              className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
+              onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
+              className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
             >
               ✕
             </button>
@@ -564,8 +570,8 @@ export const AIHubSection = () => {
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 onClick={handleExitStudyView}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-90 transition cursor-pointer shrink-0"
-                title="Rời khỏi"
+                className="tap-target w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-90 transition cursor-pointer shrink-0"
+                aria-label="Rời khỏi" title="Rời khỏi"
               >
                 <i className="bi bi-arrow-left font-bold text-sm"></i>
               </button>
@@ -823,7 +829,7 @@ export const AIHubSection = () => {
                     </div>
 
                     <div className="text-center text-blue-100/75 text-xs font-medium flex items-center justify-center gap-1.5 relative z-10">
-                      <i className="bi bi-arrow-repeat animate-spin-slow"></i>
+                      <i className="bi bi-arrow-repeat"></i>
                       <span>Chạm để xem giải nghĩa</span>
                     </div>
                   </div>
@@ -956,8 +962,8 @@ export const AIHubSection = () => {
             </span>
           </div>
           <button
-            onClick={() => setToastMessage(null)}
-            className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
+            onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
+            className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
           >
             ✕
           </button>
@@ -971,13 +977,14 @@ export const AIHubSection = () => {
             <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0045ce] flex items-center justify-center font-bold text-sm shrink-0">
               <i className="bi bi-folder2-open"></i>
             </span>
-            <h6 className="font-black text-slate-900 m-0 text-xs sm:text-sm truncate">
-              Nguồn tài liệu học tập
+            <h6 className="font-bold text-slate-900 m-0 text-sm truncate">
+              Tài liệu nguồn
             </h6>
           </div>
 
           <label 
-            className="px-3 py-1.5 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-xs font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1 shrink-0 m-0"
+            aria-label="Tải tệp lên"
+            className="press h-11 px-3.5 bg-[#0045ce] text-white rounded-xl text-xs font-bold border-0 cursor-pointer shadow-xs flex items-center gap-1 shrink-0 m-0"
           >
             <i className="bi bi-plus-lg text-[11px]"></i>
             <span>Tải tệp</span>
@@ -993,9 +1000,8 @@ export const AIHubSection = () => {
 
         {documents.length === 0 ? (
           <div className="text-center py-4 border-2 border-dashed border-slate-200 rounded-3 bg-slate-50/60">
-            <i className="bi bi-cloud-arrow-up-fill text-2xl text-blue-500"></i>
-            <p className="small fw-bold text-slate-700 mt-1 mb-0">Chưa có tài liệu trong CSDL</p>
-            <p className="text-slate-500 small mb-0" style={{ fontSize: "11px" }}>Nhấn nút <b>Tải tệp</b> để chọn tài liệu ôn tập</p>
+            <i className="bi bi-cloud-arrow-up-fill text-2xl text-blue-500" aria-hidden="true"></i>
+            <p className="text-xs fw-semibold text-slate-600 mt-1 mb-0">Chưa có tài liệu. Bấm “Tải tệp” để thêm.</p>
           </div>
         ) : (
           <div className="d-flex flex-column gap-2 overflow-y-auto pr-0.5" style={{ maxHeight: 200 }}>
@@ -1031,8 +1037,10 @@ export const AIHubSection = () => {
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={(e) => handleDeleteDoc(e, doc.id)}
-                    className="btn btn-sm text-slate-500 hover-text-danger p-1 border-0"
+                    aria-label={`Xóa ${doc.name || "tài liệu"}`}
+                    className="btn btn-sm text-slate-500 hover-text-danger border-0 w-11 h-11 d-flex align-items-center justify-content-center"
                   >
                     <i className="bi bi-x-lg"></i>
                   </button>
@@ -1045,20 +1053,16 @@ export const AIHubSection = () => {
 
       {/* Khối chức năng tác vụ AI */}
       <div>
-        <h6 className="fw-black text-slate-900 px-1 mb-2.5 d-flex align-items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#0045ce] animate-pulse"></span>
-          Chọn tác vụ xử lý AI
-        </h6>
         <div className="d-flex flex-column gap-2">
           {tools.map((tool) => (
-            <div
+            <button
+              type="button"
               key={tool.id}
               onClick={() => {
-                if (!selectedDocId) return showToast("Vui lòng tải lên và chọn tài liệu!", "error");
+                if (!selectedDocId) return showToast("Chọn một tài liệu ở trên trước nhé", "error");
                 setConfigModal(tool.id);
               }}
-              className="card border-0 shadow-xs rounded-4 p-3 d-flex flex-row align-items-center justify-content-between transition-all cursor-pointer bg-white border border-slate-100 hover:border-blue-300 active:scale-[0.99]"
-              style={{ cursor: "pointer" }}
+              className="press w-full text-start shadow-xs rounded-4 p-3 d-flex flex-row align-items-center justify-content-between bg-white border border-slate-100"
             >
               <div className="d-flex align-items-center gap-3">
                 <div
@@ -1068,12 +1072,12 @@ export const AIHubSection = () => {
                   <i className={tool.iconClass}></i>
                 </div>
                 <div>
-                  <h6 className="fw-black text-slate-900 mb-0.5 small">{tool.title}</h6>
-                  <p className="text-slate-500 font-medium mb-0" style={{ fontSize: "11px" }}>{tool.desc}</p>
+                  <span className="d-block fw-bold text-slate-900 text-sm">{tool.title}</span>
+                  <span className="d-block text-slate-500 text-xs">{tool.desc}</span>
                 </div>
               </div>
-              <i className="bi bi-chevron-right text-slate-500 font-bold small"></i>
-            </div>
+              <i className="bi bi-chevron-right text-slate-400" aria-hidden="true"></i>
+            </button>
           ))}
         </div>
       </div>
@@ -1177,7 +1181,7 @@ export const AIHubSection = () => {
                     <button
                       onClick={(e) => handleDeleteTaskFromHistory(e, task.id)}
                       className="btn btn-sm btn-link text-slate-500 hover-text-danger p-1 border-0"
-                      title="Xóa khỏi lịch sử"
+                      aria-label="Xóa khỏi lịch sử" title="Xóa khỏi lịch sử"
                     >
                       <i className="bi bi-x-lg"></i>
                     </button>
@@ -1207,8 +1211,8 @@ export const AIHubSection = () => {
                 Tùy chỉnh {tools.find((t) => t.id === configModal)?.title}
               </h6>
               <button
-                onClick={() => setConfigModal(null)}
-                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center border-0 text-slate-500 cursor-pointer transition"
+                onClick={() => setConfigModal(null)} aria-label="Đóng"
+                className="tap-target w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center border-0 text-slate-500 cursor-pointer transition"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>

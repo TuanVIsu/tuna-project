@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 
 import { API_BASE } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
+import { useBackLayer } from "../../services/backStack";
 
 export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOpenScheduleModal }) => {
   const getLocalDateString = (d = new Date()) => {
@@ -358,6 +359,10 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
     ? "Mục tiêu: Chuẩn qua môn" 
     : "Mục tiêu: Khá / Giỏi";
 
+  // [L1][L7] Back / Esc đóng hộp chi tiết / thêm mục
+  useBackLayer(!!viewingDetailTask, () => setViewingDetailTask(null));
+  useBackLayer(!!showItemModal, () => setShowItemModal(false));
+
   return (
     <div className="flex flex-col min-h-screen bg-[#F8FAFC] pb-24 text-slate-800 antialiased w-full relative">
       {toastMessage && (
@@ -378,8 +383,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             </span>
           </div>
           <button
-            onClick={() => setToastMessage(null)}
-            className="w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2 text-[10px]"
+            onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
+            className="tap-target w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2 text-[10px]"
           >
             ✕
           </button>
@@ -423,8 +428,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
 
             <button
               onClick={onOpenScheduleModal}
-              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
-              title="Thời khóa biểu trường"
+              className="tap-target w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
+              aria-label="Thời khóa biểu trường" title="Thời khóa biểu trường"
             >
               <i className="bi bi-calendar3 text-xs"></i>
             </button>
@@ -451,8 +456,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
         <div className="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80">
           <div className="flex items-center justify-between px-1 mb-2">
             <button
-              onClick={() => handleShiftWeek(-1)}
-              className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
+              onClick={() => handleShiftWeek(-1)} aria-label="Tuần trước"
+              className="tap-target w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
             >
               <i className="bi bi-chevron-left text-xs"></i>
             </button>
@@ -460,8 +465,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
               Tuần {startDateStr.split("-").reverse().slice(0, 2).join("/")} – {endDateStr.split("-").reverse().slice(0, 2).join("/")}
             </span>
             <button
-              onClick={() => handleShiftWeek(1)}
-              className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
+              onClick={() => handleShiftWeek(1)} aria-label="Tuần sau"
+              className="tap-target w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
             >
               <i className="bi bi-chevron-right text-xs"></i>
             </button>
@@ -674,8 +679,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
               </span>
               <button
                 type="button"
-                onClick={() => setViewingDetailTask(null)}
-                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer text-xs"
+                onClick={() => setViewingDetailTask(null)} aria-label="Đóng"
+                className="tap-target w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer text-xs"
               >
                 ✕
               </button>
@@ -732,7 +737,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   handleOpenEdit(e, t);
                 }}
                 className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border-0 cursor-pointer flex items-center justify-center gap-1"
-                title="Chỉnh sửa"
+                aria-label="Chỉnh sửa" title="Chỉnh sửa"
               >
                 <i className="bi bi-pencil"></i>
                 <span>Sửa</span>
@@ -776,8 +781,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                 {editingItem ? "Chỉnh Sửa Ca Học" : "Thêm Ca Học Mới"}
               </h4>
               <button
-                onClick={() => setShowItemModal(false)}
-                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                onClick={() => setShowItemModal(false)} aria-label="Đóng"
+                className="tap-target w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>

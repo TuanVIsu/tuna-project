@@ -91,3 +91,39 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Bảng xếp hạng đọc từ server. Nếu app tự cộng điểm trên máy, mọi lỗi mạng hay hết phiên đều tạo ra
     "điểm ảo" mà sinh viên tin là có thật. Chờ server khiến nút phản hồi chậm hơn một nhịp (đã có spinner),
     nhưng con số hiển thị luôn khớp với bảng xếp hạng.
+
+[2026-12-02] Đợt K1–K6, L1–L7
+
+13. Vì sao bớt chữ chứ không thu nhỏ chữ?
+    Cảm giác "chật chội" đến từ số khối chữ mà mắt phải quét, không phải từ cỡ chữ. Thu nhỏ chữ chỉ làm khó đọc hơn.
+    Mỗi khối chữ bị bỏ đều đã có ở chỗ khác hoặc tự hiểu được từ ngữ cảnh: nhãn "LỘ TRÌNH HỌC TẬP" nằm trên tên
+    chuyên ngành, "Hỏi AI" trùng tab AI Hub, mô tả nhiệm vụ lặp lại tiêu đề, "Mục tiêu: Khá / Giỏi" hiện ở hai nơi.
+    Nhãn in hoa giãn chữ được bỏ vì nó thêm một tầng chữ mà không thêm thông tin.
+
+14. Vì sao bỏ tự xoay thẻ nhiệm vụ?
+    Thẻ đổi nội dung sau 5,5 giây trong lúc người dùng đang đọc hoặc chuẩn bị bấm, nên dễ bấm nhầm sang nhiệm vụ khác.
+    Chuyển động không do người dùng khởi phát cũng là thứ gây phân tâm nhiều nhất. Nay chỉ đổi khi vuốt hoặc chạm chấm.
+
+15. Thông số chuyển động
+    - Chuyển tab 200ms, mờ dần + nhấc 8px: đủ để mắt thấy "đã sang trang mới" mà không làm chậm thao tác.
+      Trước đây dịch ngang 12px trong 400ms (và thực tế chưa từng chạy vì class page-transition không có CSS).
+    - Modal trượt lên 240ms: cho biết lớp mới nằm "trên" trang hiện tại, Back sẽ đưa về chỗ cũ.
+    - Đường cong cubic-bezier(0.22, 1, 0.36, 1): bắt đầu nhanh, dừng êm, nên cảm giác phản hồi ngay.
+    - Nhấn co 0,97: đủ thấy mà không làm nhảy bố cục.
+    - Dùng animation-fill-mode: backwards. Nếu để "both", sau khi chạy xong phần tử vẫn giữ transform, mà phần tử
+      có transform sẽ trở thành khối chứa cho con position: fixed, khiến modal bên trong bị lệch.
+    - prefers-reduced-motion vẫn tắt toàn bộ như trước.
+
+16. Vì sao vùng chạm 44px dùng ::after thay vì phóng to nút?
+    44×44px là mức tối thiểu Apple và WCAG 2.5.5 khuyến nghị. Phóng to trực tiếp nút 28px sẽ làm vỡ bố cục
+    (hàng tiêu đề, thanh công cụ). Lớp giả ::after trong suốt, căn giữa, rộng tối thiểu 44px mở rộng vùng nhận chạm
+    mà hình nhìn thấy giữ nguyên. Nút có overflow-hidden bị bỏ qua vì ::after sẽ bị cắt.
+
+17. Vì sao Back dùng history thay vì API riêng của Zalo?
+    Khi người dùng bấm Back, WebView của Zalo lùi lịch sử trình duyệt; nếu lịch sử trống thì thoát Mini App.
+    Mỗi lớp mở ra đẩy thêm một mục, nên Back luôn có "chỗ để lùi" và app chỉ cần đóng lớp trên cùng.
+    Cách này chạy được cả trên trình duyệt thường lúc phát triển và không phụ thuộc phiên bản zmp-sdk.
+
+18. Vì sao lỗi hiện ngay dưới ô thay vì một thông báo chung?
+    Thông báo chung ở đầu form buộc người dùng đọc rồi tự dò xem ô nào sai. Lỗi đặt ngay dưới ô (kèm viền đỏ và
+    aria-invalid cho trình đọc màn hình) chỉ đúng chỗ cần sửa, và dữ liệu đã nhập được giữ nguyên.

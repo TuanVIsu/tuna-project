@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { io } from "socket.io-client";
 
 import { SERVER_URL as SOCKET_SERVER, getAuthToken } from "../../config";
+import { useBackLayer } from "../../services/backStack";
 
 const ANIMATION_STYLES = `
 @keyframes bubbleFadeIn {
@@ -523,6 +524,10 @@ export const ChatSection = ({ currentUser }) => {
     return diff <= 60;
   };
 
+  // [L1][L7] Back / Esc đóng ảnh phóng to / đổi biệt danh
+  useBackLayer(!!previewModalImg, () => setPreviewModalImg(null));
+  useBackLayer(!!showNicknameModal, () => setShowNicknameModal(false));
+
   return (
     <div className="flex flex-col h-[calc(100vh-140px)] w-full max-w-full relative select-none bg-[#F4F5F7]">
       <style>{ANIMATION_STYLES}</style>
@@ -534,7 +539,7 @@ export const ChatSection = ({ currentUser }) => {
           style={{ backgroundColor: toastMessage.type === "error" ? "#b91c1c" : "#047857" }}
         >
           <span>{toastMessage.message}</span>
-          <button onClick={() => setToastMessage(null)} className="w-5 h-5 rounded-full bg-white/20 text-white border-0 cursor-pointer text-xs">✕</button>
+          <button onClick={() => setToastMessage(null)} aria-label="Đóng thông báo" className="tap-target w-5 h-5 rounded-full bg-white/20 text-white border-0 cursor-pointer text-xs">✕</button>
         </div>
       )}
 
@@ -704,8 +709,8 @@ export const ChatSection = ({ currentUser }) => {
                               setPreviewModalImg(msg.image_url);
                               setPreviewMsgContext(msg);
                             }}
-                            className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border-0 cursor-pointer shadow-md transition"
-                            title="Phóng to ảnh"
+                            className="tap-target absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border-0 cursor-pointer shadow-md transition"
+                            aria-label="Phóng to ảnh" title="Phóng to ảnh"
                           >
                             <i className="bi bi-arrows-fullscreen text-xs"></i>
                           </button>
@@ -830,8 +835,8 @@ export const ChatSection = ({ currentUser }) => {
                               setPreviewModalImg(msg.image_url);
                               setPreviewMsgContext(msg);
                             }}
-                            className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border-0 cursor-pointer shadow-md transition"
-                            title="Phóng to ảnh"
+                            className="tap-target absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border-0 cursor-pointer shadow-md transition"
+                            aria-label="Phóng to ảnh" title="Phóng to ảnh"
                           >
                             <i className="bi bi-arrows-fullscreen text-xs"></i>
                           </button>
@@ -929,8 +934,8 @@ export const ChatSection = ({ currentUser }) => {
             <button
               type="button"
               onClick={handleCancelReply}
-              className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0 transition"
-              title="Hủy trả lời"
+              className="tap-target w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0 transition"
+              aria-label="Hủy trả lời" title="Hủy trả lời"
             >
               <i className="bi bi-x-lg text-xs font-black"></i>
             </button>
@@ -954,7 +959,7 @@ export const ChatSection = ({ currentUser }) => {
             <button
               type="button"
               onClick={() => { setSelectedImage(null); setSelectedImageName(""); }}
-              className="w-6 h-6 rounded-full bg-slate-200 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0"
+              className="tap-target w-6 h-6 rounded-full bg-slate-200 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0"
             >
               ✕
             </button>
@@ -1053,7 +1058,7 @@ export const ChatSection = ({ currentUser }) => {
                 className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition ${
                   selectedImage ? "bg-blue-100 text-[#0068FF]" : "bg-slate-100 hover:bg-slate-200 text-slate-600"
                 }`}
-                title="Gửi hình ảnh"
+                aria-label="Gửi hình ảnh" title="Gửi hình ảnh"
               >
                 <i className="bi bi-image text-sm"></i>
               </button>
@@ -1096,7 +1101,7 @@ export const ChatSection = ({ currentUser }) => {
           <div className="bg-white rounded-3xl p-4 w-full max-w-xs shadow-2xl space-y-3">
             <div className="flex items-center justify-between">
               <h5 className="text-sm font-black text-slate-900 m-0">Đặt biệt danh ẩn danh</h5>
-              <button onClick={() => setShowNicknameModal(false)} className="w-6 h-6 rounded-full bg-slate-100 text-slate-500 border-0 cursor-pointer text-xs">✕</button>
+              <button onClick={() => setShowNicknameModal(false)} aria-label="Đóng" className="tap-target w-6 h-6 rounded-full bg-slate-100 text-slate-500 border-0 cursor-pointer text-xs">✕</button>
             </div>
             <input
               type="text"

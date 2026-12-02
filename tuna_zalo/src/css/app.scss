@@ -100,20 +100,79 @@ button:disabled,
   pointer-events: none;
 }
 
-/* Hiệu ứng chuyển slide */
-@keyframes slideFadeIn {
-  from {
-    opacity: 0.2;
-    transform: translateX(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+/* ===== [K6] Chuyển động: ngắn, êm, chỉ xuất hiện khi người dùng thao tác ===== */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Chuyển tab: mờ dần + nhấc nhẹ 8px trong 200ms */
+@keyframes tabEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.page-transition {
+  animation: tabEnter 200ms var(--ease-out) backwards;
+}
+
+/* Giữ tên cũ cho các chỗ còn dùng */
 .animate-slide-change {
-  animation: slideFadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tabEnter 200ms var(--ease-out) backwards;
+}
+
+/* Lớp phủ toàn màn / sheet trượt lên 240ms, nền mờ dần */
+@keyframes sheetEnter {
+  from { opacity: 0.4; transform: translateY(24px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes backdropEnter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.sheet-enter {
+  animation: sheetEnter 240ms var(--ease-out) backwards;
+}
+.backdrop-enter {
+  animation: backdropEnter 200ms ease-out both;
+}
+
+/* Các class animate-in / fade-in / slide-in-from-* / zoom-in-95 đã có sẵn trong JSX
+   nhưng dự án không cài plugin tương ứng nên trước đây không chạy. Định nghĩa gọn tại đây. */
+@keyframes twEnter {
+  from {
+    opacity: var(--tw-enter-opacity, 0);
+    transform: translateY(var(--tw-enter-y, 0)) scale(var(--tw-enter-scale, 1));
+  }
+}
+.animate-in {
+  animation: twEnter 200ms var(--ease-out) backwards;
+}
+.animate-in.slide-in-from-top { --tw-enter-y: -8px; }
+.animate-in.slide-in-from-bottom { --tw-enter-y: 24px; --tw-enter-opacity: 0.4; animation-duration: 240ms; }
+.animate-in.zoom-in-95 { --tw-enter-scale: 0.95; }
+.animate-fade-in {
+  animation: backdropEnter 200ms ease-out backwards;
+}
+
+/* Phản hồi khi nhấn: thống nhất co 0.97 */
+.press {
+  transition: transform 120ms ease-out, background-color 150ms ease-out, opacity 150ms ease-out;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* [L6] Vùng chạm tối thiểu 44×44px cho nút nhỏ mà không đổi kích thước nhìn thấy */
+.tap-target:not(.absolute):not(.fixed):not(.position-absolute):not(.position-fixed) {
+  position: relative;
+}
+.tap-target::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
 }
 
 /* Tôn trọng thiết lập "Giảm chuyển động" của hệ điều hành */

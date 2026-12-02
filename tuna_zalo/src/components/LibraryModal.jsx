@@ -3,6 +3,8 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { saveDocumentToDB } from "../services/aiService";
 
 import { API_BASE } from "../config";
+import { useBackLayer } from "../services/backStack";
+import { friendlyError } from "../services/friendlyError";
 const ITEMS_PER_PAGE = 10;
 
 // KẾT NỐI VÀ LƯU BLOB VÀO INDEXEDDB ĐỒNG BỘ VỚI DOCSSECTION
@@ -51,6 +53,7 @@ const normalizeText = (str) => {
 };
 
 export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông Tin", onNavigateToDocs }) => {
+  useBackLayer(isOpen, onClose);
   const [activeTab, setActiveTab] = useState("docs");
   const [filterType, setFilterType] = useState("all");
   const [filterSubCategory, setFilterSubCategory] = useState("all");
@@ -351,7 +354,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         }, 1000);
       }
     } catch (err) {
-      showToast("Lỗi khi tải tài liệu: " + err.message, "error");
+      showToast(friendlyError(err, "Chưa tải được tài liệu. Thử lại sau ít phút."), "error");
     } finally {
       setDownloadingId(null);
     }
@@ -364,7 +367,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
 
   return (
     <div
-      className="fixed inset-0 w-full h-full bg-[#F8FAFC] flex flex-col overflow-y-auto overflow-x-hidden z-[1050]"
+      className="animate-in slide-in-from-bottom fixed inset-0 w-full h-full bg-[#F8FAFC] flex flex-col overflow-y-auto overflow-x-hidden z-[1050]"
       onClick={() => setOpenDropdown(null)}
     >
       {/* Toast thông báo */}
@@ -386,8 +389,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             </span>
           </div>
           <button
-            onClick={() => setToastMessage(null)}
-            className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
+            onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
+            className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
           >
             ✕
           </button>
@@ -403,7 +406,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             <button
               onClick={onClose}
               className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border-0 text-white transition shrink-0 cursor-pointer shadow-2xs"
-              title="Quay lại"
+              aria-label="Quay lại" title="Quay lại"
             >
               <i className="bi bi-chevron-left text-sm font-black"></i>
             </button>
@@ -466,8 +469,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] border-0 cursor-pointer"
+                onClick={() => setSearchQuery("")} aria-label="Xóa từ khóa"
+                className="tap-target absolute right-2.5 w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] border-0 cursor-pointer"
               >
                 <i className="bi bi-x"></i>
               </button>
@@ -725,8 +728,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                     <button
                       disabled={downloadingId === doc.id}
                       onClick={() => handleDownloadAndSaveToDocs(doc)}
-                      className="w-7 h-7 rounded-full bg-[#0045ce] text-white flex items-center justify-center text-xs shrink-0 border-0 active:scale-95 transition cursor-pointer shadow-xs"
-                      title="Lưu vào Không gian Tài liệu cá nhân"
+                      className="tap-target w-7 h-7 rounded-full bg-[#0045ce] text-white flex items-center justify-center text-xs shrink-0 border-0 active:scale-95 transition cursor-pointer shadow-xs"
+                      aria-label="Lưu vào Không gian Tài liệu cá nhân" title="Lưu vào Không gian Tài liệu cá nhân"
                     >
                       {downloadingId === doc.id ? (
                         <span className="spinner-border spinner-border-sm" style={{ width: 10, height: 10 }}></span>
@@ -899,8 +902,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                 {previewDoc.subject} (Năm {previewDoc.year} - Kỳ {previewDoc.semester})
               </span>
               <button
-                onClick={() => setPreviewDoc(null)}
-                className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
+                onClick={() => setPreviewDoc(null)} aria-label="Đóng"
+                className="tap-target w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>
@@ -950,8 +953,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                 <h4 className="text-xs font-black text-slate-900 truncate mt-1 mb-0">{activeQuizExam.title}</h4>
               </div>
               <button
-                onClick={() => setActiveQuizExam(null)}
-                className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
+                onClick={() => setActiveQuizExam(null)} aria-label="Đóng"
+                className="tap-target w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>

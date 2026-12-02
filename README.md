@@ -21,6 +21,26 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 11:23 +07:00] Gọn giao diện, chuyển động mượt, nút Back/Esc, form dễ dùng (K1–K6, L1–L7)
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| K1 | Gộp thanh trên 2 tầng thành 1 thanh xanh: avatar, lời chào nhỏ, tên, chuông 44px; bỏ dòng khẩu hiệu và hàng logo | `tuna_zalo/src/components/Header.jsx` | Header cũ chiếm khoảng 150px và lặp tên app; nay khoảng 90px |
+| K2 | Trang chủ: lộ trình còn 1 dòng; 6 tiện ích trên 1 màn (bỏ Hỏi AI, Cộng đồng, Cài đặt vì đã có ở thanh dưới); thẻ nhiệm vụ chỉ còn nhãn, tiêu đề, nút, vuốt tay để đổi (bỏ tự xoay 5,5 giây); khối lịch bỏ "Mục tiêu", trạng thái trống 1 dòng | `tuna_zalo/src/pages/index/HomeSection.jsx` | Số chữ trên Trang chủ giảm từ 83 còn 31 (đo ở 375px) |
+| K3 | Tài liệu: tiêu đề + nút "Tải lên" trên 1 hàng; bộ lọc có số đếm; bỏ "Danh sách mục đã lưu", "Thư viện số TUNA"; bỏ nút "Đọc" (chạm cả dòng để đọc) | `tuna_zalo/src/pages/index/DocsSection.jsx` | 68 → 26 chữ |
+| K4 | AI Hub: thẻ công cụ còn tiêu đề + 1 dòng ngắn; bỏ tiêu đề "Chọn tác vụ xử lý AI" | `tuna_zalo/src/pages/index/AIHubSection.jsx` | 71 → 31 chữ |
+| K5 | Hồ sơ: bỏ nhãn in hoa "TÀI KHOẢN & HỒ SƠ SINH VIÊN"; hạng trống hiển thị "Chưa có" | `tuna_zalo/src/pages/index/ProfileSection.jsx` | Bớt chữ, tránh xuống dòng ở 375px |
+| K6 | Chuyển tab mờ dần + nhấc 8px trong 200ms; modal trượt lên 240ms, nền mờ dần; nhấn nút co 0,97; định nghĩa các class `animate-in`/`fade-in`/`slide-in-from-*`/`zoom-in-95` đang dùng sẵn; bỏ nhấp nháy liên tục | `tuna_zalo/src/css/app.scss`, `HomeSection.jsx`, `AIHubSection.jsx`, `StreakLeaderboardSection.jsx`, `ScheduleModal.jsx`, `LibraryModal.jsx`, `AcademicSurveyModal.jsx`, `DocsSection.jsx` | Lớp `page-transition` và các class trên chưa từng được định nghĩa (dự án không cài plugin) nên trước đây không có hiệu ứng; nhấp nháy liên tục gây phân tâm |
+| L1 | Nút Back của điện thoại/Zalo đóng lớp trên cùng (modal, màn đọc, màn làm bài); ở tab phụ thì quay về Trang chủ | `tuna_zalo/src/services/backStack.js` (mới), `index.jsx`, `ScheduleModal.jsx`, `LibraryModal.jsx`, `NotificationModal.jsx`, `AcademicSurveyModal.jsx`, `DocsSection.jsx`, `AIHubSection.jsx`, `TasksSection.jsx`, `TimelinePage.jsx`, `ProfileSection.jsx`, `ChatSection.jsx` | Trước đây bấm Back là thoát hẳn Mini App |
+| L2 | Đang ở Bài tập, Lịch trình, Xếp hạng thì tab "Trang chủ" vẫn sáng | `tuna_zalo/src/components/BottomBar.jsx` | Trước đây không tab nào sáng, người dùng mất phương hướng |
+| L3 | Đăng nhập: nhớ email, MSSV, họ tên lần trước (xóa khi chủ động đăng xuất); ô OTP bàn phím số, tự điền mã từ SMS/email, chỉ nhận số, tự xác nhận khi đủ 6 số | `tuna_zalo/src/pages/index/index.jsx`, `ProfileSection.jsx` | Giảm thao tác nhập lại mỗi lần phiên hết hạn |
+| L4 | Lỗi kỹ thuật (`Failed to fetch`, 502, `Unexpected token <`) đổi thành câu hướng dẫn | `tuna_zalo/src/services/friendlyError.js` (mới), `LibraryModal.jsx`, `AIHubSection.jsx`, `ProfileSection.jsx`, `index.jsx` | Người dùng không hiểu thông báo kỹ thuật |
+| L5 | Lỗi hiện ngay dưới từng ô, viền đỏ, giữ nguyên dữ liệu đã nhập; email kiểm tra đuôi `.ctuet.edu.vn` khi rời ô | `index.jsx`, `ProfileSection.jsx` | Trước đây chỉ có 1 thông báo chung ở đầu form hoặc toast |
+| L6 | Vùng chạm tối thiểu 44px cho 41 nút nhỏ (lớp `.tap-target` mở rộng vùng chạm vô hình); `aria-label` cho 48 nút chỉ có icon | `app.scss` và 12 file JSX | Nút 20–32px khó bấm trúng; trình đọc màn hình không đọc được nút icon |
+| L7 | Phím Esc đóng lớp trên cùng (dùng chung `backStack`) | `backStack.js` | Hỗ trợ bàn phím trên máy tính/Zalo PC |
+
+Kiểm tra: build Mini App thành công. Chrome headless ở 375px: mở Bài tập → tab Trang chủ sáng → Back về Trang chủ; tab Tài liệu → Esc về Trang chủ; thông báo và Lịch học đóng bằng Back; form đăng nhập điền sẵn và báo lỗi theo từng ô. Ảnh trước/sau được lưu trong scratchpad.
+
 ### [2026-12-02 11:04 +07:00] Chặn đăng nhập Google khi thiếu cấu hình, bỏ mã sinh viên viết cứng, dọn dữ liệu tạm khi đăng xuất (J1–J3)
 
 | Mã | Hạng mục | File thay đổi | Lý do |

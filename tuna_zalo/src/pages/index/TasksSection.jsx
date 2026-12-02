@@ -10,6 +10,7 @@ import {
 
 import { API_BASE } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
+import { useBackLayer } from "../../services/backStack";
 const ITEMS_PER_PAGE = 5;
 
 // Helper: Phân giải an toàn chuỗi văn bản từ option
@@ -577,6 +578,9 @@ export const TasksSection = ({ onNavigate }) => {
     }
   };
 
+  // [L1][L7] Back / Esc thoát màn làm bài
+  useBackLayer(!!activeTaskView, () => setActiveTaskView(null));
+
   // MÀN HÌNH LÀM BÀI TOÀN MÀN HÌNH (GIAO DIỆN HIỂN THỊ NGUỒN)
   if (activeTaskView) {
     const isQuiz = activeTaskView.featureId === "quiz";
@@ -591,7 +595,7 @@ export const TasksSection = ({ onNavigate }) => {
           <div className="d-flex align-items-center gap-2 overflow-hidden flex-1 min-w-0 pr-2">
             <button
               onClick={() => setActiveTaskView(null)}
-              className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
+              className="tap-target w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
             >
               <i className="bi bi-arrow-left font-bold"></i>
             </button>
@@ -623,7 +627,7 @@ export const TasksSection = ({ onNavigate }) => {
             <div className="position-relative">
               <button
                 onClick={() => setShowRestartMenu(!showRestartMenu)}
-                className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer"
+                className="tap-target w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer"
               >
                 <i className="bi bi-arrow-repeat"></i>
               </button>
@@ -919,8 +923,8 @@ export const TasksSection = ({ onNavigate }) => {
             </span>
           </div>
           <button
-            onClick={() => setToastMessage(null)}
-            className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
+            onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
+            className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
           >
             ✕
           </button>
@@ -1198,8 +1202,8 @@ export const TasksSection = ({ onNavigate }) => {
                     </button>
                     <button
                       onClick={(e) => handleDeleteSaved(e, task.id)}
-                      className="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
-                      title="Bỏ lưu khỏi danh sách"
+                      className="tap-target w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
+                      aria-label="Bỏ lưu khỏi danh sách" title="Bỏ lưu khỏi danh sách"
                     >
                       <i className="bi bi-trash3"></i>
                     </button>

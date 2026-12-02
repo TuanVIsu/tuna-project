@@ -123,3 +123,29 @@ Kiểm tra: PostgreSQL 17 tạm trong scratchpad (cổng 55432), router chạy �
 J1 — auth.routes.js: thiếu GOOGLE_CLIENT_ID -> 503, không verify token Google
 J2 — bỏ fallback "B2300001" (TasksSection 2 chỗ, NotificationModal 1 chỗ); fetchXp bỏ qua khi chưa có myUserId
 J3 — ProfileSection.onLogoutClick xóa thêm user_study_xp, user_current_streak, tuna_user_name, user_academic_profile
+
+[2026-12-02 11:23 +07:00] Đợt K1–K6, L1–L7: gọn giao diện + trải nghiệm
+K1 — Header.jsx: 1 thanh xanh; avatar 36px, lời chào text-xs + tên 15px (2 dòng), chuông 44px; giữ --top-inset và
+     khoảng chừa 96px cho cụm "… ✕" của Zalo. Prop logoUrl không còn dùng (layout vẫn truyền, vô hại).
+K2 — HomeSection.jsx: bỏ state isHoveredTask/activeQuickPage, bỏ setInterval 5500ms; thêm taskTouchX (vuốt ≥40px).
+     quickActions còn 6 mục; lưới 3×2 bằng <button>. Thẻ nhiệm vụ: tag + nút chuỗi 🔥 + tiêu đề (line-clamp-2) + CTA h-11.
+K3 — DocsSection.jsx: docCounts (all/files/ai); tab role="tab"; nút xóa 44px có aria-label; video modal sheet-enter.
+K4 — AIHubSection.jsx: desc ≤ 6 chữ; card là <button>; "Nguồn tài liệu học tập" -> "Tài liệu nguồn".
+K5 — ProfileSection.jsx: bỏ nhãn in hoa; "Chưa xếp hạng" -> "Chưa có".
+K6 — app.scss: tabEnter 200ms, sheetEnter 240ms, backdropEnter, .press, twEnter cho animate-in/*; fill-mode backwards
+     để sau khi chạy xong không còn transform (con position:fixed không bị "nhốt" vào khối cha).
+     Bỏ animate-pulse ở Home (2), AIHub (1), Streak (1) và animate-spin-slow ở AIHub. Skeleton giữ nguyên.
+L1/L7 — services/backStack.js: useBackLayer(isOpen, onClose). Mở lớp -> history.pushState; popstate -> đóng lớp trên cùng;
+     đóng bằng nút trong app -> history.back() và bỏ qua popstate sinh ra; Esc -> history.back().
+     Gắn: index.jsx (tab phụ -> home), 4 modal trong components, Docs (2), AIHub (2), Tasks (1), Timeline (2),
+     Profile (1), Chat (2). AcademicSurveyModal chỉ gắn khi có onDismiss.
+L2 — BottomBar.jsx: PARENT_TAB = { tasks, timeline, streak -> home }.
+L3 — index.jsx: key "tuna_login_prefill" lưu khi gửi OTP thành công; ProfileSection.onLogoutClick({ forgetLogin: true })
+     xóa key này (đăng xuất do bị khóa thì giữ). OTP: inputMode numeric, autoComplete one-time-code, lọc \D, tự gửi khi đủ 6.
+L4 — services/friendlyError.js: offline / network / 502-504 & "Unexpected token <" (máy chủ đang khởi động) / timeout /
+     401-403 / 413 / 404; câu tiếng Việt từ server giữ nguyên.
+L5 — fieldErrors (đăng nhập) và profileErrors (hồ sơ): aria-invalid, aria-describedby, viền rose-500, chữ rose-700.
+L6 — script thêm "tap-target" vào 41 nút có w-5…w-8 (bỏ qua nút overflow-hidden); aria-label lấy từ title (20 nút)
+     và gắn cho nút đóng / chuyển tuần / tháng (28 nút); bỏ nhãn "Đóng" ở 5 nút có chữ "Hủy".
+Đo ở 375px (số chữ): Trang chủ 83 -> 31, AI Hub 71 -> 31, Tài liệu 68 -> 26, Thông tin 42 -> 36.
+Kiểm tra: build OK; headless Chrome kiểm tra Back/Esc/tab sáng/prefill/lỗi theo ô đều đạt.

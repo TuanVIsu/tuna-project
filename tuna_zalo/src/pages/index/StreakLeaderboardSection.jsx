@@ -142,8 +142,8 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
           <button
             type="button"
             onClick={onBack}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer active:scale-95 transition shrink-0"
-            title="Quay lại"
+            className="tap-target w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer active:scale-95 transition shrink-0"
+            aria-label="Quay lại" title="Quay lại"
           >
             <i className="bi bi-arrow-left text-base font-bold"></i>
           </button>
@@ -159,8 +159,8 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
           type="button"
           disabled={loading}
           onClick={fetchDbData}
-          className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer active:scale-90 transition shadow-xs disabled:opacity-50 shrink-0"
-          title="Làm mới dữ liệu từ CSDL"
+          className="tap-target w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer active:scale-90 transition shadow-xs disabled:opacity-50 shrink-0"
+          aria-label="Làm mới dữ liệu từ CSDL" title="Làm mới dữ liệu từ CSDL"
         >
           <i className={`bi bi-arrow-clockwise text-base ${loading ? "animate-spin text-amber-200" : ""}`}></i>
         </button>
@@ -233,7 +233,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
                       d.isDone
                         ? "bg-gradient-to-br from-amber-400 to-orange-500 text-white border-amber-500 shadow-sm"
                         : d.isToday
-                        ? "bg-white text-slate-500 border-amber-400 border-dashed animate-pulse"
+                        ? "bg-white text-slate-500 border-amber-400 border-dashed"
                         : "bg-slate-100 text-slate-300 border-transparent"
                     }`}
                   >

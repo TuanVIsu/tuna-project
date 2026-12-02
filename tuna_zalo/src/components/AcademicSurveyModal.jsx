@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 
 import { API_BASE } from "../config";
+import { useBackLayer } from "../services/backStack";
 
 const DEFAULT_MAJORS = [
   { major_name: "Hệ Thống Thông Tin", icon: "bi-hdd-network", semesters_per_year: 3, total_years: 4 },
@@ -21,6 +22,7 @@ const safeParseJSON = (raw, fallback = {}) => {
 };
 
 export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
+  useBackLayer(isOpen && !!onDismiss, onDismiss);
   const { detectedYear, detectedCohort, detectedMajor, detectedGpa } = useMemo(() => {
     let studentCode = "";
     let faculty = "Hệ Thống Thông Tin";
@@ -410,7 +412,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
 
   return (
     <div
-      className="fixed inset-0 w-full h-full bg-[#F4F7FE] flex flex-col z-[1200] overflow-y-auto overflow-x-hidden select-none"
+      className="animate-in slide-in-from-bottom fixed inset-0 w-full h-full bg-[#F4F7FE] flex flex-col z-[1200] overflow-y-auto overflow-x-hidden select-none"
     >
       {toastMessage && (
         <div
@@ -440,8 +442,8 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
           </div>
           <button
             type="button"
-            onClick={() => setToastMessage(null)}
-            className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
+            onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
+            className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2"
           >
             ✕
           </button>
@@ -457,8 +459,8 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
             <button
               type="button"
               onClick={onDismiss}
-              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border-0 text-white transition shrink-0 cursor-pointer shadow-2xs"
-              title="Quay lại"
+              className="tap-target w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border-0 text-white transition shrink-0 cursor-pointer shadow-2xs"
+              aria-label="Quay lại" title="Quay lại"
             >
               <i className="bi bi-arrow-left text-sm font-black"></i>
             </button>

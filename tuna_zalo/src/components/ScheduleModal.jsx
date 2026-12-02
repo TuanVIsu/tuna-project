@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
 import { API_BASE } from "../config";
+import { useBackLayer } from "../services/backStack";
 import { AppToast, useToast } from "./AppToast";
 
 const getScheduleHeaders = () => {
@@ -78,6 +79,7 @@ const compressImage = (file) => {
 };
 
 export const ScheduleModal = ({ isOpen, onClose }) => {
+  useBackLayer(isOpen, onClose);
   const [viewMode, setViewMode] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [loading, setLoading] = useState(false);
@@ -407,7 +409,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
   return (
     <div
-      className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column z-50 animate-in fade-in duration-200"
+      className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column z-50 animate-in slide-in-from-bottom"
       style={{ overflowY: "auto", overflowX: "hidden" }}
     >
       <AppToast toast={toast} onClose={hideToast} />
@@ -430,7 +432,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
             <button
               onClick={onClose}
               className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border-0 text-white transition shrink-0 cursor-pointer shadow-2xs"
-              title="Quay lại"
+              aria-label="Quay lại" title="Quay lại"
             >
               <i className="bi bi-chevron-left text-sm font-black"></i>
             </button>
@@ -489,7 +491,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
             disabled={isScanning}
             onClick={() => fileInputRef.current?.click()}
             className="flex-1 py-2 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-2 border-0 bg-amber-400 hover:bg-amber-500 text-slate-950 active:scale-95 transition cursor-pointer shadow-xs"
-            title="Chọn một hoặc nhiều ảnh thời khóa biểu để AI quét"
+            aria-label="Chọn một hoặc nhiều ảnh thời khóa biểu để AI quét" title="Chọn một hoặc nhiều ảnh thời khóa biểu để AI quét"
           >
             {isScanning ? (
               <>
@@ -546,8 +548,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
         <div className="bg-white px-3 py-2 border-b border-slate-200 flex flex-col gap-2">
           <div className="flex items-center justify-between px-1 text-xs font-black text-slate-700">
             <button
-              onClick={() => handleShiftWeek(-1)}
-              className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
+              onClick={() => handleShiftWeek(-1)} aria-label="Tuần trước"
+              className="tap-target w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
             >
               <i className="bi bi-chevron-left"></i>
             </button>
@@ -555,8 +557,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
               Tuần {getLocalDateString(currentWeekDays[0]).split("-").reverse().slice(0, 2).join("/")} - {getLocalDateString(currentWeekDays[6]).split("-").reverse().slice(0, 2).join("/")}
             </span>
             <button
-              onClick={() => handleShiftWeek(1)}
-              className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
+              onClick={() => handleShiftWeek(1)} aria-label="Tuần sau"
+              className="tap-target w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
             >
               <i className="bi bi-chevron-right"></i>
             </button>
@@ -594,8 +596,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       {viewMode === "month" && (
         <div className="bg-white px-3 py-2 border-b border-slate-200 flex items-center justify-between text-xs font-black text-slate-700">
           <button
-            onClick={() => handleShiftMonth(-1)}
-            className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
+            onClick={() => handleShiftMonth(-1)} aria-label="Tháng trước"
+            className="tap-target w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
           >
             <i className="bi bi-chevron-left"></i>
           </button>
@@ -603,8 +605,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
             Tháng {currentViewDate.getMonth() + 1}, {currentViewDate.getFullYear()}
           </span>
           <button
-            onClick={() => handleShiftMonth(1)}
-            className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
+            onClick={() => handleShiftMonth(1)} aria-label="Tháng sau"
+            className="tap-target w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-600 active:scale-95 cursor-pointer"
           >
             <i className="bi bi-chevron-right"></i>
           </button>
@@ -788,7 +790,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                         onClick={() => handleDelete(item.id)}
                         disabled={busyAction === `del:${item.id}`}
                         aria-label="Xóa môn này"
-                        className="w-7 h-7 rounded-full bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border border-slate-200 shrink-0 cursor-pointer"
+                        className="tap-target w-7 h-7 rounded-full bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border border-slate-200 shrink-0 cursor-pointer"
                         title="Xóa môn này"
                       >
                         {busyAction === `del:${item.id}` ? (
@@ -826,7 +828,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                   <span className="text-[11px] text-slate-500 font-medium">Đã bóc tách thành công từ các ảnh</span>
                 </div>
               </div>
-              <button onClick={() => setPreviewParsedSchedules(null)} className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 border-0 cursor-pointer text-xs">✕</button>
+              <button onClick={() => setPreviewParsedSchedules(null)} aria-label="Đóng" className="tap-target w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 border-0 cursor-pointer text-xs">✕</button>
             </div>
 
             {/* DANH SÁCH CUỘN TẤT CẢ CÁC MÔN */}

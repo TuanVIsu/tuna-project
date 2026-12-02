@@ -1,7 +1,12 @@
 // src/components/BottomBar.jsx
 import React from "react";
 
+// [L2] Các màn mở từ Trang chủ (Bài tập, Lịch trình, Xếp hạng) vẫn làm sáng tab "Trang chủ"
+// để người dùng biết mình đang ở nhánh nào và bấm lại là quay về.
+const PARENT_TAB = { tasks: "home", timeline: "home", streak: "home" };
+
 export const BottomBar = ({ activeTab, setActiveTab }) => {
+  const currentRoot = PARENT_TAB[activeTab] || activeTab;
   const tabs = [
     {
       id: "home",
@@ -57,23 +62,24 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
       style={{ paddingBottom: "max(var(--sab, 0px), 8px)" }}
     >
       {tabs.map((tab) => {
-        const isActive = activeTab === tab.id;
+        const isActive = currentRoot === tab.id;
         return (
           <button
+            type="button"
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             aria-label={tab.label}
             aria-current={isActive ? "page" : undefined}
-            className="flex-1 min-w-0 flex justify-center items-center border-0 bg-transparent p-0 cursor-pointer active:scale-95 transition-transform duration-150 outline-none"
+            className="press flex-1 min-w-0 min-h-[48px] flex justify-center items-center border-0 bg-transparent p-0"
           >
             <div
               className={`flex flex-col items-center justify-center py-1.5 px-1.5 min-[375px]:px-3 rounded-2xl transition-all duration-200 ease-out ${
                 isActive
-                  ? "bg-[#0045ce] text-white font-extrabold shadow-md shadow-blue-600/30 scale-105"
+                  ? "bg-[#0045ce] text-white font-bold shadow-md shadow-blue-600/30"
                   : "text-slate-500 font-semibold hover:text-[#0045ce]"
               }`}
             >
-              <span className={`transition-transform duration-200 ${isActive ? "scale-110 drop-shadow-xs" : "scale-100"}`}>
+              <span aria-hidden="true">
                 {tab.icon}
               </span>
               <span className="text-[11px] mt-1 whitespace-nowrap leading-none tracking-tight">

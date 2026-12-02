@@ -10,6 +10,7 @@ import {
 import { API_BASE } from "../../config";
 import DOMPurify from "dompurify";
 import { AppToast, useToast } from "../../components/AppToast";
+import { useBackLayer } from "../../services/backStack";
 
 // CƠ CHẾ LƯU TRỮ TỆP NHỊ PHÂN TRONG INDEXEDDB (KHÔNG GIỚI HẠN 5MB, KHÔNG MẤT KHI TẢI LẠI TRANG)
 const IDB_NAME = "TunaFileStorageDB";
@@ -148,6 +149,11 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
     // 5. Trả về tối đa 8 video liên quan. Nếu không có video liên quan nào, fallback trả về 6 video phổ biến nhất.
     return matched.length > 0 ? matched.slice(0, 8) : adminVideos.slice(0, 6);
   }, [documents, adminVideos]);
+
+  const docCounts = useMemo(() => {
+    const ai = documents.filter((d) => d.name?.startsWith("[Tóm tắt]") || d.name?.startsWith("[Bản dịch]")).length;
+    return { all: documents.length, files: documents.length - ai, ai };
+  }, [documents]);
 
   const filteredDocuments = useMemo(() => {
     return documents.filter((doc) => {
@@ -417,6 +423,10 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
     }
   };
 
+  // [L1][L7] Back / Esc đóng màn đọc tài liệu và video
+  useBackLayer(!!viewingDoc, () => setViewingDoc(null));
+  useBackLayer(!!activeVideoModal, () => setActiveVideoModal(null));
+
   if (viewingDoc) {
     const isAiDoc = viewingDoc.name?.startsWith("[Tóm tắt]") || viewingDoc.name?.startsWith("[Bản dịch]");
     const ext = (viewingDoc.name?.split(".").pop() || viewingDoc.type || (isAiDoc ? "VĂN BẢN AI" : "DOC")).toUpperCase();
@@ -429,8 +439,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 onClick={() => setViewingDoc(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-90 transition cursor-pointer shrink-0"
-                title="Rời khỏi"
+                className="tap-target w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-90 transition cursor-pointer shrink-0"
+                aria-label="Rời khỏi" title="Rời khỏi"
               >
                 <i className="bi bi-arrow-left font-bold text-sm"></i>
               </button>
@@ -558,20 +568,19 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
   return (
     <div className="flex flex-col gap-3 pb-24 px-1 w-full max-w-full">
       <AppToast toast={toast} onClose={hideToast} />
-      <div className="bg-gradient-to-br from-[#0045ce] via-blue-700 to-indigo-900 text-white rounded-3xl p-4 shadow-md flex flex-wrap items-center justify-between gap-3">
-        <div className="flex-1 min-w-[170px]">
-          <span className="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-white/20 text-blue-100 text-[11px] font-black uppercase tracking-wide border border-white/20">
-            Thư viện học tập
-          </span>
-          <h3 className="text-base font-black mt-1 mb-0.5">Kho Tài Liệu Của Tôi</h3>
-          <p className="text-xs text-blue-100 font-medium m-0 opacity-90">
-            Giáo trình chính khóa và các bản tóm tắt trọng tâm từ AI.
-          </p>
-        </div>
-
-        <label className="px-3.5 py-2 rounded-2xl bg-white text-[#0045ce] font-black text-xs shadow-md border-0 active:scale-95 transition cursor-pointer flex items-center gap-1 shrink-0 m-0">
-          <i className="bi bi-cloud-arrow-up-fill text-sm"></i>
-          <span>{uploading ? "Đang tải..." : "Tải tệp lên"}</span>
+      {/* [K3] Tiêu đề + nút tải lên trên 1 hàng */}
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h3 className="text-base font-bold text-slate-900 m-0">Tài liệu của tôi</h3>
+        <label
+          aria-label="Tải tệp lên"
+          className={`press h-11 px-3.5 rounded-xl bg-[#0045ce] text-white font-bold text-xs shadow-md shadow-blue-600/20 flex items-center gap-1.5 shrink-0 m-0 cursor-pointer ${uploading ? "opacity-60 pointer-events-none" : ""}`}
+        >
+          {uploading ? (
+            <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          ) : (
+            <i className="bi bi-cloud-arrow-up-fill text-sm" aria-hidden="true"></i>
+          )}
+          <span>{uploading ? "Đang tải…" : "Tải lên"}</span>
           <input
             type="file"
             accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.doc,.docx,.txt"
@@ -583,41 +592,40 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         </label>
       </div>
 
-      <div className="bg-white p-1 rounded-2xl border border-slate-200 flex items-center gap-1 shadow-2xs">
+      <div className="bg-white p-1 rounded-2xl border border-slate-200 flex items-center gap-1 shadow-2xs" role="tablist">
         {[
-          { id: "all", label: "Tất cả", icon: "bi-collection" },
-          { id: "files", label: "Tệp tải lên", icon: "bi-file-earmark-arrow-up" },
-          { id: "ai_summary", label: "Tóm tắt AI", icon: "bi-stars" },
+          { id: "all", label: "Tất cả", count: docCounts.all },
+          { id: "files", label: "Tệp", count: docCounts.files },
+          { id: "ai_summary", label: "Tóm tắt AI", count: docCounts.ai },
         ].map((tab) => (
           <button
+            type="button"
+            role="tab"
+            aria-selected={docFilter === tab.id}
             key={tab.id}
             onClick={() => setDocFilter(tab.id)}
-            className={`flex-1 py-1.5 rounded-xl text-xs font-black transition border-0 flex items-center justify-center gap-1 cursor-pointer ${
+            className={`press flex-1 h-10 rounded-xl text-xs font-bold border-0 flex items-center justify-center gap-1.5 whitespace-nowrap ${
               docFilter === tab.id
                 ? "bg-[#0045ce] text-white shadow-xs"
-                : "bg-transparent text-slate-600 hover:text-slate-900"
+                : "bg-transparent text-slate-600"
             }`}
           >
-            <i className={`bi ${tab.icon}`}></i> {tab.label}
+            {tab.label}
+            <span className={`min-w-[18px] px-1 rounded-full text-[11px] leading-[18px] ${docFilter === tab.id ? "bg-white/20" : "bg-slate-100 text-slate-600"}`}>
+              {tab.count}
+            </span>
           </button>
         ))}
       </div>
 
-      <div className="bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h4 className="text-xs font-black text-slate-900 m-0 flex items-center gap-1.5">
-            <i className="bi bi-folder-symlink-fill text-[#0045ce]"></i> Danh sách mục đã lưu ({filteredDocuments.length})
-          </h4>
-        </div>
-
+      <div className="bg-white rounded-3xl p-3 border border-slate-200 shadow-xs">
         {filteredDocuments.length === 0 ? (
-          <div className="text-center py-6 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
-            <i className="bi bi-folder-plus text-3xl text-slate-300 mb-1 block"></i>
-            <p className="text-xs text-slate-600 font-bold mb-0.5">Không có tài liệu nào trong danh mục này</p>
-            <p className="text-[11px] text-slate-500 m-0">Tải tệp mới lên hoặc lưu bài tóm tắt từ AI Hub.</p>
+          <div className="text-center py-5 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
+            <i className="bi bi-folder-plus text-2xl text-slate-400 mb-1 block" aria-hidden="true"></i>
+            <p className="text-xs text-slate-600 font-semibold m-0">Chưa có tài liệu. Bấm “Tải lên” để thêm.</p>
           </div>
         ) : (
-          <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+          <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
             {filteredDocuments.map((doc) => {
               const isAi = doc.name?.startsWith("[Tóm tắt]") || doc.name?.startsWith("[Bản dịch]");
               const ext = (doc.name?.split(".").pop() || doc.type || (isAi ? "TÓM TẮT" : "DOC")).toUpperCase();
@@ -653,17 +661,12 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
                   <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
-                      onClick={() => setViewingDoc(doc)}
-                      className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[#0045ce] font-black text-[11px] hover:bg-blue-50 shadow-2xs cursor-pointer transition"
-                    >
-                      Đọc
-                    </button>
-                    <button
+                      type="button"
                       onClick={(e) => handleDeleteDoc(e, doc.id)}
-                      className="w-7 h-7 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
-                      title="Xóa tài liệu"
+                      aria-label={`Xóa ${doc.name || "tài liệu"}`}
+                      className="press w-11 h-11 rounded-xl bg-transparent text-slate-500 hover:text-rose-600 flex items-center justify-center text-sm border-0"
                     >
-                      <i className="bi bi-trash3-fill"></i>
+                      <i className="bi bi-trash3" aria-hidden="true"></i>
                     </button>
                   </div>
                 </div>
@@ -674,14 +677,9 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
       </div>
 
       <div className="bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1">
-          <h4 className="text-xs font-black text-slate-900 m-0 flex items-center gap-1.5">
-            <i className="bi bi-play-circle-fill text-rose-600"></i> Video bài giảng chính khóa
-          </h4>
-          <span className="text-[11px] text-slate-500 font-semibold">
-            Thư viện số TUNA
-          </span>
-        </div>
+        <h4 className="text-sm font-bold text-slate-900 m-0 px-1 flex items-center gap-1.5">
+          <i className="bi bi-play-circle-fill text-rose-600" aria-hidden="true"></i> Video bài giảng
+        </h4>
 
         {relevantVideos.length === 0 ? (
           <div className="text-center py-6 border border-slate-150 rounded-2xl bg-slate-50/50">
@@ -726,16 +724,16 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
       {activeVideoModal && (
         <div
-          className="position-fixed top-0 start-0 w-100 h-100 bg-dark/70 d-flex align-items-center justify-content-center p-3 z-50"
+          className="backdrop-enter position-fixed top-0 start-0 w-100 h-100 bg-black/70 d-flex align-items-center justify-content-center p-3 z-50"
           onClick={() => setActiveVideoModal(null)}
         >
-          <div className="bg-white rounded-3xl p-3.5 w-full max-w-[420px] shadow-2xl flex flex-col gap-2.5" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-enter bg-white rounded-3xl p-3.5 w-full max-w-[420px] shadow-2xl flex flex-col gap-2.5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b pb-2">
               <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-black text-[11px]">
                 {activeVideoModal.subject}
               </span>
-              <button onClick={() => setActiveVideoModal(null)} className="btn btn-sm btn-light rounded-circle p-1 border-0">
-                <i className="bi bi-x-lg"></i>
+              <button type="button" onClick={() => setActiveVideoModal(null)} aria-label="Đóng video" className="btn btn-light rounded-circle border-0 w-11 h-11 d-flex align-items-center justify-content-center">
+                <i className="bi bi-x-lg" aria-hidden="true"></i>
               </button>
             </div>
             <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner">
