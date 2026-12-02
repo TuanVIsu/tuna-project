@@ -6,6 +6,7 @@ import { LibraryModal } from "../../components/LibraryModal";
 
 import { API_BASE } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
+import { useBackLayer } from "../../services/backStack";
 
 export const HomeSection = ({ currentUser, onNavigate }) => {
   const [academicProfile, setAcademicProfile] = useState(null);
@@ -299,14 +300,73 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     else if (activeTask.actionTarget === "docs") onNavigate && onNavigate("docs");
   };
 
-  const quickActions = [
-    { label: "Lịch học", icon: "bi-calendar3", iconBg: "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-emerald-500/20", action: () => setShowScheduleModal(true) },
-    { label: "Xếp hạng", icon: "bi-trophy-fill", iconBg: "bg-gradient-to-br from-amber-400 to-yellow-600 text-white shadow-amber-500/20", action: () => onNavigate && onNavigate("streak") },
-    { label: "Lịch trình", icon: "bi-calendar-week-fill", iconBg: "bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-sky-500/20", action: () => onNavigate && onNavigate("timeline") },
-    { label: "Thư viện", icon: "bi-collection-play-fill", iconBg: "bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-cyan-500/20", action: () => setShowLibraryModal(true) },
-    { label: "Bài tập", icon: "bi-journal-check", iconBg: "bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-blue-500/20", action: () => onNavigate && onNavigate("tasks") },
-    { label: "Khảo sát", icon: "bi-mortarboard-fill", iconBg: "bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-violet-500/20", action: () => setShowSurveyModal(true) },
+  // [M3] Danh mục đủ 9 chức năng; Trang chủ hiện 6 mục do sinh viên tự chọn
+  const ALL_ACTIONS = [
+    { id: "schedule", label: "Lịch học", icon: "bi-calendar3", iconBg: "bg-gradient-to-br from-emerald-400 to-teal-600", glow: "rgba(13,148,136,.55)", action: () => setShowScheduleModal(true) },
+    { id: "timeline", label: "Lịch trình", icon: "bi-calendar-week-fill", iconBg: "bg-gradient-to-br from-sky-400 to-indigo-600", glow: "rgba(79,70,229,.5)", action: () => onNavigate && onNavigate("timeline") },
+    { id: "library", label: "Thư viện", icon: "bi-collection-play-fill", iconBg: "bg-gradient-to-br from-cyan-400 to-blue-600", glow: "rgba(37,99,235,.5)", action: () => setShowLibraryModal(true) },
+    { id: "ranking", label: "Xếp hạng", icon: "bi-trophy-fill", iconBg: "bg-gradient-to-br from-amber-300 to-orange-500", glow: "rgba(234,88,12,.5)", action: () => onNavigate && onNavigate("streak") },
+    { id: "tasks", label: "Bài tập", icon: "bi-journal-check", iconBg: "bg-gradient-to-br from-blue-500 to-indigo-700", glow: "rgba(67,56,202,.5)", action: () => onNavigate && onNavigate("tasks") },
+    { id: "survey", label: "Khảo sát", icon: "bi-mortarboard-fill", iconBg: "bg-gradient-to-br from-violet-400 to-fuchsia-600", glow: "rgba(192,38,211,.45)", action: () => setShowSurveyModal(true) },
+    { id: "aihub", label: "Hỏi AI", icon: "bi-stars", iconBg: "bg-gradient-to-br from-amber-400 to-rose-500", glow: "rgba(244,63,94,.45)", action: () => onNavigate && onNavigate("aihub") },
+    { id: "community", label: "Cộng đồng", icon: "bi-chat-square-text-fill", iconBg: "bg-gradient-to-br from-blue-400 to-indigo-600", glow: "rgba(79,70,229,.45)", action: () => onNavigate && onNavigate("community") },
+    { id: "profile", label: "Cài đặt", icon: "bi-gear-fill", iconBg: "bg-gradient-to-br from-slate-500 to-slate-800", glow: "rgba(30,41,59,.45)", action: () => onNavigate && onNavigate("profile") },
   ];
+  const DEFAULT_SHORTCUTS = ["schedule", "timeline", "library", "ranking", "tasks", "survey"];
+  const [shortcutIds, setShortcutIds] = useState(() => {
+    try {
+      const saved = JSON.parse(getDaily("tuna_home_shortcuts") || "null");
+      if (Array.isArray(saved) && saved.length > 0) return saved.slice(0, 6);
+    } catch {}
+    return DEFAULT_SHORTCUTS;
+  });
+  const [actionSheet, setActionSheet] = useState(null); // null | "all" | "edit"
+  const [draftShortcuts, setDraftShortcuts] = useState([]);
+  useBackLayer(!!actionSheet, () => setActionSheet(null));
+
+  const quickActions = shortcutIds.map((id) => ALL_ACTIONS.find((x) => x.id === id)).filter(Boolean);
+
+  const openEditShortcuts = () => {
+    setDraftShortcuts(shortcutIds);
+    setActionSheet("edit");
+  };
+  const toggleDraft = (id) =>
+    setDraftShortcuts((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 6 ? prev : [...prev, id]
+    );
+  const saveShortcuts = () => {
+    if (draftShortcuts.length === 0) return;
+    setShortcutIds(draftShortcuts);
+    setDaily("tuna_home_shortcuts", JSON.stringify(draftShortcuts));
+    setActionSheet(null);
+  };
+
+  // [M2][M4] Lịch học từ hôm nay trở đi (sắp theo ngày rồi theo tiết)
+  const periodStart = (p) => {
+    const m = String(p || "").match(/\d+/);
+    return m ? Number(m[0]) : 99;
+  };
+  const upcomingClasses = useMemo(() => {
+    return (schedules || [])
+      .filter((x) => x && x.date && x.date >= todayStr)
+      .sort((x, y) => (x.date === y.date ? periodStart(x.period) - periodStart(y.period) : x.date < y.date ? -1 : 1))
+      .slice(0, 3);
+  }, [schedules, todayStr]);
+  const nextToday = upcomingClasses.find((x) => x.date === todayStr) || null;
+
+  const formatDayLabel = (dateStr) => {
+    const [y, m, d] = String(dateStr).split("-").map(Number);
+    const date = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diff = Math.round((date - today) / 86400000);
+    const dm = `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+    if (diff === 0) return "Hôm nay";
+    if (diff === 1) return `Ngày mai, ${dm}`;
+    const wd = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"][date.getDay()];
+    return `${wd}, ${dm}`;
+  };
+  const periodLabel = (p) => String(p || "").replace(/^\s*tiết\s*/i, "").trim();
 
   const taskTouchX = useRef(null);
 
@@ -362,44 +422,106 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         }}
       />
 
-      {/* 1. Lộ trình học tập — 1 dòng */}
-      <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 pl-4 pr-1.5 py-1.5 text-white shadow-md shadow-blue-900/15 flex items-center gap-2">
-        <i className="bi bi-signpost-split text-blue-200 shrink-0" aria-hidden="true"></i>
-        <h2 className="text-[14px] font-bold text-white m-0 truncate min-w-0 flex-1">
-          {academicProfile?.major || "Hệ Thống Thông Tin"}
-        </h2>
-        <span className="text-xs text-blue-100/90 whitespace-nowrap shrink-0">
-          N{academicProfile?.year || 1} · HK{academicProfile?.semester || 1}
-        </span>
-        <button
-          type="button"
-          onClick={() => setShowSurveyModal(true)}
-          aria-label="Đổi lộ trình học tập"
-          className="press h-11 px-3 rounded-xl bg-white/10 text-white text-xs font-bold border-0 shrink-0 flex items-center gap-1"
-        >
-          <i className="bi bi-sliders text-amber-300" aria-hidden="true"></i>
-          Đổi
-        </button>
-      </div>
-
-      {/* 2. Tiện ích: 6 chức năng, 1 màn, không cần vuốt */}
-      <div className="bg-white py-3 px-2 rounded-3xl border border-slate-200/80 shadow-xs grid grid-cols-3 gap-y-2 gap-x-1">
-        {quickActions.map((item) => (
+      {/* [M1][M2] Phần nối của vùng xanh + thẻ "Hôm nay" xếp chồng */}
+      <div className="hero-band -mx-4 -mt-3 px-4 pt-1 pb-14 text-white">
+        <div className="flex items-center gap-2 min-w-0">
+          <i className="bi bi-mortarboard text-blue-200" aria-hidden="true"></i>
+          <span className="text-[13px] font-semibold truncate min-w-0">
+            {academicProfile?.major || "Hệ Thống Thông Tin"}
+          </span>
+          <span className="text-xs text-blue-100/80 whitespace-nowrap">
+            · N{academicProfile?.year || 1} · HK{academicProfile?.semester || 1}
+          </span>
           <button
             type="button"
-            key={item.label}
-            onClick={item.action}
-            className="press flex flex-col items-center justify-center gap-1.5 py-1.5 rounded-2xl border-0 bg-transparent min-w-0"
+            onClick={() => setShowSurveyModal(true)}
+            aria-label="Đổi lộ trình học tập"
+            className="press tap-target ml-auto shrink-0 h-7 px-2.5 rounded-full border border-white/20 text-white text-xs font-semibold flex items-center gap-1"
+            style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
           >
-            <span className={`w-11 h-11 rounded-2xl ${item.iconBg} flex items-center justify-center text-base shadow-md`}>
-              <i className={`bi ${item.icon}`} aria-hidden="true"></i>
-            </span>
-            <span className="text-xs font-bold text-slate-800 text-center truncate w-full px-0.5">{item.label}</span>
+            <i className="bi bi-sliders text-amber-300" aria-hidden="true"></i> Đổi
           </button>
-        ))}
+        </div>
       </div>
 
-      {/* 3. Thẻ nhiệm vụ: nhãn + tiêu đề + nút; vuốt ngang để đổi thẻ */}
+      <button
+        type="button"
+        onClick={() => setShowScheduleModal(true)}
+        className="stack-card press -mt-14 mx-1 text-start bg-white rounded-3xl p-3.5 border border-white shadow-[0_18px_40px_-18px_rgba(0,40,140,0.55)] flex items-center gap-3"
+      >
+        <span
+          className="icon-3d w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-[#0036b0] text-white flex items-center justify-center text-2xl shrink-0"
+          style={{ "--glow": "rgba(0,69,206,.55)" }}
+        >
+          <i className="bi bi-calendar2-week" aria-hidden="true"></i>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-semibold text-slate-500">Lịch hôm nay</span>
+          {nextToday ? (
+            <>
+              <span className="block text-[15px] font-bold text-slate-900 truncate">{nextToday.title}</span>
+              <span className="block text-xs text-slate-600 truncate">
+                Tiết {periodLabel(nextToday.period)}
+                {nextToday.room ? ` · ${nextToday.room}` : ""}
+              </span>
+            </>
+          ) : (
+            <span className="block text-[15px] font-bold text-slate-900">Không có lịch học/thi</span>
+          )}
+          {dbTimelinesToday.length > 0 && (
+            <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 rounded-full px-2 py-0.5">
+              <i className="bi bi-lightning-charge-fill" aria-hidden="true"></i>
+              {dbTimelinesToday.length} mục tự học
+            </span>
+          )}
+        </span>
+        <i className="bi bi-chevron-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+
+      {/* [M3] Chức năng */}
+      <section className="mt-2">
+        <div className="flex items-center justify-between gap-2 px-1 mb-2">
+          <h3 className="section-title">Chức năng</h3>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActionSheet("all")}
+              aria-label="Xem tất cả chức năng"
+              className="press w-10 h-10 rounded-2xl border border-slate-200 bg-white text-slate-700 flex items-center justify-center"
+            >
+              <i className="bi bi-grid-fill" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              onClick={openEditShortcuts}
+              className="press h-10 px-3.5 rounded-2xl border border-slate-200 bg-white text-slate-700 text-xs font-bold flex items-center gap-1.5"
+            >
+              <i className="bi bi-sliders2" aria-hidden="true"></i> Tuỳ chỉnh
+            </button>
+          </div>
+        </div>
+
+        <div className="card-soft py-3.5 px-2 grid grid-cols-3 gap-y-3 gap-x-1">
+          {quickActions.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={item.action}
+              className="press flex flex-col items-center justify-start gap-2 py-1 rounded-2xl border-0 bg-transparent min-w-0"
+            >
+              <span
+                className={`icon-3d w-[52px] h-[52px] rounded-[18px] ${item.iconBg} text-white flex items-center justify-center text-[22px]`}
+                style={{ "--glow": item.glow }}
+              >
+                <i className={`bi ${item.icon}`} aria-hidden="true"></i>
+              </span>
+              <span className="text-[13px] font-semibold text-slate-800 text-center leading-tight w-full px-0.5">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* [M5] Thẻ nhiệm vụ: viền trái theo trạng thái; vuốt ngang để đổi thẻ */}
       <div
         onTouchStart={(e) => (taskTouchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
@@ -411,7 +533,8 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           const n = dynamicTaskList.length;
           setCurrentTaskIdx((prev) => (prev + (dx < 0 ? 1 : n - 1)) % n);
         }}
-        className="bg-white rounded-3xl px-4 pt-3.5 pb-1.5 shadow-xs border border-slate-200/80"
+        className="card-soft px-4 pt-3.5 pb-1.5"
+        style={{ borderLeftStyle: "solid", borderLeftWidth: 5, borderLeftColor: activeTask.isCompleted ? "#10b981" : "#0045ce" }}
       >
         <div key={currentTaskIdx} className="animate-slide-change">
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -467,53 +590,138 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         )}
       </div>
 
-      {/* 4. Lịch trình hôm nay */}
-      <div className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80">
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="font-bold text-slate-900 text-[14px] m-0">Hôm nay</h3>
-
+      {/* [M4] Lịch học sắp tới */}
+      <section>
+        <div className="flex items-center justify-between gap-2 px-1 mb-2">
+          <h3 className="section-title">Lịch học sắp tới</h3>
           <button
             type="button"
-            onClick={() => onNavigate && onNavigate("timeline")}
-            className="press h-11 -my-3 -mr-2 px-2 text-blue-700 text-xs font-bold border-0 bg-transparent flex items-center gap-0.5"
+            onClick={() => setShowScheduleModal(true)}
+            className="press h-10 -mr-1 px-1 text-[#0045ce] text-[13px] font-bold border-0 bg-transparent flex items-center gap-0.5"
           >
-            Cả tuần <i className="bi bi-chevron-right text-[11px]" aria-hidden="true"></i>
+            Xem tất cả <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
           </button>
         </div>
 
-        {isTimelineLoading && todaySchedules.length === 0 ? (
-          <div className="py-6 text-center text-xs font-bold text-slate-500">
-            <span className="spinner-border spinner-border-sm text-blue-600 me-2"></span>
-            Đang tải…
-          </div>
-        ) : todaySchedules.length === 0 ? (
-          <p className="m-0 py-3 text-center text-xs font-semibold text-slate-500 bg-slate-50 rounded-2xl">
-            <i className="bi bi-calendar-check me-1.5" aria-hidden="true"></i>Không có ca học
-          </p>
+        {upcomingClasses.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => setShowScheduleModal(true)}
+            className="press card-soft w-full p-4 text-center text-[13px] font-semibold text-slate-500 flex items-center justify-center gap-2"
+          >
+            <i className="bi bi-calendar-plus text-[#0045ce]" aria-hidden="true"></i> Chưa có lịch. Thêm lịch học
+          </button>
         ) : (
-          <div className="space-y-2.5">
-            {todaySchedules.map((item) => (
-              <div
-                key={item.id}
-                onClick={item.action}
-                className={`border-l-[4px] ${item.borderLeft} bg-slate-50/80 hover:bg-slate-100/90 rounded-r-2xl p-3 transition-all cursor-pointer flex items-center justify-between border border-slate-100 active:scale-[0.99]`}
-              >
-                <div className="overflow-hidden pr-2 min-w-0 flex-1">
-                  <p className="text-xs font-black text-slate-900 leading-tight m-0 truncate break-words">
-                    {item.title}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1 font-semibold m-0 flex items-center gap-1 truncate">
-                    <i className="bi bi-clock"></i> {item.time}
-                  </p>
-                </div>
-                <span className={`px-2.5 py-0.5 text-[11px] font-extrabold rounded-full shrink-0 ${item.badgeStyle}`}>
-                  {item.badge}
-                </span>
-              </div>
-            ))}
+          <div className="flex flex-col gap-2.5">
+            {upcomingClasses.map((c) => {
+              const accent = c.category === "exam" ? "#d97706" : c.category === "online" ? "#7c3aed" : "#0045ce";
+              return (
+                <button
+                  type="button"
+                  key={c.id}
+                  onClick={() => setShowScheduleModal(true)}
+                  className="press card-soft w-full text-start p-3 flex items-stretch gap-3"
+                >
+                  <span className="w-[64px] shrink-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-[11px] font-semibold text-slate-500">Tiết</span>
+                    <span className="text-[15px] font-bold text-slate-900 leading-tight">{periodLabel(c.period) || "—"}</span>
+                    {c.time && <span className="text-[11px] text-slate-500 mt-0.5 whitespace-nowrap">{String(c.time).split("-")[0].trim()}</span>}
+                  </span>
+                  <span className="w-[3px] rounded-full shrink-0" style={{ backgroundColor: accent }} aria-hidden="true"></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-lg px-2 py-0.5 bg-slate-100 text-slate-700">
+                      <i className="bi bi-calendar-event" aria-hidden="true"></i> {formatDayLabel(c.date)}
+                      {c.category === "exam" && <span className="text-amber-700"> · Thi</span>}
+                    </span>
+                    <span className="block text-[15px] font-bold text-slate-900 mt-1 truncate">{c.title}</span>
+                    <span className="block text-xs text-slate-500 truncate">
+                      {[c.room && (/^\s*phòng/i.test(c.room) ? c.room : `Phòng ${c.room}`), c.teacher].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
-      </div>
+      </section>
+
+      {/* [M3] Bảng tất cả chức năng / tuỳ chỉnh */}
+      {actionSheet && (
+        <div
+          className="backdrop-enter fixed inset-0 z-[60] bg-slate-900/50 flex items-end"
+          onClick={() => setActionSheet(null)}
+        >
+          <div
+            role="dialog"
+            aria-label={actionSheet === "edit" ? "Tuỳ chỉnh chức năng" : "Tất cả chức năng"}
+            className="sheet-enter w-full bg-white rounded-t-[28px] px-4 pt-2 shadow-2xl"
+            style={{ paddingBottom: "calc(var(--sab, 0px) + 16px)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-3" aria-hidden="true"></div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="section-title">{actionSheet === "edit" ? "Chọn tối đa 6 chức năng" : "Tất cả chức năng"}</h3>
+              {actionSheet === "edit" ? (
+                <button
+                  type="button"
+                  onClick={saveShortcuts}
+                  disabled={draftShortcuts.length === 0}
+                  className="press h-10 px-4 rounded-xl bg-[#0045ce] text-white text-sm font-bold border-0"
+                >
+                  Xong ({draftShortcuts.length}/6)
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openEditShortcuts}
+                  className="press h-10 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold border-0 flex items-center gap-1.5"
+                >
+                  <i className="bi bi-sliders2" aria-hidden="true"></i> Tuỳ chỉnh
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-y-3 gap-x-1 pb-2">
+              {ALL_ACTIONS.map((item) => {
+                const picked = draftShortcuts.includes(item.id);
+                const isEdit = actionSheet === "edit";
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    aria-pressed={isEdit ? picked : undefined}
+                    onClick={() => {
+                      if (isEdit) return toggleDraft(item.id);
+                      setActionSheet(null);
+                      item.action();
+                    }}
+                    className={`press relative flex flex-col items-center gap-2 py-2 rounded-2xl border-0 ${
+                      isEdit && picked ? "bg-blue-50" : "bg-transparent"
+                    } ${isEdit && !picked && draftShortcuts.length >= 6 ? "opacity-40" : ""}`}
+                  >
+                    <span
+                      className={`icon-3d w-[52px] h-[52px] rounded-[18px] ${item.iconBg} text-white flex items-center justify-center text-[22px]`}
+                      style={{ "--glow": item.glow }}
+                    >
+                      <i className={`bi ${item.icon}`} aria-hidden="true"></i>
+                    </span>
+                    <span className="text-[13px] font-semibold text-slate-800">{item.label}</span>
+                    {isEdit && (
+                      <span
+                        className={`absolute top-1 right-3 w-5 h-5 rounded-full flex items-center justify-center text-[11px] ${
+                          picked ? "bg-[#0045ce] text-white" : "bg-white border border-slate-300 text-transparent"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        <i className="bi bi-check-lg"></i>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

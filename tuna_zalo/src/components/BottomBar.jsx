@@ -58,7 +58,7 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
 
   return (
     <nav 
-      className="fixed bottom-0 left-0 right-0 w-full bg-white/95 backdrop-blur-xl border-t border-slate-200/80 px-2 pt-1.5 flex justify-between items-center z-40 select-none shadow-[0_-8px_25px_rgba(0,69,206,0.07)]"
+      className="fixed bottom-0 left-0 right-0 w-full bg-white/95 backdrop-blur-xl border-t border-slate-200/80 px-1 pt-1.5 flex justify-between items-center z-40 select-none shadow-[0_-8px_25px_rgba(0,69,206,0.07)]"
       style={{ paddingBottom: "max(var(--sab, 0px), 8px)" }}
     >
       {tabs.map((tab) => {
@@ -72,17 +72,23 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
             aria-current={isActive ? "page" : undefined}
             className="press flex-1 min-w-0 min-h-[48px] flex justify-center items-center border-0 bg-transparent p-0"
           >
-            <div
-              className={`flex flex-col items-center justify-center py-1.5 px-1.5 min-[375px]:px-3 rounded-2xl transition-all duration-200 ease-out ${
-                isActive
-                  ? "bg-[#0045ce] text-white font-bold shadow-md shadow-blue-600/30"
-                  : "text-slate-500 font-semibold hover:text-[#0045ce]"
-              }`}
-            >
-              <span aria-hidden="true">
+            {/* [M6] Tab đang chọn: icon trong vòng tròn xanh nhạt có quầng sáng, chữ màu thương hiệu */}
+            <div className="flex flex-col items-center justify-center gap-1 py-1">
+              <span
+                aria-hidden="true"
+                className={`w-12 h-8 rounded-full flex items-center justify-center transition-all duration-200 ease-out ${
+                  isActive
+                    ? "bg-blue-50 text-[#0045ce] shadow-[0_0_18px_rgba(0,69,206,0.35)]"
+                    : "bg-transparent text-slate-500"
+                }`}
+              >
                 {tab.icon}
               </span>
-              <span className="text-[11px] mt-1 whitespace-nowrap leading-none tracking-tight">
+              <span
+                className={`text-[11px] whitespace-nowrap leading-none ${
+                  isActive ? "text-[#0045ce] font-bold" : "text-slate-500 font-semibold"
+                }`}
+              >
                 {tab.label}
               </span>
             </div>

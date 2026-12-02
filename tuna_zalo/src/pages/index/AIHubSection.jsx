@@ -971,7 +971,7 @@ export const AIHubSection = () => {
       )}
 
       {/* Nguồn tài liệu học tập */}
-      <div className="card border-0 shadow-sm rounded-4 p-3 bg-white border border-slate-100">
+      <div className="card-soft p-3">
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0045ce] flex items-center justify-center font-bold text-sm shrink-0">
@@ -1053,6 +1053,7 @@ export const AIHubSection = () => {
 
       {/* Khối chức năng tác vụ AI */}
       <div>
+        <h3 className="section-title px-1 mb-2">Công cụ AI</h3>
         <div className="d-flex flex-column gap-2">
           {tools.map((tool) => (
             <button
@@ -1062,11 +1063,11 @@ export const AIHubSection = () => {
                 if (!selectedDocId) return showToast("Chọn một tài liệu ở trên trước nhé", "error");
                 setConfigModal(tool.id);
               }}
-              className="press w-full text-start shadow-xs rounded-4 p-3 d-flex flex-row align-items-center justify-content-between bg-white border border-slate-100"
+              className="press card-soft w-full text-start p-3 d-flex flex-row align-items-center justify-content-between"
             >
               <div className="d-flex align-items-center gap-3">
                 <div
-                  className={`rounded-2xl d-flex align-items-center justify-content-center p-2.5 ${tool.gradient}`}
+                  className={`icon-3d rounded-2xl d-flex align-items-center justify-content-center p-2.5 ${tool.gradient}`}
                   style={{ width: 44, height: 44, fontSize: "1.3rem" }}
                 >
                   <i className={tool.iconClass}></i>

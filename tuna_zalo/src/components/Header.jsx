@@ -1,5 +1,5 @@
 // src/components/Header.jsx
-// [K1] Gộp 2 tầng thành 1 thanh xanh duy nhất: avatar + lời chào ngắn + chuông.
+// [M1] Vùng đầu trang xanh đậm có quầng sáng: avatar lớn, tên nổi bật, chuông bo vuông mờ.
 // Giữ khoảng đệm trên (--top-inset) và chừa chỗ cho cụm nút "… ✕" của Zalo ở góc phải.
 import React from "react";
 
@@ -12,24 +12,29 @@ export const Header = ({
   notificationCount = 1,
   onNotificationClick,
   onSearchClick,
+  joinHero = false, // Trang chủ: vùng xanh nối liền xuống phần hero-band nên không bo góc
 }) => {
   return (
-    <header className="sticky top-0 z-50 w-full select-none bg-[#0045ce] text-white shadow-[0_2px_10px_rgba(0,40,120,0.18)]">
+    <header
+      className={`hero-surface sticky top-0 z-50 w-full select-none text-white ${
+        joinHero ? "" : "rounded-b-[24px] shadow-[0_8px_24px_-12px_rgba(0,40,140,0.5)]"
+      }`}
+    >
       <div className="safe-top-spacer" style={{ height: "var(--top-inset)" }} />
 
-      <div className="flex items-center gap-2.5 pl-4 pr-2 h-[52px]">
+      <div className="relative flex items-center gap-3 pl-4 pr-2 h-[60px]">
         <img
           src={avatarUrl || DEFAULT_AVATAR}
           alt=""
-          className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-white/40"
+          className="w-11 h-11 rounded-full object-cover shrink-0 ring-2 ring-white/50 shadow-[0_0_0_4px_rgba(255,255,255,0.08)]"
           onError={(e) => {
             e.target.src = DEFAULT_AVATAR;
           }}
         />
 
         <div className="min-w-0 flex-1 leading-tight">
-          <span className="block text-xs text-white/80 truncate">{greeting}</span>
-          <b className="block text-[15px] font-bold text-white truncate">{userName}</b>
+          <span className="block text-xs text-blue-100/80 truncate">{greeting}</span>
+          <b className="block text-[17px] font-bold text-white truncate tracking-tight">{userName}</b>
         </div>
 
         {onSearchClick && (
@@ -37,7 +42,7 @@ export const Header = ({
             type="button"
             onClick={onSearchClick}
             aria-label="Tìm kiếm"
-            className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center border-0 bg-transparent text-white press"
+            className="press w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border border-white/15 bg-white/10 text-white"
           >
             <i className="bi bi-search text-[17px]" aria-hidden="true"></i>
           </button>
@@ -47,11 +52,11 @@ export const Header = ({
           type="button"
           onClick={onNotificationClick}
           aria-label={notificationCount > 0 ? `Thông báo, ${notificationCount} chưa đọc` : "Thông báo"}
-          className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center border-0 bg-white/15 text-white press"
+          className="press relative w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border border-white/15 bg-white/10 text-white"
         >
-          <i className="bi bi-bell text-[18px]" aria-hidden="true"></i>
+          <i className="bi bi-bell-fill text-[17px]" aria-hidden="true"></i>
           {notificationCount > 0 && (
-            <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-[#ef4444] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-[#0045ce]">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#ef4444] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-[#0a2a7a]">
               {notificationCount > 9 ? "9+" : notificationCount}
             </span>
           )}

@@ -127,3 +127,22 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 18. Vì sao lỗi hiện ngay dưới ô thay vì một thông báo chung?
     Thông báo chung ở đầu form buộc người dùng đọc rồi tự dò xem ô nào sai. Lỗi đặt ngay dưới ô (kèm viền đỏ và
     aria-invalid cho trình đọc màn hình) chỉ đúng chỗ cần sửa, và dữ liệu đã nhập được giữ nguyên.
+
+[2026-12-02] Đợt M1–M7
+
+19. Vì sao giữ nền sáng mà chỉ làm đậm vùng đầu trang?
+    Ảnh mẫu đẹp nhờ độ tương phản giữa vùng đầu tối và nội dung, không phải nhờ toàn bộ nền tối. Giữ nền sáng
+    cho phần nội dung giúp toàn bộ chữ, modal và bảng đã kiểm tra tương phản ở đợt E vẫn đạt chuẩn, chỉ cần một
+    vùng xanh đậm (#0b2466 -> #0036b0 -> #0045ce) để tạo chiều sâu. Màu cuối của header trùng màu đầu của
+    hero-band nên hai phần nối liền khi ở Trang chủ; ở tab khác header bo góc dưới để không cắt thẳng.
+
+20. Thẻ xếp chồng và icon nổi khối làm bằng CSS thay vì ảnh
+    - Hai lớp mỏng phía sau thẻ "Lịch hôm nay" dùng ::before/::after với isolation: isolate, z-index -1, nên không
+      thêm phần tử DOM và không cản chạm.
+    - Icon nổi khối = gradient sẵn có + vệt sáng nửa trên (::before) + viền sáng trong + bóng màu riêng (--glow).
+      Không dùng ảnh 3D của app khác: nhẹ, sắc nét ở mọi độ phân giải và là nét riêng của TUNA.
+
+21. Thẻ lịch 2 cột
+    Cột trái cố định 64px chỉ chứa thời gian (tiết, giờ bắt đầu), cột phải chứa nội dung. Mắt quét dọc cột trái
+    để biết "khi nào", rồi mới đọc "học gì". Thanh màu 3px giữa hai cột phân biệt học thường (xanh), trực tuyến
+    (tím) và thi (cam) mà không cần thêm chữ.

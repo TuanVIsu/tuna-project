@@ -570,7 +570,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
       <AppToast toast={toast} onClose={hideToast} />
       {/* [K3] Tiêu đề + nút tải lên trên 1 hàng */}
       <div className="flex items-center justify-between gap-2 px-1">
-        <h3 className="text-base font-bold text-slate-900 m-0">Tài liệu của tôi</h3>
+        <h3 className="section-title">Tài liệu của tôi</h3>
         <label
           aria-label="Tải tệp lên"
           className={`press h-11 px-3.5 rounded-xl bg-[#0045ce] text-white font-bold text-xs shadow-md shadow-blue-600/20 flex items-center gap-1.5 shrink-0 m-0 cursor-pointer ${uploading ? "opacity-60 pointer-events-none" : ""}`}
@@ -618,7 +618,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         ))}
       </div>
 
-      <div className="bg-white rounded-3xl p-3 border border-slate-200 shadow-xs">
+      <div className="card-soft p-3">
         {filteredDocuments.length === 0 ? (
           <div className="text-center py-5 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
             <i className="bi bi-folder-plus text-2xl text-slate-400 mb-1 block" aria-hidden="true"></i>
@@ -676,8 +676,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         )}
       </div>
 
-      <div className="bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
-        <h4 className="text-sm font-bold text-slate-900 m-0 px-1 flex items-center gap-1.5">
+      <div className="card-soft p-3.5 space-y-2.5">
+        <h4 className="section-title !text-[15px] px-1 flex items-center gap-1.5">
           <i className="bi bi-play-circle-fill text-rose-600" aria-hidden="true"></i> Video bài giảng
         </h4>
 

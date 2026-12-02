@@ -359,7 +359,7 @@ const handleSaveProfile = async (e) => {
       )}
 
       {/* Thẻ thông tin cá nhân */}
-      <div className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 flex flex-col gap-3">
+      <div className="card-soft p-4 flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-[#0045ce] p-0.5 shadow-xs shrink-0 bg-blue-50 flex items-center justify-center">
             <img src={user?.avatar || DEFAULT_AVATAR} alt="Avatar" className="w-full h-full object-cover rounded-full" onError={(e) => { e.target.src = DEFAULT_AVATAR; }} />
@@ -394,7 +394,7 @@ const handleSaveProfile = async (e) => {
       </div>
 
       {/* Cài đặt tài khoản */}
-      <div className="bg-white rounded-3xl p-4 shadow-xs border border-slate-200/80 space-y-1.5">
+      <div className="card-soft p-2 space-y-1.5">
         <div onClick={handleOpenEdit} className="flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 active:scale-98 transition cursor-pointer border border-transparent hover:border-slate-200/80">
           <div className="flex items-center gap-3 overflow-hidden min-w-0 flex-1">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-lg shrink-0 border border-blue-100"><i className="bi bi-person-badge"></i></div>

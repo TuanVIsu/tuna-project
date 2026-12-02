@@ -59,6 +59,7 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
         userName={shortName}
         avatarUrl={userAvatar}
         greeting={getGreeting()}
+        joinHero={activeTab === "home"}
         notificationCount={unreadCount}
         onNotificationClick={() => {
           setShowNotificationModal(true);

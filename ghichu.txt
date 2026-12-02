@@ -149,3 +149,16 @@ L6 — script thêm "tap-target" vào 41 nút có w-5…w-8 (bỏ qua nút overf
      và gắn cho nút đóng / chuyển tuần / tháng (28 nút); bỏ nhãn "Đóng" ở 5 nút có chữ "Hủy".
 Đo ở 375px (số chữ): Trang chủ 83 -> 31, AI Hub 71 -> 31, Tài liệu 68 -> 26, Thông tin 42 -> 36.
 Kiểm tra: build OK; headless Chrome kiểm tra Back/Esc/tab sáng/prefill/lỗi theo ô đều đạt.
+
+[2026-12-02 11:40 +07:00] Đợt M1–M7 (phương án A: giữ nền sáng)
+M1 — Header.jsx: class hero-surface; prop joinHero (layout truyền activeTab === "home") -> không bo góc để nối với hero-band.
+M2 — HomeSection: hero-band (-mx-4 -mt-3, pb-14) + nút thẻ stack-card (-mt-14). nextToday = ca đầu tiên có date === todayStr.
+     Bỏ thanh lộ trình riêng (gộp vào hero-band). todaySchedules vẫn giữ trong code (không còn hiển thị).
+M3 — ALL_ACTIONS (9 mục, có glow), DEFAULT_SHORTCUTS 6 mục; getDaily/setDaily("tuna_home_shortcuts") -> key theo tài khoản.
+     actionSheet: "all" | "edit"; useBackLayer cho bảng; tối đa 6, tối thiểu 1.
+M4 — upcomingClasses: schedules (user_custom_schedules) có date >= hôm nay, sắp theo ngày rồi số tiết đầu, lấy 3.
+     formatDayLabel: Hôm nay / Ngày mai, dd/mm / Thứ X, dd/mm. Phòng đã có chữ "Phòng" thì không thêm.
+M5 — viền trái 5px (#0045ce, hoàn thành #10b981) bằng style inline vì .card-soft đặt border 1px.
+M6 — BottomBar: span w-12 h-8 rounded-full bg-blue-50 + shadow 0 0 18px rgba(0,69,206,.35).
+M7 — app.scss: .hero-surface .hero-band .stack-card .icon-3d (--glow) .card-soft .section-title.
+Kiểm tra: build OK; headless 375px; tuỳ chỉnh lưu tuna_home_shortcuts__u1; Back đóng bảng chức năng.

@@ -21,6 +21,22 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 11:40 +07:00] Nâng cấp giao diện theo phong cách TUNA: vùng đầu xanh đậm, thẻ xếp chồng, icon nổi khối (M1–M7, phương án A)
+
+Lấy cảm hứng bố cục từ ảnh mẫu do người dùng gửi, nhưng giữ nền sáng, màu thương hiệu `#0045ce` và cách điều hướng cũ. Không đổi API, cơ sở dữ liệu hay hàm xử lý.
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| M1 | Header nền xanh than → xanh thương hiệu có quầng sáng; avatar 44px, tên 17px; chuông bo vuông mờ. Ngoài Trang chủ, header bo góc dưới | `tuna_zalo/src/components/Header.jsx`, `layout.jsx`, `css/app.scss` | Tạo điểm nhấn ngay khi mở app, tên người dùng nổi bật |
+| M2 | Vùng xanh kéo dài trên Trang chủ (chuyên ngành · năm · kỳ + nút Đổi) và thẻ "Lịch hôm nay" xếp chồng 2 lớp, hiện ca học kế tiếp hoặc "Không có lịch học/thi", kèm số mục tự học hôm nay | `HomeSection.jsx`, `app.scss` | Thông tin quan trọng nhất trong ngày nằm ngay đầu màn hình |
+| M3 | Khối "Chức năng": icon nổi khối bằng CSS (`.icon-3d`); nút xem tất cả 9 chức năng; "Tuỳ chỉnh" chọn tối đa 6 lối tắt, lưu theo từng tài khoản (`tuna_home_shortcuts__u<id>`); bảng chọn trượt lên, đóng bằng Back/Esc | `HomeSection.jsx`, `app.scss` | Mỗi sinh viên dùng chức năng khác nhau; trả lại lối vào Hỏi AI/Cộng đồng/Cài đặt mà không làm chật màn |
+| M4 | "Lịch học sắp tới": tối đa 3 ca từ hôm nay, thẻ 2 cột (Tiết + giờ \| ngày, môn, phòng · giảng viên), viền màu theo loại (học/trực tuyến/thi); "Xem tất cả" mở Lịch học | `HomeSection.jsx` | Xem nhanh lịch các ngày tới mà không mở Lịch học |
+| M5 | Thẻ nhiệm vụ có viền trái màu theo trạng thái | `HomeSection.jsx` | Đồng bộ với thẻ lịch |
+| M6 | Thanh dưới: tab đang chọn là icon trong vòng tròn xanh nhạt có quầng sáng, chữ màu thương hiệu | `BottomBar.jsx` | Nhẹ mắt hơn khối xanh đặc |
+| M7 | Lớp `.card-soft` và `.section-title` dùng chung; áp cho AI Hub (thêm tiêu đề "Công cụ AI", icon nổi khối), Tài liệu, Thông tin | `AIHubSection.jsx`, `DocsSection.jsx`, `ProfileSection.jsx`, `app.scss` | Các màn có cùng ngôn ngữ thiết kế |
+
+Kiểm tra: build Mini App thành công; Chrome headless 375px với dữ liệu lịch mẫu; tuỳ chỉnh lối tắt lưu đúng theo tài khoản; bảng chức năng đóng bằng Back.
+
 ### [2026-12-02 11:23 +07:00] Gọn giao diện, chuyển động mượt, nút Back/Esc, form dễ dùng (K1–K6, L1–L7)
 
 | Mã | Hạng mục | File thay đổi | Lý do |

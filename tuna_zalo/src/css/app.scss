@@ -175,6 +175,91 @@ button:disabled,
   transform: translate(-50%, -50%);
 }
 
+/* ===== [M] Phong cách TUNA: vùng đầu xanh đậm, thẻ xếp chồng, icon nổi khối ===== */
+
+/* Header: xanh than -> xanh thương hiệu, có quầng sáng góc phải */
+.hero-surface {
+  background:
+    radial-gradient(120% 90% at 88% -10%, rgba(96, 165, 250, 0.45) 0%, rgba(96, 165, 250, 0) 55%),
+    linear-gradient(180deg, #0b2466 0%, #0036b0 100%);
+}
+
+/* Phần nối dài của vùng xanh trên Trang chủ (màu đầu khớp màu cuối của header) */
+.hero-band {
+  position: relative;
+  background:
+    radial-gradient(70% 120% at 0% 100%, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 60%),
+    linear-gradient(180deg, #0036b0 0%, #0045ce 100%);
+  border-bottom-left-radius: 28px;
+  border-bottom-right-radius: 28px;
+}
+
+/* Thẻ có 2 lớp mỏng phía sau tạo chiều sâu */
+.stack-card {
+  position: relative;
+  isolation: isolate;
+}
+.stack-card::before,
+.stack-card::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  z-index: -1;
+}
+.stack-card::before {
+  top: -8px;
+  width: calc(100% - 24px);
+  height: 40px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.stack-card::after {
+  top: -15px;
+  width: calc(100% - 52px);
+  height: 40px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Icon nổi khối: gradient sẵn có + vệt sáng phía trên + bóng màu phía dưới */
+.icon-3d {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.12),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 8px 16px -6px var(--glow, rgba(0, 69, 206, 0.45));
+}
+.icon-3d::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 50% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0));
+  border-radius: inherit;
+  pointer-events: none;
+}
+.icon-3d > i {
+  position: relative;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+/* Thẻ nội dung thống nhất cho các màn */
+.card-soft {
+  background: #fff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 24px;
+  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.18);
+}
+
+/* Tiêu đề khối: chữ to, đậm, hành động phụ nằm bên phải */
+.section-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+  margin: 0;
+}
+
 /* Tôn trọng thiết lập "Giảm chuyển động" của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
   *,
