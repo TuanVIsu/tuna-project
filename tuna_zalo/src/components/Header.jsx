@@ -1,9 +1,11 @@
 // src/components/Header.jsx
-// [M1] Vùng đầu trang xanh đậm có quầng sáng: avatar lớn, tên nổi bật, chuông bo vuông mờ.
-// Giữ khoảng đệm trên (--top-inset) và chừa chỗ cho cụm nút "… ✕" của Zalo ở góc phải.
+// [N1] Header TUNA: avatar có vòng tiến độ màu cam (số nhiệm vụ đã xong hôm nay), lời chào, tên, chuông tròn.
+// Nền nối liền với dải PageHero của từng trang. Giữ --top-inset và chỗ cho cụm nút "… ✕" của Zalo.
 import React from "react";
 
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
+
+const RING = 2 * Math.PI * 23; // chu vi vòng tiến độ (r = 23)
 
 export const Header = ({
   userName = "Sinh viên",
@@ -12,25 +14,55 @@ export const Header = ({
   notificationCount = 1,
   onNotificationClick,
   onSearchClick,
-  joinHero = false, // Trang chủ: vùng xanh nối liền xuống phần hero-band nên không bo góc
+  progress = null, // { done, total } nhiệm vụ hôm nay
 }) => {
+  const ratio = progress && progress.total > 0 ? Math.min(1, progress.done / progress.total) : 0;
+
   return (
-    <header
-      className={`hero-surface sticky top-0 z-50 w-full select-none text-white ${
-        joinHero ? "" : "rounded-b-[24px] shadow-[0_8px_24px_-12px_rgba(0,40,140,0.5)]"
-      }`}
-    >
+    <header className="hero-surface sticky top-0 z-50 w-full select-none text-white">
       <div className="safe-top-spacer" style={{ height: "var(--top-inset)" }} />
 
-      <div className="relative flex items-center gap-3 pl-4 pr-2 h-[60px]">
-        <img
-          src={avatarUrl || DEFAULT_AVATAR}
-          alt=""
-          className="w-11 h-11 rounded-full object-cover shrink-0 ring-2 ring-white/50 shadow-[0_0_0_4px_rgba(255,255,255,0.08)]"
-          onError={(e) => {
-            e.target.src = DEFAULT_AVATAR;
-          }}
-        />
+      <div className="relative flex items-center gap-3 pl-3 pr-2 h-[60px]">
+        <div
+          className="relative w-[52px] h-[52px] shrink-0"
+          role={progress ? "img" : undefined}
+          aria-label={progress ? `Đã xong ${progress.done}/${progress.total} nhiệm vụ hôm nay` : undefined}
+        >
+          <svg className="absolute inset-0 -rotate-90" viewBox="0 0 52 52" aria-hidden="true">
+            <circle cx="26" cy="26" r="23" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="3" />
+            <circle
+              cx="26"
+              cy="26"
+              r="23"
+              fill="none"
+              stroke="url(#tunaRing)"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={RING}
+              strokeDashoffset={RING * (1 - ratio)}
+              style={{ transition: "stroke-dashoffset 600ms cubic-bezier(0.22,1,0.36,1)" }}
+            />
+            <defs>
+              <linearGradient id="tunaRing" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#fbbf24" />
+                <stop offset="100%" stopColor="#f97316" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <img
+            src={avatarUrl || DEFAULT_AVATAR}
+            alt=""
+            className="absolute inset-[6px] w-10 h-10 rounded-full object-cover"
+            onError={(e) => {
+              e.target.src = DEFAULT_AVATAR;
+            }}
+          />
+          {progress && progress.total > 0 && (
+            <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 px-1.5 rounded-full bg-amber-400 text-[10px] font-bold text-slate-900 leading-[15px] border-2 border-[#0a2a7a] whitespace-nowrap">
+              {progress.done}/{progress.total}
+            </span>
+          )}
+        </div>
 
         <div className="min-w-0 flex-1 leading-tight">
           <span className="block text-xs text-blue-100/80 truncate">{greeting}</span>
@@ -42,7 +74,7 @@ export const Header = ({
             type="button"
             onClick={onSearchClick}
             aria-label="Tìm kiếm"
-            className="press w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border border-white/15 bg-white/10 text-white"
+            className="press w-11 h-11 shrink-0 rounded-full flex items-center justify-center border-0 bg-white/10 text-white"
           >
             <i className="bi bi-search text-[17px]" aria-hidden="true"></i>
           </button>
@@ -52,13 +84,12 @@ export const Header = ({
           type="button"
           onClick={onNotificationClick}
           aria-label={notificationCount > 0 ? `Thông báo, ${notificationCount} chưa đọc` : "Thông báo"}
-          className="press relative w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border border-white/15 bg-white/10 text-white"
+          className="press relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center border-0 text-white"
+          style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
         >
-          <i className="bi bi-bell-fill text-[17px]" aria-hidden="true"></i>
+          <i className="bi bi-bell text-[18px]" aria-hidden="true"></i>
           {notificationCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#ef4444] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-[#0a2a7a]">
-              {notificationCount > 9 ? "9+" : notificationCount}
-            </span>
+            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-[#0a2a7a]" aria-hidden="true" />
           )}
         </button>
 

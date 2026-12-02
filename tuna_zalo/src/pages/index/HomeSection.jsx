@@ -7,6 +7,7 @@ import { LibraryModal } from "../../components/LibraryModal";
 import { API_BASE } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
 import { useBackLayer } from "../../services/backStack";
+import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
 
 export const HomeSection = ({ currentUser, onNavigate }) => {
   const [academicProfile, setAcademicProfile] = useState(null);
@@ -302,15 +303,15 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
 
   // [M3] Danh mục đủ 9 chức năng; Trang chủ hiện 6 mục do sinh viên tự chọn
   const ALL_ACTIONS = [
-    { id: "schedule", label: "Lịch học", icon: "bi-calendar3", iconBg: "bg-gradient-to-br from-emerald-400 to-teal-600", glow: "rgba(13,148,136,.55)", action: () => setShowScheduleModal(true) },
-    { id: "timeline", label: "Lịch trình", icon: "bi-calendar-week-fill", iconBg: "bg-gradient-to-br from-sky-400 to-indigo-600", glow: "rgba(79,70,229,.5)", action: () => onNavigate && onNavigate("timeline") },
-    { id: "library", label: "Thư viện", icon: "bi-collection-play-fill", iconBg: "bg-gradient-to-br from-cyan-400 to-blue-600", glow: "rgba(37,99,235,.5)", action: () => setShowLibraryModal(true) },
-    { id: "ranking", label: "Xếp hạng", icon: "bi-trophy-fill", iconBg: "bg-gradient-to-br from-amber-300 to-orange-500", glow: "rgba(234,88,12,.5)", action: () => onNavigate && onNavigate("streak") },
-    { id: "tasks", label: "Bài tập", icon: "bi-journal-check", iconBg: "bg-gradient-to-br from-blue-500 to-indigo-700", glow: "rgba(67,56,202,.5)", action: () => onNavigate && onNavigate("tasks") },
-    { id: "survey", label: "Khảo sát", icon: "bi-mortarboard-fill", iconBg: "bg-gradient-to-br from-violet-400 to-fuchsia-600", glow: "rgba(192,38,211,.45)", action: () => setShowSurveyModal(true) },
-    { id: "aihub", label: "Hỏi AI", icon: "bi-stars", iconBg: "bg-gradient-to-br from-amber-400 to-rose-500", glow: "rgba(244,63,94,.45)", action: () => onNavigate && onNavigate("aihub") },
-    { id: "community", label: "Cộng đồng", icon: "bi-chat-square-text-fill", iconBg: "bg-gradient-to-br from-blue-400 to-indigo-600", glow: "rgba(79,70,229,.45)", action: () => onNavigate && onNavigate("community") },
-    { id: "profile", label: "Cài đặt", icon: "bi-gear-fill", iconBg: "bg-gradient-to-br from-slate-500 to-slate-800", glow: "rgba(30,41,59,.45)", action: () => onNavigate && onNavigate("profile") },
+    { id: "schedule", label: "Lịch học", icon: "bi-calendar3", tileBg: "#ecfdf5", tileFg: "#047857", action: () => setShowScheduleModal(true) },
+    { id: "timeline", label: "Lịch trình", icon: "bi-calendar-week-fill", tileBg: "#eef2ff", tileFg: "#4338ca", action: () => onNavigate && onNavigate("timeline") },
+    { id: "library", label: "Thư viện", icon: "bi-collection-play-fill", tileBg: "#ecfeff", tileFg: "#0e7490", action: () => setShowLibraryModal(true) },
+    { id: "ranking", label: "Xếp hạng", icon: "bi-trophy-fill", tileBg: "#fff7ed", tileFg: "#c2410c", action: () => onNavigate && onNavigate("streak") },
+    { id: "tasks", label: "Bài tập", icon: "bi-journal-check", tileBg: "#eff6ff", tileFg: "#0045ce", action: () => onNavigate && onNavigate("tasks") },
+    { id: "survey", label: "Khảo sát", icon: "bi-mortarboard-fill", tileBg: "#faf5ff", tileFg: "#7e22ce", action: () => setShowSurveyModal(true) },
+    { id: "aihub", label: "Hỏi AI", icon: "bi-stars", tileBg: "#fffbeb", tileFg: "#b45309", action: () => onNavigate && onNavigate("aihub") },
+    { id: "community", label: "Cộng đồng", icon: "bi-chat-square-text-fill", tileBg: "#eff6ff", tileFg: "#1d4ed8", action: () => onNavigate && onNavigate("community") },
+    { id: "profile", label: "Cài đặt", icon: "bi-gear-fill", tileBg: "#f1f5f9", tileFg: "#334155", action: () => onNavigate && onNavigate("profile") },
   ];
   const DEFAULT_SHORTCUTS = ["schedule", "timeline", "library", "ranking", "tasks", "survey"];
   const [shortcutIds, setShortcutIds] = useState(() => {
@@ -350,9 +351,78 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     return (schedules || [])
       .filter((x) => x && x.date && x.date >= todayStr)
       .sort((x, y) => (x.date === y.date ? periodStart(x.period) - periodStart(y.period) : x.date < y.date ? -1 : 1))
-      .slice(0, 3);
+      .slice(0, 4);
   }, [schedules, todayStr]);
   const nextToday = upcomingClasses.find((x) => x.date === todayStr) || null;
+
+  // [N2] Các điểm trên "Lộ trình hôm nay": ca học hôm nay + mục tự học, xếp theo giờ
+  const toMinutes = (t) => {
+    const m = String(t || "").match(/(\d{1,2})[:h](\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const todayPath = useMemo(() => {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const items = [];
+    (schedules || [])
+      .filter((x) => x && x.date === todayStr)
+      .forEach((c) => {
+        const [startT, endT] = String(c.time || "").split("-");
+        const start = toMinutes(startT);
+        const end = toMinutes(endT);
+        items.push({
+          key: `c_${c.id}`,
+          time: startT ? startT.trim() : "",
+          label: c.title,
+          sub: c.room ? (/^\s*phòng/i.test(c.room) ? c.room : `Phòng ${c.room}`) : "",
+          sort: start ?? 9999,
+          done: end != null ? end <= nowMin : false,
+          kind: "class",
+        });
+      });
+    dbTimelinesToday.forEach((t) => {
+      const timeText = t.time_slot || t.timeSlot || "";
+      const start = toMinutes(timeText);
+      items.push({
+        key: `t_${t.id}`,
+        time: timeText.split("-")[0].trim(),
+        label: t.title || t.subject || "Tự học",
+        sub: t.subject || "Tự học",
+        sort: start ?? 9998,
+        done: !!(t.isCompleted || t.is_completed || checkTaskCompletion(t.subject)),
+        kind: "study",
+      });
+    });
+    return items.sort((a, b) => a.sort - b.sort);
+  }, [schedules, dbTimelinesToday, todayStr, checkTaskCompletion]);
+  const nextIdx = todayPath.findIndex((x) => !x.done);
+  const nextItem = nextIdx >= 0 ? todayPath[nextIdx] : null;
+  const shownPath = todayPath.slice(0, 5);
+  const lastDoneIdx = shownPath.reduce((acc, x, i) => (x.done ? i : acc), -1);
+
+  // [N1] Báo tiến độ nhiệm vụ hôm nay cho vòng quanh avatar ở header
+  useEffect(() => {
+    const total = dynamicTaskList.length;
+    const done = dynamicTaskList.filter((t) => t.isCompleted).length;
+    window.dispatchEvent(new CustomEvent("tuna_daily_progress", { detail: { done, total } }));
+  }, [dynamicTaskList]);
+
+  // [N2] Lướt qua thẻ lộ trình thì hiện thanh thu gọn dính dưới header
+  const pathCardRef = useRef(null);
+  const [showMiniPath, setShowMiniPath] = useState(false);
+  useEffect(() => {
+    const el = pathCardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const root = el.closest("main");
+    const io = new IntersectionObserver(([entry]) => setShowMiniPath(!entry.isIntersecting), {
+      root,
+      threshold: 0,
+      rootMargin: "-56px 0px 0px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const scrollToTop = () => pathCardRef.current?.closest("main")?.scrollTo({ top: 0, behavior: "smooth" });
 
   const formatDayLabel = (dateStr) => {
     const [y, m, d] = String(dateStr).split("-").map(Number);
@@ -371,7 +441,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
   const taskTouchX = useRef(null);
 
   return (
-    <div className="flex flex-col gap-3 pb-8 px-1">
+    <div className="flex flex-col gap-3 pb-6 px-1">
       <AcademicSurveyModal
         isOpen={showSurveyModal}
         onSave={async (data) => {
@@ -422,86 +492,130 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         }}
       />
 
-      {/* [M1][M2] Phần nối của vùng xanh + thẻ "Hôm nay" xếp chồng */}
-      <div className="hero-band -mx-4 -mt-3 px-4 pt-1 pb-14 text-white">
-        <div className="flex items-center gap-2 min-w-0">
-          <i className="bi bi-mortarboard text-blue-200" aria-hidden="true"></i>
-          <span className="text-[13px] font-semibold truncate min-w-0">
-            {academicProfile?.major || "Hệ Thống Thông Tin"}
-          </span>
-          <span className="text-xs text-blue-100/80 whitespace-nowrap">
-            · N{academicProfile?.year || 1} · HK{academicProfile?.semester || 1}
-          </span>
+      {/* [N2] Thanh thu gọn: hiện khi đã lướt qua thẻ lộ trình */}
+      <div className="sticky top-0 z-30 h-0 -mb-3" aria-hidden={!showMiniPath}>
+        <div className="mini-path absolute left-0 right-0 top-2" data-show={showMiniPath ? "true" : "false"}>
           <button
             type="button"
-            onClick={() => setShowSurveyModal(true)}
-            aria-label="Đổi lộ trình học tập"
-            className="press tap-target ml-auto shrink-0 h-7 px-2.5 rounded-full border border-white/20 text-white text-xs font-semibold flex items-center gap-1"
-            style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
+            onClick={scrollToTop}
+            tabIndex={showMiniPath ? 0 : -1}
+            className="press w-full card-soft px-3 py-2 flex items-center gap-2.5 text-start"
           >
-            <i className="bi bi-sliders text-amber-300" aria-hidden="true"></i> Đổi
+            <span className="flex items-center gap-1 shrink-0" aria-hidden="true">
+              {(shownPath.length ? shownPath : [{ key: "e" }]).map((x, i) => (
+                <span
+                  key={x.key}
+                  className={`w-2 h-2 rounded-full ${x.done ? "bg-[#0045ce]" : i === nextIdx ? "bg-amber-400" : "bg-slate-300"}`}
+                />
+              ))}
+            </span>
+            <span className="min-w-0 flex-1 text-[13px] truncate">
+              {nextItem ? (
+                <>
+                  <b className="text-slate-900">{nextItem.time || "Tiếp theo"}</b>
+                  <span className="text-slate-600"> · {nextItem.label}</span>
+                </>
+              ) : (
+                <span className="text-slate-600 font-semibold">{todayPath.length ? "Đã xong lộ trình hôm nay" : "Hôm nay trống lịch"}</span>
+              )}
+            </span>
+            <i className="bi bi-arrow-up-short text-lg text-[#0045ce]" aria-hidden="true"></i>
           </button>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setShowScheduleModal(true)}
-        className="stack-card press -mt-14 mx-1 text-start bg-white rounded-3xl p-3.5 border border-white shadow-[0_18px_40px_-18px_rgba(0,40,140,0.55)] flex items-center gap-3"
-      >
-        <span
-          className="icon-3d w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-[#0036b0] text-white flex items-center justify-center text-2xl shrink-0"
-          style={{ "--glow": "rgba(0,69,206,.55)" }}
-        >
-          <i className="bi bi-calendar2-week" aria-hidden="true"></i>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold text-slate-500">Lịch hôm nay</span>
-          {nextToday ? (
-            <>
-              <span className="block text-[15px] font-bold text-slate-900 truncate">{nextToday.title}</span>
-              <span className="block text-xs text-slate-600 truncate">
-                Tiết {periodLabel(nextToday.period)}
-                {nextToday.room ? ` · ${nextToday.room}` : ""}
-              </span>
-            </>
-          ) : (
-            <span className="block text-[15px] font-bold text-slate-900">Không có lịch học/thi</span>
-          )}
-          {dbTimelinesToday.length > 0 && (
-            <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 rounded-full px-2 py-0.5">
-              <i className="bi bi-lightning-charge-fill" aria-hidden="true"></i>
-              {dbTimelinesToday.length} mục tự học
-            </span>
-          )}
-        </span>
-        <i className="bi bi-chevron-right text-slate-400 shrink-0" aria-hidden="true"></i>
-      </button>
+      <PageHero
+        title={academicProfile?.major || "Hệ Thống Thông Tin"}
+        subtitle={`Năm ${academicProfile?.year || 1} · Học kỳ ${academicProfile?.semester || 1}`}
+        action={
+          <HeroButton icon="bi-sliders" onClick={() => setShowSurveyModal(true)} aria-label="Đổi lộ trình học tập">
+            Đổi
+          </HeroButton>
+        }
+      />
 
-      {/* [M3] Chức năng */}
-      <section className="mt-2">
-        <div className="flex items-center justify-between gap-2 px-1 mb-2">
-          <h3 className="section-title">Chức năng</h3>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActionSheet("all")}
-              aria-label="Xem tất cả chức năng"
-              className="press w-10 h-10 rounded-2xl border border-slate-200 bg-white text-slate-700 flex items-center justify-center"
-            >
-              <i className="bi bi-grid-fill" aria-hidden="true"></i>
-            </button>
-            <button
-              type="button"
-              onClick={openEditShortcuts}
-              className="press h-10 px-3.5 rounded-2xl border border-slate-200 bg-white text-slate-700 text-xs font-bold flex items-center gap-1.5"
-            >
-              <i className="bi bi-sliders2" aria-hidden="true"></i> Tuỳ chỉnh
-            </button>
-          </div>
+      {/* [N2] Lộ trình hôm nay: các nút theo giờ, xong = xanh, sắp tới = cam */}
+      <div ref={pathCardRef} className="hero-overlap card-soft px-4 pt-3.5 pb-3">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="section-title">Lộ trình hôm nay</h3>
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate("timeline")}
+            className="press h-9 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
+          >
+            {todayPath.length > 0 ? `${todayPath.filter((x) => x.done).length}/${todayPath.length} xong` : "Lịch trình"}
+            <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
+          </button>
         </div>
 
-        <div className="card-soft py-3.5 px-2 grid grid-cols-3 gap-y-3 gap-x-1">
+        {shownPath.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => setShowScheduleModal(true)}
+            className="press w-full rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-3 text-[13px] font-semibold text-slate-600 flex items-center justify-center gap-2"
+          >
+            <i className="bi bi-calendar-plus text-[#0045ce]" aria-hidden="true"></i> Hôm nay trống lịch · Thêm lịch học
+          </button>
+        ) : (
+          <>
+            <div className="path-track" style={{ "--edge": "30px" }}>
+              {(lastDoneIdx > 0 || nextIdx === -1) && (
+                <span
+                  className="path-fill"
+                  style={{ width: `calc((100% - 60px) * ${(nextIdx === -1 ? shownPath.length : lastDoneIdx) / shownPath.length})` }}
+                  aria-hidden="true"
+                />
+              )}
+              {shownPath.map((x, i) => (
+                <div key={x.key} className="w-[60px] flex flex-col items-center gap-1 min-w-0">
+                  <span
+                    className={`path-node ${x.done ? "is-done" : ""} ${i === nextIdx ? "is-next" : ""}`}
+                    style={{ "--i": i }}
+                    aria-hidden="true"
+                  >
+                    {x.done && <i className="bi bi-check-lg"></i>}
+                  </span>
+                  <span className={`text-[11px] font-bold ${i === nextIdx ? "text-amber-700" : "text-slate-700"}`}>{x.time || "—"}</span>
+                  <span className="text-[11px] text-slate-500 truncate w-full text-center">{x.kind === "study" ? "Tự học" : x.label}</span>
+                </div>
+              ))}
+              {/* Nút đích: mũi tên/cờ cam như logo, sáng lên khi xong cả ngày */}
+              <div className="w-[60px] flex flex-col items-center gap-1 min-w-0">
+                <span
+                  className={`path-node ${nextIdx === -1 ? "!border-amber-400 !bg-amber-400 !text-slate-900" : "!border-dashed"}`}
+                  style={{ "--i": shownPath.length }}
+                  aria-hidden="true"
+                >
+                  <i className="bi bi-flag-fill text-[10px]"></i>
+                </span>
+                <span className="text-[11px] font-bold text-slate-700">Đích</span>
+                <span className="text-[11px] text-slate-500">{nextIdx === -1 ? "Xong!" : "Cuối ngày"}</span>
+              </div>
+            </div>
+            {nextItem && (
+              <p className="m-0 mt-2.5 pt-2.5 border-t border-slate-100 text-[13px] text-slate-700 truncate">
+                <span className="font-bold text-amber-700">Tiếp theo:</span> {nextItem.label}
+                {nextItem.sub ? <span className="text-slate-500"> · {nextItem.sub}</span> : null}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* [N3] Chức năng */}
+      <section className="mt-1">
+        <div className="flex items-center justify-between gap-2 px-1 mb-2">
+          <h3 className="section-title">Chức năng</h3>
+          <button
+            type="button"
+            onClick={() => setActionSheet("all")}
+            className="press h-9 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
+          >
+            Tất cả <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div className="card-soft relative py-3.5 px-2 grid grid-cols-3 gap-y-3 gap-x-1">
           {quickActions.map((item) => (
             <button
               type="button"
@@ -509,15 +623,22 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
               onClick={item.action}
               className="press flex flex-col items-center justify-start gap-2 py-1 rounded-2xl border-0 bg-transparent min-w-0"
             >
-              <span
-                className={`icon-3d w-[52px] h-[52px] rounded-[18px] ${item.iconBg} text-white flex items-center justify-center text-[22px]`}
-                style={{ "--glow": item.glow }}
-              >
+              <span className="tile-soft" style={{ "--tile-bg": item.tileBg, "--tile-fg": item.tileFg, "--tile-ring": `${item.tileFg}22` }}>
                 <i className={`bi ${item.icon}`} aria-hidden="true"></i>
               </span>
               <span className="text-[13px] font-semibold text-slate-800 text-center leading-tight w-full px-0.5">{item.label}</span>
             </button>
           ))}
+          <button
+            type="button"
+            onClick={openEditShortcuts}
+            aria-label="Tuỳ chỉnh chức năng hiển thị"
+            className="press absolute -top-2 -right-1 w-11 h-11 rounded-full border-0 bg-transparent flex items-center justify-center"
+          >
+            <span className="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center text-xs shadow-xs">
+              <i className="bi bi-pencil-fill" aria-hidden="true"></i>
+            </span>
+          </button>
         </div>
       </section>
 
@@ -564,7 +685,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
               <button
                 type="button"
                 onClick={handleTaskAction}
-                className="press h-11 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 border-0 flex items-center gap-1 shrink-0"
+                className="press btn-accent shrink-0 !px-4 !text-[13px]"
               >
                 Làm ngay <i className="bi bi-arrow-right-short text-base leading-none" aria-hidden="true"></i>
               </button>
@@ -590,57 +711,65 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         )}
       </div>
 
-      {/* [M4] Lịch học sắp tới */}
+      {/* [N4] Sắp tới: trục dọc chia theo ngày */}
       <section>
         <div className="flex items-center justify-between gap-2 px-1 mb-2">
-          <h3 className="section-title">Lịch học sắp tới</h3>
+          <h3 className="section-title">Sắp tới</h3>
           <button
             type="button"
             onClick={() => setShowScheduleModal(true)}
-            className="press h-10 -mr-1 px-1 text-[#0045ce] text-[13px] font-bold border-0 bg-transparent flex items-center gap-0.5"
+            className="press h-9 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
           >
-            Xem tất cả <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
+            Lịch học <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
           </button>
         </div>
 
         {upcomingClasses.length === 0 ? (
-          <button
-            type="button"
-            onClick={() => setShowScheduleModal(true)}
-            className="press card-soft w-full p-4 text-center text-[13px] font-semibold text-slate-500 flex items-center justify-center gap-2"
-          >
-            <i className="bi bi-calendar-plus text-[#0045ce]" aria-hidden="true"></i> Chưa có lịch. Thêm lịch học
-          </button>
+          <div className="card-soft py-4 flex flex-col items-center gap-2">
+            <EmptyPath />
+            <p className="m-0 text-[13px] text-slate-500">Chưa có ca học nào sắp tới</p>
+          </div>
         ) : (
-          <div className="flex flex-col gap-2.5">
-            {upcomingClasses.map((c) => {
-              const accent = c.category === "exam" ? "#d97706" : c.category === "online" ? "#7c3aed" : "#0045ce";
-              return (
-                <button
-                  type="button"
-                  key={c.id}
-                  onClick={() => setShowScheduleModal(true)}
-                  className="press card-soft w-full text-start p-3 flex items-stretch gap-3"
-                >
-                  <span className="w-[64px] shrink-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-[11px] font-semibold text-slate-500">Tiết</span>
-                    <span className="text-[15px] font-bold text-slate-900 leading-tight">{periodLabel(c.period) || "—"}</span>
-                    {c.time && <span className="text-[11px] text-slate-500 mt-0.5 whitespace-nowrap">{String(c.time).split("-")[0].trim()}</span>}
-                  </span>
-                  <span className="w-[3px] rounded-full shrink-0" style={{ backgroundColor: accent }} aria-hidden="true"></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-lg px-2 py-0.5 bg-slate-100 text-slate-700">
-                      <i className="bi bi-calendar-event" aria-hidden="true"></i> {formatDayLabel(c.date)}
-                      {c.category === "exam" && <span className="text-amber-700"> · Thi</span>}
-                    </span>
-                    <span className="block text-[15px] font-bold text-slate-900 mt-1 truncate">{c.title}</span>
-                    <span className="block text-xs text-slate-500 truncate">
-                      {[c.room && (/^\s*phòng/i.test(c.room) ? c.room : `Phòng ${c.room}`), c.teacher].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+          <div className="card-soft px-3 py-2">
+            {Object.entries(
+              upcomingClasses.reduce((acc, c) => {
+                (acc[c.date] = acc[c.date] || []).push(c);
+                return acc;
+              }, {})
+            ).map(([date, list]) => (
+              <div key={date} className="py-1.5">
+                <p className="m-0 mb-1 text-xs font-bold text-slate-500">{formatDayLabel(date)}</p>
+                <div className="rail">
+                  {list.map((c) => {
+                    const accent = c.category === "exam" ? "#f59e0b" : c.category === "online" ? "#7c3aed" : "#0045ce";
+                    return (
+                      <button
+                        type="button"
+                        key={c.id}
+                        onClick={() => setShowScheduleModal(true)}
+                        className="press relative w-full text-start border-0 bg-transparent py-2 flex items-baseline gap-3"
+                      >
+                        <span className="rail-node" style={{ "--node": accent }} aria-hidden="true" />
+                        <span className="w-[42px] shrink-0 text-[13px] font-bold text-slate-900">
+                          {String(c.time || "").split("-")[0].trim() || "—"}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-semibold text-slate-900 truncate">
+                            {c.title}
+                            {c.category === "exam" && <span className="chip-tuna ms-1.5 !bg-amber-50 !text-amber-800">Thi</span>}
+                          </span>
+                          <span className="block text-xs text-slate-500 truncate">
+                            Tiết {periodLabel(c.period) || "—"}
+                            {c.room ? ` · ${/^\s*phòng/i.test(c.room) ? c.room : `Phòng ${c.room}`}` : ""}
+                            {c.teacher ? ` · ${c.teacher}` : ""}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>
@@ -660,13 +789,13 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           >
             <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-3" aria-hidden="true"></div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="section-title">{actionSheet === "edit" ? "Chọn tối đa 6 chức năng" : "Tất cả chức năng"}</h3>
+              <h3 className="section-title">{actionSheet === "edit" ? "Chọn tối đa 6 lối tắt" : "Tất cả chức năng"}</h3>
               {actionSheet === "edit" ? (
                 <button
                   type="button"
                   onClick={saveShortcuts}
                   disabled={draftShortcuts.length === 0}
-                  className="press h-10 px-4 rounded-xl bg-[#0045ce] text-white text-sm font-bold border-0"
+                  className="press btn-tuna !h-10"
                 >
                   Xong ({draftShortcuts.length}/6)
                 </button>
@@ -698,10 +827,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                       isEdit && picked ? "bg-blue-50" : "bg-transparent"
                     } ${isEdit && !picked && draftShortcuts.length >= 6 ? "opacity-40" : ""}`}
                   >
-                    <span
-                      className={`icon-3d w-[52px] h-[52px] rounded-[18px] ${item.iconBg} text-white flex items-center justify-center text-[22px]`}
-                      style={{ "--glow": item.glow }}
-                    >
+                    <span className="tile-soft" style={{ "--tile-bg": item.tileBg, "--tile-fg": item.tileFg, "--tile-ring": `${item.tileFg}22` }}>
                       <i className={`bi ${item.icon}`} aria-hidden="true"></i>
                     </span>
                     <span className="text-[13px] font-semibold text-slate-800">{item.label}</span>

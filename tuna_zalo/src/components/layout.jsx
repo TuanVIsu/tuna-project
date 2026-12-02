@@ -1,5 +1,5 @@
 // src/components/layout.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Header } from "./Header";
 import { BottomBar } from "./BottomBar";
 import { NotificationModal } from "./NotificationModal";
@@ -11,6 +11,24 @@ const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69
 export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [unreadCount, setUnreadCount] = useState(1);
+  // [N1] Tiến độ nhiệm vụ hôm nay cho vòng quanh avatar (Trang chủ phát sự kiện "tuna_daily_progress")
+  const [dailyProgress, setDailyProgress] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("tuna_daily_progress") || "null");
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    const onProgress = (e) => {
+      setDailyProgress(e.detail);
+      try {
+        sessionStorage.setItem("tuna_daily_progress", JSON.stringify(e.detail));
+      } catch {}
+    };
+    window.addEventListener("tuna_daily_progress", onProgress);
+    return () => window.removeEventListener("tuna_daily_progress", onProgress);
+  }, []);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -53,13 +71,13 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
   })() || DEFAULT_AVATAR;
 
   return (
-    <div className="flex flex-col h-screen w-full min-w-0 bg-[#F8FAFC] text-slate-800 font-sans select-none overflow-hidden relative">
+    <div className="flex flex-col h-screen w-full min-w-0 bg-[var(--tuna-surface)] text-slate-800 font-sans select-none overflow-hidden relative">
       <Header
         logoUrl={logoImg}
         userName={shortName}
         avatarUrl={userAvatar}
         greeting={getGreeting()}
-        joinHero={activeTab === "home"}
+        progress={dailyProgress}
         notificationCount={unreadCount}
         onNotificationClick={() => {
           setShowNotificationModal(true);
@@ -67,7 +85,7 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
         }}
       />
 
-      <main className="flex-1 overflow-y-auto px-4 pt-3 w-full" style={{ paddingBottom: "calc(var(--bottom-bar-height, 68px) + var(--sab, 0px) + 16px)" }}>
+      <main className="flex-1 overflow-y-auto px-4 pt-3 w-full" style={{ paddingBottom: "calc(var(--bottom-bar-height, 68px) + var(--sab, 0px) + 32px)" }}>
         {children}
       </main>
 
