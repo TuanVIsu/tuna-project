@@ -203,3 +203,16 @@ P9 — POST /timelines: BEGIN; pg_advisory_xact_lock(hashtext('learning_timeline
 P10 — tuna_server/tests/: qa.harness.js, qa.test.js, schema.sql (chỉ cấu trúc), README.md; script "test:qa".
      Bắt buộc QA_DB_USER/QA_DB_NAME/QA_DB_PORT, tên DB phải chứa "test" (seed TRUNCATE bảng).
 Chạy: QA_DB_USER=tester QA_DB_NAME=tunatest QA_DB_PORT=55432 npm run test:qa
+
+[2026-12-02 12:55 +07:00] Đợt S1–S6: sửa thời khóa biểu ở Admin
+S1 — handleOpenEditModal(item): setEditingItem + điền formData (giảng viên mặc định "Giảng viên" hiển thị rỗng);
+     handleSubmit -> runBusy("handleSubmit"); chặn tiết bắt đầu > tiết kết thúc ngay ở client.
+     Nút submit: editingItem thì không cần curriculumSubjects; chữ "Đang lưu..." / "Lưu thay đổi".
+S2 — thanh phân trang khi schedules.length > 8; useEffect kẹp currentPage <= totalPages sau khi xóa.
+S3 — select scheduleType (study/practice/exam) + textarea note (maxLength 500).
+S4 — validateScheduleInput(body) và dayOfWeekOf (getUTCDay, CN = 8) dùng chung cho /admin/create và PUT /admin/:id;
+     PUT dùng rowCount để trả 404; DELETE /admin/:id kiểm tra id và rowCount.
+S5 — findScheduleConflict(v, excludeId): specific_date bằng nhau, start_period <= end AND end_period >= start,
+     LOWER(TRIM(room)) bằng nhau hoặc teacher_name bằng nhau (khác "Giảng viên"); ưu tiên báo trùng phòng.
+S6 — handleDeleteImpl hiện toast thành công/lỗi; 404 thì tải lại danh sách.
+Test: tests/qa.harness.js mục 7 (TC-SC01–SC12). Ảnh: scratchpad/shoot_sched.js dùng API giả ở cổng 5998.

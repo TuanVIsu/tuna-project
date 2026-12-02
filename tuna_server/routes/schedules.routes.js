@@ -5,6 +5,7 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
+const { cleanText, isValidDate } = require('../utils/validate');
 
 // Giới hạn quét OCR bằng Gemini (tốn chi phí)
 const ocrLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 10, keyFn: byUserOrIp, message: 'Bạn quét ảnh quá nhiều lần, vui lòng thử lại sau ít phút!' });
@@ -613,12 +614,68 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
   }
 });
 
+// [S4] Kiểm tra dữ liệu xếp lịch (tạo & sửa) — trả { error } hoặc { value } đã làm sạch
+const SCHEDULE_TYPES = ['study', 'practice', 'exam'];
+const MAX_PERIOD = 12;
+const DEFAULT_TEACHER = 'Giảng viên';
+const dayOfWeekOf = (dateStr) => {
+  const jsDay = new Date(`${dateStr}T00:00:00Z`).getUTCDay(); // tính theo UTC để không lệch ngày theo múi giờ máy chủ
+  return jsDay === 0 ? 8 : jsDay + 1;
+};
+const validateScheduleInput = (body) => {
+  const specificDate = String(body.specificDate || '').trim();
+  if (!isValidDate(specificDate)) return { error: 'Ngày học không hợp lệ!' };
+  const startPeriod = Number(body.startPeriod);
+  const endPeriod = Number(body.endPeriod);
+  if (!Number.isInteger(startPeriod) || !Number.isInteger(endPeriod) || startPeriod < 1 || endPeriod > MAX_PERIOD) {
+    return { error: `Tiết học phải nằm trong khoảng 1 - ${MAX_PERIOD}!` };
+  }
+  if (startPeriod > endPeriod) return { error: 'Tiết bắt đầu phải nhỏ hơn hoặc bằng tiết kết thúc!' };
+  const room = cleanText(body.room, 50);
+  if (!room) return { error: 'Vui lòng nhập phòng học!' };
+  const scheduleType = body.scheduleType || 'study';
+  if (!SCHEDULE_TYPES.includes(scheduleType)) return { error: 'Loại lịch không hợp lệ!' };
+  return {
+    value: {
+      specificDate, startPeriod, endPeriod, room, scheduleType,
+      dayOfWeek: dayOfWeekOf(specificDate),
+      teacherName: cleanText(body.teacherName, 100) || DEFAULT_TEACHER,
+      note: cleanText(body.note, 500) || null,
+    },
+  };
+};
+
+// [S5] Trùng lịch: cùng ngày, tiết chồng nhau và trùng phòng hoặc trùng giảng viên (bỏ qua lịch đang sửa)
+const formatViDate = (d) => d.split('-').reverse().join('/');
+const findScheduleConflict = async (v, excludeId = null) => {
+  const { rows } = await pool.query(
+    `SELECT id, title, room, teacher_name, start_period, end_period,
+            (LOWER(TRIM(room)) = LOWER($4)) AS same_room
+     FROM schedules
+     WHERE schedule_scope = 'academic'
+       AND specific_date = $1
+       AND start_period <= $3 AND end_period >= $2
+       AND ($6::int IS NULL OR id <> $6)
+       AND (LOWER(TRIM(room)) = LOWER($4)
+            OR ($5::text <> '${DEFAULT_TEACHER}' AND LOWER(TRIM(teacher_name)) = LOWER($5)))
+     ORDER BY same_room DESC
+     LIMIT 1`,
+    [v.specificDate, v.startPeriod, v.endPeriod, v.room, v.teacherName, excludeId]
+  );
+  const c = rows[0];
+  if (!c) return null;
+  const when = `tiết ${c.start_period}–${c.end_period} ngày ${formatViDate(v.specificDate)}`;
+  return c.same_room
+    ? `Phòng ${c.room} đã có lịch "${c.title}" ${when}!`
+    : `Giảng viên ${c.teacher_name} đã có lịch "${c.title}" ${when}!`;
+};
+
 router.post('/admin/create', requireAdmin, async (req, res) => {
-  const {
-    facultyMajor, cohort, className, curriculumPlanId, scheduleType,
-    specificDate, startPeriod, endPeriod, room, teacherName, note,
-    subjectCode, subjectName, credits
-  } = req.body;
+  const { facultyMajor, cohort, className, curriculumPlanId, subjectCode, subjectName, credits } = req.body;
+
+  const checked = validateScheduleInput(req.body);
+  if (checked.error) return res.status(400).json({ success: false, message: checked.error });
+  const v = checked.value;
 
   try {
     const checkCohort = await validateMajorAndCohort(facultyMajor, cohort);
@@ -643,9 +700,8 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
       }
     }
 
-    const dateObj = new Date(specificDate);
-    const jsDay = dateObj.getDay();
-    const computedDayOfWeek = jsDay === 0 ? 8 : jsDay + 1;
+    const conflict = await findScheduleConflict(v);
+    if (conflict) return res.status(409).json({ success: false, message: conflict });
 
     const insertRes = await pool.query(
       `INSERT INTO schedules 
@@ -655,10 +711,10 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
        VALUES ('academic', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING id`,
       [
-        facultyMajor.trim(), cohort.trim(), className || null, finalPlanId, finalCredits,
-        finalSubjectCode, finalSubjectName, scheduleType || 'study', computedDayOfWeek,
-        specificDate, Number(startPeriod), Number(endPeriod), room.trim(),
-        teacherName?.trim() || 'Giảng viên', note || null
+        String(facultyMajor).trim(), String(cohort).trim(), cleanText(className, 50) || null, finalPlanId, finalCredits,
+        finalSubjectCode, finalSubjectName, v.scheduleType, v.dayOfWeek,
+        v.specificDate, v.startPeriod, v.endPeriod, v.room,
+        v.teacherName, v.note
       ]
     );
 
@@ -670,29 +726,29 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
 });
 
 router.put('/admin/:id', requireAdmin, async (req, res) => {
-  const { id } = req.params;
-  const { room, teacherName, note, startPeriod, endPeriod, scheduleType, specificDate, dayOfWeek } = req.body;
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: 'Mã lịch không hợp lệ!' });
+  }
+  const checked = validateScheduleInput(req.body);
+  if (checked.error) return res.status(400).json({ success: false, message: checked.error });
+  const v = checked.value;
 
   try {
-    let computedDow = dayOfWeek ? Number(dayOfWeek) : null;
-    if (specificDate && !computedDow) {
-      const dObj = new Date(specificDate);
-      const jsDay = dObj.getDay();
-      computedDow = jsDay === 0 ? 8 : jsDay + 1;
-    }
+    const conflict = await findScheduleConflict(v, id);
+    if (conflict) return res.status(409).json({ success: false, message: conflict });
 
-    await pool.query(
+    const { rowCount } = await pool.query(
       `UPDATE schedules
        SET room = $1, teacher_name = $2, note = $3, start_period = $4, end_period = $5,
-           schedule_type = $6, specific_date = $7, day_of_week = COALESCE($8, day_of_week)
+           schedule_type = $6, specific_date = $7, day_of_week = $8
        WHERE id = $9 AND schedule_scope = 'academic'`,
-      [
-        room?.trim(), teacherName?.trim() || 'Giảng viên', note?.trim() || null,
-        Number(startPeriod), Number(endPeriod), scheduleType || 'study',
-        specificDate || null, computedDow, id
-      ]
+      [v.room, v.teacherName, v.note, v.startPeriod, v.endPeriod, v.scheduleType, v.specificDate, v.dayOfWeek, id]
     );
-    res.json({ success: true, message: 'Cập nhật lịch thành công!' });
+    if (rowCount === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch cần sửa (có thể đã bị xóa)!' });
+    }
+    res.json({ success: true, message: 'Đã cập nhật lịch!' });
   } catch (err) {
     console.error('Lỗi schedules.routes:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
@@ -700,8 +756,13 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
 });
 
 router.delete('/admin/:id', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: 'Mã lịch không hợp lệ!' });
+  }
   try {
-    await pool.query(`DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'academic'`, [req.params.id]);
+    const { rowCount } = await pool.query(`DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'academic'`, [id]);
+    if (rowCount === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy lịch (có thể đã bị xóa)!' });
     res.json({ success: true, message: 'Đã xóa lịch khỏi hệ thống!' });
   } catch (err) {
     console.error('Lỗi schedules.routes:', err);

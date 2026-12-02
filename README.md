@@ -21,6 +21,21 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 12:55 +07:00] Admin sửa được thời khóa biểu (ngày, tiết, phòng, giảng viên, loại lịch) (S1–S6)
+
+Báo lỗi: trang "Thời khóa biểu & Thi" không sửa được tiết, phòng... Server đã có API sửa nhưng trang admin chưa có nút Sửa.
+
+| Mã | Lỗi | Cách sửa | File thay đổi |
+|---|---|---|---|
+| S1 | Không có nút Sửa, hộp thoại luôn mở ở chế độ "Xếp lịch mới" | Nút ✏️ ở cột Thao tác, bấm vào dòng cũng mở; hộp thoại "Sửa lịch" điền sẵn dữ liệu; môn học chỉ xem (giữ theo Khung CTĐT); nút "Lưu thay đổi" có khóa chống bấm trùng | `tuna_admin/src/admin/ManageSchedules.jsx` |
+| S2 | Bảng chỉ hiện 8 dòng nhưng không có nút chuyển trang, các tiết sau bị ẩn | Thanh "Trước / 1 2 … / Sau" và dòng "Hiển thị 1–8 / N" | `ManageSchedules.jsx` |
+| S3 | Không chọn được loại lịch, mọi lịch đều là "Lý thuyết" | Ô Loại lịch (Lý thuyết / Thực hành / Lịch thi) và Ghi chú; nhãn trong bảng có màu riêng theo loại | `ManageSchedules.jsx` |
+| S4 | API tạo và sửa không kiểm tra dữ liệu; sửa id không tồn tại vẫn báo thành công | `validateScheduleInput`: ngày có thật, tiết 1–12 và tiết bắt đầu ≤ tiết kết thúc, phòng bắt buộc, loại hợp lệ; "Thứ" tính theo UTC; id sai → 400, không tìm thấy → 404 | `tuna_server/routes/schedules.routes.js` |
+| S5 | Lưu được lịch trùng phòng hoặc trùng giảng viên | Cùng ngày, tiết chồng nhau, trùng phòng hoặc giảng viên → 409 kèm tên môn bị trùng (bỏ qua chính lịch đang sửa và giảng viên để trống) | `schedules.routes.js` |
+| S6 | Xóa lỗi thì không hiện thông báo gì | Thông báo xóa thành công hoặc lỗi; xóa id không tồn tại → 404 | `ManageSchedules.jsx`, `schedules.routes.js` |
+
+Kiểm tra: `npm run test:qa` cho 76/76 Pass (thêm TC-SC01–SC12); build Admin thành công; chụp bảng có phân trang và hộp thoại Sửa lịch ở bề rộng 1440px và 390px.
+
 ### [2026-12-02 12:27 +07:00] Kiểm thử QA & vá lỗ hổng: lộ thông tin, kiểm tra đầu vào, chống bấm trùng (P1–P10)
 
 Kiểm thử 58 kịch bản trên CSDL kiểm thử riêng với dữ liệu giả. Kết quả trước khi vá: 47 Pass, 11 Fail. Không có lỗi vượt quyền, SQL Injection hay XSS. Sau khi vá: **64/64 Pass**, bao gồm 6 kịch bản mới để kiểm tra các bản vá.

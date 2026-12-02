@@ -213,3 +213,22 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Kiểm thử chỉ có giá trị khi chạy lại được sau mỗi lần sửa. Bộ test xoá sạch các bảng để nạp dữ liệu giả, nên có
     chốt chặn: thiếu biến QA_DB_* hoặc tên CSDL không chứa "test" thì từ chối chạy, và không bao giờ đọc .env hay
     DATABASE_URL. Nhờ vậy không thể vô tình chạy vào CSDL thật.
+
+
+[2026-12-02] Đợt S1–S6
+
+33. Vì sao Admin không sửa được tiết, phòng?
+    Chức năng sửa được làm dở: server có API PUT /schedules/admin/:id, trang admin có biến editingItem và handleSubmit
+    đã biết gửi PUT khi editingItem có giá trị. Nhưng không có nút nào đặt editingItem, nên hộp thoại luôn ở chế độ
+    tạo mới và cột Thao tác chỉ có nút Xóa. Đây là lỗi "nối thiếu dây" giữa giao diện và API, không phải lỗi API.
+
+34. Vì sao các tiết sau dòng thứ 8 "biến mất"?
+    Code cắt danh sách theo trang (8 dòng/trang) nhưng chưa từng vẽ nút chuyển trang, nên currentPage luôn là 1.
+    Kỳ có hơn 8 tiết thì phần còn lại không xem, không sửa, không xóa được dù vẫn nằm trong CSDL.
+
+35. Vì sao kiểm tra dữ liệu và trùng lịch phải đặt ở server?
+    Ô nhập ở trình duyệt có min/max/required, nhưng người dùng vẫn gửi được dữ liệu sai (sửa HTML, gọi API trực tiếp,
+    nhập file). Trước đây API nhận tiết 6–2, phòng trống, và lệnh sửa id không tồn tại vẫn báo thành công vì không
+    xét số dòng bị ảnh hưởng. Trùng phòng hoặc trùng giảng viên làm sinh viên đến phòng có lớp khác. Khi sửa lịch,
+    phải loại chính lịch đó ra khỏi phép so trùng, nếu không lịch nào cũng tự "trùng với mình".
+    "Thứ" trước đây tính bằng new Date(ngày).getDay(), kết quả phụ thuộc múi giờ máy chủ; nay tính theo UTC.

@@ -221,6 +221,30 @@ export const ManageSchedules = () => {
     loadCurriculumSubjects(semIndex);
   };
 
+  // [S1] Mở hộp thoại ở chế độ SỬA với dữ liệu của dòng đang chọn (môn học giữ nguyên theo Khung CTĐT)
+  const handleOpenEditModal = (item) => {
+    setActiveMenuData(null);
+    setEditingItem(item);
+    setFormData((prev) => ({
+      ...prev,
+      facultyMajor: filterMajor,
+      cohort: filterCohort,
+      className: item.className || "",
+      curriculumPlanId: item.curriculumPlanId,
+      subjectCode: item.subjectCode || "",
+      subjectName: item.subjectName || "",
+      credits: item.credits,
+      scheduleType: item.scheduleType || "study",
+      specificDate: item.specificDate || getTodayStr(),
+      startPeriod: Number(item.startPeriod) || 1,
+      endPeriod: Number(item.endPeriod) || 1,
+      room: item.room || "",
+      teacherName: item.teacherName === "Giảng viên" ? "" : item.teacherName || "",
+      note: item.note || "",
+    }));
+    setShowScheduleModal(true);
+  };
+
   const handleSelectCurriculumSubject = (e) => {
     const planId = e.target.value;
     setSelectedPlanId(planId);
@@ -289,8 +313,16 @@ export const ManageSchedules = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
+    if (Number(formData.startPeriod) > Number(formData.endPeriod)) {
+      showToast("Tiết bắt đầu phải nhỏ hơn hoặc bằng tiết kết thúc!");
+      return;
+    }
+    runBusy("handleSubmit", handleSubmitImpl);
+  };
+
+  const handleSubmitImpl = async () => {
     try {
       const isEdit = !!editingItem;
       const url = isEdit ? `${API_BASE}/schedules/admin/${editingItem.id}` : `${API_BASE}/schedules/admin/create`;
@@ -323,15 +355,26 @@ export const ManageSchedules = () => {
     if (!window.confirm(`Xác nhận xóa tiết học môn "${item.subjectName}"?`)) return;
     try {
       const res = await fetch(`${API_BASE}/schedules/admin/${item.id}`, { method: "DELETE", headers: getHeaders() });
-      const d = await res.json();
-      if (d.success) fetchSchedules();
+      const d = await res.json().catch(() => ({}));
+      if (d.success) {
+        showToast("✅ " + d.message); // [S6] báo kết quả xóa
+        fetchSchedules();
+      } else {
+        showToast("Lỗi: " + (d.message || "Không xóa được lịch, thử lại sau."));
+        if (res.status === 404) fetchSchedules();
+      }
     } catch (e) {
-      showToast("Lỗi máy chủ");
+      showToast("Lỗi kết nối máy chủ");
     }
   };
 
   const totalPages = Math.ceil(schedules.length / itemsPerPage) || 1;
   const paginatedData = schedules.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  // [S2] Sau khi xóa làm giảm số trang thì lùi về trang cuối còn dữ liệu
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   return (
     <>
@@ -483,7 +526,7 @@ export const ManageSchedules = () => {
                 <th>Tiết Học</th>
                 <th>Phòng</th>
                 <th>Giảng Viên</th>
-                <th className="text-end pe-3" style={{ width: "80px" }}>Thao Tác</th>
+                <th className="text-end pe-3" style={{ width: "100px" }}>Thao Tác</th>
               </tr>
             </thead>
             <tbody style={{ fontSize: "13px" }}>
@@ -507,7 +550,12 @@ export const ManageSchedules = () => {
                 paginatedData.map((item, index) => {
                   const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
                   return (
-                    <tr key={item.id}>
+                    <tr
+                      key={item.id}
+                      onClick={() => handleOpenEditModal(item)}
+                      style={{ cursor: "pointer" }}
+                      title="Bấm để sửa ngày, tiết, phòng, giảng viên"
+                    >
                       <td className="fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
                         #{virtualIndex}
                       </td>
@@ -523,7 +571,16 @@ export const ManageSchedules = () => {
                         </div>
                       </td>
                       <td>
-                        <span className="badge rounded-pill px-2.5 py-1 fw-bold bg-primary-subtle text-primary" style={{ fontSize: "11px" }}>
+                        <span
+                          className={`badge rounded-pill px-2.5 py-1 fw-bold ${
+                            item.scheduleType === "exam"
+                              ? "bg-danger-subtle text-danger"
+                              : item.scheduleType === "practice"
+                              ? "bg-success-subtle text-success"
+                              : "bg-primary-subtle text-primary"
+                          }`}
+                          style={{ fontSize: "11px" }}
+                        >
                           {item.scheduleType === "exam" ? "Lịch Thi" : item.scheduleType === "practice" ? "Thực Hành" : "Lý Thuyết"}
                         </span>
                       </td>
@@ -532,14 +589,29 @@ export const ManageSchedules = () => {
                       <td><span className="badge bg-light text-dark border px-2 py-1 fw-bold">{item.room}</span></td>
                       <td className="text-secondary">{item.teacherName}</td>
                       <td className="text-end pe-3">
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item)} disabled={isBusy("handleDelete")}
-                          className="btn btn-sm btn-light rounded-circle border text-danger p-0"
-                          style={{ width: "30px", height: "30px" }}
-                        >
-                          <i className="bi bi-trash3-fill"></i>
-                        </button>
+                        <div className="d-inline-flex gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleOpenEditModal(item); }}
+                            aria-label={`Sửa lịch môn ${item.subjectName}`}
+                            title="Sửa lịch"
+                            className="btn btn-sm btn-light rounded-circle border text-primary p-0"
+                            style={{ width: "30px", height: "30px" }}
+                          >
+                            <i className="bi bi-pencil-fill" aria-hidden="true"></i>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleDelete(item); }}
+                            disabled={isBusy("handleDelete")}
+                            aria-label={`Xóa lịch môn ${item.subjectName}`}
+                            title="Xóa lịch"
+                            className="btn btn-sm btn-light rounded-circle border text-danger p-0"
+                            style={{ width: "30px", height: "30px" }}
+                          >
+                            <i className="bi bi-trash3-fill" aria-hidden="true"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -548,6 +620,45 @@ export const ManageSchedules = () => {
             </tbody>
           </table>
         </div>
+
+        {/* [S2] Chuyển trang khi có hơn 8 dòng (trước đây các dòng sau bị ẩn) */}
+        {schedules.length > itemsPerPage && (
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3">
+            <small className="text-muted fw-semibold">
+              Hiển thị {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, schedules.length)} / {schedules.length}
+            </small>
+            <nav aria-label="Chuyển trang thời khóa biểu" className="d-flex align-items-center gap-1">
+              <button
+                type="button"
+                className="btn btn-sm btn-light border rounded-pill px-3"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              >
+                Trước
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-current={p === currentPage ? "page" : undefined}
+                  className={`btn btn-sm rounded-circle fw-bold ${p === currentPage ? "btn-primary text-white" : "btn-light border"}`}
+                  style={{ width: "32px", height: "32px", padding: 0, ...(p === currentPage ? { background: "#185bf0", borderColor: "#185bf0" } : {}) }}
+                  onClick={() => setCurrentPage(p)}
+                >
+                  {p}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="btn btn-sm btn-light border rounded-pill px-3"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Sau
+              </button>
+            </nav>
+          </div>
+        )}
       </div>
 
       {/* 3. MODAL XẾP LỊCH: ĐỒNG BỘ MÔN VỚI KHUNG CTĐT */}
@@ -556,8 +667,8 @@ export const ManageSchedules = () => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "500px" }}>
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2 border-bottom">
-                <h6 className="fw-bold mb-0 text-dark">Xếp Lịch Học / Thi</h6>
-                <button type="button" onClick={() => setShowScheduleModal(false)} className="btn-close"></button>
+                <h6 className="fw-bold mb-0 text-dark">{editingItem ? "Sửa lịch" : "Xếp Lịch Học / Thi"}</h6>
+                <button type="button" onClick={() => setShowScheduleModal(false)} className="btn-close" aria-label="Đóng"></button>
               </div>
 
               <form onSubmit={handleSubmit}>
@@ -566,7 +677,14 @@ export const ManageSchedules = () => {
                     <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
                       Môn học trong Khung CTĐT ban hành *
                     </label>
-                    {loadingCurriculum ? (
+                    {editingItem ? (
+                      <div className="rounded-3 border px-3 py-2 bg-light">
+                        <span className="fw-bold text-dark d-block">{formData.subjectName}</span>
+                        <small className="text-secondary">
+                          <code className="text-primary fw-bold">{formData.subjectCode}</code> • {formData.credits} TC • môn học giữ theo Khung CTĐT
+                        </small>
+                      </div>
+                    ) : loadingCurriculum ? (
                       <div className="text-muted small">Đang tải danh sách môn học...</div>
                     ) : curriculumSubjects.length === 0 ? (
                       <div className="alert alert-warning p-2 small mb-0">
@@ -613,7 +731,7 @@ export const ManageSchedules = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết BD *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết bắt đầu *</label>
                       <input
                         type="number" min="1" max="12" required
                         value={formData.startPeriod}
@@ -622,7 +740,7 @@ export const ManageSchedules = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết KT *</label>
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết kết thúc *</label>
                       <input
                         type="number" min="1" max="12" required
                         value={formData.endPeriod}
@@ -642,11 +760,44 @@ export const ManageSchedules = () => {
                       className="form-control form-control-sm rounded-3 fw-semibold"
                     />
                   </div>
+
+                  {/* [S3] Loại lịch và ghi chú (trước đây mọi lịch đều thành "Lý thuyết") */}
+                  <div>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Loại lịch</label>
+                    <select
+                      value={formData.scheduleType}
+                      onChange={(e) => setFormData({ ...formData, scheduleType: e.target.value })}
+                      className="form-select form-select-sm rounded-3 fw-semibold"
+                    >
+                      <option value="study">Lý thuyết</option>
+                      <option value="practice">Thực hành</option>
+                      <option value="exam">Lịch thi</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Ghi chú</label>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      placeholder="VD: Mang laptop, học bù..."
+                      value={formData.note}
+                      onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+                      className="form-control form-control-sm rounded-3"
+                    />
+                  </div>
                 </div>
 
                 <div className="modal-footer border-0 px-4 pt-1 pb-4 d-flex justify-content-end gap-2">
                   <button type="button" onClick={() => setShowScheduleModal(false)} className="btn btn-light rounded-pill px-3.5 py-1.5 small border">Hủy</button>
-                  <button type="submit" disabled={curriculumSubjects.length === 0} className="btn btn-primary rounded-pill px-4 py-1.5 small border-0 text-white" style={{ background: "#185bf0" }}>Lưu vào CSDL</button>
+                  <button
+                    type="submit"
+                    disabled={(!editingItem && curriculumSubjects.length === 0) || isBusy("handleSubmit")}
+                    className="btn btn-primary rounded-pill px-4 py-1.5 small border-0 text-white"
+                    style={{ background: "#185bf0" }}
+                  >
+                    {isBusy("handleSubmit") ? "Đang lưu..." : editingItem ? "Lưu thay đổi" : "Lưu vào CSDL"}
+                  </button>
                 </div>
               </form>
             </div>

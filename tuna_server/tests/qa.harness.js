@@ -270,6 +270,41 @@ async function run() {
   const meRow = (r.data?.leaderboard || []).find((x) => x.is_me);
   check('TC-H04', 'Đúng', 'Bảng xếp hạng: SV A thấy chính mình', 'GET /leaderboard (token A)', 'is_me=true, MSSV đầy đủ', meRow?.student_code === 'SVA001', short(meRow));
 
+  // ---------------- 7. SỬA THỜI KHÓA BIỂU (S1–S6) ----------------
+  const ins = async (title, room, teacher, sp, ep) => (await q(
+    `INSERT INTO schedules (schedule_scope, faculty_major, cohort, title, schedule_type, specific_date, day_of_week, start_period, end_period, room, teacher_name)
+     VALUES ('academic','QA Ngành','2023',$1,'study','2025-09-08',2,$2,$3,$4,$5) RETURNING id`, [title, sp, ep, room, teacher]))[0].id;
+  const s1 = await ins('Tin học đại cương', 'C201', 'ThS. A', 1, 3);
+  const s2 = await ins('Triết học', 'C301', 'TS. B', 4, 6);
+  const body = (o = {}) => ({ specificDate: '2025-09-08', startPeriod: 4, endPeriod: 6, room: 'C301', teacherName: 'TS. B', scheduleType: 'study', ...o });
+
+  r = await call('PUT', `/api/schedules/admin/${s2}`, { token: ADM, body: body({ startPeriod: 7, endPeriod: 9, room: 'B101', scheduleType: 'exam', note: 'Thi giữa kỳ', specificDate: '2025-09-09' }) });
+  const row2 = (await q(`SELECT start_period, end_period, room, schedule_type, note, day_of_week FROM schedules WHERE id=$1`, [s2]))[0];
+  check('TC-SC01', 'Đúng', 'Admin sửa tiết, phòng, loại lịch, ngày', `PUT /schedules/admin/${s2}`, '200; tiết 7–9, phòng B101, thi, Thứ 3', r.status === 200 && row2.start_period === 7 && row2.end_period === 9 && row2.room === 'B101' && row2.schedule_type === 'exam' && row2.day_of_week === 3, `${r.status} ${short(row2)}`);
+  r = await call('PUT', '/api/schedules/admin/999999', { token: ADM, body: body() });
+  check('TC-SC02', 'Biên', 'Sửa lịch không tồn tại', 'PUT /schedules/admin/999999', '404', r.status === 404, `${r.status} ${short(r.data)}`);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ startPeriod: 6, endPeriod: 2, room: 'C201' }) });
+  check('TC-SC03', 'Biên', 'Tiết bắt đầu > tiết kết thúc', 'startPeriod=6, endPeriod=2', '400', r.status === 400, `${r.status} ${short(r.data)}`);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ startPeriod: 0, endPeriod: 13, room: 'C201' }) });
+  check('TC-SC04', 'Biên', 'Tiết ngoài khoảng 1–12', 'startPeriod=0, endPeriod=13', '400', r.status === 400, r.status);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ specificDate: '2025-02-30', room: 'C201' }) });
+  check('TC-SC05', 'Biên', 'Ngày không tồn tại', "specificDate='2025-02-30'", '400', r.status === 400, r.status);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ room: '   ' }) });
+  check('TC-SC06', 'Biên', 'Phòng để trống', "room='   '", '400', r.status === 400, r.status);
+  // s2 đang ở B101, tiết 7–9, ngày 09/09; dời s1 sang cùng phòng và tiết chồng nhau
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ specificDate: '2025-09-09', startPeriod: 8, endPeriod: 10, room: 'b101', teacherName: 'ThS. A' }) });
+  check('TC-SC07', 'Trùng lịch', 'Trùng phòng, tiết chồng nhau', 'B101 tiết 8–10 ngày 09/09', '409, nêu tên môn bị trùng', r.status === 409 && /Phòng/.test(r.data?.message || ''), `${r.status} ${short(r.data)}`);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ specificDate: '2025-09-09', startPeriod: 9, endPeriod: 9, room: 'C999', teacherName: 'ts. b' }) });
+  check('TC-SC08', 'Trùng lịch', 'Trùng giảng viên, tiết chồng nhau', 'TS. B tiết 9 ngày 09/09', '409, nêu tên giảng viên', r.status === 409 && /Giảng viên/.test(r.data?.message || ''), `${r.status} ${short(r.data)}`);
+  r = await call('PUT', `/api/schedules/admin/${s2}`, { token: ADM, body: body({ startPeriod: 7, endPeriod: 9, room: 'B101', specificDate: '2025-09-09' }) });
+  check('TC-SC09', 'Đúng', 'Sửa lại chính lịch đó (không tự báo trùng với mình)', `PUT ${s2} giữ phòng/tiết`, '200', r.status === 200, `${r.status} ${short(r.data)}`);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: ADM, body: body({ specificDate: '2025-09-09', startPeriod: 1, endPeriod: 3, room: 'C201', teacherName: '' }) });
+  check('TC-SC10', 'Đúng', 'Giảng viên để trống không bị coi là trùng', "teacherName=''", '200', r.status === 200, `${r.status} ${short(r.data)}`);
+  r = await call('PUT', `/api/schedules/admin/${s1}`, { token: A, body: body() });
+  check('TC-SC11', 'Phân quyền', 'Sinh viên gọi API sửa thời khóa biểu', `PUT /schedules/admin/${s1} (token SV)`, '403', r.status === 403, r.status);
+  r = await call('DELETE', '/api/schedules/admin/999999', { token: ADM });
+  check('TC-SC12', 'Biên', 'Xóa lịch không tồn tại', 'DELETE /schedules/admin/999999', '404 kèm thông báo', r.status === 404, `${r.status} ${short(r.data)}`);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
