@@ -1,5 +1,6 @@
 // tuna_zalo/src/pages/index/TasksSection.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { PageHero, HeroButton } from "../../components/PageHero";
 import { 
   fetchTasksFromDB, 
   saveTaskToDB, 
@@ -589,7 +590,7 @@ export const TasksSection = ({ onNavigate }) => {
     return (
       <div className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column z-50 overflow-y-auto">
         <div 
-          className="bg-[#0045ce] text-white px-3.5 pb-3 d-flex align-items-center justify-between sticky-top shadow-sm flex-shrink-0"
+          className="hero-surface text-white px-3.5 pb-3 d-flex align-items-center justify-between sticky-top rounded-b-[24px] shadow-[0_10px_24px_-14px_rgba(11,36,102,0.7)] flex-shrink-0"
           style={{ paddingTop: "var(--top-inset)" }}
         >
           <div className="d-flex align-items-center gap-2 overflow-hidden flex-1 min-w-0 pr-2">
@@ -653,6 +654,7 @@ export const TasksSection = ({ onNavigate }) => {
               )}
             </div>
           </div>
+          <div className="w-[96px] shrink-0 pointer-events-none" aria-hidden="true" />
         </div>
 
         <div 
@@ -931,35 +933,19 @@ export const TasksSection = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* 1. Header Banner */}
-      <div className="bg-gradient-to-br from-[#0045ce] via-blue-700 to-indigo-900 text-white rounded-3xl p-4 shadow-md flex items-center justify-between">
-        <div>
-          <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-blue-100 text-[11px] font-black uppercase tracking-wide border border-white/20">
-            Không gian rèn luyện
-          </span>
-          <h3 className="text-base font-black mt-1 mb-0.5 leading-snug">
-            Bài tập & Luyện thi
-          </h3>
-          <p className="text-xs text-blue-100 font-medium m-0 opacity-90">
-            Hệ thống ưu tiên quét tài liệu thư viện số trước khi dùng AI chung.
-          </p>
-        </div>
-
-        <div className="flex flex-col items-end gap-1.5 shrink-0">
-          <span className="bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-xl shadow-xs flex items-center gap-1">
-            ⚡ {userXp} XP
-          </span>
-          <button
-            onClick={() => onNavigate && onNavigate("aihub")}
-            className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-[11px] border-0 transition cursor-pointer flex items-center gap-1"
-          >
-            <i className="bi bi-stars"></i> Tạo từ AI
-          </button>
-        </div>
-      </div>
+      <PageHero
+        title="Bài tập"
+        subtitle={`⚡ ${userXp} XP tích luỹ`}
+        onBack={() => onNavigate && onNavigate("home")}
+        action={
+          <HeroButton icon="bi-stars" onClick={() => onNavigate && onNavigate("aihub")}>
+            Tạo từ AI
+          </HeroButton>
+        }
+      />
 
       {/* 2. KHỐI THỬ THÁCH HÔM NAY */}
-      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-3xl p-3.5 space-y-2.5 shadow-2xs">
+      <div className="hero-overlap card-soft p-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <span className={`px-2 py-0.5 rounded-md text-white font-black text-[11px] uppercase shrink-0 ${isAllDailyDone ? "bg-emerald-600" : "bg-[#0045ce]"}`}>

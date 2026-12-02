@@ -1,5 +1,7 @@
 // src/pages/index/AIHubSection.jsx
 import React, { useState, useEffect } from "react";
+import { ScreenBar } from "../../components/ScreenBar";
+import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import {
@@ -562,25 +564,11 @@ export const AIHubSection = () => {
         )}
 
         {/* HEADER 2 TẦNG CHUẨN NÉ CAPSULE ZALO */}
+        <ScreenBar title={tools.find((t) => t.id === activeTask.featureId)?.title || "Kết quả AI"} subtitle={activeTask.docName || activeTask.fileName || "Tài liệu của bạn"} onBack={handleExitStudyView} />
         <div className="bg-white border-b border-slate-200/80 shadow-xs shrink-0 z-20 select-none">
-          <div style={{ height: "var(--top-inset)", width: "100%" }} />
+          
 
-          {/* TẦNG 1: Nút Back + Tiêu đề đầy đủ + Khối đệm né Zalo Capsule */}
-          <div className="px-3.5 pt-1.5 pb-2 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <button
-                onClick={handleExitStudyView}
-                className="tap-target w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-90 transition cursor-pointer shrink-0"
-                aria-label="Rời khỏi" title="Rời khỏi"
-              >
-                <i className="bi bi-arrow-left font-bold text-sm"></i>
-              </button>
-              <h6 className="m-0 font-black text-slate-900 text-[15px] truncate">
-                {tools.find((t) => t.id === activeTask.featureId)?.title}
-              </h6>
-            </div>
-            <div className="w-[105px] shrink-0 pointer-events-none" />
-          </div>
+          
 
           {/* TẦNG 2: Cấp độ + Các nút chức năng */}
           <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2 border-t border-slate-50 pt-2">
@@ -970,8 +958,13 @@ export const AIHubSection = () => {
         </div>
       )}
 
+      <PageHero
+        title="AI Hub"
+        subtitle={`${documents.length} tài liệu · ${visibleTasks.length} tác vụ đã tạo`}
+      />
+
       {/* Nguồn tài liệu học tập */}
-      <div className="card-soft p-3">
+      <div className="hero-overlap card-soft p-3">
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0045ce] flex items-center justify-center font-bold text-sm shrink-0">
@@ -984,7 +977,7 @@ export const AIHubSection = () => {
 
           <label 
             aria-label="Tải tệp lên"
-            className="press h-11 px-3.5 bg-[#0045ce] text-white rounded-xl text-xs font-bold border-0 cursor-pointer shadow-xs flex items-center gap-1 shrink-0 m-0"
+            className="press btn-tuna shrink-0 m-0 cursor-pointer !text-[13px]"
           >
             <i className="bi bi-plus-lg text-[11px]"></i>
             <span>Tải tệp</span>
@@ -1000,7 +993,7 @@ export const AIHubSection = () => {
 
         {documents.length === 0 ? (
           <div className="text-center py-4 border-2 border-dashed border-slate-200 rounded-3 bg-slate-50/60">
-            <i className="bi bi-cloud-arrow-up-fill text-2xl text-blue-500" aria-hidden="true"></i>
+            <EmptyPath className="mx-auto d-block" />
             <p className="text-xs fw-semibold text-slate-600 mt-1 mb-0">Chưa có tài liệu. Bấm “Tải tệp” để thêm.</p>
           </div>
         ) : (

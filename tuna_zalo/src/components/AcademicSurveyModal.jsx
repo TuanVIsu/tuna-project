@@ -1,5 +1,6 @@
 // src/components/AcademicSurveyModal.jsx
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { ScreenBar } from "./ScreenBar";
 
 import { API_BASE } from "../config";
 import { useBackLayer } from "../services/backStack";
@@ -450,32 +451,8 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
         </div>
       )}
 
-      {/* Header Bar */}
-      <div className="bg-[#0045ce] text-white sticky top-0 shadow-xs select-none flex-shrink-0 z-30 w-full">
-        <div style={{ height: "var(--top-inset)", width: "100%" }} />
-
-        <div className="px-3.5 pb-3 pt-1 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="tap-target w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border-0 text-white transition shrink-0 cursor-pointer shadow-2xs"
-              aria-label="Quay lại" title="Quay lại"
-            >
-              <i className="bi bi-arrow-left text-sm font-black"></i>
-            </button>
-            <div className="flex flex-col justify-center min-w-0 flex-1">
-              <h6 className="mb-0 font-black text-[15px] tracking-tight leading-tight truncate text-white">
-                Kế hoạch & Lộ trình học tập
-              </h6>
-              <span className="text-blue-100/90 text-xs font-medium block truncate mt-0.5">
-                Đồng bộ Khóa {detectedCohort} • {major}
-              </span>
-            </div>
-          </div>
-          <div className="w-[88px] shrink-0 pointer-events-none" />
-        </div>
-      </div>
+      {/* [N7] Thanh trên dùng chung */}
+      <ScreenBar title="Lộ trình học tập" subtitle="Chọn ngành, học kỳ và mục tiêu" onBack={onDismiss} />
 
       {/* Nội dung chính */}
       <div className="p-3.5 space-y-3.5 flex-1 pb-28 max-w-lg mx-auto w-full overflow-x-hidden relative">

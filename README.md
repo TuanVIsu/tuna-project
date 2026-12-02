@@ -21,6 +21,23 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 11:58 +07:00] Bản sắc riêng "đường và nút" từ logo TUNA, đồng bộ mọi trang (N1–N8)
+
+Đợt M bám ảnh mẫu quá sát. Đợt này lấy ngôn ngữ thiết kế từ chính logo TUNA (vòng quỹ đạo, các nút nối bằng đường, mũi tên cam đi lên): xanh `#0045ce` là màu chính, cam `#f59e0b → #f97316` là màu nhấn. Không đổi API, cơ sở dữ liệu hay hàm xử lý.
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| N1 | Header: avatar có vòng tiến độ cam (số nhiệm vụ đã xong hôm nay, ví dụ 1/3); chuông tròn, chấm cam khi có thông báo | `components/Header.jsx`, `components/layout.jsx` | Thay chuông ô vuông giống ảnh mẫu; cho thấy tiến độ ngay trên đầu |
+| N2 | Thẻ "Lộ trình hôm nay": đường ngang có các nút theo giờ (ca học + tự học), xong = xanh, sắp tới = cam, nút đích cờ cam; nút hiện lần lượt khi mở trang. Lướt xuống thì thẻ thu thành thanh nhỏ dính dưới header (chấm tiến độ + ca kế tiếp), chạm để cuộn lên | `pages/index/HomeSection.jsx`, `css/app.scss` | Thay thẻ xếp chồng giống ảnh mẫu; theo yêu cầu có chuyển động khi lướt xem lịch |
+| N3 | Ô chức năng nền màu nhạt, icon 2 tông; nút bút nhỏ ở góc để tuỳ chỉnh; "Tất cả ›" mở bảng 9 chức năng; tiêu đề khối có nút cam phía trước | `HomeSection.jsx`, `app.scss` | Thay icon bóng 3D và hàng nút giống ảnh mẫu |
+| N4 | "Sắp tới": trục dọc chia theo ngày, mỗi ca là một nút màu theo loại (học / trực tuyến / thi) | `HomeSection.jsx`, `app.scss` | Thay thẻ 2 cột giống ảnh mẫu |
+| N5 | Thanh dưới nổi (cách mép 12px, bo tròn, có bóng); tab đang chọn: icon xanh + chấm cam | `components/BottomBar.jsx` | Thay vòng tròn phát sáng giống ảnh mẫu |
+| N6 | Thành phần `PageHero` (dải xanh có họa tiết quỹ đạo, tiêu đề, số liệu, nút); áp cho AI Hub, Tài liệu, Cộng đồng, Hồ sơ, Bài tập, Lịch trình, Thành tích. Lịch trình bỏ gradient Google-blue riêng, Thành tích bỏ gradient cam → tím riêng; nút "Tối ưu lộ trình" màu cam | `components/PageHero.jsx` (mới), 7 file trong `pages/index/` | Các trang trước đây mỗi trang một kiểu header |
+| N7 | Thành phần `ScreenBar` cho màn toàn màn hình: Thời khóa biểu, Thư viện số, Lộ trình học tập (khảo sát), đọc tài liệu, kết quả AI; màn làm bài tập đổi sang cùng nền | `components/ScreenBar.jsx` (mới), `ScheduleModal.jsx`, `LibraryModal.jsx`, `AcademicSurveyModal.jsx`, `DocsSection.jsx`, `AIHubSection.jsx`, `TasksSection.jsx` | Đồng bộ thanh trên, đều có nút ← và chừa chỗ cụm "… ✕" của Zalo |
+| N8 | Lớp dùng chung `.btn-tuna`, `.btn-accent`, `.chip-tuna`, `.card-soft`, `.section-title`, `.tile-soft`; hình `EmptyPath` (3 nút nối) cho trạng thái trống; nút "Làm ngay" màu cam | `app.scss`, `PageHero.jsx`, `HomeSection.jsx`, `DocsSection.jsx`, `AIHubSection.jsx` | Thay các kiểu nút và thẻ trước đây mỗi chỗ một kiểu |
+
+Kiểm tra: build Mini App thành công; chụp 5 tab, 3 trang con và 3 màn toàn màn hình ở 375px; thanh thu gọn hiện khi lướt xuống; bộ test Back/Esc, đăng nhập và lỗi theo ô vẫn đạt.
+
 ### [2026-12-02 11:40 +07:00] Nâng cấp giao diện theo phong cách TUNA: vùng đầu xanh đậm, thẻ xếp chồng, icon nổi khối (M1–M7, phương án A)
 
 Lấy cảm hứng bố cục từ ảnh mẫu do người dùng gửi, nhưng giữ nền sáng, màu thương hiệu `#0045ce` và cách điều hướng cũ. Không đổi API, cơ sở dữ liệu hay hàm xử lý.

@@ -162,3 +162,22 @@ M5 — viền trái 5px (#0045ce, hoàn thành #10b981) bằng style inline vì 
 M6 — BottomBar: span w-12 h-8 rounded-full bg-blue-50 + shadow 0 0 18px rgba(0,69,206,.35).
 M7 — app.scss: .hero-surface .hero-band .stack-card .icon-3d (--glow) .card-soft .section-title.
 Kiểm tra: build OK; headless 375px; tuỳ chỉnh lưu tuna_home_shortcuts__u1; Back đóng bảng chức năng.
+
+[2026-12-02 11:58 +07:00] Đợt N1–N8: bản sắc "đường và nút" + đồng bộ mọi trang
+Token: --tuna-blue #0045ce, --tuna-deep #0b2466, --tuna-accent #f59e0b, --tuna-accent-2 #f97316, --tuna-surface #f5f7fc.
+Bỏ các lớp của đợt M: .icon-3d, .stack-card, quầng sáng radial (đã xoá khỏi app.scss).
+N1 — Header: prop progress {done,total}; vòng SVG r=23, strokeDashoffset; layout nghe sự kiện "tuna_daily_progress"
+     (HomeSection phát theo dynamicTaskList) và nhớ trong sessionStorage.
+N2 — todayPath = ca học hôm nay (done khi giờ kết thúc <= bây giờ) + dbTimelinesToday, xếp theo giờ; hiện tối đa 5 nút + nút đích.
+     .path-node có animation nodePop trễ theo --i (110ms/nút), .path-fill pathGrow 700ms.
+     Thanh thu gọn: IntersectionObserver (root = main, rootMargin -56px) -> data-show; bọc trong sticky h-0 nên không chiếm chỗ.
+N3 — ALL_ACTIONS dùng tileBg/tileFg; .tile-soft; nút bút absolute ở góc thẻ.
+N4 — upcomingClasses lấy 4 ca, nhóm theo ngày; .rail/.rail-node (--node theo loại).
+N5 — nav fixed left/right 12px, bottom max(sab,10px); main paddingBottom + 32px.
+N6 — PageHero (full-bleed, marginTop -28, paddingTop 24) + Orbit SVG + HeroButton; khối đầu tiên dùng .hero-overlap (-44px).
+     ChatSection: bỏ h-[calc(100vh-140px)], tính lại chiều cao theo header + dock.
+     TimelinePage: #0b57d0/#1a73e8 -> #0045ce, #174ea6 -> #0b2466.
+N7 — ScreenBar thay khối header ở Schedule/Library/Survey; Docs viewer và AIHub study: bỏ tầng 1 trắng, chèn ScreenBar,
+     giữ tầng 2 công cụ. Tasks study: hero-surface + khoảng chừa 96px cho cụm Zalo (trước đây nút Lưu bài nằm dưới cụm này).
+N8 — EmptyPath ở Trang chủ (Sắp tới), Tài liệu, AI Hub; "Làm ngay" -> .btn-accent; "Tải tệp" AI Hub -> .btn-tuna.
+Kiểm tra: build OK; ảnh 375px các tab/trang con/màn toàn màn hình; back_test.js đạt.

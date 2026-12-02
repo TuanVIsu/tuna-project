@@ -1,5 +1,6 @@
 // src/components/ScheduleModal.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { ScreenBar } from "./ScreenBar";
 
 import { API_BASE } from "../config";
 import { useBackLayer } from "../services/backStack";
@@ -423,33 +424,12 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
         onChange={handleScanScheduleImages}
       />
 
-      {/* 1. Header Bar chuẩn Zalo */}
-      <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white sticky-top shadow-xs select-none">
-        <div style={{ height: "var(--top-inset)", width: "100%" }} />
-
-        <div className="px-4 pb-3 pt-1 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border-0 text-white transition shrink-0 cursor-pointer shadow-2xs"
-              aria-label="Quay lại" title="Quay lại"
-            >
-              <i className="bi bi-chevron-left text-sm font-black"></i>
-            </button>
-            
-            <div className="flex flex-col justify-center min-w-0 flex-1">
-              <h6 className="mb-0 font-black text-[16px] tracking-tight leading-tight truncate text-white">
-                Thời khóa biểu đào tạo
-              </h6>
-              <span className="text-blue-100/90 text-xs font-medium block truncate mt-0.5">
-                {loading ? "Đang đồng bộ..." : `Học kỳ hiện tại: ${schedules.length} môn học`}
-              </span>
-            </div>
-          </div>
-
-          <div className="w-[105px] shrink-0 pointer-events-none" />
-        </div>
-      </div>
+      {/* [N7] Thanh trên dùng chung */}
+      <ScreenBar
+        title="Thời khóa biểu"
+        subtitle={loading ? "Đang đồng bộ…" : `${schedules.length} môn học kỳ này`}
+        onBack={onClose}
+      />
 
       {/* 2. KHU VỰC ĐIỀU KHIỂN ĐÃ TỐI ƯU GIAO DIỆN KHÔNG BỊ ÉP CHỮ */}
       <div className="bg-white px-3.5 py-2.5 border-b border-slate-200/80 flex flex-col gap-2.5 shadow-2xs">

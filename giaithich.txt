@@ -146,3 +146,29 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Cột trái cố định 64px chỉ chứa thời gian (tiết, giờ bắt đầu), cột phải chứa nội dung. Mắt quét dọc cột trái
     để biết "khi nào", rồi mới đọc "học gì". Thanh màu 3px giữa hai cột phân biệt học thường (xanh), trực tuyến
     (tím) và thi (cam) mà không cần thêm chữ.
+
+[2026-12-02] Đợt N1–N8
+
+22. Vì sao lấy logo làm gốc cho phong cách?
+    Một giao diện "có nét riêng" cần một ý tưởng mà app khác không có sẵn. Logo TUNA đã có: vòng quỹ đạo, các nút
+    nối bằng đường thẳng và mũi tên cam đi lên, tức là "đi từng bước trên lộ trình học". Ý đó được dùng thống nhất:
+    tiến độ ngày là một đường có nút, lịch sắp tới là các nút trên trục dọc, tiêu đề khối mở đầu bằng một nút cam,
+    trạng thái trống là 3 nút nối nhau. Người dùng nhận ra TUNA qua họa tiết này dù chỉ nhìn một màn bất kỳ.
+
+23. Vì sao thêm màu nhấn cam?
+    Chỉ có xanh thì mọi thứ quan trọng như nhau. Cam lấy từ mũi tên và dấu tick trong logo, chỉ dùng cho "việc nên
+    làm tiếp" (nút sắp tới, nút Làm ngay, Tối ưu lộ trình, vòng tiến độ). Chữ trên nền cam dùng màu gần đen
+    (#1f1300, khoảng 9:1) vì chữ trắng trên cam chỉ đạt khoảng 2:1.
+
+24. Hiệu ứng khi lướt xuống
+    Thẻ "Lộ trình hôm nay" là thứ quan trọng nhất của ngày nhưng sẽ trôi khỏi màn khi người dùng lướt xem lịch.
+    Khi thẻ khuất, một thanh nhỏ trượt xuống dưới header (220ms), giữ lại chấm tiến độ và ca kế tiếp; chạm vào để
+    cuộn lên. Dùng IntersectionObserver thay vì nghe sự kiện scroll nên không tốn tài nguyên mỗi lần cuộn.
+    Các nút trên đường lộ trình hiện lần lượt một lần khi mở trang: đây là chuyển động duy nhất tự chạy, dùng để
+    kéo mắt về thẻ chính. Người bật "Giảm chuyển động" sẽ thấy ngay trạng thái cuối.
+
+25. Vì sao gom header các trang thành PageHero và ScreenBar?
+    Trước đây Lịch trình dùng xanh Google, Thành tích dùng gradient cam -> tím, Bài tập dùng banner riêng, các màn toàn
+    màn hình lúc nền xanh lúc nền trắng. Mỗi lần chuyển màn, người dùng phải định hướng lại. Hai thành phần dùng
+    chung bảo đảm cùng màu, cùng vị trí nút quay lại, cùng khoảng chừa cho cụm "… ✕" của Zalo; sửa một chỗ là đổi
+    được tất cả.

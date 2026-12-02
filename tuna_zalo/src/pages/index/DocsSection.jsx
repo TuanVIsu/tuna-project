@@ -1,5 +1,7 @@
 // tuna_zalo/src/pages/index/DocsSection.jsx
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { ScreenBar } from "../../components/ScreenBar";
+import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
 import {
   fetchDocumentsFromDB,
   saveDocumentToDB,
@@ -433,23 +435,10 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
     return (
       <div className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column z-50 overflow-hidden">
+        <ScreenBar title={viewingDoc.name} subtitle={isAiDoc ? "Bản tóm tắt AI" : `Tệp ${ext}`} onBack={() => setViewingDoc(null)} />
         <div className="bg-white border-b border-slate-200/80 shadow-xs shrink-0 z-20 select-none">
-          <div style={{ height: "var(--top-inset)", width: "100%" }} />
-          <div className="px-3.5 pt-1.5 pb-2 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <button
-                onClick={() => setViewingDoc(null)}
-                className="tap-target w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center border border-slate-200 active:scale-90 transition cursor-pointer shrink-0"
-                aria-label="Rời khỏi" title="Rời khỏi"
-              >
-                <i className="bi bi-arrow-left font-bold text-sm"></i>
-              </button>
-              <h6 className="m-0 font-black text-slate-900 text-[15px] truncate">
-                {viewingDoc.name}
-              </h6>
-            </div>
-            <div className="w-[105px] shrink-0 pointer-events-none" />
-          </div>
+          
+          
           <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2 border-t border-slate-50 pt-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <span className="text-xs font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 truncate">
@@ -568,12 +557,14 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
   return (
     <div className="flex flex-col gap-3 pb-24 px-1 w-full max-w-full">
       <AppToast toast={toast} onClose={hideToast} />
-      {/* [K3] Tiêu đề + nút tải lên trên 1 hàng */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <h3 className="section-title">Tài liệu của tôi</h3>
+      <PageHero
+        title="Tài liệu của tôi"
+        subtitle={`${docCounts.all} tài liệu · ${relevantVideos.length} video bài giảng`}
+        action={
         <label
           aria-label="Tải tệp lên"
-          className={`press h-11 px-3.5 rounded-xl bg-[#0045ce] text-white font-bold text-xs shadow-md shadow-blue-600/20 flex items-center gap-1.5 shrink-0 m-0 cursor-pointer ${uploading ? "opacity-60 pointer-events-none" : ""}`}
+          className={`press h-10 px-3.5 rounded-xl border border-white/25 text-white font-bold text-[13px] flex items-center gap-1.5 m-0 cursor-pointer ${uploading ? "opacity-60 pointer-events-none" : ""}`}
+          style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
         >
           {uploading ? (
             <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -590,9 +581,10 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
             className="hidden"
           />
         </label>
-      </div>
+        }
+      />
 
-      <div className="bg-white p-1 rounded-2xl border border-slate-200 flex items-center gap-1 shadow-2xs" role="tablist">
+      <div className="hero-overlap card-soft !rounded-2xl p-1 flex items-center gap-1" role="tablist">
         {[
           { id: "all", label: "Tất cả", count: docCounts.all },
           { id: "files", label: "Tệp", count: docCounts.files },
@@ -620,8 +612,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
       <div className="card-soft p-3">
         {filteredDocuments.length === 0 ? (
-          <div className="text-center py-5 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
-            <i className="bi bi-folder-plus text-2xl text-slate-400 mb-1 block" aria-hidden="true"></i>
+          <div className="text-center py-5 rounded-2xl bg-slate-50">
+            <EmptyPath className="mx-auto mb-2 block" />
             <p className="text-xs text-slate-600 font-semibold m-0">Chưa có tài liệu. Bấm “Tải lên” để thêm.</p>
           </div>
         ) : (

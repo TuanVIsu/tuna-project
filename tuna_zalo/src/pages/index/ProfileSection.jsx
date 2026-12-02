@@ -1,5 +1,6 @@
 // src/pages/index/ProfileSection.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { PageHero, HeroButton } from "../../components/PageHero";
 import { io } from "socket.io-client";
 import { getCurrentUser } from "../../services/authService";
 
@@ -358,8 +359,10 @@ const handleSaveProfile = async (e) => {
         </div>
       )}
 
+      <PageHero title="Hồ sơ của tôi" subtitle="Tài khoản sinh viên TUNA" />
+
       {/* Thẻ thông tin cá nhân */}
-      <div className="card-soft p-4 flex flex-col gap-3">
+      <div className="hero-overlap card-soft p-4 flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-[#0045ce] p-0.5 shadow-xs shrink-0 bg-blue-50 flex items-center justify-center">
             <img src={user?.avatar || DEFAULT_AVATAR} alt="Avatar" className="w-full h-full object-cover rounded-full" onError={(e) => { e.target.src = DEFAULT_AVATAR; }} />

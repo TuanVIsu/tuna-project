@@ -1,5 +1,6 @@
 // tuna_zalo/src/pages/index/TimelinePage.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { PageHero, HeroButton } from "../../components/PageHero";
 
 import { API_BASE } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
@@ -364,7 +365,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
   useBackLayer(!!showItemModal, () => setShowItemModal(false));
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FAFC] pb-24 text-slate-800 antialiased w-full relative">
+    <div className="flex flex-col gap-3 pb-6 text-slate-800 antialiased w-full relative">
       {toastMessage && (
         <div 
           className="fixed top-20 left-4 right-4 z-[1200] flex items-center justify-between p-3.5 rounded-2xl shadow-xl border animate-in slide-in-from-top duration-300 backdrop-blur-md"
@@ -391,69 +392,43 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
         </div>
       )}
 
-      {/* 1. Header Hero Tinh Gọn */}
-      <div 
-        className="bg-gradient-to-br from-[#0b57d0] via-[#1a73e8] to-[#174ea6] text-white p-4 pb-6 rounded-b-[32px] shadow-sm relative overflow-hidden select-none"
-        style={{ paddingTop: "var(--top-inset)" }}
-      >
-        <div className="flex items-center justify-between relative z-10 mb-3">
+      <PageHero
+        title="Lịch trình tự học"
+        subtitle={`${academicProfile?.major || "Hệ Thống Thông Tin"} · ${targetGoalName}`}
+        onBack={onBack}
+        action={
           <button
-            onClick={onBack}
-            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer"
+            type="button"
+            onClick={onOpenScheduleModal}
+            aria-label="Thời khóa biểu trường"
+            className="press w-10 h-10 rounded-xl border border-white/25 text-white flex items-center justify-center"
+            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
           >
-            <i className="bi bi-chevron-left font-black text-xs"></i>
+            <i className="bi bi-calendar3" aria-hidden="true"></i>
           </button>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={handleOpenAdd}
-              className="h-8 px-2.5 bg-white text-[#0b57d0] rounded-xl text-xs font-black shadow-xs active:scale-95 transition border-0 cursor-pointer flex items-center gap-1 whitespace-nowrap"
-            >
-              <i className="bi bi-plus-lg text-[11px]"></i>
-              <span>Thêm lịch</span>
-            </button>
-
-            <button
-              onClick={() => handleTriggerWRRPlan(false)}
-              disabled={isWrrGenerating}
-              className="h-8 px-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-black shadow-xs active:scale-95 transition border-0 cursor-pointer flex items-center gap-1 whitespace-nowrap"
-            >
-              {isWrrGenerating ? (
-                <span className="spinner-border spinner-border-sm text-[11px]"></span>
-              ) : (
-                <i className="bi bi-arrow-repeat text-[11px]"></i>
-              )}
-              <span>Tối ưu WRR</span>
-            </button>
-
-            <button
-              onClick={onOpenScheduleModal}
-              className="tap-target w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
-              aria-label="Thời khóa biểu trường" title="Thời khóa biểu trường"
-            >
-              <i className="bi bi-calendar3 text-xs"></i>
-            </button>
-          </div>
+        }
+      >
+        <div className="flex items-center gap-2">
+          <HeroButton icon="bi-plus-lg" onClick={handleOpenAdd}>Thêm lịch</HeroButton>
+          <button
+            type="button"
+            onClick={() => handleTriggerWRRPlan(false)}
+            disabled={isWrrGenerating}
+            className="press btn-accent !h-10 !text-[13px]"
+          >
+            {isWrrGenerating ? (
+              <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            ) : (
+              <i className="bi bi-magic" aria-hidden="true"></i>
+            )}
+            Tối ưu lộ trình
+          </button>
         </div>
-
-        <div className="relative z-10 space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-bold">
-              {academicProfile?.major || "Hệ Thống Thông Tin"}
-            </span>
-            <span className="text-blue-100 text-xs font-medium">
-              {targetGoalName}
-            </span>
-          </div>
-          <h2 className="text-[18px] font-black m-0 tracking-tight text-white leading-tight">
-            Lịch Trình Tự Học Thông Minh
-          </h2>
-        </div>
-      </div>
+      </PageHero>
 
       {/* 2. Dải Chọn Ngày Trong Tuần (Lịch Trình Ngang) */}
-      <div className="px-4 -mt-3 relative z-20">
-        <div className="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200/80">
+      <div className="hero-overlap">
+        <div className="card-soft p-2.5">
           <div className="flex items-center justify-between px-1 mb-2">
             <button
               onClick={() => handleShiftWeek(-1)} aria-label="Tuần trước"
@@ -485,9 +460,9 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   onClick={() => setSelectedDayKey(dKey)}
                   className={`py-2 rounded-xl transition cursor-pointer flex flex-col items-center justify-center relative ${
                     isSelected
-                      ? "bg-[#0b57d0] text-white shadow-xs"
+                      ? "bg-[#0045ce] text-white shadow-xs"
                       : isToday
-                      ? "bg-blue-50 text-[#0b57d0] font-bold"
+                      ? "bg-blue-50 text-[#0045ce] font-bold"
                       : "hover:bg-slate-50 text-slate-700"
                   }`}
                 >
@@ -496,7 +471,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   </span>
                   <span className="text-[13px] font-black leading-none">{d.getDate()}</span>
                   {isToday && !isSelected && (
-                    <span className="w-1 h-1 rounded-full bg-[#0b57d0] mt-1"></span>
+                    <span className="w-1 h-1 rounded-full bg-[#0045ce] mt-1"></span>
                   )}
                 </div>
               );
@@ -525,7 +500,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
 
         {loading ? (
           <div className="py-12 text-center text-xs font-bold text-slate-500">
-            <span className="spinner-border spinner-border-sm text-[#0b57d0] me-2"></span>
+            <span className="spinner-border spinner-border-sm text-[#0045ce] me-2"></span>
             Đang tải dữ liệu ca học...
           </div>
         ) : dayScheduleData.totalCount === 0 ? (
@@ -541,7 +516,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             </div>
             <button
               onClick={() => handleTriggerWRRPlan(false)}
-              className="px-4 py-2 bg-[#0b57d0] hover:bg-blue-700 text-white rounded-xl text-xs font-bold border-0 cursor-pointer active:scale-95 transition"
+              className="px-4 py-2 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-xs font-bold border-0 cursor-pointer active:scale-95 transition"
             >
               Chạy thuật toán WRR
             </button>
@@ -559,11 +534,11 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   <div
                     key={item.id}
                     onClick={onOpenScheduleModal}
-                    className="bg-white rounded-2xl p-3 shadow-xs border border-slate-200/80 border-l-[4px] border-l-[#0b57d0] flex items-center justify-between cursor-pointer hover:border-blue-300 transition"
+                    className="bg-white rounded-2xl p-3 shadow-xs border border-slate-200/80 border-l-[4px] border-l-[#0045ce] flex items-center justify-between cursor-pointer hover:border-blue-300 transition"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 bg-blue-50 text-[#0b57d0] font-black text-[11px] rounded-md">
+                        <span className="px-2 py-0.5 bg-blue-50 text-[#0045ce] font-black text-[11px] rounded-md">
                           {item.category === "exam" ? "Lịch thi" : "Chính khóa"}
                         </span>
                         <span className="text-xs font-bold text-slate-500">
@@ -647,7 +622,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                               ? "bg-slate-100 text-slate-500"
                               : isDoc
                               ? "bg-amber-400 hover:bg-amber-500 text-slate-950"
-                              : "bg-[#0b57d0] hover:bg-blue-700 text-white"
+                              : "bg-[#0045ce] hover:bg-blue-700 text-white"
                           }`}
                         >
                           <span>{isDone ? "Xem lại" : isDoc ? "Đọc bài" : "Luyện ngay"}</span>
@@ -674,7 +649,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <span className="px-2.5 py-1 bg-blue-50 text-[#0b57d0] text-xs font-black rounded-lg">
+              <span className="px-2.5 py-1 bg-blue-50 text-[#0045ce] text-xs font-black rounded-lg">
                 Chi Tiết Ca Rèn Luyện
               </span>
               <button
@@ -762,7 +737,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   setViewingDetailTask(null);
                   handleTaskAction(t);
                 }}
-                className="flex-1 h-9 rounded-xl bg-[#0b57d0] hover:bg-blue-700 text-white font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
+                className="flex-1 h-9 rounded-xl bg-[#0045ce] hover:bg-blue-700 text-white font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
               >
                 <span>Thực hiện ngay</span>
                 <i className="bi bi-arrow-right-short text-base leading-none"></i>
@@ -797,7 +772,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="Ví dụ: Ôn tập 10 câu trắc nghiệm..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0b57d0] text-xs font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs font-semibold"
                 />
               </div>
 
@@ -809,7 +784,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                     value={formData.timeSlot}
                     onChange={(e) => setFormData({ ...formData, timeSlot: e.target.value })}
                     placeholder="19:30 - 20:15"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0b57d0] text-xs font-semibold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs font-semibold"
                   />
                 </div>
                 <div>
@@ -818,7 +793,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                     type="number"
                     value={formData.durationMinutes}
                     onChange={(e) => setFormData({ ...formData, durationMinutes: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0b57d0] text-xs font-semibold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs font-semibold"
                   />
                 </div>
               </div>
@@ -828,7 +803,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                 <select
                   value={formData.taskType}
                   onChange={(e) => setFormData({ ...formData, taskType: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0b57d0] text-xs bg-white font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs bg-white font-semibold"
                 >
                   <option value="quiz">Luyện đề trắc nghiệm (Quiz)</option>
                   <option value="doc_study">Nghiên cứu giáo trình (Tài liệu)</option>
@@ -843,7 +818,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Ghi chú kiến thức hoặc mục tiêu..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0b57d0] text-xs font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs font-semibold"
                 />
               </div>
 
@@ -858,7 +833,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                 <button
                   type="submit"
                   disabled={busyAction === "save"}
-                  className="flex-1 py-2 rounded-xl bg-[#0b57d0] text-white font-bold border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2 rounded-xl bg-[#0045ce] text-white font-bold border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
                 >
                   {busyAction === "save" && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
                   {busyAction === "save" ? "Đang lưu…" : editingItem ? "Lưu thay đổi" : "Thêm ca học"}

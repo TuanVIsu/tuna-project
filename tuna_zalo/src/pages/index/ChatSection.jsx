@@ -1,5 +1,6 @@
 // src/pages/index/ChatSection.jsx
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { PageHero, HeroButton } from "../../components/PageHero";
 import { io } from "socket.io-client";
 
 import { SERVER_URL as SOCKET_SERVER, getAuthToken } from "../../config";
@@ -529,8 +530,12 @@ export const ChatSection = ({ currentUser }) => {
   useBackLayer(!!showNicknameModal, () => setShowNicknameModal(false));
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)] w-full max-w-full relative select-none bg-[#F4F5F7]">
+    <div
+      className="flex flex-col w-full max-w-full relative select-none"
+      style={{ height: "calc(100dvh - var(--top-inset) - 60px - 112px - var(--sab, 0px) + 16px)" }}
+    >
       <style>{ANIMATION_STYLES}</style>
+      <PageHero title="Cộng đồng" subtitle="Thảo luận cùng sinh viên TUNA" tall={false} />
 
       {/* 1. TOAST THÔNG BÁO */}
       {toastMessage && (

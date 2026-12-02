@@ -1,5 +1,6 @@
 // src/pages/index/StreakLeaderboardSection.jsx
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { PageHero, HeroButton } from "../../components/PageHero";
 
 import { API_BASE } from "../../config";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=128&q=80";
@@ -135,46 +136,34 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
   }, [streakData.activeDays]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FAFC] pb-24 max-w-lg mx-auto w-full">
-      {/* 1. Header Toolbar */}
-      <div className="bg-gradient-to-r from-amber-500 via-orange-600 to-indigo-700 text-white px-4 py-3.5 shadow-sm flex items-center justify-between mb-3 rounded-b-3xl">
-        <div className="flex items-center gap-3">
+    <div className="flex flex-col pb-6 w-full">
+      <PageHero
+        title="Thành tích"
+        subtitle={`🔥 ${streakData.current_streak} ngày liên tiếp`}
+        onBack={onBack}
+        action={
           <button
             type="button"
-            onClick={onBack}
-            className="tap-target w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer active:scale-95 transition shrink-0"
-            aria-label="Quay lại" title="Quay lại"
+            disabled={loading}
+            onClick={fetchDbData}
+            aria-label="Làm mới"
+            className="press w-10 h-10 rounded-xl border border-white/25 text-white flex items-center justify-center"
+            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
           >
-            <i className="bi bi-arrow-left text-base font-bold"></i>
+            <i className={`bi bi-arrow-clockwise ${loading ? "animate-spin" : ""}`} aria-hidden="true"></i>
           </button>
-          <div>
-            <h2 className="text-base font-black m-0 leading-tight">Thành Tích & Xếp Hạng</h2>
-            <span className="text-xs text-amber-100 font-medium">
-              Dữ liệu học tập thực tế từ hệ thống
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={fetchDbData}
-          className="tap-target w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer active:scale-90 transition shadow-xs disabled:opacity-50 shrink-0"
-          aria-label="Làm mới dữ liệu từ CSDL" title="Làm mới dữ liệu từ CSDL"
-        >
-          <i className={`bi bi-arrow-clockwise text-base ${loading ? "animate-spin text-amber-200" : ""}`}></i>
-        </button>
-      </div>
+        }
+      />
 
       {/* 2. Thanh chuyển Tab */}
-      <div className="px-3.5 mb-3.5">
-        <div className="bg-slate-200/70 p-1 rounded-2xl flex gap-1 shadow-inner border border-slate-200/60">
+      <div className="hero-overlap mb-3">
+        <div className="card-soft !rounded-2xl p-1 flex gap-1">
           <button
             type="button"
             onClick={() => setActiveTab("streak")}
             className={`flex-1 py-2 rounded-xl text-xs font-black transition border-0 cursor-pointer flex items-center justify-center gap-1.5 ${
               activeTab === "streak"
-                ? "bg-white text-slate-900 shadow-sm"
+                ? "bg-[#0045ce] text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900 bg-transparent"
             }`}
           >
@@ -186,7 +175,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
             onClick={() => setActiveTab("leaderboard")}
             className={`flex-1 py-2 rounded-xl text-xs font-black transition border-0 cursor-pointer flex items-center justify-center gap-1.5 ${
               activeTab === "leaderboard"
-                ? "bg-white text-slate-900 shadow-sm"
+                ? "bg-[#0045ce] text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900 bg-transparent"
             }`}
           >
