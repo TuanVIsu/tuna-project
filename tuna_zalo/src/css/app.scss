@@ -47,6 +47,13 @@ body {
   flex-direction: column;
 }
 
+/* [IOS-2] Khung app: 100dvh co theo thanh hệ thống / bàn phím trên iOS 15.4+,
+   máy cũ hơn dùng 100vh (dòng trên) */
+.app-frame {
+  height: 100vh;
+  height: 100dvh;
+}
+
 .page {
   padding: 0;
   /* Chừa khoảng trống bằng chiều cao BottomBar + thanh vuốt iOS */

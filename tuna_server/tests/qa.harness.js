@@ -372,6 +372,10 @@ async function run() {
 
   await q(`UPDATE users SET current_streak = 7, last_active_date = NULL WHERE id = 3`);
   await q(`UPDATE users SET current_streak = 99, last_active_date = NULL WHERE id = 4`);
+  // [B2] Lời nhắc chỉ nêu số ngày khi chuỗi còn (hôm qua có học) -> thêm log hôm qua cho cả A và B
+  await q(`INSERT INTO streak_logs (user_id, activity_date, xp_earned) VALUES
+    (3, (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1, 10), (4, (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1, 10)
+    ON CONFLICT (user_id, activity_date) DO NOTHING`);
   r = await call('GET', '/api/student/notifications?userId=4', { token: A });
   const notiTxt = JSON.stringify(r.data?.data || []);
   check('TC-R15', 'IDOR', 'Thông báo: SV A gửi userId của B', 'GET /student/notifications?userId=4 (token A)', 'Trả dữ liệu của A (streak 7), không phải B (99)', r.status === 200 && /7 ngày/.test(notiTxt) && !/99 ngày/.test(notiTxt), `${r.status} ${notiTxt.slice(0, 120)}`);
@@ -430,6 +434,40 @@ async function run() {
   check('TC-SS06', 'Đúng', 'Tài khoản đã bị xóa', 'token id 9999', '401, code SESSION_EXPIRED', r.status === 401 && r.data?.code === 'SESSION_EXPIRED', `${r.status} ${short(r.data)}`);
   r = await call('GET', '/api/admin/stats', { token: A });
   check('TC-SS07', 'Phân quyền', 'Không có quyền vẫn là 403 (không bị hiểu nhầm là hết phiên)', 'token SV gọi API admin', '403', r.status === 403, r.status);
+
+  // ---------------- 11. CHUÔNG THÔNG BÁO (B2–B4) ----------------
+  // SV mới: users.last_active_date mặc định = hôm nay nhưng CHƯA có streak_logs -> phải được nhắc
+  const nu = await q(`INSERT INTO users (email,name,role,is_active) VALUES
+    ('n1@student.ctuet.edu.vn','QA Noti New','student',true),
+    ('n2@student.ctuet.edu.vn','QA Noti Keep','student',true),
+    ('n3@student.ctuet.edu.vn','QA Noti Done','student',true) RETURNING id`);
+  const [N1, N2, N3] = nu.map((x) => x.id);
+  const VN = `(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+  await q(`UPDATE users SET last_active_date = ${VN} WHERE id = $1`, [N1]);
+  await q(`UPDATE users SET current_streak = 4 WHERE id = $1`, [N2]);
+  await q(`INSERT INTO streak_logs (user_id, activity_date, xp_earned) VALUES ($1, ${VN} - 1, 10)`, [N2]);
+  await q(`UPDATE users SET current_streak = 2 WHERE id = $1`, [N3]);
+  await q(`INSERT INTO streak_logs (user_id, activity_date, xp_earned) VALUES ($1, ${VN}, 10)`, [N3]);
+  await q(`DELETE FROM admin_library_resources WHERE title LIKE 'QA-NOTI%'`);
+  await q(`INSERT INTO admin_library_resources (faculty_majors, subject_name, resource_type, title, is_published, created_at) VALUES
+    ('{HTTT}','Toán QA','doc','QA-NOTI mới',true,NOW() - INTERVAL '2 days'),
+    ('{HTTT}','Toán QA','doc','QA-NOTI cũ',true,NOW() - INTERVAL '40 days'),
+    ('{HTTT}','Toán QA','doc','QA-NOTI ẩn',false,NOW())`);
+
+  const notiOf = async (id) => (await call('GET', '/api/student/notifications', { token: tok(id) })).data?.data || [];
+  const streakOf = (list) => list.find((x) => x.type === 'streak') || {};
+  let nl = await notiOf(N1);
+  check('TC-NT01', 'Đúng', 'SV mới chưa học hôm nay', 'last_active_date = hôm nay, không có streak_logs', 'Nhắc giữ chuỗi (chưa đọc), không báo "đã hoàn thành"', streakOf(nl).isRead === false && /noti_streak_alert_/.test(streakOf(nl).id), short(streakOf(nl)));
+  check('TC-NT02', 'Đúng', 'Số XP trong lời nhắc khớp XP thật', 'mô tả thông báo', 'Có "+10 XP", không có "+20"', /\+10 XP/.test(streakOf(nl).desc || '') && !/\+20/.test(streakOf(nl).desc || ''), streakOf(nl).desc);
+  nl = await notiOf(N2);
+  check('TC-NT03', 'Đúng', 'Hôm qua có học, hôm nay chưa', 'streak 4, log hôm qua', 'Cảnh báo chuỗi 4 ngày sẽ mất', streakOf(nl).isRead === false && /4 ngày sẽ mất/.test(streakOf(nl).desc || ''), streakOf(nl).desc);
+  nl = await notiOf(N3);
+  check('TC-NT04', 'Đúng', 'Đã học hôm nay', 'log hôm nay (giờ VN)', 'Thông báo "Đã giữ chuỗi", đã đọc, mở tab streak', streakOf(nl).isRead === true && streakOf(nl).targetTab === 'streak', short(streakOf(nl)));
+  const libs = nl.filter((x) => x.type === 'library').map((x) => x.desc).join(' | ');
+  check('TC-NT05', 'Đúng', 'Học liệu: chỉ bài đăng trong 14 ngày và đã công khai', 'mới 2 ngày, cũ 40 ngày, chưa công khai', 'Chỉ có "QA-NOTI mới"', /QA-NOTI mới/.test(libs) && !/QA-NOTI cũ/.test(libs) && !/QA-NOTI ẩn/.test(libs), libs);
+  check('TC-NT06', 'Đúng', 'Thông báo học liệu mở kho học liệu', 'targetTab', "'library' (app mở LibraryModal)", nl.filter((x) => x.type === 'library').every((x) => x.targetTab === 'library'), short(nl.map((x) => x.targetTab)));
+  r = await call('GET', '/api/student/notifications');
+  check('TC-NT07', 'Phân quyền', 'Xem thông báo khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
 
 }
 

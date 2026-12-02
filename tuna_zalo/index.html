@@ -23,7 +23,9 @@
       })();
     </script>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- [OLD-1] Đã bỏ stylesheet bootstrap-icons tải từ cdn.jsdelivr.net: icon đã được đóng gói sẵn
+         (src/app.jsx import "bootstrap-icons/font/bootstrap-icons.css"). File CDN chặn hiển thị trang
+         cho tới khi tải xong; mạng yếu / CDN chậm thì máy cũ đứng ở màn hình trắng. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src * 'self' 'unsafe-inline' 'unsafe-eval' data: gap: content:"

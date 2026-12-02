@@ -1,5 +1,6 @@
 // tuna_zalo/src/pages/index/TimelinePage.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { confirmAction } from "../../components/ConfirmSheet";
 import { PageHero, HeroButton } from "../../components/PageHero";
 
 import { API_BASE } from "../../config";
@@ -269,7 +270,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
   const handleDeleteItem = async (e, id) => {
     e.stopPropagation();
     if (busyAction) return;
-    if (!window.confirm("Bạn có chắc chắn muốn xóa ca học này?")) return;
+    if (!(await confirmAction({ title: "Xóa ca học này?", message: "Ca học sẽ bị xóa khỏi lộ trình của bạn.", confirmText: "Xóa", danger: true }))) return;
 
     setBusyAction("delete");
     try {

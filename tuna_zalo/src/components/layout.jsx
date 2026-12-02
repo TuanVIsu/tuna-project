@@ -4,12 +4,12 @@ import { Header } from "./Header";
 import { BottomBar } from "./BottomBar";
 import { avatarUrlOf } from "../services/avatar";
 import { NotificationModal } from "./NotificationModal";
-import logoImg from "../static/logo.png";
+import { ConfirmHost } from "./ConfirmSheet";
 
 // Avatar mặc định học sinh 3D
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
-export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
+export const Layout = ({ children, activeTab, setActiveTab, currentUser, onNavigate }) => {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0); // [R4] số thật do NotificationModal báo lên
   // [N1] Tiến độ nhiệm vụ hôm nay cho vòng quanh avatar (Trang chủ phát sự kiện "tuna_daily_progress")
@@ -72,9 +72,8 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
   })() || DEFAULT_AVATAR;
 
   return (
-    <div className="flex flex-col h-screen w-full min-w-0 bg-[var(--tuna-surface)] text-slate-800 font-sans select-none overflow-hidden relative">
+    <div className="app-frame flex flex-col w-full min-w-0 bg-[var(--tuna-surface)] text-slate-800 font-sans select-none overflow-hidden relative">
       <Header
-        logoUrl={logoImg}
         userName={shortName}
         avatarUrl={userAvatar}
         greeting={getGreeting()}
@@ -96,9 +95,14 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser }) => {
         onClose={() => setShowNotificationModal(false)}
         onUnreadChange={setUnreadCount}
         onNavigate={(tab) => {
-          if (setActiveTab) setActiveTab(tab);
+          // [B1] Dùng bộ điều hướng chung của trang chính: "library" mở kho học liệu,
+          // trước đây bị đặt thẳng làm tab nên rơi về Trang chủ.
+          if (onNavigate) onNavigate(tab);
+          else if (setActiveTab) setActiveTab(tab);
         }}
       />
+
+      <ConfirmHost />
     </div>
   );
 };

@@ -262,3 +262,28 @@ S-2 — authenticateToken: token sai/hết hạn -> 401 SESSION_EXPIRED (trướ
       Không gỡ giao diện tại chỗ: thử nghiệm cho thấy history bị lùi về about:blank (ngăn xếp useBackLayer còn lớp mở).
       services/session.js: SESSION_KEYS + CACHED_STATS_KEYS + LOGIN_PREFILL_KEY; ProfileSection.onLogoutClick dùng lại.
 Test: TC-SS01–SS07 (ký token với exp tùy chọn); harness call() trả thêm headers. Kiểm thử app: scratchpad/session_test.js.
+
+[2026-12-02 16:25 +07:00] Đợt NT/IOS/B/OLD: thông báo, iOS, logic chuông, iPhone đời cũ
+NT  — NotificationModal.jsx viết lại: ngăn dưới (backdrop-enter + sheet-enter, rounded-t-[28px], maxHeight 100% - top-inset - 16px),
+      icon lấy token bi-* từ item.icon, màu theo bảng TONES ở app (class màu do server gửi không được Tailwind quét).
+      Trạng thái: khung chờ (lần đầu), lỗi + Thử lại (chưa có dữ liệu), trống (EmptyPath). Tải lại: lúc mount, khi mở,
+      sự kiện "tuna_study_task_completed", visibilitychange sau >= 60 giây.
+      Lưu ý: px-5/mb-5/gap-3... của Bootstrap (!important, 3rem/1rem) đè Tailwind -> dùng px-[20px], mb-[20px].
+IOS-1 — components/ConfirmSheet.jsx: confirmAction({title,message,confirmText,danger}) -> Promise<boolean>,
+      noticeAction({title,message}) -> Promise; <ConfirmHost/> gắn trong Layout, z-[1250] (modal cao nhất 1200), Back/Esc = Hủy.
+      Thay 6 window.confirm + 1 alert (force_logout: đăng xuất sau khi bấm "Đã hiểu").
+IOS-2 — layout.jsx: h-screen -> .app-frame { height:100vh; height:100dvh }.
+B1  — Layout nhận onNavigate=handleNavigate từ index.jsx ("library" mở LibraryModal, "schedule" mở ScheduleModal).
+B2–B4 — GET /student/notifications: has_today/has_yesterday từ streak_logs theo TODAY_VN; id theo ngày VN;
+      học liệu is_published và created_at >= NOW()-14 ngày, LIMIT 3; icon chỉ gửi tên bi-*.
+      config/streak.js: DAILY_CHECKIN_XP (10), TODAY_VN dùng chung cho streak.routes và student.routes.
+B5  — backStack.js: pushLayer khi ignorePops > 0 thì hoãn pushState vào deferred[], đẩy khi popstate bị bỏ qua cuối cùng
+      tới; releaseLayer của lớp còn trong deferred[] chỉ gỡ khỏi danh sách, không history.back().
+OLD-1 — index.html: bỏ <link> bootstrap-icons từ cdn.jsdelivr.net (app.jsx đã import bootstrap-icons.css).
+OLD-2 — services/lazyPage.jsx: lazyPage(factory) = React.lazy + thử lại 1 lần sau 800ms; prefetchPages() chạy 2 giây sau khi
+      có currentUser; PageErrorBoundary + Suspense bọc renderContent() trong div key={activeTab}.
+      Trang chủ vẫn nằm trong file chính. Chunk: index 286KB, AIHub 34KB, Chat 31KB, Docs 53KB, Tasks 33KB, Timeline 23KB,
+      Profile 21KB, Streak 11KB.
+OLD-3 — BottomBar: bg-white/95 backdrop-blur-xl -> bg-white. layout.jsx bỏ import logo.png (Header không dùng logoUrl).
+Test: TC-NT01–NT07 trong tests/qa.harness.js; TC-R15 thêm streak_logs hôm qua cho SV A và B.
+Kiểm thử app: scratchpad/shoot_noti.js (API giả cổng 5999, khung 375x667); scratchpad/acorn_check.js (cú pháp ES2017).

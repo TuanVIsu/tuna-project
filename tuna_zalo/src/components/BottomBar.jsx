@@ -59,7 +59,7 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="fixed left-3 right-3 z-40 select-none bg-white/95 backdrop-blur-xl rounded-[24px] border border-slate-200/70 px-1 py-1 flex justify-between items-center shadow-[0_12px_30px_-10px_rgba(11,36,102,0.35)]"
+      className="fixed left-3 right-3 z-40 select-none bg-white rounded-[24px] border border-slate-200/70 px-1 py-1 flex justify-between items-center shadow-[0_12px_30px_-10px_rgba(11,36,102,0.35)]"
       style={{ bottom: "max(var(--sab, 0px), 10px)" }}
     >
       {tabs.map((tab) => {

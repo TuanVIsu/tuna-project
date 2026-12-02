@@ -11,6 +11,14 @@ const stack = []; // [{ id, close }]
 let seq = 0;
 let ignorePops = 0;
 let installed = false;
+// [B5] Lớp mở ngay sau khi lớp khác vừa đóng (vd. bấm thông báo -> đóng ngăn rồi mở kho học liệu):
+// history.back() của lớp cũ chạy bất đồng bộ, nếu pushState ngay thì lần lùi đó rơi nhầm
+// sang mục của lớp mới -> lệch 1 bước, lần Back sau thoát hẳn Mini App. Nên hoãn pushState
+// tới khi lần lùi kia xong.
+const deferred = []; // id các lớp chờ pushState
+const flushDeferred = () => {
+  while (deferred.length) window.history.pushState({ tunaLayer: deferred.shift() }, "");
+};
 
 const install = () => {
   if (installed || typeof window === "undefined") return;
@@ -19,6 +27,7 @@ const install = () => {
   window.addEventListener("popstate", () => {
     if (ignorePops > 0) {
       ignorePops -= 1;
+      if (ignorePops === 0) flushDeferred();
       return;
     }
     const top = stack.pop();
@@ -36,7 +45,8 @@ const pushLayer = (close) => {
   install();
   const id = ++seq;
   stack.push({ id, close });
-  window.history.pushState({ tunaLayer: id }, "");
+  if (ignorePops > 0) deferred.push(id);
+  else window.history.pushState({ tunaLayer: id }, "");
   return id;
 };
 
@@ -45,6 +55,11 @@ const releaseLayer = (id) => {
   const idx = stack.findIndex((l) => l.id === id);
   if (idx === -1) return; // đã được đóng bằng Back
   stack.splice(idx, 1);
+  const d = deferred.indexOf(id);
+  if (d !== -1) {
+    deferred.splice(d, 1); // chưa kịp có mục history -> không cần lùi
+    return;
+  }
   ignorePops += 1;
   window.history.back();
 };

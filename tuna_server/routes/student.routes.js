@@ -4,6 +4,7 @@ const router = express.Router();
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
+const { DAILY_CHECKIN_XP, TODAY_VN } = require('../config/streak');
 
 // 1. LIÊN KẾT & CẬP NHẬT HỒ SƠ SINH VIÊN
 router.post('/link', requireUser, async (req, res) => {
@@ -118,50 +119,70 @@ router.get('/notifications', requireUser, async (req, res) => {
   try {
     const authId = getAuthUserId(req);
     const notifications = [];
-    const todayStr = new Date().toISOString().slice(0, 10);
 
+    // [B2] "Đã giữ chuỗi hôm nay" lấy từ streak_logs theo ngày VN — cùng căn cứ với /streak/check-in.
+    // Trước đây dùng users.last_active_date (mặc định CURRENT_DATE khi tạo tài khoản) và ngày UTC,
+    // nên tài khoản mới bị báo "đã hoàn thành", còn 0h–7h sáng thì báo sai ngày.
     const userRes = await pool.query(
-      `SELECT current_streak, xp_points, last_active_date 
-       FROM users 
-       WHERE id = $1
+      `SELECT u.current_streak,
+              TO_CHAR(${TODAY_VN}, 'YYYY-MM-DD') AS today_vn,
+              EXISTS (SELECT 1 FROM streak_logs l WHERE l.user_id = u.id AND l.activity_date = ${TODAY_VN}) AS has_today,
+              EXISTS (SELECT 1 FROM streak_logs l WHERE l.user_id = u.id AND l.activity_date = ${TODAY_VN} - 1) AS has_yesterday
+       FROM users u
+       WHERE u.id = $1
        LIMIT 1`,
       [authId]
-    ).catch(() => ({ rows: [] }));
+    );
+    const u = userRes.rows[0] || {};
+    const today = u.today_vn || new Date().toISOString().slice(0, 10);
+    const streak = Number(u.current_streak) || 0;
 
-    const userData = userRes.rows[0];
-    const isDoneStreak = userData?.last_active_date &&
-      new Date(userData.last_active_date).toISOString().slice(0, 10) === todayStr;
-
-    if (!isDoneStreak) {
+    if (u.has_today) {
       notifications.push({
-        id: `noti_streak_alert_${todayStr}`,
+        id: `noti_streak_done_${today}`,
         type: 'streak',
-        title: 'Chưa giữ chuỗi Streak hôm nay! 🔥',
-        desc: `Chuỗi hiện tại là ${userData?.current_streak || 0} ngày. Hoàn thành 1 bài trắc nghiệm để nhận +20 XP!`,
-        time: 'Hôm nay',
-        isRead: false,
-        targetTab: 'tasks',
-        icon: 'bi-fire text-amber-500 bg-amber-50 border-amber-200',
-      });
-    } else {
-      notifications.push({
-        id: `noti_streak_done_${todayStr}`,
-        type: 'streak',
-        title: 'Đã hoàn thành mục tiêu ngày 🚀',
-        desc: `Bạn đã giữ vững chuỗi ${userData.current_streak} ngày liên tiếp (+20 XP tích lũy).`,
+        title: 'Đã giữ chuỗi hôm nay',
+        desc: `Bạn đang giữ chuỗi ${streak} ngày liên tiếp. Hẹn gặp lại ngày mai!`,
         time: 'Hôm nay',
         isRead: true,
         targetTab: 'streak',
-        icon: 'bi-trophy-fill text-emerald-600 bg-emerald-50 border-emerald-200',
+        icon: 'bi-trophy-fill',
+      });
+    } else if (u.has_yesterday && streak > 0) {
+      // [B3] Số XP lấy từ hằng số dùng chung (trước ghi cứng +20 trong khi thực tế cộng 10)
+      notifications.push({
+        id: `noti_streak_alert_${today}`,
+        type: 'streak',
+        title: 'Giữ chuỗi hôm nay',
+        desc: `Chuỗi ${streak} ngày sẽ mất nếu hôm nay bạn chưa học. Hoàn thành 1 nhiệm vụ để giữ chuỗi và nhận +${DAILY_CHECKIN_XP} XP.`,
+        time: 'Hôm nay',
+        isRead: false,
+        targetTab: 'tasks',
+        icon: 'bi-fire',
+      });
+    } else {
+      notifications.push({
+        id: `noti_streak_alert_${today}`,
+        type: 'streak',
+        title: 'Bắt đầu chuỗi học hôm nay',
+        desc: `Hoàn thành 1 nhiệm vụ học để bắt đầu chuỗi mới và nhận +${DAILY_CHECKIN_XP} XP.`,
+        time: 'Hôm nay',
+        isRead: false,
+        targetTab: 'tasks',
+        icon: 'bi-fire',
       });
     }
 
-    // Học liệu mới
+    // [B4] Chỉ báo học liệu đăng trong 14 ngày gần đây (trước đây luôn lấy 2 bài mới nhất
+    // dù đã đăng từ lâu, nên tài khoản mới nào cũng có 2 tin "mới" chưa đọc).
     const libraryRes = await pool.query(
-      `SELECT id, title, subject_name AS subject, TO_CHAR(created_at, 'DD/MM') as formatted_date 
-       FROM admin_library_resources 
-       WHERE is_published = true 
-       ORDER BY created_at DESC LIMIT 2`
+      `SELECT id, title, subject_name AS subject,
+              TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM') AS formatted_date
+       FROM admin_library_resources
+       WHERE is_published = true
+         AND created_at >= NOW() - INTERVAL '14 days'
+       ORDER BY created_at DESC
+       LIMIT 3`
     ).catch(() => ({ rows: [] }));
 
     libraryRes.rows.forEach((doc) => {
@@ -169,11 +190,11 @@ router.get('/notifications', requireUser, async (req, res) => {
         id: `noti_lib_${doc.id}`,
         type: 'library',
         title: `Học liệu mới: ${doc.subject}`,
-        desc: `Tài liệu vừa cập nhật: "${doc.title}". Bấm để xem hoặc lưu về máy.`,
+        desc: `"${doc.title}" vừa được đăng. Bấm để xem hoặc lưu về máy.`,
         time: doc.formatted_date || 'Gần đây',
         isRead: false,
         targetTab: 'library',
-        icon: 'bi-journal-bookmark-fill text-blue-600 bg-blue-50 border-blue-200',
+        icon: 'bi-journal-bookmark-fill',
       });
     });
 

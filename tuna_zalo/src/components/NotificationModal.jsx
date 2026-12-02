@@ -1,14 +1,19 @@
 // src/components/NotificationModal.jsx
-import React, { useState, useEffect, useCallback } from "react";
+// [NT-2] Thông báo dạng ngăn trượt từ dưới lên (cùng kiểu với bảng đổi ảnh đại diện).
+// [R4] Danh sách đã đọc / đã xóa lưu RIÊNG theo tài khoản.
+import React, { useState, useEffect, useCallback, useRef } from "react";
 
 import { API_BASE, getAuthToken } from "../config";
 import { useBackLayer } from "../services/backStack";
 import { getDaily, setDaily } from "../services/dailyProgress";
+import { confirmAction } from "./ConfirmSheet";
+import { EmptyPath } from "./PageHero";
 
-// [R4] Danh sách đã đọc / đã xóa lưu RIÊNG theo tài khoản (trước đây dùng chung cho mọi tài khoản trên máy)
 const READ_KEY = "tuna_noti_read";
 const DELETED_KEY = "tuna_noti_deleted";
 const MAX_IDS = 200;
+const REFRESH_AFTER_MS = 60 * 1000; // quay lại app sau >= 1 phút thì tải lại
+
 const loadIds = (key) => {
   try {
     const v = JSON.parse(getDaily(key) || "[]");
@@ -19,50 +24,75 @@ const loadIds = (key) => {
 };
 const saveIds = (key, ids) => setDaily(key, JSON.stringify(Array.from(new Set(ids)).slice(-MAX_IDS)));
 
+// [NT-1] Server gửi tên icon (vd "bi-fire ..."); màu lấy theo bảng cố định ở app
+// (class màu viết ở server không được Tailwind quét nên có thể không tồn tại trong CSS).
+const TONES = {
+  "bi-fire": { fg: "#d97706", bg: "#fffbeb" },
+  "bi-trophy-fill": { fg: "#059669", bg: "#ecfdf5" },
+  "bi-journal-bookmark-fill": { fg: "#0045ce", bg: "#eff4ff" },
+};
+const iconOf = (item) => {
+  const name = String(item.icon || "")
+    .split(/\s+/)
+    .find((c) => /^bi-[a-z0-9-]+$/.test(c));
+  return name || "bi-bell";
+};
+
 export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange }) => {
   useBackLayer(isOpen, onClose);
   const [notifications, setNotifications] = useState([]);
+  const [loaded, setLoaded] = useState(false); // đã tải xong ít nhất 1 lần
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const lastFetchRef = useRef(0);
 
-  // Nạp danh sách thông báo từ API & lọc bỏ các tin đã xóa
   const fetchNotifications = useCallback(async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setNotifications([]);
+      setLoaded(true);
+      return;
+    }
     setLoading(true);
+    lastFetchRef.current = Date.now();
     try {
-      const token = getAuthToken();
-      if (!token) {
-        setNotifications([]);
-        return;
-      }
       const res = await fetch(`${API_BASE}/student/notifications`, { headers: { Authorization: `Bearer ${token}` } });
       const json = await res.json();
+      if (!json.success || !Array.isArray(json.data)) throw new Error("bad response");
 
-      if (json.success && Array.isArray(json.data)) {
-        const readIds = loadIds(READ_KEY);
-        const deletedIds = loadIds(DELETED_KEY);
-
-        // Loại bỏ các thông báo đã bị xóa
-        const activeList = json.data
+      const readIds = loadIds(READ_KEY);
+      const deletedIds = loadIds(DELETED_KEY);
+      setNotifications(
+        json.data
           .filter((item) => !deletedIds.includes(item.id))
-          .map((item) => ({
-            ...item,
-            isRead: item.isRead || readIds.includes(item.id),
-          }));
-
-        setNotifications(activeList);
-      } else {
-        setNotifications([]);
-      }
+          .map((item) => ({ ...item, isRead: item.isRead || readIds.includes(item.id) }))
+      );
+      setFailed(false);
     } catch (err) {
-      console.error("Lỗi nạp thông báo:", err);
-      setNotifications([]);
+      // [NT-3] Lỗi mạng: giữ danh sách đang có, chỉ báo lỗi khi chưa có gì để hiện
+      setFailed(true);
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
   }, []);
 
-  // [R4] Tải ngay khi vào app (để chuông hiện đúng số chưa đọc) và tải lại mỗi lần mở
+  // Tải khi vào app (để chuông đúng số), mỗi lần mở, sau khi làm xong nhiệm vụ (streak đổi),
+  // và khi quay lại app sau một lúc.
   useEffect(() => {
     fetchNotifications();
+    const onTaskDone = () => fetchNotifications();
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastFetchRef.current > REFRESH_AFTER_MS) {
+        fetchNotifications();
+      }
+    };
+    window.addEventListener("tuna_study_task_completed", onTaskDone);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("tuna_study_task_completed", onTaskDone);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [fetchNotifications]);
 
   useEffect(() => {
@@ -74,179 +104,192 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange 
     if (onUnreadChange) onUnreadChange(unreadCount);
   }, [unreadCount, onUnreadChange]);
 
-  // Click vào thông báo để chuyển hướng
   const handleItemClick = (noti) => {
     saveIds(READ_KEY, [...loadIds(READ_KEY), noti.id]);
-
-    setNotifications((prev) =>
-      prev.map((item) => (item.id === noti.id ? { ...item, isRead: true } : item))
-    );
+    setNotifications((prev) => prev.map((item) => (item.id === noti.id ? { ...item, isRead: true } : item)));
     onClose();
-
-    if (onNavigate && noti.targetTab) {
-      onNavigate(noti.targetTab);
-    }
+    if (onNavigate && noti.targetTab) onNavigate(noti.targetTab);
   };
 
-  // Đánh dấu tất cả là đã đọc
   const handleMarkAllRead = () => {
     saveIds(READ_KEY, [...loadIds(READ_KEY), ...notifications.map((n) => n.id)]);
     setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
   };
 
-  // Xóa 1 thông báo
   const handleDeleteItem = (e, notiId) => {
     e.stopPropagation();
     saveIds(DELETED_KEY, [...loadIds(DELETED_KEY), notiId]);
     setNotifications((prev) => prev.filter((item) => item.id !== notiId));
   };
 
-  // Xóa toàn bộ thông báo
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (notifications.length === 0) return;
-    if (!window.confirm("Bạn có chắc chắn muốn xóa toàn bộ thông báo?")) return;
-
+    const ok = await confirmAction({
+      title: "Xóa tất cả thông báo?",
+      message: "Các thông báo hiện có sẽ bị ẩn khỏi danh sách của bạn.",
+      confirmText: "Xóa tất cả",
+      danger: true,
+    });
+    if (!ok) return;
     saveIds(DELETED_KEY, [...loadIds(DELETED_KEY), ...notifications.map((n) => n.id)]);
     setNotifications([]);
   };
 
   if (!isOpen) return null;
 
+  const showSkeleton = !loaded && loading;
+  const showError = loaded && failed && notifications.length === 0;
+
   return (
-    <div
-      className="position-fixed top-0 start-0 w-100 h-100 bg-black/60 d-flex align-items-center justify-content-center p-3 z-50 animate-fade-in"
-      onClick={onClose}
-      style={{ backdropFilter: "blur(4px)" }}
-    >
+    <div className="backdrop-enter fixed inset-0 z-[60] bg-slate-900/50 flex items-end" onClick={onClose}>
       <div
-        className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
-        style={{ maxHeight: "85vh" }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tuna-noti-title"
+        className="sheet-enter w-full bg-white rounded-t-[28px] shadow-2xl flex flex-col"
+        style={{ maxHeight: "calc(100% - var(--top-inset, 38px) - 16px)" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Modal */}
-        <div className="p-3.5 bg-gradient-to-r from-blue-700 via-indigo-700 to-indigo-800 text-white flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-              <i className="bi bi-bell-fill text-sm"></i>
-            </div>
-            <div>
-              <h6 className="mb-0 font-black text-sm leading-tight">Trung Tâm Thông Báo</h6>
-              <span className="text-[11px] text-blue-100 font-medium">
-                {unreadCount > 0 ? `${unreadCount} tin chưa đọc` : "Đã cập nhật"}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={fetchNotifications}
-              className="tap-target w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white border-0 flex items-center justify-center cursor-pointer transition active:scale-90"
-              aria-label="Làm mới" title="Làm mới"
-            >
-              <i className={`bi bi-arrow-clockwise text-xs ${loading ? "animate-spin" : ""}`}></i>
-            </button>
-            <button
-              onClick={onClose} aria-label="Đóng"
-              className="tap-target w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white border-0 flex items-center justify-center cursor-pointer transition active:scale-90"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        {/* Thanh công cụ: Đọc tất cả & Xóa tất cả (Đã bỏ toàn bộ thanh lọc tab rườm rà) */}
-        <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-xs">
-          <span className="text-slate-500 font-bold text-xs">
-            Danh sách ({notifications.length})
-          </span>
-
+        {/* Đầu ngăn */}
+        <div className="px-[20px] pt-2 pb-3 border-b border-slate-100 shrink-0">
+          <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-3" aria-hidden="true"></div>
           <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <h3 id="tuna-noti-title" className="text-[18px] font-bold text-slate-900 m-0 leading-tight">
+                Thông báo
+              </h3>
+              <p className="text-[13px] text-slate-500 m-0 mt-0.5" aria-live="polite">
+                {loading && loaded
+                  ? "Đang cập nhật…"
+                  : showError
+                  ? "Chưa có kết nối"
+                  : unreadCount > 0
+                  ? `${unreadCount} tin chưa đọc`
+                  : "Bạn đã đọc hết"}
+              </p>
+            </div>
             {unreadCount > 0 && (
               <button
+                type="button"
                 onClick={handleMarkAllRead}
-                className="text-blue-600 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-xs p-0"
+                className="press h-9 px-3 rounded-full border-0 bg-[#eff4ff] text-[#0045ce] text-[13px] font-bold whitespace-nowrap shrink-0"
               >
-                Đọc tất cả
+                Đánh dấu đã đọc
               </button>
             )}
-            {notifications.length > 0 && (
-              <button
-                onClick={handleClearAll}
-                className="text-rose-600 hover:text-rose-700 font-extrabold bg-transparent border-0 cursor-pointer hover:underline text-xs p-0 flex items-center gap-1"
-                aria-label="Xóa sạch danh sách" title="Xóa sạch danh sách"
-              >
-                <i className="bi bi-trash3 text-xs"></i> Xóa tất cả
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="press tap-target w-9 h-9 rounded-full border-0 bg-slate-100 text-slate-600 flex items-center justify-center"
+            >
+              <i className="bi bi-x-lg text-[14px]" aria-hidden="true"></i>
+            </button>
           </div>
         </div>
 
-        {/* Danh sách thông báo gọn gàng có nút xóa từng mục */}
-        <div className="p-2.5 space-y-2 overflow-y-auto flex-1 no-scrollbar">
-          {loading ? (
-            <div className="text-center py-12 text-slate-500 text-xs font-bold">
-              <div className="spinner-border spinner-border-sm text-blue-600 mb-2"></div>
-              <p className="m-0">Đang tải thông báo...</p>
+        {/* Danh sách */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-2" style={{ WebkitOverflowScrolling: "touch" }}>
+          {showSkeleton ? (
+            <div aria-label="Đang tải thông báo">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex gap-3 items-start px-2 py-3">
+                  <div className="w-10 h-10 rounded-2xl bg-slate-100 shrink-0" />
+                  <div className="flex-1 pt-1">
+                    <div className="h-3 rounded bg-slate-100 w-3/5 mb-2" />
+                    <div className="h-3 rounded bg-slate-100 w-11/12" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : showError ? (
+            <div className="text-center py-10 px-6">
+              <i className="bi bi-wifi-off text-[28px] text-slate-400" aria-hidden="true"></i>
+              <p className="text-[15px] font-bold text-slate-800 m-0 mt-2">Chưa tải được thông báo</p>
+              <p className="text-[13px] text-slate-500 m-0 mt-1">Kiểm tra kết nối mạng rồi thử lại.</p>
+              <button
+                type="button"
+                onClick={fetchNotifications}
+                className="press mt-4 h-11 px-5 rounded-2xl border-0 bg-[#0045ce] text-white text-[14px] font-bold"
+              >
+                Thử lại
+              </button>
             </div>
           ) : notifications.length === 0 ? (
-            <div className="text-center py-14 text-slate-500">
-              <i className="bi bi-bell-slash text-3xl mb-1.5 block opacity-40"></i>
-              <p className="text-xs font-bold m-0">Không có thông báo nào</p>
-              <span className="text-[11px] opacity-75">Hộp thư thông báo của bạn đang trống</span>
+            <div className="text-center py-10 px-6">
+              <EmptyPath className="mx-auto" />
+              <p className="text-[15px] font-bold text-slate-800 m-0 mt-3">Không có thông báo mới</p>
+              <p className="text-[13px] text-slate-500 m-0 mt-1">Nhắc nhở giữ chuỗi và học liệu mới sẽ hiện ở đây.</p>
             </div>
           ) : (
-            notifications.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => handleItemClick(item)}
-                className={`p-3 rounded-2xl border transition cursor-pointer flex gap-2.5 items-start relative group ${
-                  !item.isRead
-                    ? "bg-blue-50/70 border-blue-200 shadow-2xs"
-                    : "bg-white border-slate-200/80 opacity-85 hover:opacity-100 hover:bg-slate-50"
-                }`}
-              >
-                {/* Icon loại thông báo */}
-                <div
-                  className={`w-9 h-9 rounded-2xl flex items-center justify-center text-base shrink-0 border ${
-                    item.icon || "bi-bell text-blue-600 bg-blue-50 border-blue-200"
-                  }`}
-                >
-                  <i className="bi bi-bell"></i>
-                </div>
-
-                {/* Nội dung thông báo */}
-                <div className="flex-1 min-w-0 pr-1">
-                  <div className="flex items-center justify-between mb-0.5">
-                    <h5
-                      className={`text-xs m-0 truncate ${
-                        !item.isRead ? "font-black text-slate-900" : "font-bold text-slate-700"
+            <ul className="list-none m-0 p-0 space-y-1">
+              {notifications.map((item) => {
+                const icon = iconOf(item);
+                const tone = TONES[icon] || TONES["bi-journal-bookmark-fill"];
+                return (
+                  <li key={item.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => handleItemClick(item)}
+                      className={`press w-full text-left flex gap-3 items-start rounded-2xl border-0 pl-2 pr-11 py-3 ${
+                        item.isRead ? "bg-transparent" : "bg-[#f5f8ff]"
                       }`}
                     >
-                      {item.title}
-                    </h5>
-                    <span className="text-[11px] text-slate-500 font-semibold shrink-0 ml-1">
-                      {item.time}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-slate-500 m-0 leading-relaxed font-medium line-clamp-2">
-                    {item.desc}
-                  </p>
-                </div>
-
-                {/* Nút xóa từng tin nhắn (thùng rác) */}
-                <button
-                  type="button"
-                  onClick={(e) => handleDeleteItem(e, item.id)}
-                  className="tap-target w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center border-0 cursor-pointer shrink-0 transition active:scale-90"
-                  aria-label="Xóa thông báo này" title="Xóa thông báo này"
-                >
-                  <i className="bi bi-x text-sm leading-none font-bold"></i>
-                </button>
-              </div>
-            ))
+                      <span
+                        className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-[18px]"
+                        style={{ color: tone.fg, backgroundColor: tone.bg }}
+                        aria-hidden="true"
+                      >
+                        <i className={`bi ${icon}`}></i>
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="flex items-center gap-2">
+                          {!item.isRead && (
+                            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-label="Chưa đọc"></span>
+                          )}
+                          <span
+                            className={`text-[14px] leading-snug truncate ${
+                              item.isRead ? "font-semibold text-slate-700" : "font-bold text-slate-900"
+                            }`}
+                          >
+                            {item.title}
+                          </span>
+                        </span>
+                        <span className="block text-[13px] leading-relaxed text-slate-500 mt-0.5 line-clamp-2">{item.desc}</span>
+                        <span className="block text-[12px] text-slate-400 mt-1">{item.time}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteItem(e, item.id)}
+                      aria-label={`Xóa thông báo: ${item.title}`}
+                      className="tap-target absolute top-3 right-2 w-8 h-8 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center"
+                    >
+                      <i className="bi bi-x-lg text-[13px]" aria-hidden="true"></i>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
+
+        {/* Chân ngăn */}
+        {notifications.length > 0 && (
+          <div
+            className="px-[20px] pt-2 border-t border-slate-100 shrink-0 flex justify-center"
+            style={{ paddingBottom: "calc(var(--sab, 0px) + 10px)" }}
+          >
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="press h-11 px-4 rounded-full border-0 bg-transparent text-rose-600 text-[14px] font-bold flex items-center gap-1.5"
+            >
+              <i className="bi bi-trash3" aria-hidden="true"></i> Xóa tất cả
+            </button>
+          </div>
+        )}
+        {notifications.length === 0 && <div style={{ height: "calc(var(--sab, 0px) + 12px)" }} />}
       </div>
     </div>
   );

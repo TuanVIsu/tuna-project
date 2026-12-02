@@ -1,5 +1,6 @@
 // tuna_zalo/src/pages/index/DocsSection.jsx
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { confirmAction } from "../../components/ConfirmSheet";
 import { ScreenBar } from "../../components/ScreenBar";
 import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
 import {
@@ -315,7 +316,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
   const handleDeleteDoc = async (e, docId) => {
     e.stopPropagation();
-    if (!window.confirm("Bạn có chắc muốn xóa tài liệu này?")) return;
+    if (!(await confirmAction({ title: "Xóa tài liệu này?", message: "Tài liệu sẽ bị xóa khỏi danh sách của bạn.", confirmText: "Xóa", danger: true }))) return;
 
     const targetDoc = documents.find((d) => d.id === docId);
     setDocuments((prev) => prev.filter((d) => d.id !== docId));

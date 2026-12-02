@@ -1,5 +1,6 @@
 // src/pages/index/ProfileSection.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { noticeAction } from "../../components/ConfirmSheet";
 import { PageHero, HeroButton } from "../../components/PageHero";
 import { io } from "socket.io-client";
 import { getCurrentUser } from "../../services/authService";
@@ -253,8 +254,11 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     const socket = io(socketUrl);
 
     socket.on(`force_logout_${listenId}`, (data) => {
-      alert(data.reason || "Tài khoản của bạn đã bị vô hiệu hóa bởi Quản trị viên!");
-      onLogoutClickRef.current(); 
+      // [IOS-1] Hộp thông báo của app thay cho alert(); đăng xuất sau khi người dùng bấm "Đã hiểu"
+      noticeAction({
+        title: "Tài khoản đã bị vô hiệu hóa",
+        message: data.reason || "Quản trị viên đã vô hiệu hóa tài khoản của bạn. Liên hệ phòng đào tạo nếu cần hỗ trợ.",
+      }).then(() => onLogoutClickRef.current());
     });
 
     socket.on(`user_verify_status_${listenId}`, (data) => {

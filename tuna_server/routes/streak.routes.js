@@ -5,10 +5,7 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 
-const DAILY_CHECKIN_XP = 10;
-
-// [H1] "Hôm nay" theo giờ Việt Nam (UTC+7). Server/DB chạy UTC nên CURRENT_DATE lệch 1 ngày từ 0h–7h sáng.
-const TODAY_VN = `(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+const { DAILY_CHECKIN_XP, TODAY_VN } = require('../config/streak'); // [H1] ngày theo giờ VN
 
 // Helper: Phân giải chính xác id nguyên số của user
 const resolveDbUserId = async (rawId) => {

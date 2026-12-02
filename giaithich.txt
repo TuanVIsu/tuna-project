@@ -302,3 +302,52 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Các lớp đang mở (tab phụ, bảng, màn chi tiết) đều đẩy mục vào lịch sử để nút Back đóng được chúng. Khi gỡ toàn bộ giao
     diện cùng lúc, các lớp này đồng loạt lùi lịch sử và đã lùi quá trang đầu (thử nghiệm ra about:blank, trong Zalo có thể
     đóng hẳn Mini App). Tải lại trang làm mới cả lịch sử lẫn trạng thái, giống nút Đăng xuất đang làm.
+
+
+[2026-12-02] Đợt NT/IOS/B/OLD
+
+48. Vì sao thông báo nào cũng hiện cái chuông?
+    Server gửi chuỗi kiểu "bi-fire text-amber-500 bg-amber-50 ...". Component cũ gắn cả chuỗi vào khung ngoài (nên chỉ ăn
+    màu nền), còn thẻ <i> bên trong viết cứng "bi bi-bell". Ngoài ra các class màu viết ở server không nằm trong thư mục
+    Tailwind quét nên có thể không tồn tại trong CSS. Nay app chỉ lấy tên icon và tự quyết định màu.
+
+49. Vì sao tài khoản mới bị báo "Đã hoàn thành mục tiêu ngày" dù chưa học gì?
+    Thông báo đọc users.last_active_date, cột có DEFAULT CURRENT_DATE, nên ngày tạo tài khoản bị coi là ngày đã học.
+    Lỗi này đã được sửa ở chức năng điểm danh (H1, chuyển sang streak_logs) nhưng phần thông báo vẫn đọc cột cũ.
+    Thêm nữa, ngày được tính bằng toISOString() (giờ UTC), nên từ 0h đến 7h sáng giờ VN thông báo dùng ngày hôm qua.
+
+50. Vì sao lời nhắc ghi "+20 XP" mà thực tế chỉ cộng 10?
+    Con số được viết tay trong câu thông báo, tách rời hằng số XP ở streak.routes. Khi XP đổi thì câu chữ không đổi theo.
+    Nay cả hai cùng đọc config/streak.js.
+
+51. Vì sao ai cũng có 2 tin "Học liệu mới" chưa đọc?
+    Truy vấn lấy 2 bài mới nhất mà không giới hạn thời gian. Bài đăng từ học kỳ trước vẫn là "mới" với mọi tài khoản mới
+    hoặc vừa đổi máy (danh sách đã đọc lưu trên máy).
+
+52. Vì sao bấm thông báo học liệu lại về Trang chủ?
+    Layout chuyển thẳng targetTab vào setActiveTab. "library" không phải tab mà là một bảng mở bằng setShowLibrary, nên
+    renderContent rơi vào nhánh mặc định (Trang chủ). index.jsx đã có handleNavigate xử lý đúng nhưng Layout không dùng.
+
+53. Vì sao sau khi bấm thông báo, lần bấm Back tiếp theo thoát hẳn Mini App?
+    Mỗi lớp (ngăn, bảng, tab phụ) có một mục lịch sử. Đóng ngăn thông báo gọi history.back(), nhưng lệnh này chạy bất
+    đồng bộ. Trang đích mở ngay trong cùng lượt và gọi pushState trước khi lần lùi kịp chạy, nên lần lùi rơi vào mục của
+    trang đích, lệch một bước. Lần Back sau đi ra ngoài trang đầu: trong trình duyệt là about:blank, trong Zalo là đóng
+    Mini App. Lỗi đã có từ trước với tab Bài tập, đợt này lộ ra khi kiểm thử luồng học liệu.
+
+54. Vì sao iPhone đời cũ hay "không vào được"?
+    Đã kiểm tra: mã JS sau build không dùng cú pháp mới hơn ES2017, nên không phải lỗi cú pháp gây trắng màn. Ba nguyên
+    nhân tìm được:
+    (1) index.html nạp stylesheet icon từ cdn.jsdelivr.net trong <head>. Trình duyệt dừng hiển thị tới khi file này tải
+        xong; mạng yếu hoặc CDN chậm thì đứng ở màn trắng. Icon đã được đóng gói sẵn nên file này thừa.
+    (2) Toàn bộ app nằm trong một file JS 531KB phải tải và phân tích trước khi hiện gì. Chip đời cũ phân tích JS chậm
+        hơn máy mới nhiều lần.
+    (3) Thanh điều hướng đáy dùng làm mờ nền, buộc GPU vẽ lại mỗi lần cuộn.
+    Chưa có máy thật để đo; cần thử lại bằng bản Testing trên iPhone cũ.
+
+55. Vì sao hộp xác nhận của app trên iOS lại tốt hơn window.confirm?
+    Trong WebView của Zalo trên iOS, hộp mặc định hiện tên miền làm tiêu đề, trông như cảnh báo lạ, không theo giao diện
+    app, và có thể bị Zalo chặn tùy phiên bản. Hộp riêng thì đóng được bằng Back và cùng phong cách với các ngăn khác.
+
+56. Vì sao px-5 trong hộp xác nhận lại ra 48px?
+    Dự án nạp cả Bootstrap lẫn Tailwind. Bootstrap cũng có class px-5 (3rem, kèm !important), đè lên px-5 của Tailwind
+    (1.25rem). Các class trùng tên ở bậc 3–5 (p, m, gap) sẽ ra theo Bootstrap. Phần mới dùng giá trị tường minh px-[20px].

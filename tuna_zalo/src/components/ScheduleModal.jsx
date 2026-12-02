@@ -1,5 +1,6 @@
 // src/components/ScheduleModal.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { confirmAction } from "./ConfirmSheet";
 import { ScreenBar } from "./ScreenBar";
 
 import { API_BASE } from "../config";
@@ -361,7 +362,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
   const handleDelete = async (id) => {
     if (busyAction) return;
-    if (!window.confirm("Bạn muốn xóa tiết học/sự kiện này?")) return;
+    if (!(await confirmAction({ title: "Xóa tiết học này?", message: "Tiết học hoặc sự kiện sẽ bị xóa khỏi thời khóa biểu của bạn.", confirmText: "Xóa", danger: true }))) return;
     setBusyAction(`del:${id}`);
     try {
       const res = await fetch(`${API_BASE}/schedules/${id}`, {

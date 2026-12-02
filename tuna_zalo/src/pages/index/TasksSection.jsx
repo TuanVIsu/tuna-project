@@ -1,5 +1,6 @@
 // tuna_zalo/src/pages/index/TasksSection.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { confirmAction } from "../../components/ConfirmSheet";
 import { PageHero, HeroButton } from "../../components/PageHero";
 import { 
   fetchTasksFromDB, 
@@ -449,7 +450,7 @@ export const TasksSection = ({ onNavigate }) => {
 
   const handleDeleteSaved = async (e, taskId) => {
     e.stopPropagation();
-    if (!window.confirm("Bỏ lưu bài tập này khỏi danh sách?")) return;
+    if (!(await confirmAction({ title: "Bỏ lưu bài tập này?", message: "Bài tập sẽ được gỡ khỏi danh sách đã lưu.", confirmText: "Bỏ lưu", danger: true }))) return;
     const target = tasks.find((t) => t.id === taskId);
     if (!target) return;
 

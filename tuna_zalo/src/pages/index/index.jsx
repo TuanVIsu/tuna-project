@@ -1,14 +1,8 @@
 // tuna_zalo/src/pages/index/index.jsx
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import Layout from "../../components/layout";
 import { HomeSection } from "./HomeSection";
-import { AIHubSection } from "./AIHubSection";
-import { ChatSection } from "./ChatSection";
-import { DocsSection } from "./DocsSection";
-import { TasksSection } from "./TasksSection";
-import { TimelinePage } from "./TimelinePage";
-import { ProfileSection } from "./ProfileSection";
-import { StreakLeaderboardSection } from "./StreakLeaderboardSection";
+import { lazyPage, prefetchPages, PageFallback, PageErrorBoundary } from "../../services/lazyPage";
 import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 import { autoZaloLogin, getInitialUser } from "../../services/authService";
@@ -17,6 +11,15 @@ import { API_BASE } from "../../config";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import { clearSession, SESSION_EXPIRED_EVENT, SESSION_NOTICE_KEY } from "../../services/session";
+
+// [OLD-2] Các tab nặng tải riêng; Trang chủ nằm trong file chính để mở app nhanh trên máy cũ
+const AIHubSection = lazyPage(() => import("./AIHubSection"));
+const ChatSection = lazyPage(() => import("./ChatSection"));
+const DocsSection = lazyPage(() => import("./DocsSection"));
+const TasksSection = lazyPage(() => import("./TasksSection"));
+const TimelinePage = lazyPage(() => import("./TimelinePage"));
+const ProfileSection = lazyPage(() => import("./ProfileSection"));
+const StreakLeaderboardSection = lazyPage(() => import("./StreakLeaderboardSection"));
 
 const LOGIN_PREFILL_KEY = "tuna_login_prefill";
 const EMAIL_DOMAIN = ".ctuet.edu.vn";
@@ -215,6 +218,13 @@ function IndexPage() {
       setActiveTab("streak");
     }
   };
+
+  // [OLD-2] Đã vào app: 2 giây sau tải sẵn ngầm các tab để chuyển tab không phải chờ
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    const t = setTimeout(prefetchPages, 2000);
+    return () => clearTimeout(t);
+  }, [!!currentUser]);
 
   // [L1][L7] Đang ở tab phụ: Back / Esc quay về Trang chủ thay vì thoát app
   useBackLayer(!!currentUser && activeTab !== "home", () => setActiveTab("home"));
@@ -452,9 +462,11 @@ function IndexPage() {
   };
 
   return (
-    <Layout activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser}>
+    <Layout activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onNavigate={handleNavigate}>
       <div key={activeTab} className="page-transition">
-        {renderContent()}
+        <PageErrorBoundary>
+          <Suspense fallback={<PageFallback />}>{renderContent()}</Suspense>
+        </PageErrorBoundary>
       </div>
 
       <ScheduleModal isOpen={showSchedule} onClose={() => setShowSchedule(false)} />

@@ -21,6 +21,32 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 16:25 +07:00] Thông báo dạng ngăn trượt, hộp xác nhận riêng cho iOS, sửa logic chuông, tối ưu iPhone đời cũ
+
+Kiểm tra giao diện thông báo và phần iOS theo yêu cầu, kèm logic chuông thông báo và việc iPhone đời cũ khó vào app.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| NT-1 | **Sửa icon thông báo:** trước đây mọi tin đều hiện cái chuông vì component vẽ cứng `bi-bell`. Nay hiện đúng icon và màu theo loại (lửa: nhắc chuỗi, cúp: đã giữ chuỗi, sách: học liệu) | `tuna_zalo/src/components/NotificationModal.jsx` |
+| NT-2 | **Thông báo thành ngăn trượt từ dưới lên,** cùng kiểu với bảng đổi ảnh đại diện: thanh kéo, tiêu đề "Thông báo", chấm cam cho tin chưa đọc, nút "Đánh dấu đã đọc", chừa thanh vuốt Home, chữ 13–18px | `NotificationModal.jsx` |
+| NT-3 | Bấm làm mới không còn nháy (giữ danh sách); lần tải đầu hiện khung chờ; lỗi mạng hiện "Chưa tải được thông báo" kèm nút Thử lại; bỏ hiệu ứng hover | `NotificationModal.jsx` |
+| IOS-1 | **Hộp xác nhận theo giao diện app** thay cho `window.confirm`/`alert`, vốn hiện tên miền làm tiêu đề trong Zalo iOS: xóa thông báo, xóa tiết học, dọn lịch sử AI, xóa tài liệu, bỏ lưu bài tập, xóa ca học, thông báo tài khoản bị vô hiệu hóa | `components/ConfirmSheet.jsx` (mới), `layout.jsx`, `ScheduleModal.jsx`, `AIHubSection.jsx`, `DocsSection.jsx`, `TasksSection.jsx`, `TimelinePage.jsx`, `ProfileSection.jsx` |
+| IOS-2 | Khung app dùng `100dvh` (máy cũ dùng `100vh`), không bị che đáy khi bàn phím hoặc thanh hệ thống đổi | `layout.jsx`, `css/app.scss` |
+| B1 | **Bấm thông báo học liệu bị đưa về Trang chủ:** Layout đặt "library" làm tab (không tồn tại). Nay dùng bộ điều hướng chung nên mở đúng Kho học liệu | `layout.jsx`, `pages/index/index.jsx` |
+| B2 | **Nhắc giữ chuỗi sai:** đọc `users.last_active_date` (mặc định là ngày tạo tài khoản) và ngày UTC, nên tài khoản mới bị báo "đã hoàn thành", còn 0h–7h sáng báo sai ngày. Nay đọc `streak_logs` theo giờ VN, cùng căn cứ với điểm danh; tách 3 trường hợp: đã giữ chuỗi / chuỗi sắp mất / bắt đầu chuỗi mới | `tuna_server/routes/student.routes.js`, `config/streak.js` (mới), `routes/streak.routes.js` |
+| B3 | Lời nhắc ghi "+20 XP" trong khi thực tế cộng 10. Nay lấy từ hằng số dùng chung | `config/streak.js`, `student.routes.js` |
+| B4 | "Học liệu mới" luôn là 2 bài mới nhất dù đăng từ lâu, nên ai cũng có 2 tin chưa đọc. Nay chỉ báo bài công khai trong 14 ngày gần đây (tối đa 3) | `student.routes.js` |
+| B5 | **Back thoát hẳn Mini App sau khi bấm một thông báo:** đóng ngăn rồi mở ngay trang đích làm lịch sử lệch một bước (lỗi có từ trước, cũng xảy ra với tab Bài tập). Nay lớp mới chờ lần lùi của lớp cũ xong rồi mới thêm mục lịch sử. Số chuông cũng tự cập nhật sau khi làm xong nhiệm vụ và khi quay lại app | `services/backStack.js`, `NotificationModal.jsx` |
+| OLD-1 | **Bỏ stylesheet icon tải từ cdn.jsdelivr.net** (icon đã đóng gói sẵn). File này chặn hiển thị trang tới khi tải xong; mạng yếu thì máy cũ đứng ở màn trắng | `tuna_zalo/index.html` |
+| OLD-2 | **Tách các tab nặng ra file riêng:** file JS lúc mở app giảm từ 531KB còn 286KB (+42KB dùng chung); các tab được tải sẵn ngầm 2 giây sau khi vào app; mất mạng khi mở tab thì hiện nút Thử lại thay vì trắng màn | `services/lazyPage.jsx` (mới), `pages/index/index.jsx` |
+| OLD-3 | Thanh điều hướng đáy bỏ hiệu ứng làm mờ nền (`backdrop-blur`), vốn tốn GPU mỗi lần cuộn trên máy cũ; nền trắng đặc gần như không khác về hình. Bỏ ảnh logo 666KB không được dùng khỏi gói build | `components/BottomBar.jsx`, `layout.jsx` |
+
+Kiểm tra:
+- `npm run test:qa`: 116/116 Pass (thêm TC-NT01–NT07; TC-R15 bổ sung dữ liệu "hôm qua có học").
+- Bản build qua trình phân tích cú pháp chuẩn ES2017 (iOS 11 trở lên): đạt.
+- Chụp trên khung 375×667 (iPhone 8/SE) với API giả: icon đúng, hộp xác nhận, Back đóng hộp xác nhận, bấm học liệu mở Kho học liệu rồi Back vẫn ở trong app, trạng thái trống, trạng thái lỗi mạng.
+- Chưa thử trên iPhone thật.
+
 ### [2026-12-02 14:10 +07:00] Giữ phiên đăng nhập: tự gia hạn, hết phiên thì về màn đăng nhập (S-1, S-2)
 
 Câu hỏi "mỗi lần đăng nhập đều phải nhập OTP". Thực tế app đã giữ phiên 30 ngày, nhưng token không tự gia hạn nên người dùng hằng ngày vẫn bị đăng xuất sau 30 ngày; khi token hết hạn app chỉ báo lỗi ở từng chức năng và người dùng phải tự đăng xuất. OTP email vẫn giữ cho lần đăng nhập đầu (xác minh đúng sinh viên trường).

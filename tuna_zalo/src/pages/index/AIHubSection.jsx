@@ -1,5 +1,6 @@
 // src/pages/index/AIHubSection.jsx
 import React, { useState, useEffect } from "react";
+import { confirmAction } from "../../components/ConfirmSheet";
 import { ScreenBar } from "../../components/ScreenBar";
 import { PageHero, HeroButton, EmptyPath } from "../../components/PageHero";
 import { useBackLayer } from "../../services/backStack";
@@ -236,7 +237,7 @@ export const AIHubSection = () => {
   };
 
   const handleClearAllHistory = async () => {
-    if (!window.confirm("Dọn dẹp danh sách lịch sử tác vụ? Các bài tập và tài liệu đã lưu vẫn được giữ nguyên.")) return;
+    if (!(await confirmAction({ title: "Dọn lịch sử tác vụ?", message: "Các bài tập và tài liệu đã lưu vẫn được giữ nguyên.", confirmText: "Dọn lịch sử", danger: true }))) return;
 
     for (const task of tasks) {
       if (task.isSaved || task.isDocSaved) {
