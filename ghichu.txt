@@ -96,7 +96,7 @@ Phát hiện khi rà soát (chưa sửa, cần chủ dự án quyết định):
   - ScheduleModal.handleDelete: khi lỗi mạng vẫn xóa môn khỏi danh sách trên máy (dữ liệu hiển thị sai)
   - Admin còn khoảng 110 chỗ alert() (để đợt riêng)
 
-[2026-12-02 10:55 +07:00] Đợt G1–G3
+[2026-12-02 10:44 +07:00] Đợt G1–G3
 G1 — ManageStaff.jsx: password mặc định "" (trước đây "Admin@123") ở newStaff, customPasswordInput và reset;
      placeholder "Để trống để hệ thống tự tạo"; minLength 8; banner issuedPassword hiện data.tempPassword
      một lần (nút Sao chép / Đã gửi, ẩn đi); sửa chú thích approve-access.

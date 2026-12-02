@@ -21,7 +21,7 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
-### [2026-12-02 10:55 +07:00] Bỏ mật khẩu mặc định, sửa xóa lịch khi mất mạng, toast cho Admin (G1–G3)
+### [2026-12-02 10:44 +07:00] Bỏ mật khẩu mặc định, sửa xóa lịch khi mất mạng, toast cho Admin (G1–G3)
 
 | Mã | Hạng mục | File thay đổi | Lý do |
 |---|---|---|---|
