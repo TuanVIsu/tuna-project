@@ -9,6 +9,7 @@ import {
 } from "../../services/aiService";
 
 import { API_BASE } from "../../config";
+import { getDaily, setDaily } from "../../services/dailyProgress";
 const ITEMS_PER_PAGE = 5;
 
 // Helper: Phân giải an toàn chuỗi văn bản từ option
@@ -157,14 +158,14 @@ export const TasksSection = ({ onNavigate }) => {
 
   const [completedQuizDate, setCompletedQuizDate] = useState(() => {
     return (
-      localStorage.getItem(`daily_quiz_completed_${todaySubject}_${todayStr}`) === "true" ||
-      localStorage.getItem(`daily_quiz_completed_${todayStr}`) === "true"
+      getDaily(`daily_quiz_completed_${todaySubject}_${todayStr}`) === "true" ||
+      getDaily(`daily_quiz_completed_${todayStr}`) === "true"
     );
   });
   const [completedFlashDate, setCompletedFlashDate] = useState(() => {
     return (
-      localStorage.getItem(`daily_flash_completed_${todaySubject}_${todayStr}`) === "true" ||
-      localStorage.getItem(`daily_flash_completed_${todayStr}`) === "true"
+      getDaily(`daily_flash_completed_${todaySubject}_${todayStr}`) === "true" ||
+      getDaily(`daily_flash_completed_${todayStr}`) === "true"
     );
   });
 
@@ -490,45 +491,69 @@ export const TasksSection = ({ onNavigate }) => {
     completingRef.current = true;
     setIsCompleting(true);
     try {
-
-    const isQuiz = activeTaskView.featureId === "quiz";
-    const bonusXp = 10;
-
-    if (isQuiz) {
-      setCompletedQuizDate(true);
-      localStorage.setItem(`daily_quiz_completed_${todaySubject}_${todayStr}`, "true");
-      localStorage.setItem(`daily_quiz_completed_${todayStr}`, "true");
-      localStorage.setItem(`daily_completed_date_${todaySubject}`, todayStr);
-      localStorage.setItem(`daily_completed_date_${todayStr}`, "true");
-    } else {
-      setCompletedFlashDate(true);
-      localStorage.setItem(`daily_flash_completed_${todaySubject}_${todayStr}`, "true");
-      localStorage.setItem(`daily_flash_completed_${todayStr}`, "true");
-    }
-
-    const nextXp = userXp + bonusXp;
-    setUserXp(nextXp);
-    localStorage.setItem("user_study_xp", String(nextXp));
-
-    const completedTask = { ...activeTaskView, isCompleted: true, is_completed: true };
-    setTasks((prev) => prev.map((t) => (t.id === completedTask.id ? completedTask : t)));
-    saveTaskToDB(completedTask).catch(() => {});
-
-    try {
-      const res = await fetch(`${API_BASE}/streak/check-in`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: myUserId, xpBonus: bonusXp }),
-      });
-      const data = await res.json();
-      if (data.success && data.current_streak) {
-        localStorage.setItem("user_current_streak", String(data.current_streak));
+      // [H2] Ghi nhận trên server TRƯỚC; chỉ đánh dấu hoàn thành & cập nhật XP khi server xác nhận.
+      // Trước đây app cộng XP trên máy rồi bỏ qua lỗi -> sinh viên thấy "+10 XP" nhưng server không có dữ liệu,
+      // nên không có tên trên bảng xếp hạng.
+      let res;
+      try {
+        res = await fetch(`${API_BASE}/streak/check-in`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+      } catch (netErr) {
+        showToast("Không kết nối được máy chủ nên chưa lưu kết quả. Kiểm tra mạng rồi bấm lại.", "error");
+        return;
       }
-    } catch (err) {}
 
-    window.dispatchEvent(new Event("tuna_study_task_completed"));
-    showToast(`Chúc mừng! Bạn nhận được +${bonusXp} XP!`, "success");
-    setActiveTaskView(null);
+      if (res.status === 401 || res.status === 403) {
+        showToast("Phiên đăng nhập đã hết hạn nên chưa lưu được điểm. Hãy đăng xuất rồi đăng nhập lại.", "error");
+        return;
+      }
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (parseErr) {}
+
+      if (!res.ok || !data?.success) {
+        showToast(data?.message || "Máy chủ chưa ghi nhận kết quả. Vui lòng bấm lại sau ít phút.", "error");
+        return;
+      }
+
+      const isQuiz = activeTaskView.featureId === "quiz";
+      if (isQuiz) {
+        setCompletedQuizDate(true);
+        setDaily(`daily_quiz_completed_${todaySubject}_${todayStr}`, "true");
+        setDaily(`daily_quiz_completed_${todayStr}`, "true");
+        setDaily(`daily_completed_date_${todaySubject}`, todayStr);
+        setDaily(`daily_completed_date_${todayStr}`, "true");
+      } else {
+        setCompletedFlashDate(true);
+        setDaily(`daily_flash_completed_${todaySubject}_${todayStr}`, "true");
+        setDaily(`daily_flash_completed_${todayStr}`, "true");
+      }
+
+      // XP & chuỗi ngày lấy theo số liệu server (nguồn dữ liệu của bảng xếp hạng)
+      if (data.xp_points !== undefined) {
+        setUserXp(Number(data.xp_points) || 0);
+        localStorage.setItem("user_study_xp", String(Number(data.xp_points) || 0));
+      }
+      if (data.current_streak !== undefined) {
+        localStorage.setItem("user_current_streak", String(Number(data.current_streak) || 0));
+      }
+
+      const completedTask = { ...activeTaskView, isCompleted: true, is_completed: true };
+      setTasks((prev) => prev.map((t) => (t.id === completedTask.id ? completedTask : t)));
+      saveTaskToDB(completedTask).catch(() => {});
+
+      window.dispatchEvent(new Event("tuna_study_task_completed"));
+      if (data.alreadyCheckedIn) {
+        showToast("Đã hoàn thành! Hôm nay bạn đã nhận XP rồi (mỗi ngày 1 lần).", "info");
+      } else {
+        showToast(`Chúc mừng! Bạn nhận được +${Number(data.xp_added) || 10} XP!`, "success");
+      }
+      setActiveTaskView(null);
     } finally {
       completingRef.current = false;
       setIsCompleting(false);
@@ -653,7 +678,7 @@ export const TasksSection = ({ onNavigate }) => {
                       disabled={isCompleting}
                       className="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black border-0 shadow-md active:scale-95 transition cursor-pointer flex items-center justify-center gap-1"
                     >
-                      {isCompleting ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-check-circle-fill"></i>} {isCompleting ? "Đang nộp…" : "Nộp bài & Nhận +10 XP"}
+                      {isCompleting ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-check-circle-fill"></i>} {isCompleting ? "Đang nộp…" : "Nộp bài & nhận XP hôm nay"}
                     </button>
                   </div>
                 </div>
@@ -850,7 +875,7 @@ export const TasksSection = ({ onNavigate }) => {
                     disabled={isCompleting}
                     className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1"
                   >
-                    {isCompleting ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-check2-circle"></i>} {isCompleting ? "Đang lưu…" : "Xong thẻ (+10 XP)"}
+                    {isCompleting ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-check2-circle"></i>} {isCompleting ? "Đang lưu…" : "Xong thẻ & nhận XP"}
                   </button>
                 )}
 

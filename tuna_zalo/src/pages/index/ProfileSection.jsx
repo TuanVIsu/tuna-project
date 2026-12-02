@@ -107,13 +107,17 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
       let rankText = "-";
       if (lbRes && lbRes.ok) {
         const lbJson = await lbRes.json();
-        if (lbJson.success && Array.isArray(lbJson.leaderboard)) {
+        // [H3] Hạng thật do server tính (kể cả ngoài top 50). Chưa có XP -> "-" (chưa xếp hạng),
+        // thay vì đoán "danh sách + 1" (từng hiển thị "Top 1" khi bảng trống).
+        if (lbJson.success && lbJson.me) {
+          rankText = lbJson.me.rank ? String(lbJson.me.rank) : "-";
+        } else if (lbJson.success && Array.isArray(lbJson.leaderboard)) {
           const myIndex = lbJson.leaderboard.findIndex(
             (item) =>
-              String(item.user_id).toLowerCase() === myUserId.toLowerCase() ||
+              String(item.user_id).toLowerCase() === String(myUserId).toLowerCase() ||
               (user?.student_code && String(item.student_code || "").toLowerCase() === String(user.student_code).toLowerCase())
           );
-          rankText = myIndex !== -1 ? String(myIndex + 1) : String(lbJson.leaderboard.length + 1);
+          rankText = myIndex !== -1 ? String(myIndex + 1) : "-";
         }
       }
       setStats({ streak: currentStreak, xp: currentXp, rank: rankText });
@@ -369,7 +373,7 @@ const handleSaveProfile = async (e) => {
         <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 text-center">
           <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
           <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Điểm thưởng</span><span className="text-xs font-black text-[#0045ce]">⚡ {stats.xp} XP</span></div>
-          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-600">🏆 Top {stats.rank}</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-700">{stats.rank && stats.rank !== "-" ? `🏆 Top ${stats.rank}` : "Chưa xếp hạng"}</span></div>
         </div>
       </div>
 

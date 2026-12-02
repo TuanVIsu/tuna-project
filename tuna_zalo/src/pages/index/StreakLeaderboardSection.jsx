@@ -54,6 +54,8 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
   });
 
   const [leaderboard, setLeaderboard] = useState([]);
+  // [H3] Hạng của chính mình do server tính (có cả khi ngoài top 50 hoặc chưa có XP)
+  const [myRank, setMyRank] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Nạp dữ liệu thời gian thực từ CSDL
@@ -71,6 +73,7 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
         const lbJson = await lbRes.json();
         if (lbJson.success && Array.isArray(lbJson.leaderboard)) {
           setLeaderboard(lbJson.leaderboard);
+          setMyRank(lbJson.me || null);
         }
       }
 
@@ -277,6 +280,27 @@ export const StreakLeaderboardSection = ({ onBack, currentUser }) => {
             <span className="text-xs font-black text-slate-800">Top Học Bá Điểm Cao Toàn Trường</span>
             <span className="text-[11px] text-slate-500 font-semibold">Theo điểm XP tích lũy</span>
           </div>
+
+          {!loading && myRank && (
+            <div className="flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-blue-50 border border-blue-100" role="status">
+              <div className="w-10 h-10 rounded-xl bg-[#0045ce] text-white flex items-center justify-center font-black text-sm shrink-0">
+                {myRank.rank ? `#${myRank.rank}` : "–"}
+              </div>
+              <div className="min-w-0">
+                {myRank.rank ? (
+                  <>
+                    <p className="text-xs font-black text-slate-900 m-0">Bạn đang xếp hạng {myRank.rank}/{myRank.total}</p>
+                    <p className="text-xs text-slate-600 m-0">{myRank.xp} XP tích lũy, chuỗi {myRank.streak} ngày</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-black text-slate-900 m-0">Bạn chưa có tên trên bảng xếp hạng</p>
+                    <p className="text-xs text-slate-600 m-0">Hoàn thành một nhiệm vụ hằng ngày để nhận 10 XP và được xếp hạng.</p>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2">
             {loading ? (

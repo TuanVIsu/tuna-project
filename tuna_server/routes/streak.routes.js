@@ -6,6 +6,9 @@ const { requireUser, getAuthUserId } = require('../middlewares/auth');
 
 const DAILY_CHECKIN_XP = 10;
 
+// [H1] "Hôm nay" theo giờ Việt Nam (UTC+7). Server/DB chạy UTC nên CURRENT_DATE lệch 1 ngày từ 0h–7h sáng.
+const TODAY_VN = `(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+
 // Helper: Phân giải chính xác id nguyên số của user
 const resolveDbUserId = async (rawId) => {
   if (!rawId || rawId === 'undefined' || rawId === 'null') return null;
@@ -49,7 +52,42 @@ router.get(['/leaderboard', '/top/ranks'], async (req, res) => {
     `;
     const { rows } = await pool.query(query);
 
-    res.json({ success: true, leaderboard: rows });
+    // [H3] Hạng của chính người đang xem (kể cả khi ngoài top 50 hoặc chưa có XP).
+    // optionalAuth đã gắn req.user nếu request có JWT hợp lệ.
+    let me = null;
+    const viewerId = getAuthUserId(req);
+    if (viewerId) {
+      const meRes = await pool.query(
+        `WITH ranked AS (
+           SELECT u.id,
+                  ROW_NUMBER() OVER (
+                    ORDER BY COALESCE(u.xp_points, 0) DESC, COALESCE(u.current_streak, 0) DESC, u.id ASC
+                  ) AS rank
+           FROM users u
+           WHERE u.role = 'student'
+             AND COALESCE(u.is_active, true) = TRUE
+             AND (COALESCE(u.xp_points, 0) > 0 OR COALESCE(u.current_streak, 0) > 0)
+         )
+         SELECT COALESCE(u.xp_points, 0) AS xp, COALESCE(u.current_streak, 0) AS streak,
+                r.rank, (SELECT COUNT(*) FROM ranked) AS total
+         FROM users u
+         LEFT JOIN ranked r ON r.id = u.id
+         WHERE u.id = $1`,
+        [viewerId]
+      );
+      const m = meRes.rows[0];
+      if (m) {
+        me = {
+          user_id: viewerId,
+          rank: m.rank ? Number(m.rank) : null, // null = chưa có XP nên chưa được xếp hạng
+          total: Number(m.total) || 0,
+          xp: Number(m.xp) || 0,
+          streak: Number(m.streak) || 0,
+        };
+      }
+    }
+
+    res.json({ success: true, leaderboard: rows, me });
   } catch (err) {
     console.error("Lỗi GET /api/leaderboard:", err);
     res.status(500).json({ success: false, error: err.message, leaderboard: [] });
@@ -78,7 +116,7 @@ router.get('/:userId', async (req, res) => {
        SET current_streak = 0 
        WHERE id = $1 
          AND last_active_date IS NOT NULL 
-         AND (CURRENT_DATE - last_active_date) > 1`,
+         AND (${TODAY_VN} - last_active_date) > 1`,
       [finalUserId]
     ).catch(() => {});
 
@@ -94,7 +132,7 @@ router.get('/:userId', async (req, res) => {
         `SELECT TO_CHAR(activity_date, 'YYYY-MM-DD') AS act_date 
          FROM streak_logs 
          WHERE user_id = $1 
-           AND activity_date >= CURRENT_DATE - INTERVAL '14 days'
+           AND activity_date >= ${TODAY_VN} - 14
          ORDER BY activity_date ASC`,
         [finalUserId]
       ).catch(() => ({ rows: [] }))
@@ -127,93 +165,90 @@ router.get('/:userId', async (req, res) => {
 
 // 2. POST /api/streak/check-in - ĐIỂM DANH, CỘNG XP VÀ TÍNH CHUỖI STREAK CHUẨN XÁC
 router.post('/check-in', requireUser, async (req, res) => {
+  // [Bảo mật] Định danh từ JWT; XP cố định phía server (không nhận xpBonus từ client)
+  const finalUserId = getAuthUserId(req);
+  const client = await pool.connect();
   try {
-    // [Bảo mật] Định danh từ JWT; XP cố định phía server (không nhận xpBonus từ client)
-    const finalUserId = getAuthUserId(req);
+    await client.query('BEGIN');
 
-    const alreadyRes = await pool.query(
-      `SELECT current_streak, longest_streak, xp_points FROM users
-       WHERE id = $1 AND last_active_date = CURRENT_DATE`,
-      [finalUserId]
+    // [H1] Căn cứ "đã điểm danh hôm nay" là bản ghi streak_logs (UNIQUE user_id + activity_date),
+    // KHÔNG dùng users.last_active_date: cột này có DEFAULT CURRENT_DATE nên tài khoản mới tạo
+    // bị coi là "đã điểm danh" ngay ngày đầu -> không được cộng XP, không lên bảng xếp hạng.
+    const logRes = await client.query(
+      `INSERT INTO streak_logs (user_id, activity_date, xp_earned, created_at)
+       VALUES ($1, ${TODAY_VN}, $2, CURRENT_TIMESTAMP)
+       ON CONFLICT (user_id, activity_date) DO NOTHING
+       RETURNING id`,
+      [finalUserId, DAILY_CHECKIN_XP]
     );
-    if (alreadyRes.rows.length > 0) {
-      const r = alreadyRes.rows[0];
+
+    if (logRes.rows.length === 0) {
+      await client.query('COMMIT');
+      const r = (await pool.query(
+        `SELECT current_streak, longest_streak, xp_points FROM users WHERE id = $1`,
+        [finalUserId]
+      )).rows[0] || {};
       return res.json({
         success: true,
         alreadyCheckedIn: true,
-        message: 'Hôm nay bạn đã điểm danh rồi!',
-        current_streak: r.current_streak,
-        longest_streak: r.longest_streak,
-        xp_points: r.xp_points,
+        xp_added: 0,
+        message: 'Hôm nay bạn đã nhận XP rồi (mỗi ngày 1 lần).',
+        current_streak: Number(r.current_streak) || 0,
+        longest_streak: Number(r.longest_streak) || 0,
+        xp_points: Number(r.xp_points) || 0,
       });
     }
 
-    const addedXp = DAILY_CHECKIN_XP;
-
-    // Ghi nhật ký vào streak_logs
-    await pool.query(
-      `INSERT INTO streak_logs (user_id, activity_date, xp_earned, created_at)
-       VALUES ($1, CURRENT_DATE, $2, CURRENT_TIMESTAMP)
-       ON CONFLICT (user_id, activity_date) 
-       DO UPDATE SET xp_earned = streak_logs.xp_earned + EXCLUDED.xp_earned`,
-      [finalUserId, addedXp]
-    ).catch(() => {});
-
-    // Tính toán chuỗi streak chính xác bằng phép trừ ngày trong SQL (chống lệch Timezone)
-    const currentRes = await pool.query(
-      `SELECT current_streak, longest_streak, xp_points,
-              CASE 
-                WHEN last_active_date IS NULL THEN -1
-                ELSE (CURRENT_DATE - last_active_date)
-              END AS days_diff
-       FROM users 
-       WHERE id = $1`,
+    // Chuỗi ngày: liên tiếp nếu có bản ghi của NGÀY HÔM QUA (giờ VN) trong streak_logs
+    const userRes = await client.query(
+      `SELECT u.current_streak, u.longest_streak,
+              EXISTS (
+                SELECT 1 FROM streak_logs l
+                WHERE l.user_id = u.id AND l.activity_date = ${TODAY_VN} - 1
+              ) AS has_yesterday
+       FROM users u
+       WHERE u.id = $1
+       FOR UPDATE`,
       [finalUserId]
     );
 
-    if (currentRes.rows.length === 0) {
+    if (userRes.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Người dùng không tồn tại' });
     }
 
-    const row = currentRes.rows[0];
-    const daysDiff = parseInt(row.days_diff, 10);
-    let curStreak = Number(row.current_streak) || 0;
-    let nextStreak = curStreak;
-
-    if (daysDiff === 0) {
-      // Đã học hôm nay rồi -> Giữ nguyên chuỗi, nếu trước đó là 0 thì lên 1
-      nextStreak = Math.max(curStreak, 1);
-    } else if (daysDiff === 1) {
-      // Học ngày liền kề -> Tăng chuỗi thêm 1
-      nextStreak = curStreak + 1;
-    } else {
-      // Bỏ lỡ từ 2 ngày trở lên hoặc mới bắt đầu -> Bắt đầu lại chuỗi 1 ngày
-      nextStreak = 1;
-    }
-
+    const row = userRes.rows[0];
+    const nextStreak = row.has_yesterday ? (Number(row.current_streak) || 0) + 1 : 1;
     const nextLongest = Math.max(Number(row.longest_streak) || 0, nextStreak);
-    const nextXp = (Number(row.xp_points) || 0) + addedXp;
 
-    await pool.query(
-      `UPDATE users 
-       SET current_streak = $1, 
-           longest_streak = $2, 
-           xp_points = $3, 
-           last_active_date = CURRENT_DATE
-       WHERE id = $4`,
-      [nextStreak, nextLongest, nextXp, finalUserId]
+    const updated = await client.query(
+      `UPDATE users
+       SET current_streak = $1,
+           longest_streak = $2,
+           xp_points = COALESCE(xp_points, 0) + $3,
+           last_active_date = ${TODAY_VN}
+       WHERE id = $4
+       RETURNING xp_points`,
+      [nextStreak, nextLongest, DAILY_CHECKIN_XP, finalUserId]
     );
+
+    await client.query('COMMIT');
 
     res.json({
       success: true,
-      message: `Điểm danh thành công! Nhận +${addedXp} XP!`,
+      alreadyCheckedIn: false,
+      xp_added: DAILY_CHECKIN_XP,
+      message: `Điểm danh thành công! Nhận +${DAILY_CHECKIN_XP} XP!`,
       current_streak: nextStreak,
       longest_streak: nextLongest,
-      xp_points: nextXp
+      xp_points: Number(updated.rows[0].xp_points) || 0,
     });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error("Lỗi POST /api/streak/check-in:", err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, message: 'Chưa ghi nhận được điểm danh, vui lòng thử lại.' });
+  } finally {
+    client.release();
   }
 });
 

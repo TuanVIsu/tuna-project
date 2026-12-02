@@ -78,3 +78,16 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
    và trông như lỗi. Toast không chặn màn hình, có màu theo mức độ và tự ẩn sau 3.2 giây.
    Ngoại lệ: thông báo bị khóa tài khoản vẫn dùng alert, vì app đăng xuất ngay sau đó và người dùng
    phải đọc được lý do.
+
+[2026-12-02] Đợt H1–H4
+
+11. Vì sao lấy streak_logs làm căn cứ thay cho users.last_active_date?
+    last_active_date có DEFAULT CURRENT_DATE, nên ngay khi tạo tài khoản đã mang ngày hôm nay. Dùng cột này
+    để hỏi "hôm nay đã điểm danh chưa?" sẽ luôn trả lời "rồi" với sinh viên mới. streak_logs chỉ có bản ghi
+    khi thực sự điểm danh, lại có khóa UNIQUE (user_id, activity_date). Vì vậy INSERT … ON CONFLICT DO NOTHING
+    vừa trả lời đúng câu hỏi, vừa chống hai request đồng thời cùng cộng XP.
+
+12. Vì sao app phải chờ server trước khi báo "+10 XP"?
+    Bảng xếp hạng đọc từ server. Nếu app tự cộng điểm trên máy, mọi lỗi mạng hay hết phiên đều tạo ra
+    "điểm ảo" mà sinh viên tin là có thật. Chờ server khiến nút phản hồi chậm hơn một nhịp (đã có spinner),
+    nhưng con số hiển thị luôn khớp với bảng xếp hạng.

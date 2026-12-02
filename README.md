@@ -21,6 +21,25 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 10:49 +07:00] Sửa lỗi sinh viên hoàn thành nhiệm vụ nhưng không có điểm và hạng (H1–H4)
+
+Quy tắc cộng điểm giữ nguyên: 10 XP mỗi ngày (phương án a), không đổi cấu trúc cơ sở dữ liệu.
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| H1 | API điểm danh dùng bảng `streak_logs` (khóa `UNIQUE user_id + activity_date`) làm căn cứ "đã nhận XP hôm nay", ghi bằng `INSERT … ON CONFLICT DO NOTHING` trong transaction. Chuỗi ngày tính theo việc có bản ghi của hôm qua hay không. "Hôm nay" tính theo giờ Việt Nam (`Asia/Ho_Chi_Minh`). XP cộng nguyên tử (`xp_points + 10`) | `tuna_server/routes/streak.routes.js` | **Lỗi hồi quy do đợt audit `2210803` gây ra:** dòng kiểm tra "đã điểm danh" dựa vào `users.last_active_date`, nhưng cột này có `DEFAULT CURRENT_DATE`, nên sinh viên đăng ký và làm nhiệm vụ trong cùng ngày bị coi là đã điểm danh, nhận 0 XP và không lên bảng. Đã tái hiện trên PostgreSQL thử nghiệm. Thêm vào đó, server chạy UTC nên từ 0h đến 7h sáng giờ Việt Nam bị tính sang ngày hôm trước |
+| H2 | Mini App gọi điểm danh trước, chỉ đánh dấu "đã hoàn thành" và cập nhật XP theo số server trả về. Mất mạng, phiên hết hạn (401/403) hoặc lỗi server thì báo rõ, nhiệm vụ chưa bị đánh dấu xong để bấm lại. Nút đổi thành "Nộp bài & nhận XP hôm nay" | `tuna_zalo/src/pages/index/TasksSection.jsx` | Trước đây app cộng "+10 XP" trên máy rồi bỏ qua lỗi, nên sinh viên thấy có điểm mà server không ghi nhận |
+| H3 | `GET /api/leaderboard` trả thêm `me` (hạng, tổng số người, XP, chuỗi ngày của người đang xem; `rank = null` nếu chưa có XP). Hồ sơ hiện hạng thật hoặc "Chưa xếp hạng"; tab Bảng xếp hạng có thẻ "Bạn đang xếp hạng N/Tổng" hoặc hướng dẫn cách vào bảng | `streak.routes.js`, `ProfileSection.jsx`, `StreakLeaderboardSection.jsx` | Hồ sơ từng hiển thị hạng "danh sách + 1", nên khi bảng trống, người 0 XP lại hiện "Top 1" |
+| H4 | Trạng thái "đã làm nhiệm vụ hôm nay" lưu riêng theo tài khoản (tiện ích mới `services/dailyProgress.js`) | `tuna_zalo/src/services/dailyProgress.js` (mới), `TasksSection.jsx`, `HomeSection.jsx`, `TimelinePage.jsx` | Key trước đây dùng chung cả máy: tài khoản thứ hai trên cùng điện thoại thấy nhiệm vụ "đã xong" nên không nộp được |
+
+Kiểm tra trên cụm PostgreSQL 17 tạm (cổng 55432, không đụng dữ liệu thật):
+- Sinh viên mới: lần đầu +10 XP, chuỗi 1; lần hai trong ngày báo "đã nhận".
+- Sinh viên có log hôm qua: chuỗi 3 → 4. Sinh viên bỏ lỡ 3 ngày: chuỗi 7 → 1, giữ kỷ lục 7.
+- Bấm hai lần cùng lúc: chỉ cộng một lần. Không có token: 401.
+- `me.rank` đúng cho người có XP và trả `null` cho người 0 XP.
+
+Không cộng bù được XP cho những ngày đã mất: hệ thống không lưu bằng chứng hoàn thành nhiệm vụ trên server (`ai_tasks` không có cột trạng thái hoàn thành).
+
 ### [2026-12-02 10:44 +07:00] Bỏ mật khẩu mặc định, sửa xóa lịch khi mất mạng, toast cho Admin (G1–G3)
 
 | Mã | Hạng mục | File thay đổi | Lý do |

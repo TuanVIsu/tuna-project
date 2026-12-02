@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
 import { API_BASE } from "../../config";
+import { getDaily, setDaily } from "../../services/dailyProgress";
 
 export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOpenScheduleModal }) => {
   const getLocalDateString = (d = new Date()) => {
@@ -585,7 +586,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                 </span>
 
                 {dayScheduleData.tasks.map((task) => {
-                  const isDone = task.isCompleted || task.is_completed || localStorage.getItem(`daily_completed_date_${task.subject}`) === selectedDayKey;
+                  const isDone = task.isCompleted || task.is_completed || getDaily(`daily_completed_date_${task.subject}`) === selectedDayKey;
                   const isDoc = task.task_type === "doc_study" || task.taskType === "doc_study";
                   const isQuiz = task.task_type === "quiz" || task.taskType === "quiz";
 

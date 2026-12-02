@@ -5,6 +5,7 @@ import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 
 import { API_BASE } from "../../config";
+import { getDaily, setDaily } from "../../services/dailyProgress";
 
 export const HomeSection = ({ currentUser, onNavigate }) => {
   const [academicProfile, setAcademicProfile] = useState(null);
@@ -154,16 +155,16 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
 
     if (type === "quiz") {
       return (
-        localStorage.getItem(keyQuiz1) === "true" ||
-        localStorage.getItem(keyQuiz2) === "true" ||
-        localStorage.getItem(keyGeneral) === todayStr
+        getDaily(keyQuiz1) === "true" ||
+        getDaily(keyQuiz2) === "true" ||
+        getDaily(keyGeneral) === todayStr
       );
     }
     return (
-      localStorage.getItem(keyFlash1) === "true" ||
-      localStorage.getItem(keyFlash2) === "true" ||
-      localStorage.getItem(keyQuiz1) === "true" ||
-      localStorage.getItem(keyGeneral) === todayStr
+      getDaily(keyFlash1) === "true" ||
+      getDaily(keyFlash2) === "true" ||
+      getDaily(keyQuiz1) === "true" ||
+      getDaily(keyGeneral) === todayStr
     );
   }, [todayStr]);
 

@@ -105,3 +105,16 @@ G3 — AdminToast.jsx (useAdminToast + guessToastType); 87 alert -> showToast �
      JSX gốc bằng <>…</> và đặt <AdminToast /> ở đầu; AutoScheduleModal dùng onNotify (dự phòng alert).
      App.jsx giữ nguyên alert placeholder của onExitAdmin.
 Kiểm tra: build Admin và Mini App thành công; Dashboard Admin hiển thị bình thường ở 1280px.
+
+[2026-12-02 10:49 +07:00] Đợt H1–H4: điểm và hạng bảng xếp hạng
+H1 — streak.routes.js:
+     TODAY_VN = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+     check-in = transaction: INSERT streak_logs ON CONFLICT DO NOTHING RETURNING
+       -> không có dòng: alreadyCheckedIn (xp_added 0)
+       -> có dòng: streak = có log hôm qua ? current+1 : 1; xp_points += 10; last_active_date = TODAY_VN
+     GET /streak/:userId: reset chuỗi và lịch 14 ngày cũng dùng TODAY_VN
+     Nguyên nhân gốc: guard "last_active_date = CURRENT_DATE" (thêm ở commit 2210803) + cột mặc định CURRENT_DATE
+H2 — TasksSection.handleConfirmCompletion: server-first; xử lý mất mạng / 401 / 403 / !success; XP lấy từ data.xp_points
+H3 — leaderboard trả `me` {rank|null, total, xp, streak}; Profile "Chưa xếp hạng"; thẻ hạng của tôi ở tab BXH
+H4 — services/dailyProgress.js getDaily/setDaily: key + "__u<userId>"; 18 chỗ trong Tasks/Home/Timeline
+Kiểm tra: PostgreSQL 17 tạm trong scratchpad (cổng 55432), router chạy độc lập, không nạp .env; đã tái hiện lỗi trên code cũ.
