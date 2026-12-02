@@ -68,7 +68,7 @@ const call = async (method, p, { token, body, raw } = {}) => {
   });
   let data; const text = await r.text();
   try { data = JSON.parse(text); } catch { data = text; }
-  return { status: r.status, data };
+  return { status: r.status, data, headers: r.headers };
 };
 const check = (id, group, name, input, expected, pass, actual) => {
   results.push({ id, group, name, input, expected, status: pass ? 'Pass' : 'Fail', actual });
@@ -140,7 +140,7 @@ async function run() {
   r = await call('GET', '/api/documents');
   check('TC-Z01', 'Phân quyền', 'Gọi API tài liệu không token', 'không Authorization', '401', r.status === 401, r.status);
   r = await call('GET', '/api/documents', { token: tok(3, 'student', 'wrong_secret_wrong_secret_wrong_secret') });
-  check('TC-Z02', 'Phân quyền', 'Token ký bằng khóa giả', 'JWT sai chữ ký', '403', r.status === 403, r.status);
+  check('TC-Z02', 'Phân quyền', 'Token ký bằng khóa giả', 'JWT sai chữ ký', '401 (chưa xác thực)', r.status === 401, r.status);
   const noneTok = Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url') + '.' + Buffer.from('{"id":1,"role":"super_admin"}').toString('base64url') + '.';
   r = await call('GET', '/api/admin/stats', { token: noneTok });
   check('TC-Z03', 'Phân quyền', 'Token alg=none giả admin', 'alg none', '401/403', r.status === 401 || r.status === 403, r.status);
@@ -410,6 +410,26 @@ async function run() {
   img = await fetch(`http://127.0.0.1:${PORT}/api/users/avatar/3?v=${v1}`);
   const avAfter = (await q(`SELECT avatar_version FROM users WHERE id = 3`))[0].avatar_version;
   check('TC-AV10', 'Đúng', 'Dùng lại ảnh mặc định', 'DELETE /users/me/avatar', '200; ảnh bị xóa (404), avatarVersion = null', r.status === 200 && img.status === 404 && avAfter === null, `${r.status} img=${img.status} v=${avAfter}`);
+
+  // ---------------- 10. GIỮ PHIÊN ĐĂNG NHẬP (S-1, S-2) ----------------
+  const sec = Math.floor(Date.now() / 1000);
+  const tokExp = (id, role, secondsLeft) => jwt.sign({ id, role, exp: sec + secondsLeft }, process.env.JWT_SECRET);
+  r = await call('GET', '/api/timelines', { token: tokExp(3, 'student', 2 * 86400) });
+  const renewed = r.headers.get('x-renewed-token');
+  const dec = renewed ? jwt.verify(renewed, process.env.JWT_SECRET) : null;
+  check('TC-SS01', 'Đúng', 'Phiên còn 2 ngày được gia hạn', 'token SV còn 2 ngày, GET /timelines', '200 + X-Renewed-Token hạn ~30 ngày, đúng id/role', r.status === 200 && dec && dec.id === 3 && dec.role === 'student' && dec.exp - sec > 29 * 86400, `${r.status} exp còn ${dec ? Math.round((dec.exp - sec) / 86400) : '-'} ngày`);
+  r = await call('GET', '/api/timelines', { token: tokExp(3, 'student', 20 * 86400) });
+  check('TC-SS02', 'Biên', 'Phiên còn 20 ngày không cấp token mới', 'token SV còn 20 ngày', 'Không có X-Renewed-Token', r.status === 200 && !r.headers.get('x-renewed-token'), r.status);
+  r = await call('GET', '/api/timelines', { token: tokExp(2, 'teacher', 3600) });
+  check('TC-SS03', 'Phân quyền', 'Token giảng viên sắp hết hạn không được gia hạn ở cổng sinh viên', 'token GV còn 1 giờ', 'Không có X-Renewed-Token', !r.headers.get('x-renewed-token'), r.status);
+  r = await call('GET', '/api/timelines', { token: tokExp(3, 'admin_fake', 3600) });
+  check('TC-SS04', 'Phân quyền', 'Token sửa role không được gia hạn', "role='admin_fake' (ký đúng khóa)", 'Không có X-Renewed-Token', !r.headers.get('x-renewed-token'), r.status);
+  r = await call('GET', '/api/timelines', { token: tokExp(3, 'student', -60) });
+  check('TC-SS05', 'Đúng', 'Token đã hết hạn', 'exp đã qua 1 phút', '401, code SESSION_EXPIRED', r.status === 401 && r.data?.code === 'SESSION_EXPIRED', `${r.status} ${short(r.data)}`);
+  r = await call('GET', '/api/timelines', { token: tok(9999) });
+  check('TC-SS06', 'Đúng', 'Tài khoản đã bị xóa', 'token id 9999', '401, code SESSION_EXPIRED', r.status === 401 && r.data?.code === 'SESSION_EXPIRED', `${r.status} ${short(r.data)}`);
+  r = await call('GET', '/api/admin/stats', { token: A });
+  check('TC-SS07', 'Phân quyền', 'Không có quyền vẫn là 403 (không bị hiểu nhầm là hết phiên)', 'token SV gọi API admin', '403', r.status === 403, r.status);
 
 }
 

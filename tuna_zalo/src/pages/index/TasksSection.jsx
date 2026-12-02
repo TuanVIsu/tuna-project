@@ -510,7 +510,7 @@ export const TasksSection = ({ onNavigate }) => {
       }
 
       if (res.status === 401 || res.status === 403) {
-        showToast("Phiên đăng nhập đã hết hạn nên chưa lưu được điểm. Hãy đăng xuất rồi đăng nhập lại.", "error");
+        showToast("Phiên đăng nhập đã hết hạn nên chưa lưu được điểm. Hãy đăng nhập lại rồi làm lại bài.", "error");
         return;
       }
 

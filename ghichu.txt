@@ -247,3 +247,18 @@ App: services/avatar.js avatarUrlOf(u) = SERVER_URL/api/users/avatar/<id>?v=<ver
      makeAvatarDataUrl(file): createImageBitmap(imageOrientation from-image), cắt vuông giữa, nền trắng, JPEG 0.85, 256px.
      ProfileSection: useEffect(user) -> onUserUpdated (index cập nhật currentUser -> Header).
 Ảnh chụp: scratchpad/shoot_avatar.js (API giả cổng 5999, ảnh giả vẽ bằng canvas).
+
+[2026-12-02 14:10 +07:00] Đợt S-1, S-2: giữ phiên đăng nhập
+S-1 — auth.js: signStudentToken(u) (payload id, role, studentCode, email; 30d) dùng chung cho verify-otp và gia hạn.
+      ensureUserExists (nằm trong requireUser) đọc users(id, role, student_code, email); nếu role CSDL và role token đều
+      'student' và exp - now trong (0, 7 ngày) -> res.setHeader('X-Renewed-Token', token mới).
+      server.js corsOptions.exposedHeaders = ['X-Renewed-Token'].
+      config.js installAuthFetch: request tới SERVER_URL có token -> đọc header, lưu localStorage "token" (bỏ "user_token")
+      chỉ khi token hiện tại vẫn là token đã gửi (tránh ghi đè sau khi đã đăng xuất/đăng nhập tài khoản khác).
+S-2 — authenticateToken: token sai/hết hạn -> 401 SESSION_EXPIRED (trước 403). Thiếu token vẫn 401 "Chưa đăng nhập".
+      config.js: 401 cho đúng token đang lưu -> dispatch "tuna_session_expired".
+      index.jsx: nghe sự kiện (1 lần) -> clearSession({forgetLogin:false}) + sessionStorage "tuna_session_notice" -> reload;
+      statusMsg khởi tạo từ cờ này (type "warning", nền amber-50, chữ amber-900).
+      Không gỡ giao diện tại chỗ: thử nghiệm cho thấy history bị lùi về about:blank (ngăn xếp useBackLayer còn lớp mở).
+      services/session.js: SESSION_KEYS + CACHED_STATS_KEYS + LOGIN_PREFILL_KEY; ProfileSection.onLogoutClick dùng lại.
+Test: TC-SS01–SS07 (ký token với exp tùy chọn); harness call() trả thêm headers. Kiểm thử app: scratchpad/session_test.js.

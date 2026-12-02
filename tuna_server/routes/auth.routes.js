@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { OAuth2Client } = require('google-auth-library');
 const pool = require('../config/db');
-const { JWT_SECRET } = require('../middlewares/auth');
+const { JWT_SECRET, signStudentToken } = require('../middlewares/auth');
 const { createRateLimiter } = require('../middlewares/rateLimit');
 const { cleanText } = require('../utils/validate');
 
@@ -190,11 +190,7 @@ router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
 
     const finalUser = updateRes.rows[0];
 
-    const token = jwt.sign(
-      { id: finalUser.id, role: finalUser.role, studentCode: finalUser.student_code, email: finalUser.email },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    const token = signStudentToken(finalUser); // [S-1] cùng định dạng với token gia hạn
 
     const { otp_code, otp_expires_at, password_hash, ...safeUser } = finalUser;
 

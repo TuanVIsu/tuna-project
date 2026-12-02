@@ -16,6 +16,7 @@ import { autoZaloLogin, getInitialUser } from "../../services/authService";
 import { API_BASE } from "../../config";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
+import { clearSession, SESSION_EXPIRED_EVENT, SESSION_NOTICE_KEY } from "../../services/session";
 
 const LOGIN_PREFILL_KEY = "tuna_login_prefill";
 const EMAIL_DOMAIN = ".ctuet.edu.vn";
@@ -51,7 +52,14 @@ function IndexPage() {
   const [otpValue, setOtpValue] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [statusMsg, setStatusMsg] = useState({ text: "", type: "" });
+  const [statusMsg, setStatusMsg] = useState(() => {
+    // [S-2] Vừa tải lại vì phiên hết hạn -> nhắc người dùng xác minh lại (chỉ hiện một lần)
+    if (sessionStorage.getItem(SESSION_NOTICE_KEY)) {
+      sessionStorage.removeItem(SESSION_NOTICE_KEY);
+      return { text: "Phiên đăng nhập đã hết hạn. Bấm “Nhận mã OTP” để xác minh lại.", type: "warning" };
+    }
+    return { text: "", type: "" };
+  });
   const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
@@ -65,6 +73,22 @@ function IndexPage() {
       }
     };
     init();
+  }, []);
+
+  // [S-2] Phiên hết hạn (server trả 401 cho token đang dùng): dọn phiên rồi tải lại trang như khi Đăng xuất
+  // (tải lại để ngăn xếp nút Back được làm mới; gỡ giao diện tại chỗ làm history lùi quá trang đầu).
+  // Email/MSSV đã ghi nhớ được giữ để điền sẵn; lời nhắc hiện ở màn đăng nhập sau khi tải lại.
+  useEffect(() => {
+    let handled = false;
+    const onSessionExpired = () => {
+      if (handled) return;
+      handled = true;
+      clearSession({ forgetLogin: false });
+      sessionStorage.setItem(SESSION_NOTICE_KEY, "1");
+      window.location.reload();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
   }, []);
 
   useEffect(() => {
@@ -224,6 +248,8 @@ function IndexPage() {
               className={`p-2.5 rounded-xl text-xs font-semibold mb-3 leading-snug break-words ${
                 statusMsg.type === "error"
                   ? "bg-rose-50 text-rose-700 border border-rose-200"
+                  : statusMsg.type === "warning"
+                  ? "bg-amber-50 text-amber-900 border border-amber-200"
                   : "bg-emerald-50 text-emerald-800 border border-emerald-200"
               }`}
             >

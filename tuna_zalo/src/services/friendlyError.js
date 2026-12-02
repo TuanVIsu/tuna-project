@@ -7,7 +7,7 @@ const MESSAGES = {
   network: "Không kết nối được máy chủ. Thử lại sau ít phút.",
   waking: "Máy chủ đang khởi động, thử lại sau khoảng 30 giây.",
   timeout: "Máy chủ phản hồi quá lâu. Thử lại sau ít phút.",
-  auth: "Phiên đăng nhập đã hết hạn. Hãy đăng xuất rồi đăng nhập lại.",
+  auth: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
   tooLarge: "Tệp quá lớn. Hãy chọn tệp nhỏ hơn.",
   notFound: "Không tìm thấy dữ liệu yêu cầu.",
 };

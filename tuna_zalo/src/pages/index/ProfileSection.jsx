@@ -8,6 +8,7 @@ import { API_BASE } from "../../config";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import { avatarUrlOf, makeAvatarDataUrl } from "../../services/avatar";
+import { clearSession } from "../../services/session";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
 export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
@@ -232,17 +233,8 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
   }, [fetchFaculties, fetchProfileAndStats]);
 
   const onLogoutClick = useCallback((opts) => {
-    localStorage.removeItem("user_token");
-    localStorage.removeItem("token");
-    localStorage.removeItem("user_role");
-    localStorage.removeItem("user_info");
-    localStorage.removeItem("user");
-    localStorage.removeItem("tuna_current_user");
-    localStorage.removeItem("tuna_user_id");
-    // [J3] Xóa số liệu tạm của tài khoản cũ để người đăng nhập sau không thấy XP/chuỗi ngày của người trước
-    ["user_study_xp", "user_current_streak", "tuna_user_name", "user_academic_profile"].forEach((k) => localStorage.removeItem(k));
-    // [L3] Chủ động đăng xuất thì quên luôn email/MSSV đã ghi nhớ ở màn đăng nhập
-    if (opts?.forgetLogin) localStorage.removeItem("tuna_login_prefill");
+    // [J3][L3] dọn phiên + số liệu tạm; chủ động đăng xuất thì quên luôn email/MSSV đã ghi nhớ
+    clearSession({ forgetLogin: !!opts?.forgetLogin });
     setUser(null);
     window.location.reload();
   }, []);

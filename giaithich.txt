@@ -279,3 +279,26 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 43. Vì sao trước đây đổi thông tin trong Hồ sơ mà Header không đổi theo?
     index.jsx truyền onUserUpdated cho ProfileSection nhưng ProfileSection không nhận prop này, nên Header vẫn giữ dữ liệu
     cũ tới lần mở app sau. Nay mỗi khi thông tin người dùng trong Hồ sơ đổi (ảnh, tên, trạng thái duyệt) đều báo lên index.
+
+
+[2026-12-02] Đợt S-1, S-2
+
+44. Vì sao vẫn giữ OTP email mà không đổi sang mật khẩu hay đăng nhập Zalo?
+    OTP gửi về email @ctuet.edu.vn là cách duy nhất hiện có để chắc người dùng là sinh viên trường. Mật khẩu thêm rủi ro
+    lộ/quên/dùng chung; đăng nhập Zalo không chứng minh được là sinh viên. Vấn đề thật không nằm ở OTP mà ở chỗ phiên
+    đăng nhập không tự gia hạn và khi hết hạn app không dẫn người dùng về màn đăng nhập.
+
+45. Vì sao gia hạn khi còn dưới 7 ngày mà không gia hạn mỗi lần gọi API?
+    Gia hạn mỗi request sẽ ký token liên tục và ghi bộ nhớ liên tục mà không có lợi gì thêm. Ngưỡng 7 ngày: ai dùng app ít
+    nhất mỗi tuần một lần trong tuần cuối của phiên sẽ được cấp token mới 30 ngày; ai bỏ app hơn 30 ngày phải xác minh lại
+    bằng OTP, đó là mức an toàn hợp lý khi máy bị mất. Token giảng viên/admin (3 ngày) không được gia hạn ở cổng sinh viên.
+
+46. Vì sao đổi 403 thành 401 cho token hết hạn?
+    401 nghĩa là "chưa xác thực" (cần đăng nhập lại), 403 là "đã xác thực nhưng không có quyền". Trước đây token hết hạn trả
+    403, trùng với các trường hợp như sinh viên gọi API admin hay tài khoản bị khóa chat. App không thể biết khi nào nên
+    đưa người dùng về màn đăng nhập. Tách đúng hai mã thì chỉ cần một chỗ trong app (bộ gắn token cho fetch) để xử lý.
+
+47. Vì sao khi hết phiên app tải lại trang thay vì chỉ đổi sang màn đăng nhập?
+    Các lớp đang mở (tab phụ, bảng, màn chi tiết) đều đẩy mục vào lịch sử để nút Back đóng được chúng. Khi gỡ toàn bộ giao
+    diện cùng lúc, các lớp này đồng loạt lùi lịch sử và đã lùi quá trang đầu (thử nghiệm ra about:blank, trong Zalo có thể
+    đóng hẳn Mini App). Tải lại trang làm mới cả lịch sử lẫn trạng thái, giống nút Đăng xuất đang làm.

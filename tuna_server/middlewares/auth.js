@@ -13,6 +13,19 @@ if (JWT_SECRET.length < 32) {
 
 const ADMIN_ROLES = ['teacher', 'super_admin'];
 
+// [S-1] Phiên sinh viên: 30 ngày, tự gia hạn khi còn dưới 7 ngày mà người dùng vẫn đang dùng app
+const STUDENT_SESSION = '30d';
+const RENEW_WHEN_LEFT_SEC = 7 * 24 * 60 * 60;
+const RENEWED_TOKEN_HEADER = 'X-Renewed-Token';
+const SESSION_EXPIRED = { success: false, code: 'SESSION_EXPIRED', message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!' };
+
+const signStudentToken = (u) =>
+  jwt.sign(
+    { id: u.id, role: u.role, studentCode: u.student_code, email: u.email },
+    JWT_SECRET,
+    { expiresIn: STUDENT_SESSION }
+  );
+
 const extractToken = (req) => {
   const header = req.headers['authorization'] || '';
   const [scheme, token] = header.split(' ');
@@ -33,8 +46,9 @@ const authenticateToken = (req, res, next) => {
   const token = extractToken(req);
   if (!token) return res.status(401).json({ success: false, message: 'Chưa đăng nhập' });
 
+  // [S-2] Token hết hạn / sai chữ ký là "chưa xác thực" -> 401 (trước đây 403, app không phân biệt được với "không có quyền")
   const decoded = verifyToken(token);
-  if (!decoded) return res.status(403).json({ success: false, message: 'Token không hợp lệ hoặc đã hết hạn' });
+  if (!decoded) return res.status(401).json(SESSION_EXPIRED);
 
   req.user = decoded;
   next();
@@ -73,15 +87,19 @@ const requireRole = (...roles) => async (req, res, next) => {
 };
 
 // [P3] Token còn hạn nhưng tài khoản đã bị xóa → 401 (trước đây lọt vào route và gây lỗi 500 khóa ngoại)
+// [S-1] Sinh viên còn đang dùng app mà phiên sắp hết (< 7 ngày) -> gửi kèm token mới ở header X-Renewed-Token
 const ensureUserExists = async (req, res, next) => {
   const id = Number(req.user?.id);
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(401).json({ success: false, message: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại!' });
-  }
+  if (!Number.isInteger(id) || id <= 0) return res.status(401).json(SESSION_EXPIRED);
   try {
-    const { rows } = await pool.query('SELECT 1 FROM users WHERE id = $1 LIMIT 1', [id]);
+    const { rows } = await pool.query('SELECT id, role, student_code, email FROM users WHERE id = $1 LIMIT 1', [id]);
     if (rows.length === 0) {
-      return res.status(401).json({ success: false, message: 'Tài khoản không còn tồn tại, vui lòng đăng nhập lại!' });
+      return res.status(401).json({ ...SESSION_EXPIRED, message: 'Tài khoản không còn tồn tại, vui lòng đăng nhập lại!' });
+    }
+    const u = rows[0];
+    const secondsLeft = Number(req.user.exp) - Math.floor(Date.now() / 1000);
+    if (u.role === 'student' && req.user.role === 'student' && secondsLeft > 0 && secondsLeft < RENEW_WHEN_LEFT_SEC) {
+      res.setHeader(RENEWED_TOKEN_HEADER, signStudentToken(u));
     }
     next();
   } catch (err) {
@@ -102,6 +120,8 @@ const getAuthUserId = (req) => {
 const isAdminToken = (req) => ADMIN_ROLES.includes(req.user?.role);
 
 module.exports = {
+  signStudentToken,
+  RENEWED_TOKEN_HEADER,
   JWT_SECRET,
   ADMIN_ROLES,
   verifyToken,

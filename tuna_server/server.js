@@ -105,6 +105,8 @@ const corsOptions = {
   ],
   credentials: true,
   optionsSuccessStatus: 200,
+  // [S-1] cho app đọc được token gia hạn trả kèm response
+  exposedHeaders: ['X-Renewed-Token'],
 };
 
 app.use(cors(corsOptions));

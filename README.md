@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 14:10 +07:00] Giữ phiên đăng nhập: tự gia hạn, hết phiên thì về màn đăng nhập (S-1, S-2)
+
+Câu hỏi "mỗi lần đăng nhập đều phải nhập OTP". Thực tế app đã giữ phiên 30 ngày, nhưng token không tự gia hạn nên người dùng hằng ngày vẫn bị đăng xuất sau 30 ngày; khi token hết hạn app chỉ báo lỗi ở từng chức năng và người dùng phải tự đăng xuất. OTP email vẫn giữ cho lần đăng nhập đầu (xác minh đúng sinh viên trường).
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| S-1 | **Tự gia hạn phiên:** sinh viên gọi API khi token còn dưới 7 ngày thì server trả kèm token mới 30 ngày ở header `X-Renewed-Token` (CORS cho phép đọc); app tự lưu. Người mở app ít nhất 1 lần/tháng không phải nhập lại OTP. Không gia hạn cho token giảng viên/admin hoặc token có role không khớp CSDL | `tuna_server/middlewares/auth.js`, `routes/auth.routes.js`, `server.js`, `tuna_zalo/src/config.js` |
+| S-2 | **Hết phiên thì về màn đăng nhập:** token hết hạn/sai chữ ký/tài khoản đã xóa trả **401** kèm `code: SESSION_EXPIRED` (trước đây 403, trùng với "không có quyền"). App nhận 401 cho token đang dùng thì dọn phiên, tải lại và hiện màn đăng nhập có sẵn email/MSSV/họ tên cùng lời nhắc màu vàng. Gom phần dọn phiên của Đăng xuất và Hết phiên vào `services/session.js` | `middlewares/auth.js`, `tuna_zalo/src/services/session.js` (mới), `pages/index/index.jsx`, `ProfileSection.jsx`, `friendlyError.js`, `TasksSection.jsx` |
+
+Kiểm tra: `npm run test:qa` cho 109/109 Pass (thêm TC-SS01–SS07; TC-Z02 nay mong đợi 401); thử trên trình duyệt với API giả: token được thay khi server gia hạn, gặp 401 thì về màn đăng nhập có điền sẵn email, dữ liệu phiên và số liệu tạm đã xóa, thông tin ghi nhớ giữ lại.
+
 ### [2026-12-02 13:45 +07:00] Sinh viên tự đổi ảnh đại diện (A1–A5)
 
 Theo yêu cầu: thêm chức năng đổi avatar trong Mini App, **không** đồng bộ ảnh sang trang Admin.
