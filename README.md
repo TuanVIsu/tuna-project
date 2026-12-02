@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 16:55 +07:00] AI Hub không còn hiện bài "Thử thách hôm nay" (H1, H2)
+
+Mỗi lần bấm "Tạo ngay" ở trang Bài tập, Lịch sử tác vụ của AI Hub có thêm 1 trắc nghiệm và 1 thẻ ghi nhớ, nên danh sách dài ra mỗi ngày.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| H1 | Lịch sử tác vụ và số "tác vụ đã tạo" ở AI Hub chỉ tính những gì sinh viên tự tạo trong AI Hub. Bài thử thách hằng ngày (cờ `isDaily`; dữ liệu cũ nhận theo tên `[Hôm nay]` / `[Thuật ngữ]`) chỉ nằm ở trang Bài tập. Không xóa dữ liệu nào | `tuna_zalo/src/pages/index/AIHubSection.jsx` |
+| H2 | "Dọn dẹp lịch sử" ở AI Hub không còn xóa bài thử thách hôm nay khỏi server | `AIHubSection.jsx` |
+
+Kiểm tra: dữ liệu giả gồm 4 bài hằng ngày (2 có cờ, 2 dữ liệu cũ) và 1 tác vụ tự tạo cho ra "Lịch sử tác vụ (1)". Dọn lịch sử chỉ gửi `DELETE /api/tasks/task_own_1`.
+
 ### [2026-12-02 16:25 +07:00] Thông báo dạng ngăn trượt, hộp xác nhận riêng cho iOS, sửa logic chuông, tối ưu iPhone đời cũ
 
 Kiểm tra giao diện thông báo và phần iOS theo yêu cầu, kèm logic chuông thông báo và việc iPhone đời cũ khó vào app.

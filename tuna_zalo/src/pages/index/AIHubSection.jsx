@@ -60,6 +60,11 @@ const shuffleQuizCompletely = (questions) => {
     .sort(() => 0.5 - Math.random());
 };
 
+// [H1] Bài "Thử thách hôm nay" do trang Bài tập tạo (Tạo ngay) dùng chung kho tác vụ với AI Hub.
+// Lịch sử AI Hub chỉ hiện tác vụ sinh viên tự tạo ở đây. Dữ liệu cũ chưa có cờ isDaily nhận theo tên.
+const isDailyTask = (t) =>
+  Boolean(t && (t.isDaily || t.is_daily || /^\[(Hôm nay|Thuật ngữ)\]/.test(t.docName || "")));
+
 export const AIHubSection = () => {
   const [documents, setDocuments] = useState([]);
   const [allSavedDocs, setAllSavedDocs] = useState([]);
@@ -239,14 +244,20 @@ export const AIHubSection = () => {
   const handleClearAllHistory = async () => {
     if (!(await confirmAction({ title: "Dọn lịch sử tác vụ?", message: "Các bài tập và tài liệu đã lưu vẫn được giữ nguyên.", confirmText: "Dọn lịch sử", danger: true }))) return;
 
+    // [H2] Chỉ dọn tác vụ của AI Hub; bài thử thách hằng ngày thuộc trang Bài tập, không được xóa ở đây
     for (const task of tasks) {
+      if (isDailyTask(task)) continue;
       if (task.isSaved || task.isDocSaved) {
         await saveTaskToDB({ ...task, hiddenInHistory: true });
       } else {
         await deleteTaskFromDB(task.id);
       }
     }
-    setTasks((prev) => prev.filter((t) => t.isSaved || t.isDocSaved).map((t) => ({ ...t, hiddenInHistory: true })));
+    setTasks((prev) =>
+      prev
+        .filter((t) => isDailyTask(t) || t.isSaved || t.isDocSaved)
+        .map((t) => (isDailyTask(t) ? t : { ...t, hiddenInHistory: true }))
+    );
     showToast("Đã dọn dẹp lịch sử tác vụ!");
   };
 
@@ -518,7 +529,7 @@ export const AIHubSection = () => {
     },
   ];
 
-  const visibleTasks = tasks.filter((t) => !t.hiddenInHistory);
+  const visibleTasks = tasks.filter((t) => !t.hiddenInHistory && !isDailyTask(t));
 
   // [L1][L7] Back / Esc đóng màn chi tiết và bảng cấu hình
   useBackLayer(!!activeTask, handleExitStudyView);

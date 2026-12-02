@@ -287,3 +287,9 @@ OLD-2 — services/lazyPage.jsx: lazyPage(factory) = React.lazy + thử lại 1 
 OLD-3 — BottomBar: bg-white/95 backdrop-blur-xl -> bg-white. layout.jsx bỏ import logo.png (Header không dùng logoUrl).
 Test: TC-NT01–NT07 trong tests/qa.harness.js; TC-R15 thêm streak_logs hôm qua cho SV A và B.
 Kiểm thử app: scratchpad/shoot_noti.js (API giả cổng 5999, khung 375x667); scratchpad/acorn_check.js (cú pháp ES2017).
+
+[2026-12-02 16:55 +07:00] Đợt H1, H2: tách bài hằng ngày khỏi lịch sử AI Hub
+H1 — AIHubSection.jsx: isDailyTask(t) = t.isDaily || t.is_daily || docName bắt đầu "[Hôm nay]" / "[Thuật ngữ]".
+     visibleTasks = tasks lọc !hiddenInHistory && !isDailyTask (dùng cho tiêu đề "N tác vụ đã tạo" và danh sách Lịch sử).
+H2 — handleClearAllHistory bỏ qua isDailyTask (không DELETE, không đặt hiddenInHistory) và giữ chúng trong state.
+Kiểm thử: scratchpad/shoot_hub.js (API giả trả 5 tác vụ, ghi lại các request ghi/xóa).

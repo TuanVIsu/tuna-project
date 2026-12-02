@@ -351,3 +351,15 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 56. Vì sao px-5 trong hộp xác nhận lại ra 48px?
     Dự án nạp cả Bootstrap lẫn Tailwind. Bootstrap cũng có class px-5 (3rem, kèm !important), đè lên px-5 của Tailwind
     (1.25rem). Các class trùng tên ở bậc 3–5 (p, m, gap) sẽ ra theo Bootstrap. Phần mới dùng giá trị tường minh px-[20px].
+
+
+[2026-12-02] Đợt H1, H2
+
+57. Vì sao bài "Tạo ngay" ở trang Bài tập lại hiện trong lịch sử AI Hub?
+    Hai trang dùng chung một kho tác vụ (bảng ai_tasks và bộ nhớ đệm trên máy). Bài hằng ngày đã có cờ isDaily ngay từ
+    khi tạo, trang Bài tập dùng cờ này để lấy bài của hôm nay, nhưng AI Hub chỉ lọc hiddenInHistory mà không xét isDaily.
+    Vì vậy mỗi ngày có thêm một cặp trắc nghiệm và thẻ ghi nhớ trong lịch sử AI Hub.
+
+58. Vì sao "Dọn dẹp lịch sử" ở AI Hub lại làm mất bài thử thách hôm nay?
+    Nút này duyệt toàn bộ kho tác vụ và xóa trên server mọi tác vụ chưa lưu, gồm cả bài hằng ngày. Trang Bài tập còn bản
+    sao trên máy nên thường không thấy mất ngay, nhưng đổi máy hoặc xóa dữ liệu app thì bài hôm nay không còn.
