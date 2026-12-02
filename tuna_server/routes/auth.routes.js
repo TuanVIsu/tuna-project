@@ -217,6 +217,13 @@ router.post('/admin-google-login', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Thiếu mã xác thực Google!' });
     }
 
+    // [J1] Thiếu GOOGLE_CLIENT_ID thì verifyIdToken bỏ qua kiểm tra audience -> chấp nhận token Google
+    // cấp cho BẤT KỲ ứng dụng nào. Từ chối đăng nhập thay vì chạy ở chế độ không an toàn.
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      console.error('[SECURITY] Thiếu biến môi trường GOOGLE_CLIENT_ID — đã chặn đăng nhập Google.');
+      return res.status(503).json({ success: false, message: 'Đăng nhập Google tạm thời chưa được cấu hình. Vui lòng liên hệ quản trị hệ thống.' });
+    }
+
     const ticket = await googleClient.verifyIdToken({
       idToken: credential,
       audience: process.env.GOOGLE_CLIENT_ID,

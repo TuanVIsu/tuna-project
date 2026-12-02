@@ -21,6 +21,16 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [2026-12-02 11:04 +07:00] Chặn đăng nhập Google khi thiếu cấu hình, bỏ mã sinh viên viết cứng, dọn dữ liệu tạm khi đăng xuất (J1–J3)
+
+| Mã | Hạng mục | File thay đổi | Lý do |
+|---|---|---|---|
+| J1 | Từ chối đăng nhập Google (503) và ghi log `[SECURITY]` khi thiếu `GOOGLE_CLIENT_ID` | `tuna_server/routes/auth.routes.js` | Thiếu biến này, `verifyIdToken` bỏ qua kiểm tra audience nên chấp nhận token Google của bất kỳ ứng dụng nào |
+| J2 | Bỏ mã sinh viên mặc định `"B2300001"`; chưa xác định được người dùng thì không gọi API streak | `tuna_zalo/src/pages/index/TasksSection.jsx`, `tuna_zalo/src/components/NotificationModal.jsx` | Có thể lấy nhầm dữ liệu của một sinh viên cụ thể |
+| J3 | Khi đăng xuất, xóa thêm `user_study_xp`, `user_current_streak`, `tuna_user_name`, `user_academic_profile` | `tuna_zalo/src/pages/index/ProfileSection.jsx` | Tài khoản đăng nhập sau thấy XP, chuỗi ngày và lộ trình của người trước |
+
+Kiểm tra: server chạy với `DATABASE_URL` giả và `GOOGLE_CLIENT_ID` rỗng → `admin-google-login` trả 503; Mini App build thành công.
+
 ### [2026-12-02 10:49 +07:00] Sửa lỗi sinh viên hoàn thành nhiệm vụ nhưng không có điểm và hạng (H1–H4)
 
 Quy tắc cộng điểm giữ nguyên: 10 XP mỗi ngày (phương án a), không đổi cấu trúc cơ sở dữ liệu.

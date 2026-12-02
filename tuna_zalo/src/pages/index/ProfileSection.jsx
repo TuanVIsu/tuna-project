@@ -145,6 +145,8 @@ export const ProfileSection = ({ currentUser: initialUser }) => {
     localStorage.removeItem("user");
     localStorage.removeItem("tuna_current_user");
     localStorage.removeItem("tuna_user_id");
+    // [J3] Xóa số liệu tạm của tài khoản cũ để người đăng nhập sau không thấy XP/chuỗi ngày của người trước
+    ["user_study_xp", "user_current_streak", "tuna_user_name", "user_academic_profile"].forEach((k) => localStorage.removeItem(k));
     setUser(null);
     window.location.reload();
   }, []);

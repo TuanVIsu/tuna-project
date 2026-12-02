@@ -8,7 +8,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate }) => {
   const [loading, setLoading] = useState(false);
 
   const myUserId = useMemo(() => {
-    return localStorage.getItem("tuna_user_id") || "B2300001";
+    return localStorage.getItem("tuna_user_id") || "";
   }, []);
 
   // Nạp danh sách thông báo từ API & lọc bỏ các tin đã xóa

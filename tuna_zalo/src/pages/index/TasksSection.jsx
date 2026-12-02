@@ -99,11 +99,11 @@ export const TasksSection = ({ onNavigate }) => {
       const uStr = localStorage.getItem("user");
       if (uStr && uStr !== "undefined") {
         const u = JSON.parse(uStr);
-        return u.student_code || u.id || localStorage.getItem("tuna_user_id") || "B2300001";
+        return u.student_code || u.id || localStorage.getItem("tuna_user_id") || "";
       }
     } catch (e) {}
     const saved = localStorage.getItem("tuna_user_id");
-    return (saved && saved !== "undefined") ? saved : "B2300001";
+    return (saved && saved !== "undefined") ? saved : "";
   }, []);
 
   const [userXp, setUserXp] = useState(() => {
@@ -173,6 +173,7 @@ export const TasksSection = ({ onNavigate }) => {
 
   useEffect(() => {
     const fetchXp = async () => {
+      if (!myUserId) return; // [J2] Chưa xác định được người dùng -> không gọi API (trước đây rơi về mã SV cố định)
       try {
         const res = await fetch(`${API_BASE}/streak/${encodeURIComponent(myUserId)}`);
         const data = await res.json();

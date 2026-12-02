@@ -118,3 +118,8 @@ H2 — TasksSection.handleConfirmCompletion: server-first; xử lý mất mạng
 H3 — leaderboard trả `me` {rank|null, total, xp, streak}; Profile "Chưa xếp hạng"; thẻ hạng của tôi ở tab BXH
 H4 — services/dailyProgress.js getDaily/setDaily: key + "__u<userId>"; 18 chỗ trong Tasks/Home/Timeline
 Kiểm tra: PostgreSQL 17 tạm trong scratchpad (cổng 55432), router chạy độc lập, không nạp .env; đã tái hiện lỗi trên code cũ.
+
+[2026-12-02 11:04 +07:00] Đợt J1–J3
+J1 — auth.routes.js: thiếu GOOGLE_CLIENT_ID -> 503, không verify token Google
+J2 — bỏ fallback "B2300001" (TasksSection 2 chỗ, NotificationModal 1 chỗ); fetchXp bỏ qua khi chưa có myUserId
+J3 — ProfileSection.onLogoutClick xóa thêm user_study_xp, user_current_streak, tuna_user_name, user_academic_profile
