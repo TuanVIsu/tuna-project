@@ -525,3 +525,19 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       đầu tiên học tới đoạn mới chờ thêm vài giây. Admin vẫn có thể bật "Sinh sẵn câu hỏi ngay" khi cần.
     Vì sao không dùng AI để so độ giống: so cụm từ chạy trong máy chủ, không tốn token, kết quả ổn định và giải
     thích được; AI chỉ dùng cho phần thật sự mới.
+
+73. Làm sao bài hằng ngày đi đúng lộ trình (không bắt người mới làm câu nâng cao, không nhảy chương)?
+    Trước đây độ khó cố định theo mục tiêu: chọn "học bổng" là nhận câu "Nâng cao" ngay ngày đầu, còn lại "Căn bản"
+    mãi mãi. Đoạn được chọn thì bắt đầu ngẫu nhiên rồi rải đều cả giáo trình, nên ngày đầu có thể gặp chương cuối.
+    Giải pháp dùng lịch sử làm bài đã có (mỗi lượt trả lời gắn câu hỏi, câu hỏi gắn đoạn), không thêm bảng:
+    - LT1, thứ tự học: một đoạn được tính là "đã nắm" khi sinh viên làm từ 3 câu trở lên và đúng ít nhất 2/3. Bài
+      mỗi ngày lấy câu từ đoạn đầu tiên chưa nắm (tối đa 3 câu mỗi đoạn, nên 5 câu trải trên 2 đoạn liên tiếp), thêm
+      1 câu ôn từ đoạn đã nắm để chống quên. Làm sai thì ở lại đoạn đó. Nếu đoạn đang học chưa có câu, AI chỉ sinh
+      cho đoạn đó; đây cũng là cách tiết kiệm token nhất vì không sinh câu cho chương chưa học.
+    - LT2, thang độ khó: ai cũng bắt đầu ở "Dễ (Nhận biết)". Hệ thống xét chuỗi lượt làm gần nhất ở bậc hiện tại:
+      đủ 15 lượt và đúng từ 80% thì lên bậc, từ 5 lượt mà đúng dưới 50% thì xuống bậc. Chỉ đếm chuỗi cùng bậc nên vừa
+      đổi bậc là đếm lại từ đầu, không bị lên xuống liên tục. Mục tiêu học bổng chỉ rút ngắn chuỗi xuống 10 lượt
+      (lên bậc nhanh hơn), không bỏ qua bước nền tảng.
+    - Mức nắm đoạn tính trên mọi bậc; bậc khó tính theo từng tài liệu của môn. Đổi sang tài liệu khác thì bắt đầu lại
+      từ "Dễ", vì nội dung và cách trình bày khác nhau.
+    - Trang Tạo bài tự do (AI Hub) vẫn để sinh viên tự chọn độ khó; lộ trình chỉ áp dụng cho bài hằng ngày.

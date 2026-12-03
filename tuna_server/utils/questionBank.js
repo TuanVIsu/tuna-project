@@ -360,12 +360,109 @@ const formatQuestion = (kind, r) =>
  *  chunks: [{ hash, text? }] theo thứ tự trong tài liệu (text cần cho đoạn phải gọi AI)
  *  allowAi: false = chỉ lấy từ ngân hàng
  */
-const pickQuestions = async ({ userId, kind, difficulty, count, subject, visibility, chunks, allowAi = true }) => {
+// ---------------------------------------------------------------------------
+// [LT1][LT2] Lộ trình học: đi theo thứ tự đoạn + thang độ khó tự điều chỉnh
+// ---------------------------------------------------------------------------
+// Dữ liệu lấy từ lịch sử làm bài sẵn có (quiz_answer_attempts nối questions.chunk_hash), không thêm bảng.
+const LEVELS = ['Dễ', 'Căn bản', 'Nâng cao'];
+const MASTER_MIN_ATTEMPTS = 3; // đoạn "đã nắm": làm >= 3 câu của đoạn ...
+const MASTER_RATE = 2 / 3; //                     ... và đúng >= 2/3
+const PATH_PER_CHUNK = 3; // mỗi đoạn mới tối đa 3 câu / lượt -> một lượt 5 câu trải trên 2 đoạn liên tiếp
+const LEVEL_UP_RATE = 0.8;
+const LEVEL_DOWN_RATE = 0.5;
+const LEVEL_DOWN_MIN = 5;
+
+/** Mức độ nắm từng đoạn của SV (mọi mức độ). Trả Map hash -> { n, correct, mastered }. */
+const chunkMastery = async (userId, hashes) => {
+  const out = new Map();
+  if (!userId || !hashes.length) return out;
+  const { rows } = await pool.query(
+    `SELECT q.chunk_hash, COUNT(*)::int AS n, SUM(CASE WHEN a.is_correct THEN 1 ELSE 0 END)::int AS correct
+     FROM quiz_answer_attempts a JOIN questions q ON q.id = a.question_id
+     WHERE a.user_id = $1 AND q.chunk_hash = ANY($2::bpchar[])
+     GROUP BY q.chunk_hash`,
+    [userId, hashes]
+  );
+  for (const r of rows) {
+    out.set(r.chunk_hash.trim(), { n: r.n, correct: r.correct, mastered: r.n >= MASTER_MIN_ATTEMPTS && r.correct / r.n >= MASTER_RATE });
+  }
+  return out;
+};
+
+/**
+ * Bậc độ khó gợi ý cho SV với một tài liệu. Bắt đầu ở "Dễ". Xét chuỗi lượt làm GẦN NHẤT ở bậc hiện tại
+ * (bậc của câu vừa làm), dừng khi gặp lượt ở bậc khác -> vừa lên/xuống bậc thì đếm lại từ đầu, không dao động.
+ *   >= window lượt và đúng >= 80%  -> lên 1 bậc
+ *   >= 5 lượt và đúng < 50%        -> xuống 1 bậc
+ * fast (mục tiêu học bổng): window 10 thay vì 15 — chỉ lên bậc nhanh hơn, không bắt đầu ở "Nâng cao".
+ */
+const suggestLevel = async (userId, hashes, { fast = false } = {}) => {
+  const window = fast ? 10 : 15;
+  if (!userId || !hashes.length) return { level: LEVELS[0], streak: 0, rate: null };
+  const { rows } = await pool.query(
+    `SELECT q.difficulty, a.is_correct
+     FROM quiz_answer_attempts a JOIN questions q ON q.id = a.question_id
+     WHERE a.user_id = $1 AND q.chunk_hash = ANY($2::bpchar[]) AND q.difficulty = ANY($3::text[])
+     ORDER BY a.id DESC
+     LIMIT 60`,
+    [userId, hashes, LEVELS]
+  );
+  if (!rows.length) return { level: LEVELS[0], streak: 0, rate: null };
+  const cur = rows[0].difficulty;
+  const run = [];
+  for (const r of rows) {
+    if (r.difficulty !== cur || run.length >= window) break;
+    run.push(r.is_correct);
+  }
+  const rate = run.filter(Boolean).length / run.length;
+  let idx = LEVELS.indexOf(cur);
+  if (run.length >= window && rate >= LEVEL_UP_RATE) idx = Math.min(LEVELS.length - 1, idx + 1);
+  else if (run.length >= LEVEL_DOWN_MIN && rate < LEVEL_DOWN_RATE) idx = Math.max(0, idx - 1);
+  return { level: LEVELS[idx], streak: run.length, rate: Math.round(rate * 100) / 100 };
+};
+
+/**
+ * Chọn đoạn theo lộ trình: đoạn đầu tiên CHƯA nắm trở đi (bỏ qua đoạn đã nắm), cộng 1 câu ôn từ đoạn đã nắm
+ * phía trước. Mọi đoạn đều đã nắm -> null (dùng cách rải đều để ôn toàn bộ).
+ */
+const planPath = (hashes, mastery, count) => {
+  const ahead = [];
+  const before = [];
+  let frontier = -1;
+  hashes.forEach((h, i) => {
+    const m = mastery.get(h);
+    if (m && m.mastered) {
+      if (frontier < 0) before.push(i);
+    } else {
+      if (frontier < 0) frontier = i;
+      ahead.push(i);
+    }
+  });
+  if (frontier < 0) return null;
+  const review = before.length && count >= 3 ? 1 : 0;
+  const plan = [];
+  let left = count - review;
+  for (const i of ahead) {
+    if (left <= 0) break;
+    const qn = Math.min(PATH_PER_CHUNK, left);
+    plan.push({ hash: hashes[i], quota: qn });
+    left -= qn;
+  }
+  if (left > 0 && plan.length) plan[plan.length - 1].quota += left; // tài liệu sắp hết đoạn mới
+  if (review) plan.push({ hash: hashes[before[Math.floor(Math.random() * before.length)]], quota: 1, review: true });
+  return { frontier, plan, mastered: hashes.filter((h) => mastery.get(h)?.mastered).length };
+};
+
+const pickQuestions = async ({ userId, kind, difficulty, count, subject, visibility, chunks, allowAi = true, mode = 'spread' }) => {
   const stats = { fromBank: 0, generated: 0, aiCalls: 0, chunks: chunks.length, reusedSeen: 0 };
   if (!chunks.length) return { items: [], stats };
 
   const hashes = chunks.map((c) => c.hash);
   const textOf = new Map(chunks.map((c) => [c.hash, c.text]));
+
+  // [LT1] Lộ trình: chọn đoạn theo thứ tự học (null = đã nắm hết -> ôn rải đều như cũ)
+  const path = mode === 'path' && userId ? planPath(hashes, await chunkMastery(userId, hashes), count) : null;
+  if (path) stats.path = { frontier: path.frontier, total: hashes.length, mastered: path.mastered };
 
   let bank = await loadBank(pool, hashes, kind, difficulty);
   const initialIds = new Set([...bank.values()].flat().map((r) => r.id));
@@ -410,7 +507,8 @@ const pickQuestions = async ({ userId, kind, difficulty, count, subject, visibil
     }
     return out;
   };
-  let chosen = choose(bank);
+  const chooseNow = (b) => (path ? path.plan.map(({ hash, quota }) => ({ hash, quota })) : choose(b));
+  let chosen = chooseNow(bank);
 
   const deficitOf = (b) =>
     chosen
@@ -425,7 +523,8 @@ const pickQuestions = async ({ userId, kind, difficulty, count, subject, visibil
 
   // Chỉ gọi AI khi TỔNG số câu chưa làm của cả tài liệu không đủ (ưu tiên tiết kiệm; câu được lấy bù từ đoạn khác).
   const unseenTotal = (b) => [...b.values()].flat().filter((r) => !seenIds.has(r.id)).length;
-  const needAi = (b) => unseenTotal(b) < count && deficitOf(b).length > 0;
+  // [LT1] Theo lộ trình: đoạn đang học thiếu câu thì sinh cho chính đoạn đó (không lấy câu chương sau bù vào)
+  const needAi = (b) => (path ? true : unseenTotal(b) < count) && deficitOf(b).length > 0;
 
   // Thiếu câu -> khóa theo đoạn, kiểm tra lại (có thể người khác vừa sinh xong), rồi mới gọi AI
   if (allowAi && aiAvailable() && needAi(bank)) {
@@ -438,7 +537,7 @@ const pickQuestions = async ({ userId, kind, difficulty, count, subject, visibil
       const lockKeys = [...new Set(deficitOf(bank).map((d) => `${d.hash}:${kind}:${difficulty}`))].sort();
       for (const key of lockKeys) await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [key]);
       bank = await loadBank(client, hashes, kind, difficulty);
-      chosen = choose(bank); // người đi trước có thể vừa sinh xong -> chọn lại theo ngân hàng mới
+      chosen = chooseNow(bank); // người đi trước có thể vừa sinh xong -> chọn lại theo ngân hàng mới
       const extra = [...new Set(deficitOf(bank).map((d) => `${d.hash}:${kind}:${difficulty}`))].filter((k2) => !lockKeys.includes(k2)).sort();
       for (const key of extra) await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [key]);
       if (extra.length) bank = await loadBank(client, hashes, kind, difficulty);
@@ -473,6 +572,12 @@ const pickQuestions = async ({ userId, kind, difficulty, count, subject, visibil
       if (n >= c.quota) break;
       if (take(r)) n += 1;
     }
+  }
+  // [LT1] Bù câu theo lộ trình: trước hết câu chưa làm ở đoạn phía trước, rồi câu đã làm của đoạn đang học; không nhảy sang chương sau
+  if (path) {
+    const maxIdx = Math.max(...chosen.map((c) => hashes.indexOf(c.hash)));
+    for (const h of hashes.slice(0, maxIdx + 1)) for (const r of shuffle(bank.get(h) || [])) if (picked.length < count && !seenIds.has(r.id)) take(r);
+    for (const c of chosen) for (const r of shuffle(bank.get(c.hash) || [])) if (picked.length < count && take(r)) stats.reusedSeen += 1;
   }
   const all = shuffle([...bank.values()].flat());
   for (const r of all) if (picked.length < count && !seenIds.has(r.id)) take(r);
@@ -544,6 +649,8 @@ const PUBLIC_BANK_SQL = (alias = 'q') => `${alias}.status = 'active' AND (
 )`;
 
 module.exports = {
+  suggestLevel,
+  LEVELS,
   KINDS,
   PROMPT_VERSION,
   CAP_PER_CHUNK,

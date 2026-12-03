@@ -21,6 +21,19 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Bài hằng ngày theo lộ trình: học theo thứ tự chương, độ khó tăng dần (LT1, LT2)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| LT1 | `pickQuestions` thêm `mode: 'path'`. Đoạn "đã nắm" là đoạn sinh viên làm từ 3 câu trở lên và đúng ít nhất 2/3. Bài lấy câu từ đoạn đầu tiên chưa nắm trở đi, tối đa 3 câu mỗi đoạn, cộng 1 câu ôn từ đoạn đã nắm. Đoạn đang học thiếu câu thì sinh cho chính đoạn đó; bù câu không lấy từ chương sau. Nắm hết thì quay về ôn rải đều | `tuna_server/utils/questionBank.js` (`chunkMastery`, `planPath`, `pickQuestions`) |
+| LT2 | `difficulty: 'auto'`: bắt đầu ở "Dễ". Chuỗi lượt làm gần nhất ở bậc hiện tại đủ 15 lượt và đúng từ 80% trở lên thì lên 1 bậc; từ 5 lượt trở lên mà đúng dưới 50% thì xuống 1 bậc. Mục tiêu học bổng (`goal=HocBong`) chỉ cần 10 lượt. API trả thêm `level` và `stats.path` | `tuna_server/utils/questionBank.js` (`suggestLevel`), `routes/questions.routes.js` |
+| LT1, LT2 | Bài "Thử thách hôm nay" gửi `mode: 'path'`, `difficulty: 'auto'`, `goal`. Bỏ việc gán cứng "Nâng cao" cho mục tiêu học bổng. Nhiệm vụ lưu đúng bậc server chọn; nguồn ghi "đoạn x/y". Trang Tạo bài tự do (AI Hub) giữ nguyên | `tuna_zalo/src/pages/index/TasksSection.jsx`, `src/services/aiService.js` |
+
+Kiểm thử:
+- Bộ QA 179/179 đạt. Thêm TC-LT01 đến TC-LT09. Trên code cũ, 6 trong 9 test báo lỗi; 3 test còn lại kiểm tính tương thích với cách cũ và phân quyền.
+- e2e Mini App 5/5: request đúng tham số; sinh viên mục tiêu học bổng ngày đầu nhận bậc "Dễ"; không sinh câu cho chương sau.
+- Vòng bấm thử: 0 lỗi. Build và ESLint sạch.
+
 ### [03/12/2026 +07:00] Đổi giáo trình tốn ít token: giữ câu của đoạn sửa nhẹ, sinh câu theo nhu cầu (QB1, QB2)
 
 | Mã | Thay đổi | File thay đổi |

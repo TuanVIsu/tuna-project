@@ -404,3 +404,14 @@ exams.routes /attempt: điều kiện suspect origin IN ('ai','carried').
 library.routes: indexLibraryFile nhận pregenerate (mặc định false); /batch và PUT /:id đọc req.body.pregenerate; trả carried, pregenerate.
 ManageLibrary.jsx: state formPregenerate/editPregenerate; ô "Sinh sẵn câu hỏi ngay" ở form Đăng tải và form Sửa (chỉ khi chọn tệp thay thế).
 Test: TC-QB13/16 bật pregenerate; TC-QB22..29 -> 170/170 (code cũ lỗi 7/8 test mới); scratchpad/qb_e2e.js 5/5.
+
+[03/12/2026 +07:00] LT1, LT2: bài hằng ngày theo lộ trình
+questionBank.js: LEVELS ['Dễ','Căn bản','Nâng cao']; chunkMastery(userId, hashes) (attempts JOIN questions theo chunk_hash, mọi bậc;
+      mastered = n>=3 && đúng>=2/3); planPath(hashes, mastery, count) (frontier = đoạn đầu chưa nắm, tối đa 3 câu/đoạn,
+      +1 câu ôn đoạn đã nắm phía trước; nắm hết -> null); suggestLevel(userId, hashes, {fast}) (chuỗi lượt gần nhất
+      cùng bậc, ORDER BY a.id DESC LIMIT 60; lên khi >=15 (fast 10) lượt & >=80%, xuống khi >=5 lượt & <50%).
+      pickQuestions({mode}): path -> chosen = plan; needAi không cần thiếu tổng; bù câu chỉ trong đoạn <= đoạn xa nhất được chọn.
+questions.routes: difficulty 'auto' -> suggestLevel; mode 'path'; body goal; trả level, stats.path.
+aiService: generateFromDocument/questionsForDoc nhận mode, goal, onMeta; máy chủ cũ: 'auto' -> 'Căn bản'.
+TasksSection: daily dùng {difficulty:'auto', mode:'path', goal}; config.difficulty = bậc server trả; source "... · đoạn x/y".
+Test: TC-LT01..09 -> 179/179 (code cũ lỗi LT01,02,03,05,06,07); scratchpad/lt_e2e.js 5/5; SHALLOW mini 0 lỗi.

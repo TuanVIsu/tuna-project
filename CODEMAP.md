@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 03/12/2026 · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -69,7 +69,7 @@ TUNA/
 | routes/documents.routes.js | Tài liệu cá nhân của SV | — | db |
 | routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`); GET trả `dailyDate` dạng `YYYY-MM-DD` | — | db |
 | routes/ai.routes.js | Sinh nội dung AI (bộ đệm theo `content_hash`), ngân hàng câu theo môn, bài thử thách hằng ngày, cấu hình/thống kê AI cho admin | — | gemini, aiQuota, questionBank |
-| routes/questions.routes.js | `POST /from-document`: lấy câu theo đoạn, thiếu mới gọi AI | — | questionBank, chunker, aiQuota |
+| routes/questions.routes.js | `POST /from-document`: lấy câu theo đoạn, thiếu mới gọi AI; `mode: path` (lộ trình), `difficulty: auto` (thang độ khó), `goal` | — | questionBank, chunker, aiQuota |
 | routes/exams.routes.js | Đề thi admin; `/attempt` ghi lượt trả lời, đánh dấu câu `suspect` (origin ai/carried) | — | db |
 | routes/library.routes.js | Học liệu: tải lên lô, sửa, ẩn/hiện, xóa; trích chữ rồi đồng bộ đoạn `lib:<id>`; chỉ sinh sẵn câu khi Admin chọn `pregenerate` (mặc định sinh theo nhu cầu); nhập đề Excel | — | multer, extractText, questionBank |
 | routes/community.routes.js | Tin nhắn (gửi, thu hồi ≤ 60 phút), trạng thái khóa; admin: xem, xóa, cảnh cáo, khóa/mở khóa | — | io (`app.get('io')`) |
@@ -83,7 +83,7 @@ TUNA/
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
 | sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
 | utils/chunker.js | Chuẩn hóa chữ, chia đoạn theo nội dung (600/2000/2600 ký tự), SHA-256 | `normalizeText`, `chunkText`, `hashChunk`, `analyzeDocument`, `canonical`, `sha256` | crypto |
-| utils/questionBank.js | Đồng bộ chỉ mục tài liệu (chuyển câu sang đoạn sửa nhẹ, Jaccard cụm 3 từ ≥ 0.85), chọn câu chưa làm, gọi AI theo lô, sinh sẵn cho học liệu | `syncDocument` (`carryQuestions`), `removeDocument`, `pickQuestions`, `pregenerateForLibrary`, `aiAvailable`, `KINDS`, `PUBLIC_BANK_SQL` | chunker, gemini |
+| utils/questionBank.js | Đồng bộ chỉ mục tài liệu (chuyển câu sang đoạn sửa nhẹ, Jaccard cụm 3 từ ≥ 0.85), chọn câu chưa làm (rải đều hoặc theo lộ trình), thang độ khó, gọi AI theo lô, sinh sẵn cho học liệu | `syncDocument` (`carryQuestions`), `suggestLevel`, `LEVELS`, `planPath`/`chunkMastery` (nội bộ), `removeDocument`, `pickQuestions`, `pregenerateForLibrary`, `aiAvailable`, `KINDS`, `PUBLIC_BANK_SQL` | chunker, gemini |
 | utils/gemini.js | Gọi Gemini, thử `gemini-3.6-flash` rồi `gemini-3.5-flash-lite` | `generateContentWithFallback` | @google/genai |
 | utils/aiQuota.js | Cấu hình AI, hạn mức token/ngày, ghi `ai_token_logs` | `getOrCreateAiSettings`, `checkUserTokenLimit`, `normalizeOptions`, `logAiTokens` | db |
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |

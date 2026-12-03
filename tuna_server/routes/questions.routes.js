@@ -8,7 +8,7 @@ const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/aut
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 const { publicError, errorStatus } = require('../utils/publicError');
 const { checkUserTokenLimit } = require('../utils/aiQuota');
-const { syncDocument, pickQuestions, KINDS } = require('../utils/questionBank');
+const { syncDocument, pickQuestions, suggestLevel, KINDS } = require('../utils/questionBank');
 const { analyzeDocument } = require('../utils/chunker');
 const { cleanText } = require('../utils/validate');
 
@@ -21,12 +21,16 @@ const MAX_CONTENT = 400000; // ký tự
  * POST /api/questions/from-document
  * body: { kind: 'quiz'|'flashcard', difficulty, count (1–20),
  *         docId (tài liệu của chính SV) | libraryId (học liệu đã đăng) | content (văn bản),
- *         docName?, subject? }
+ *         docName?, subject?,
+ *         mode?: 'path' [LT1] đi theo thứ tự đoạn chưa nắm | mặc định rải đều,
+ *         difficulty: 'auto' [LT2] bậc tự điều chỉnh theo kết quả, goal?: 'HocBong' (lên bậc nhanh hơn) }
  */
 router.post('/from-document', requireUser, limiter, async (req, res) => {
   const userId = getAuthUserId(req);
   const kind = KINDS.includes(req.body?.kind) ? req.body.kind : null;
-  const difficulty = DIFFICULTIES.includes(req.body?.difficulty) ? req.body.difficulty : 'Căn bản';
+  const autoLevel = req.body?.difficulty === 'auto';
+  let difficulty = DIFFICULTIES.includes(req.body?.difficulty) ? req.body.difficulty : 'Căn bản';
+  const mode = req.body?.mode === 'path' ? 'path' : 'spread';
   const count = Math.min(20, Math.max(1, parseInt(req.body?.count, 10) || 5));
   if (!kind) return res.status(400).json({ success: false, message: 'Loại bài không hợp lệ (quiz hoặc flashcard).' });
 
@@ -90,6 +94,13 @@ router.post('/from-document', requireUser, limiter, async (req, res) => {
     if (!chunks.length) return res.status(400).json({ success: false, message: 'Tài liệu chưa có nội dung chữ.' });
     subject = String(subject || 'Tài liệu học tập').slice(0, 150);
 
+    // [LT2] Bậc độ khó theo kết quả làm bài của chính SV trên tài liệu này
+    let level = null;
+    if (autoLevel) {
+      level = await suggestLevel(userId, chunks.map((c) => c.hash), { fast: req.body?.goal === 'HocBong' });
+      difficulty = level.level;
+    }
+
     const limitCheck = await checkUserTokenLimit(userId);
     const { items, stats } = await pickQuestions({
       userId,
@@ -100,13 +111,14 @@ router.post('/from-document', requireUser, limiter, async (req, res) => {
       visibility,
       chunks,
       allowAi: limitCheck.allowed,
+      mode,
     });
 
     if (!items.length) {
       const reason = !limitCheck.allowed ? limitCheck.reason : 'AI chưa tạo được câu hỏi cho tài liệu này. Thử lại sau ít phút.';
       return res.status(503).json({ success: false, message: reason, stats });
     }
-    res.json({ success: true, kind, difficulty, subject, data: items, partial: items.length < count, stats });
+    res.json({ success: true, kind, difficulty, subject, data: items, partial: items.length < count, stats, level });
   } catch (err) {
     console.error('Lỗi /questions/from-document:', err.message);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });

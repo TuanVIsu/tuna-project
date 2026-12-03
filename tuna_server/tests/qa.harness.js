@@ -696,6 +696,71 @@ async function run() {
   const ownAfter = (await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND status = 'active'`, [chunksC]))[0].n;
   check('TC-QB29', 'Biên', 'Đoạn cũ còn được tài liệu khác dùng: không chuyển câu đi', 'SV1 giữ bản C, admin sửa nhẹ C', 'carried = 0, câu của bản C không giảm', r.status === 200 && r.data.questionBank?.carried?.chunks === 0 && ownAfter === ownBefore, `${short(r.data?.questionBank)} ${ownBefore}→${ownAfter}`);
   await q(`DELETE FROM admin_library_resources WHERE id = ANY($1::int[])`, [[L2, L3]]);
+
+  // ---- LT1, LT2: lộ trình học (thứ tự đoạn + thang độ khó) ----
+  const L4 = await newLib('QA Giáo trình lộ trình');
+  await putLib(prose(404, 60), 'lotrinh.txt', { id: L4, pregenerate: false });
+  const posOf = new Map((await q(`SELECT chunk_hash, position FROM doc_chunks WHERE doc_key = $1`, [`lib:${L4}`])).map((x) => [x.chunk_hash.trim(), x.position]));
+  const orderL4 = [...posOf.entries()].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  const idxOf = async (ids) => (await q(`SELECT id, chunk_hash FROM questions WHERE id = ANY($1::int[])`, [ids])).map((x) => ({ id: x.id, i: orderL4.indexOf(x.chunk_hash.trim()) }));
+  const ltUsers = await q(`INSERT INTO users (email,name,role,is_active,faculty) VALUES
+    ('lt1@student.ctuet.edu.vn','QA LT 1','student',true,'QA Khoa'),
+    ('lt2@student.ctuet.edu.vn','QA LT 2','student',true,'QA Khoa'),
+    ('lt3@student.ctuet.edu.vn','QA LT 3','student',true,'QA Khoa'),
+    ('lt4@student.ctuet.edu.vn','QA LT 4','student',true,'QA Khoa') RETURNING id`);
+  const [TL1, TL2, TL3, TL4] = ltUsers.map((x) => tok(x.id));
+  const daily = (token, extra = {}) => call('POST', '/api/questions/from-document', { token, body: { kind: 'quiz', difficulty: 'auto', mode: 'path', count: 5, libraryId: L4, ...extra } });
+  const answer = (token, ids, ok) => call('POST', '/api/exams/attempt', { token, body: { answers: ids.map((id) => ({ questionId: id, subject: 'QA Môn Công Khai', isCorrect: ok, selected: ok ? 'B' : 'A' })) } });
+
+  r = await daily(TL1);
+  let at = await idxOf((r.data?.data || []).map((x) => x.id));
+  check('TC-LT01', 'Đúng', 'SV mới làm bài hằng ngày theo lộ trình', `giáo trình ${orderL4.length} đoạn, chưa làm câu nào`, 'Bậc "Dễ"; 5 câu đều thuộc 2 đoạn đầu',
+    r.status === 200 && orderL4.length >= 8 && r.data.difficulty === 'Dễ' && r.data.level?.level === 'Dễ' && at.length === 5 && at.every((x) => x.i <= 1) && r.data.stats?.path?.frontier === 0,
+    `${r.status} bậc=${r.data?.difficulty} đoạn=${at.map((x) => x.i).join(',')} ${short(r.data?.stats?.path)}`);
+  const firstDay = at;
+  // Làm đúng hết các câu của đoạn 1 và 2 (mỗi đoạn >= 3 lượt)
+  const bank01 = (await q(`SELECT id FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND difficulty = 'Dễ' AND kind = 'quiz'`, [orderL4.slice(0, 2)])).map((x) => x.id);
+  await answer(TL1, bank01, true);
+  r = await daily(TL1);
+  at = await idxOf((r.data?.data || []).map((x) => x.id));
+  const fwd = at.filter((x) => x.i >= 2);
+  check('TC-LT02', 'Đúng', 'Nắm đoạn 1-2 thì học tiếp đoạn 3-4, kèm 1 câu ôn', 'làm đúng mọi câu của 2 đoạn đầu', 'frontier = 2; câu mới ở đoạn 3-4; đúng 1 câu ôn từ đoạn đã nắm; không nhảy chương sau',
+    r.status === 200 && r.data.stats?.path?.frontier === 2 && at.length === 5 && fwd.length === 4 && fwd.every((x) => x.i <= 3) && at.filter((x) => x.i < 2).length === 1,
+    `${short(r.data?.stats?.path)} đoạn=${at.map((x) => x.i).join(',')}`);
+
+  r = await daily(TL2);
+  const w = (await idxOf((r.data?.data || []).map((x) => x.id))).filter((x) => x.i === 0).map((x) => x.id);
+  await answer(TL2, [...w, ...w], false);
+  r = await daily(TL2);
+  at = await idxOf((r.data?.data || []).map((x) => x.id));
+  check('TC-LT03', 'Đúng', 'Làm sai đoạn đầu thì chưa được qua chương sau', 'SV2 làm sai các câu đoạn 1', 'frontier vẫn = 0, câu vẫn ở 2 đoạn đầu', r.data?.stats?.path?.frontier === 0 && at.every((x) => x.i <= 1), `${short(r.data?.stats?.path)} đoạn=${at.map((x) => x.i).join(',')}`);
+
+  // Thang độ khó: 15 lượt đúng liên tiếp ở "Dễ" -> lên "Căn bản"
+  const deIds = firstDay.map((x) => x.id);
+  await answer(TL1, [...deIds, ...deIds, ...deIds], true);
+  r = await daily(TL1);
+  check('TC-LT04', 'Đúng', 'Làm tốt thì lên bậc', '>= 15 lượt gần nhất ở "Dễ", đúng >= 80%', 'Bậc "Căn bản", câu sinh đúng bậc', r.status === 200 && r.data.difficulty === 'Căn bản' && r.data.data.length === 5, `${r.status} bậc=${r.data?.difficulty} ${short(r.data?.level)}`);
+  const cbIds = (r.data?.data || []).map((x) => x.id);
+  const cbDiff = (await q(`SELECT DISTINCT difficulty FROM questions WHERE id = ANY($1::int[])`, [cbIds])).map((x) => x.difficulty);
+  await answer(TL1, cbIds, false);
+  r = await daily(TL1);
+  check('TC-LT05', 'Đúng', 'Làm kém ở bậc mới thì xuống lại 1 bậc', '5 lượt sai ở "Căn bản"', 'Bậc "Dễ"', cbDiff.join() === 'Căn bản' && r.data?.difficulty === 'Dễ', `câu bậc ${cbDiff.join()} -> ${r.data?.difficulty} ${short(r.data?.level)}`);
+
+  // Mục tiêu học bổng: không bắt đầu ở "Nâng cao", chỉ lên bậc nhanh hơn (10 lượt)
+  r = await daily(TL3, { goal: 'HocBong' });
+  const hb = (r.data?.data || []).map((x) => x.id);
+  check('TC-LT06', 'Đúng', 'Mục tiêu học bổng vẫn bắt đầu từ "Dễ"', 'SV mới, goal=HocBong', 'Bậc "Dễ"', r.status === 200 && r.data.difficulty === 'Dễ', `${r.status} bậc=${r.data?.difficulty}`);
+  await answer(TL3, [...hb, ...hb], true);
+  const rHb = await daily(TL3, { goal: 'HocBong' });
+  const rNo = await daily(TL3);
+  check('TC-LT07', 'Đúng', 'Mục tiêu học bổng lên bậc sau 10 lượt tốt, mục tiêu thường cần 15', '10 lượt đúng ở "Dễ"', 'HocBong: "Căn bản"; thường: "Dễ"', rHb.data?.difficulty === 'Căn bản' && rNo.data?.difficulty === 'Dễ', `HocBong=${rHb.data?.difficulty} thường=${rNo.data?.difficulty}`);
+
+  r = await call('POST', '/api/questions/from-document', { token: TL4, body: { kind: 'quiz', difficulty: 'Nâng cao', mode: 'lung-tung', count: 3, libraryId: L4 } });
+  check('TC-LT08', 'Biên', 'Không gửi lộ trình (trang Tạo bài tự do) giữ cách cũ', "difficulty='Nâng cao', mode lạ", '200, đúng bậc người dùng chọn, không có path/level', r.status === 200 && r.data.difficulty === 'Nâng cao' && !r.data.stats?.path && !r.data.level, `${r.status} ${r.data?.difficulty} ${short(r.data?.stats)}`);
+  r = await call('POST', '/api/questions/from-document', { body: { kind: 'quiz', difficulty: 'auto', mode: 'path', libraryId: L4 } });
+  check('TC-LT09', 'Phân quyền', 'Bài theo lộ trình khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+  await q(`DELETE FROM admin_library_resources WHERE id = $1`, [L4]);
+  await q(`DELETE FROM doc_index WHERE doc_key = $1`, [`lib:${L4}`]);
   await q(`DELETE FROM doc_index WHERE doc_key = ANY($1::text[])`, [[`lib:${L2}`, `lib:${L3}`]]);
 
   ai.fail = true;

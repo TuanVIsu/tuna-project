@@ -365,8 +365,11 @@ export const translateFromDoc = async (content, targetLang = "Tiếng Việt") =
 
 // [Q1] TẠO CÂU TỪ NGÂN HÀNG THEO ĐOẠN: server tách tài liệu thành đoạn, dùng lại câu đã có của đoạn giống nhau,
 // chỉ gọi AI cho đoạn còn thiếu. Gửi đúng 1 nguồn: docId (tài liệu đã lưu), libraryId (học liệu) hoặc content.
-export const generateFromDocument = async ({ kind = "quiz", difficulty = "Căn bản", count = 5, docId, libraryId, content, docName, subject } = {}) => {
+// [LT1][LT2] mode "path": đi theo thứ tự đoạn chưa nắm; difficulty "auto": server tự chọn bậc theo kết quả làm bài.
+export const generateFromDocument = async ({ kind = "quiz", difficulty = "Căn bản", count = 5, docId, libraryId, content, docName, subject, mode, goal } = {}) => {
   const body = { kind, difficulty, count: Number(count) || 5, docName, subject };
+  if (mode) body.mode = mode;
+  if (goal) body.goal = goal;
   if (libraryId) body.libraryId = libraryId;
   else if (docId) body.docId = docId;
   else body.content = content || "";
@@ -382,13 +385,14 @@ export const generateFromDocument = async ({ kind = "quiz", difficulty = "Căn b
     err.status = response.status;
     throw err;
   }
-  return data; // { data: [...], partial, stats, subject }
+  return data; // { data: [...], partial, stats, subject, difficulty, level }
 };
 
 // Dùng ngân hàng câu theo đoạn cho một tài liệu trong máy. excludeIds: bỏ các câu đang có (nút "Tạo thêm").
 // Server cũ chưa có API mới (404 trang HTML) -> quay về cách gọi AI trực tiếp như trước.
-export const questionsForDoc = async (doc, { kind = "quiz", count = 5, difficulty = "Căn bản", excludeIds = [] } = {}) => {
-  const base = { kind, difficulty, docName: doc?.name, subject: doc?.subject || doc?.name };
+// onMeta: nhận { difficulty, level, path } server đã chọn (bài hằng ngày theo lộ trình).
+export const questionsForDoc = async (doc, { kind = "quiz", count = 5, difficulty = "Căn bản", excludeIds = [], mode, goal, onMeta } = {}) => {
+  const base = { kind, difficulty, docName: doc?.name, subject: doc?.subject || doc?.name, mode, goal };
   const skip = new Set(excludeIds.filter((x) => x !== undefined && x !== null));
   const want = Math.min(20, count + skip.size);
   const pick = (res) => (res.data || []).filter((x) => !skip.has(x.id)).slice(0, count);
@@ -401,15 +405,17 @@ export const questionsForDoc = async (doc, { kind = "quiz", count = 5, difficult
       res = await generateFromDocument({ ...base, count: want, content: doc.content });
     }
     const items = pick(res);
+    if (onMeta) onMeta({ difficulty: res.difficulty, level: res.level || null, path: res.stats?.path || null });
     if (items.length) return items;
     if (skip.size === 0) return [];
   } catch (e) {
     const oldServer = e.status === undefined && /JSON hợp lệ \(404\)/.test(e.message || "");
     if (!oldServer) throw e;
   }
+  const level = difficulty === "auto" ? "Căn bản" : difficulty; // máy chủ cũ không tự chọn bậc
   return kind === "quiz"
-    ? generateQuizFromDoc(doc?.content, count, difficulty)
-    : generateFlashcardsFromDoc(doc?.content, count, difficulty);
+    ? generateQuizFromDoc(doc?.content, count, level)
+    : generateFlashcardsFromDoc(doc?.content, count, level);
 };
 
 // 3. GHI NHẬN KẾT QUẢ BÀI TẬP VỀ DB (ĐÓNG KÍN VÒNG LẶP: luật cố vấn + lịch WRR đọc lại các lượt này)

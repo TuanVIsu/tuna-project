@@ -210,6 +210,7 @@ export const TasksSection = ({ onNavigate }) => {
       let generatedQuestions = [];
       let generatedFlashcards = [];
       let sourceInfo = "Kiến thức chung AI";
+      let dailyLevel = "Căn bản"; // [LT2] bậc server chọn theo kết quả làm bài
 
       // 1. TÌM TÀI LIỆU CÓ SẴN TRONG THƯ VIỆN SỐ (Docs)
       const allDocs = await fetchDocumentsFromDB();
@@ -226,11 +227,20 @@ export const TasksSection = ({ onNavigate }) => {
         showToast(`Đang phân tích từ tài liệu: ${targetDoc.name}...`, "info");
         
         try {
-          const difficulty = userProfile?.targetGoal === "HocBong" ? "Nâng cao" : "Căn bản";
           // 2. [Q1] LẤY CÂU TỪ NGÂN HÀNG THEO ĐOẠN CỦA TÀI LIỆU ĐÓ (chỉ gọi AI cho đoạn còn thiếu)
+          // [LT1] theo thứ tự đoạn chưa nắm; [LT2] bậc khó tự điều chỉnh, bắt đầu từ "Dễ".
+          // Mục tiêu học bổng chỉ giúp lên bậc nhanh hơn, không nhảy thẳng vào "Nâng cao".
+          const pathOpts = { count: 5, difficulty: "auto", mode: "path", goal: userProfile?.targetGoal };
           const [quizRes, flashRes] = await Promise.all([
-            questionsForDoc(targetDoc, { kind: "quiz", count: 5, difficulty }),
-            questionsForDoc(targetDoc, { kind: "flashcard", count: 5, difficulty }),
+            questionsForDoc(targetDoc, {
+              ...pathOpts,
+              kind: "quiz",
+              onMeta: (m) => {
+                if (m.difficulty) dailyLevel = m.difficulty;
+                if (m.path) sourceInfo = `Tài liệu: ${targetDoc.name} · đoạn ${m.path.frontier + 1}/${m.path.total}`;
+              },
+            }),
+            questionsForDoc(targetDoc, { ...pathOpts, kind: "flashcard" }),
           ]);
           
           if (quizRes && quizRes.length > 0) generatedQuestions = quizRes;
@@ -278,7 +288,7 @@ export const TasksSection = ({ onNavigate }) => {
         docName: `[Hôm nay] ${targetSubject}`,
         source: sourceInfo, // Lưu lại nguồn để hiển thị UI
         status: "done",
-        config: { difficulty: userProfile?.targetGoal === "HocBong" ? "Nâng cao" : "Căn bản" },
+        config: { difficulty: dailyLevel },
         resultData: generatedQuestions,
         isSaved: false,
         isDaily: true,
@@ -296,7 +306,7 @@ export const TasksSection = ({ onNavigate }) => {
           docName: `[Thuật ngữ] ${targetSubject}`,
           source: sourceInfo, // Lưu lại nguồn
           status: "done",
-          config: { difficulty: "Căn bản" },
+          config: { difficulty: dailyLevel },
           resultData: generatedFlashcards,
           isSaved: false,
           isDaily: true,
