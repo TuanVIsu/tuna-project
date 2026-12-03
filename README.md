@@ -21,6 +21,15 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] "Lật thẻ" bị báo xong khi mới làm trắc nghiệm; nhãn "Đã xong" chữ trắng (FL1, FL2)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| FL1 | Nhiệm vụ "Lật thẻ thuật ngữ" trên Trang chủ chỉ tính xong khi có dấu lật thẻ. Trước đây hàm kiểm tra tính cả 2 dấu do việc nộp trắc nghiệm ghi ra | `tuna_zalo/src/pages/index/HomeSection.jsx` (`checkTaskCompletion`) |
+| FL2 | Nhãn "✓ Đã xong (+10 XP)" ở Thử thách hôm nay bỏ class `badge` của Bootstrap (ép chữ trắng, cấm xuống dòng), dùng Tailwind với chữ xanh đậm `#047857` trên nền xanh nhạt (tương phản 5.21:1). Dòng tiêu đề được xuống dòng để nhãn không bị cắt | `tuna_zalo/src/pages/index/TasksSection.jsx` |
+
+Kiểm thử: dùng Chrome giả lập trạng thái "chỉ xong trắc nghiệm" và "xong cả hai" (4/4 đạt). Cùng kịch bản chạy trên code cũ thì tái hiện đúng 2 lỗi: thẻ báo Xong, chữ `rgb(255,255,255)` và nhãn bị cắt. Bộ QA 162/162 đạt; build, ESLint và vòng bấm thử sạch.
+
 ### [03/12/2026 +07:00] Sinh viên tự chọn khóa; ngành và khóa lấy từ CSDL (KH1)
 
 Lý do: đọc khóa từ MSSV phụ thuộc quy ước mã của từng trường nên dễ sai. Sinh viên tự chọn ngành và khóa, Admin duyệt là bước xác nhận; dữ liệu lớp (Khung CTĐT, lịch) chỉ dùng để đối chiếu và cảnh báo.

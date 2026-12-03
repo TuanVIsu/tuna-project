@@ -387,3 +387,10 @@ ProfileSection: cohortInput + chip chọn khóa; profile-options thay /library/m
       bỏ suy lớp từ MSSV; bỏ tự chọn ngành theo lớp -> cảnh báo lệch + nút "Dùng ngành, khóa của lớp"; thẻ hồ sơ hiện khóa.
 ManageUsers: classWarnings thêm "chưa chọn khóa", "khóa khai khác khóa của lớp"; cột lớp hiện "· K23"; form sửa có ô Khóa (datalist).
 Test: TC-I09 thêm cohort để vẫn kiểm IDOR; TC-KH01..07 -> 162/162 (code cũ: KH01,02,04..07 lỗi); sc_e2e 14/14; SHALLOW 0 lỗi.
+
+[03/12/2026 +07:00] FL1, FL2: Lật thẻ báo xong sai; nhãn Đã xong chữ trắng
+HomeSection.checkTaskCompletion(type flash): chỉ đọc daily_flash_completed_<môn>_<ngày> / daily_flash_completed_<ngày>
+      (bỏ daily_quiz_completed_<môn>_<ngày> và daily_completed_date_<môn> - hai dấu này do nộp trắc nghiệm ghi).
+TasksSection (2 nhãn ✓ Đã xong): bỏ class Bootstrap "badge" -> inline-flex rounded-md bg-emerald-50 text-[#047857] border px-1.5;
+      dòng tiêu đề flex-wrap, khung truncate thêm min-w-0.
+Test: scratchpad/fl_e2e.js 4/4 (code cũ 2/4: thẻ báo Xong, màu chữ rgb(255,255,255), nhãn bị cắt); QA 162/162.

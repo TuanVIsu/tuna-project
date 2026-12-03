@@ -996,13 +996,13 @@ export const TasksSection = ({ onNavigate }) => {
           <div className="space-y-2">
             {todayQuizTask && (
               <div className="bg-white rounded-2xl p-2.5 border border-blue-100 flex items-center justify-between gap-2 shadow-2xs">
-                <div className="truncate flex-1">
-                  <div className="flex items-center gap-1.5 mb-0.5">
+                <div className="truncate flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5">
                     <span className="text-[11px] text-[#0045ce] font-extrabold block">
                       Đề trắc nghiệm ({todayQuizTask.resultData?.length || 4} câu)
                     </span>
                     {completedQuizDate && (
-                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold py-0.5">
+                      <span className="inline-flex items-center shrink-0 whitespace-nowrap rounded-md bg-emerald-50 text-[#047857] border border-emerald-200 text-[11px] font-extrabold px-1.5 py-0.5 leading-tight">
                         ✓ Đã xong (+10 XP)
                       </span>
                     )}
@@ -1032,13 +1032,13 @@ export const TasksSection = ({ onNavigate }) => {
 
             {todayFlashTask && (
               <div className="bg-white rounded-2xl p-2.5 border border-emerald-100 flex items-center justify-between gap-2 shadow-2xs">
-                <div className="truncate flex-1">
-                  <div className="flex items-center gap-1.5 mb-0.5">
+                <div className="truncate flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5">
                     <span className="text-[11px] text-emerald-600 font-extrabold block">
                       Bộ thẻ nhớ ({todayFlashTask.resultData?.length || 4} thẻ)
                     </span>
                     {completedFlashDate && (
-                      <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold py-0.5">
+                      <span className="inline-flex items-center shrink-0 whitespace-nowrap rounded-md bg-emerald-50 text-[#047857] border border-emerald-200 text-[11px] font-extrabold px-1.5 py-0.5 leading-tight">
                         ✓ Đã xong (+10 XP)
                       </span>
                     )}

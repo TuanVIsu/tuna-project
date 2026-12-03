@@ -495,3 +495,13 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       sau khi nâng cấp.
     Giao diện: danh sách ngành có thể dài, nên có ô tìm (khi trên 5 ngành) và vùng cuộn riêng cao cố định, để nút Lưu
     không bao giờ bị đẩy khỏi màn hình.
+
+71. Vì sao mới làm trắc nghiệm mà Trang chủ đã báo "Lật thẻ" hoàn thành?
+    Trang chủ và trang Bài tập tự kiểm tra trạng thái nhiệm vụ bằng các dấu lưu trong máy. Khi nộp trắc nghiệm, app ghi
+    "daily_quiz_completed_<môn>_<ngày>" và "daily_completed_date_<môn>". Hàm kiểm tra "lật thẻ" của Trang chủ lại chấp
+    nhận cả hai dấu này (có lẽ để tương thích bản cũ khi chỉ có một nhiệm vụ mỗi ngày), nên xong trắc nghiệm là thẻ cũng
+    "xong". Trang Bài tập tách riêng hai dấu nên báo đúng, vì vậy hai màn hình mâu thuẫn nhau. Nay mỗi nhiệm vụ chỉ nhận
+    dấu của chính nó.
+    Nhãn chữ trắng: Mini App nạp cả Bootstrap lẫn Tailwind. Class "badge" của Bootstrap ép màu chữ trắng và cấm xuống
+    dòng, đè lên màu chữ Tailwind, nên ra chữ trắng trên nền xanh nhạt và bị cắt. Cách sửa là không trộn class
+    "badge" với màu Tailwind; nhãn chỉ dùng Tailwind với màu cố định.

@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · KH1 (SV tự chọn khóa, users.cohort) · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 03/12/2026 · FL1–FL2 (Lật thẻ báo xong sai, nhãn chữ trắng) · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -259,7 +259,9 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - chỉ kiểm thử trên CSDL riêng (tên có chữ "test"), không chạm CSDL thật.
 - **Giao diện Mini App:**
   - nạp đồng thời Tailwind và Bootstrap, nên các class như `px-5` của Bootstrap đè lên Tailwind;
-  - muốn chắc chắn thì dùng giá trị cụ thể như `px-[20px]`.
+  - muốn chắc chắn thì dùng giá trị cụ thể như `px-[20px]`;
+  - không trộn class `badge` của Bootstrap với màu chữ Tailwind (badge ép chữ trắng, cấm xuống dòng);
+- **Dấu hoàn thành nhiệm vụ ngày:** trắc nghiệm `daily_quiz_completed_*`, lật thẻ `daily_flash_completed_*` (qua `getDaily`); mỗi nhiệm vụ chỉ đọc dấu của chính nó.
 - **Ngày giờ:**
   - cột DATE trả qua API phải dùng `TO_CHAR(col, 'YYYY-MM-DD')`; client so khớp chuỗi ngày (lỗi DQ1);
   - server và CSDL chạy giờ UTC;

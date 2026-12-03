@@ -200,12 +200,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         getDaily(keyGeneral) === todayStr
       );
     }
-    return (
-      getDaily(keyFlash1) === "true" ||
-      getDaily(keyFlash2) === "true" ||
-      getDaily(keyQuiz1) === "true" ||
-      getDaily(keyGeneral) === todayStr
-    );
+    // [FL1] Lật thẻ chỉ xong khi có dấu LẬT THẺ; trước đây cả dấu trắc nghiệm (keyQuiz1, keyGeneral) cũng được tính
+    // nên nộp trắc nghiệm xong là thẻ "Lật thẻ" cũng báo hoàn thành
+    return getDaily(keyFlash1) === "true" || getDaily(keyFlash2) === "true";
   }, [todayStr]);
 
   const dynamicTaskList = useMemo(() => {
