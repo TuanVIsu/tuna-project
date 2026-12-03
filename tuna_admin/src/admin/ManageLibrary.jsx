@@ -110,6 +110,9 @@ export const ManageLibrary = () => {
     title: "", subject: "", subjectCode: "", facultyMajors: [], year: 1, semester: 1, isReference: false, subCategory: "lecture_slide", isPublished: true, author: "", embedUrl: "",
   });
   const [editReplacementFile, setEditReplacementFile] = useState(null);
+  // [QB2] Mặc định không sinh sẵn câu (tốn token cho cả phần chưa ai học); câu được sinh khi SV làm bài tới đoạn đó
+  const [formPregenerate, setFormPregenerate] = useState(false);
+  const [editPregenerate, setEditPregenerate] = useState(false);
 
   const getHeaders = useCallback((isMultipart = false) => {
     const token = localStorage.getItem("admin_token") || localStorage.getItem("token") || "";
@@ -261,6 +264,7 @@ export const ManageLibrary = () => {
       formData.append("subCategory", formSubCategory);
       formData.append("isPublished", formIsPublished);
       formData.append("author", formAuthor.trim() || "Ban Đào Tạo");
+      formData.append("pregenerate", formPregenerate);
 
       const itemsPayload = [];
       uploadItems.forEach((item) => {
@@ -435,7 +439,10 @@ const handleProcessAiText = async () => {
         formData.append("embedUrl", formattedUrl);
       }
 
-      if (editReplacementFile) formData.append("file", editReplacementFile);
+      if (editReplacementFile) {
+        formData.append("file", editReplacementFile);
+        formData.append("pregenerate", editPregenerate);
+      }
 
       const res = await fetch(`${API_BASE}/library/${editingItem.id}`, { method: "PUT", headers: getHeaders(true), body: formData });
       const result = await res.json();
@@ -804,6 +811,7 @@ const handleProcessAiText = async () => {
                 isPublished: item.isPublished !== false, author: item.author || "Ban Đào Tạo", embedUrl: item.embedUrl || "",
               });
               setEditReplacementFile(null);
+              setEditPregenerate(false);
             }}
             className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-dark border-0 bg-transparent"
           >
@@ -898,6 +906,14 @@ const handleProcessAiText = async () => {
                       </div>
                     </div>
                   )}
+
+<div className="form-check d-flex align-items-start gap-2 p-3 bg-white rounded-3 border m-0">
+                    <input id="lib-pregenerate" type="checkbox" className="form-check-input m-0 mt-1 flex-shrink-0" checked={formPregenerate} onChange={(e) => setFormPregenerate(e.target.checked)} />
+                    <label htmlFor="lib-pregenerate" className="form-check-label small text-dark">
+                      <span className="fw-bold">Sinh sẵn câu hỏi ngay</span>
+                      <span className="d-block text-secondary" style={{ fontSize: "12px" }}>Tắt (khuyên dùng): câu hỏi chỉ được tạo khi sinh viên học tới phần đó, nên không tốn token cho phần chưa ai học. Bật: hệ thống tạo trước khoảng 5 câu cho mỗi đoạn mới của tài liệu.</span>
+                    </label>
+                  </div>
 
                   <div className="modal-footer px-0 pb-0 border-top pt-3 d-flex justify-content-end gap-2">
                     <button type="button" onClick={() => setShowAddDocModal(false)} className="btn btn-light rounded-pill px-3.5 py-1.5 small border">Hủy bỏ</button>
@@ -1173,7 +1189,18 @@ const handleProcessAiText = async () => {
                     <div className="p-3 bg-light rounded-3 border">
                       <label className="form-label small fw-bold text-primary mb-1">Thay thế tệp tin (Tùy chọn):</label>
                       <input type="file" accept=".pdf,.doc,.docx,.pptx,.xlsx,.zip,.rar" onChange={(e) => setEditReplacementFile(e.target.files[0] || null)} className="form-control form-control-sm bg-white rounded-3 shadow-none" />
+                      <small className="d-block text-secondary mt-1" style={{ fontSize: "12px" }}>Câu hỏi của phần nội dung giữ nguyên hoặc chỉ sửa nhẹ được dùng lại; phần bị bỏ ngừng được phát.</small>
                     </div>
+                  )}
+
+                  {editReplacementFile && (
+                  <div className="form-check d-flex align-items-start gap-2 p-3 bg-white rounded-3 border m-0">
+                    <input id="lib-edit-pregenerate" type="checkbox" className="form-check-input m-0 mt-1 flex-shrink-0" checked={editPregenerate} onChange={(e) => setEditPregenerate(e.target.checked)} />
+                    <label htmlFor="lib-edit-pregenerate" className="form-check-label small text-dark">
+                      <span className="fw-bold">Sinh sẵn câu hỏi ngay</span>
+                      <span className="d-block text-secondary" style={{ fontSize: "12px" }}>Chỉ áp dụng cho phần nội dung mới của tệp thay thế. Tắt thì câu hỏi được tạo khi sinh viên học tới.</span>
+                    </label>
+                  </div>
                   )}
 
                   <div className="modal-footer px-0 pb-0 border-top pt-3 d-flex justify-content-end gap-2">

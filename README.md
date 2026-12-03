@@ -21,6 +21,19 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Đổi giáo trình tốn ít token: giữ câu của đoạn sửa nhẹ, sinh câu theo nhu cầu (QB1, QB2)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| QB1 | Khi thay file học liệu, đoạn mới giống đoạn cũ bị bỏ từ 85% trở lên (Jaccard trên cụm 3 từ, không dùng AI) được nhận lại câu của đoạn cũ, đánh dấu `origin = 'carried'`. Chỉ chuyển khi đoạn cũ không còn tài liệu nào dùng và đoạn mới chưa có câu. Kết quả trả về trong `questionBank.carried` | `tuna_server/utils/questionBank.js` (`carryQuestions`, `syncDocument`) |
+| QB1 | Cơ chế tự ngừng phát câu sai đáp án (từ 20 lượt trở lên, dưới 10% đúng) áp dụng cả cho câu `carried` | `tuna_server/routes/exams.routes.js` |
+| QB2 | Tải lên hoặc thay file học liệu mặc định KHÔNG sinh sẵn câu; câu được sinh khi sinh viên học tới đoạn đó. Admin bật ô "Sinh sẵn câu hỏi ngay" (`pregenerate=true`) thì sinh nền như trước, chỉ cho đoạn mới | `tuna_server/routes/library.routes.js`, `tuna_admin/src/admin/ManageLibrary.jsx` |
+
+Kiểm thử:
+- Bộ QA 170/170 đạt. Thêm TC-QB22 đến TC-QB29: không sinh sẵn, sinh theo nhu cầu, sửa 1 từ (chuyển câu, 0 lượt AI), câu chuyển vẫn bị ngừng phát khi sai, đổi sang giáo trình khác hẳn, đoạn còn được tài liệu khác dùng.
+- Trên code cũ, 7 trong 8 test mới báo lỗi. TC-QB13 và TC-QB16 nay bật `pregenerate` rõ ràng.
+- e2e Admin 5/5: ô chọn mặc định tắt, không tràn trên desktop và mobile, form Sửa chỉ hiện ô chọn khi chọn tệp thay thế, server nhận cờ. Build và ESLint sạch.
+
 ### [03/12/2026 +07:00] "Lật thẻ" bị báo xong khi mới làm trắc nghiệm; nhãn "Đã xong" chữ trắng (FL1, FL2)
 
 | Mã | Thay đổi | File thay đổi |

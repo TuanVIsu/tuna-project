@@ -505,3 +505,23 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Nhãn chữ trắng: Mini App nạp cả Bootstrap lẫn Tailwind. Class "badge" của Bootstrap ép màu chữ trắng và cấm xuống
     dòng, đè lên màu chữ Tailwind, nên ra chữ trắng trên nền xanh nhạt và bị cắt. Cách sửa là không trộn class
     "badge" với màu Tailwind; nhãn chỉ dùng Tailwind với màu cố định.
+
+72. Đổi giáo trình thì câu hỏi cũ xử lý thế nào, và vì sao cách này ít tốn token?
+    Câu hỏi không gắn với file mà gắn với "đoạn": giáo trình được cắt thành các đoạn khoảng 2.000 ký tự, mỗi đoạn có
+    mã vân tay SHA-256 tính trên văn bản đã chuẩn hóa. Khi Admin thay file:
+    - Đoạn giống hệt (chỉ khác định dạng): cùng mã nên dùng lại câu, 0 token.
+    - Đoạn chỉ sửa nhẹ (QB1): mã khác nhưng nội dung gần như giữ nguyên. Hệ thống so độ giống bằng tập "cụm 3 từ
+      liên tiếp" (Jaccard). Từ 85% trở lên thì câu của đoạn cũ được chuyển sang đoạn mới, không gọi AI. Ngưỡng 85%
+      tương ứng sửa khoảng 1-2% số từ (lỗi chính tả, đổi số trang, sửa một câu). Viết lại đoạn hay đổi sang giáo
+      trình khác thì độ giống rất thấp nên không chuyển nhầm.
+      Câu được chuyển đánh dấu "carried" và vẫn chịu cơ chế tự ngừng phát khi gần như không ai làm đúng. Nếu chỗ sửa
+      nhỏ lại làm đổi đáp án, câu đó sẽ tự bị loại.
+      Không chuyển khi đoạn cũ còn được tài liệu khác dùng (ví dụ sinh viên còn giữ bản cũ), để không lấy mất câu
+      của họ; cũng không chuyển vào đoạn đã có câu, để tránh trùng.
+    - Đoạn bị bỏ: câu vẫn nằm trong CSDL (giữ lịch sử làm bài) nhưng không còn được phát cho học liệu này.
+    - Đoạn mới thật sự (QB2): trước đây hệ thống sinh sẵn 5 câu cho mọi đoạn mới ngay khi tải lên, tốn token cả cho
+      chương chưa ai học. Nay mặc định chỉ sinh khi có sinh viên học tới đoạn đó; cơ chế này đã có sẵn trong
+      pickQuestions (thiếu câu ở đoạn nào thì gọi AI cho đoạn đó, gom nhiều đoạn vào một lần gọi). Đổi lại, người
+      đầu tiên học tới đoạn mới chờ thêm vài giây. Admin vẫn có thể bật "Sinh sẵn câu hỏi ngay" khi cần.
+    Vì sao không dùng AI để so độ giống: so cụm từ chạy trong máy chủ, không tốn token, kết quả ổn định và giải
+    thích được; AI chỉ dùng cho phần thật sự mới.

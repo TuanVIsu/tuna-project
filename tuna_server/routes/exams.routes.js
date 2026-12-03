@@ -274,7 +274,7 @@ router.post('/attempt', requireUser, async (req, res) => {
           `UPDATE questions q SET status = 'suspect'
            FROM (SELECT question_id, COUNT(*) AS n, AVG(CASE WHEN is_correct THEN 1 ELSE 0 END) AS rate
                  FROM quiz_answer_attempts WHERE question_id = ANY($1::int[]) GROUP BY question_id) s
-           WHERE q.id = s.question_id AND q.status = 'active' AND q.origin = 'ai'
+           WHERE q.id = s.question_id AND q.status = 'active' AND q.origin IN ('ai', 'carried')
              AND s.n >= $2 AND s.rate < $3`,
           [[...valid], SUSPECT_MIN_ATTEMPTS, SUSPECT_MAX_RATE]
         )

@@ -571,12 +571,13 @@ async function run() {
   const lib = await q(`INSERT INTO admin_library_resources (faculty_majors, subject_name, resource_type, title, is_published)
                        VALUES ('{QA}', 'QA Môn Công Khai', 'doc', 'QA Giáo trình', true) RETURNING id`);
   const LIB = lib[0].id;
-  const putLib = async (text, name) => {
+  const putLib = async (text, name, { id = LIB, pregenerate = true } = {}) => {
     const fd = new FormData();
     fd.append('title', 'QA Giáo trình'); fd.append('subject', 'QA Môn Công Khai'); fd.append('facultyMajors', JSON.stringify(['QA']));
     fd.append('year', '1'); fd.append('semester', '1'); fd.append('isPublished', 'true'); fd.append('subCategory', 'lecture_slide');
     fd.append('file', new Blob([text], { type: 'text/plain' }), name);
-    const res = await fetch(`http://127.0.0.1:${PORT}/api/library/${LIB}`, { method: 'PUT', headers: { Authorization: 'Bearer ' + ADM }, body: fd });
+    if (pregenerate) fd.append('pregenerate', 'true');
+    const res = await fetch(`http://127.0.0.1:${PORT}/api/library/${id}`, { method: 'PUT', headers: { Authorization: 'Bearer ' + ADM }, body: fd });
     return { status: res.status, data: await res.json() };
   };
   const waitFor = async (fn, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await new Promise((res) => setTimeout(res, 100)); } return false; };
@@ -586,7 +587,7 @@ async function run() {
   r = await putLib(DOC_A, 'giaotrinh-A.txt');
   const chunksA = await libChunks();
   const pregen = await waitFor(async () => (await q(`SELECT COUNT(DISTINCT chunk_hash)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND kind='quiz'`, [chunksA]))[0].n === chunksA.length);
-  check('TC-QB13', 'Đúng', 'Admin tải giáo trình: tách đoạn và sinh sẵn câu cho mọi đoạn', 'PUT /library/:id với file A.txt', 'Đã tách đoạn; mọi đoạn đều có câu', r.status === 200 && r.data.questionBank?.indexed && chunksA.length > 1 && pregen, `${r.status} ${short(r.data?.questionBank)} sinh sẵn đủ: ${pregen}`);
+  check('TC-QB13', 'Đúng', 'Admin tải giáo trình (chọn sinh sẵn): tách đoạn và sinh sẵn câu cho mọi đoạn', 'PUT /library/:id với file A.txt, pregenerate=true', 'Đã tách đoạn; mọi đoạn đều có câu', r.status === 200 && r.data.questionBank?.indexed && chunksA.length > 1 && pregen, `${r.status} ${short(r.data?.questionBank)} sinh sẵn đủ: ${pregen}`);
 
   ai.calls = 0;
   r = await call('POST', '/api/questions/from-document', { token: T2, body: { kind: 'quiz', difficulty: 'Căn bản', count: 10, libraryId: LIB } });
@@ -618,6 +619,84 @@ async function run() {
   const leftIdx = await q(`SELECT COUNT(*)::int n FROM doc_index WHERE doc_key = $1`, [`lib:${LIB}`]);
   r = await call('GET', `/api/ai/bank-questions?subject=${encodeURIComponent('QA Môn Công Khai')}&count=5`);
   check('TC-QB20', 'Đúng', 'Xóa học liệu: gỡ liên kết đoạn, câu không còn vào bài theo môn', 'DELETE /library/:id', 'doc_index bị xóa, ngân hàng theo môn 0 câu', leftIdx[0].n === 0 && r.data.totalFound === 0, `doc_index=${leftIdx[0].n}, theo môn=${r.data?.totalFound}`);
+
+  // ---- QB1, QB2: đổi giáo trình tốn ít token ----
+  // Văn bản giả có từ ngữ khác nhau theo từng đoạn (không lặp câu) để đo độ giống cho đúng
+  const VOCAB = 'hàm số giới hạn đạo hàm tích phân chuỗi liên tục cực trị tiệm cận khảo sát biến thiên nguyên hàm vi phân hội tụ phân kỳ định lý chứng minh ví dụ bài tập điều kiện cần đủ miền xác định đồ thị điểm uốn khoảng đơn điệu tham số phương trình bất đẳng thức dãy số công thức khai triển xấp xỉ sai số'.split(' ');
+  const rng = (seed) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const prose = (seed, nPara = 18) => {
+    const rnd = rng(seed);
+    return Array.from({ length: nPara }, (_, i) => `Mục ${seed}.${i}. ` + Array.from({ length: 70 }, () => VOCAB[Math.floor(rnd() * VOCAB.length)]).join(' ') + '.').join('\n\n');
+  };
+  const newLib = async (title) => (await q(`INSERT INTO admin_library_resources (faculty_majors, subject_name, resource_type, title, is_published)
+                       VALUES ('{QA}', 'QA Môn Công Khai', 'doc', $1, true) RETURNING id`, [title]))[0].id;
+  const chunksOf = async (id) => (await q(`SELECT chunk_hash FROM doc_chunks WHERE doc_key = $1`, [`lib:${id}`])).map((x) => x.chunk_hash.trim());
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+  // QB2: mặc định không sinh sẵn
+  const L2 = await newLib('QA Giải tích 1 - thầy A');
+  const GT_A = prose(101);
+  ai.calls = 0;
+  r = await putLib(GT_A, 'giaitich-A.txt', { id: L2, pregenerate: false });
+  await sleep(600);
+  const chunksGA = await chunksOf(L2);
+  const preCount = (await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[])`, [chunksGA]))[0].n;
+  check('TC-QB22', 'Đúng', 'Tải giáo trình KHÔNG chọn sinh sẵn: không tốn token lúc tải', 'PUT không có pregenerate', 'Tách đoạn xong, 0 lượt gọi AI, chưa có câu', r.status === 200 && r.data.questionBank?.indexed && r.data.questionBank.pregenerate === false && chunksGA.length > 1 && ai.calls === 0 && preCount === 0, `${short(r.data?.questionBank)} AI=${ai.calls} câu=${preCount}`);
+  ai.calls = 0;
+  r = await call('POST', '/api/questions/from-document', { token: T1, body: { kind: 'quiz', difficulty: 'Căn bản', count: 5, libraryId: L2 } });
+  check('TC-QB23', 'Đúng', 'SV học tới thì mới sinh câu (theo nhu cầu)', 'libraryId chưa có câu, 5 câu', '200, 5 câu, có gọi AI', r.status === 200 && r.data.data.length === 5 && ai.calls >= 1, `${r.status} AI=${ai.calls}`);
+
+  // QB1: sửa nhẹ -> chuyển câu cũ sang đoạn mới, không gọi AI
+  // Cho mọi đoạn của bản A có câu (giống tình huống SV đã làm nhiều bài)
+  r = await call('POST', '/api/questions/from-document', { token: T2, body: { kind: 'quiz', difficulty: 'Căn bản', count: 20, libraryId: L2 } });
+  const bankA = await q(`SELECT id, chunk_hash FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND kind = 'quiz'`, [chunksGA]);
+  const wordsA = GT_A.split(' ');
+  const GT_A_FIX = wordsA.map((w, i) => (i === 200 ? 'nghiệm' : w)).join(' '); // sửa đúng 1 từ (lỗi chính tả)
+  ai.calls = 0;
+  r = await putLib(GT_A_FIX, 'giaitich-A-sua.txt', { id: L2, pregenerate: false });
+  const chunksFix = await chunksOf(L2);
+  const newHashes = chunksFix.filter((h) => !chunksGA.includes(h));
+  const carriedRows = await q(`SELECT id, origin, chunk_hash FROM questions WHERE chunk_hash = ANY($1::bpchar[])`, [newHashes]);
+  check('TC-QB24', 'Đúng', 'Sửa nhẹ giáo trình (1 từ): câu cũ chuyển sang đoạn mới, không gọi AI', 'PUT bản A sửa 1 từ', 'carried > 0; câu ở đoạn mới là câu cũ (origin carried); 0 lượt AI',
+    r.status === 200 && newHashes.length > 0 && r.data.questionBank?.carried?.chunks === newHashes.length && carriedRows.length > 0 && carriedRows.every((x) => x.origin === 'carried' && bankA.some((b) => b.id === x.id)) && ai.calls === 0,
+    `${short(r.data?.questionBank)} đoạn mới=${newHashes.length} câu chuyển=${carriedRows.length} AI=${ai.calls}`);
+  ai.calls = 0;
+  r = await call('POST', '/api/questions/from-document', { token: T3, body: { kind: 'quiz', difficulty: 'Căn bản', count: 10, libraryId: L2 } });
+  check('TC-QB25', 'Đúng', 'Sau khi sửa nhẹ, SV làm bài từ giáo trình mà không tốn token', 'libraryId, 10 câu', '200, 10 câu, 0 lượt AI', r.status === 200 && r.data.data.length === 10 && ai.calls === 0, `${r.status} AI=${ai.calls}`);
+
+  // Câu chuyển sang vẫn bị ngừng phát nếu gần như không ai làm đúng
+  const cv = carriedRows[0]?.id;
+  await call('POST', '/api/exams/attempt', { token: T3, body: { answers: Array.from({ length: 20 }, () => ({ questionId: cv, subject: 'QA Môn Công Khai', isCorrect: false, selected: 'A' })) } });
+  await sleep(200);
+  const cvSt = cv ? (await q(`SELECT status FROM questions WHERE id = $1`, [cv]))[0]?.status : null;
+  check('TC-QB26', 'Đúng', 'Câu được chuyển vẫn chịu cơ chế tự ngừng phát câu sai đáp án', '20 lượt sai cho 1 câu carried', "status = 'suspect'", cvSt === 'suspect', cvSt);
+
+  // Đổi sang giáo trình khác hẳn (thầy B): không chuyển câu nào, đoạn mới sinh khi SV học
+  const GT_B = prose(202);
+  const beforeB = (await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[])`, [chunksFix]))[0].n;
+  ai.calls = 0;
+  r = await putLib(GT_B, 'giaitich-B.txt', { id: L2, pregenerate: false });
+  await sleep(400);
+  const chunksGB = await chunksOf(L2);
+  const afterB = (await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[])`, [chunksFix]))[0].n;
+  check('TC-QB27', 'Đúng', 'Đổi sang giáo trình khác hẳn: không gán câu cũ cho nội dung mới', 'PUT giáo trình thầy B', 'carried = 0, kept = 0, câu cũ còn nguyên trong CSDL, 0 lượt AI lúc tải', r.status === 200 && r.data.questionBank?.carried?.chunks === 0 && r.data.questionBank.kept === 0 && afterB === beforeB && ai.calls === 0, `${short(r.data?.questionBank)} câu cũ ${beforeB}→${afterB}`);
+  r = await call('POST', '/api/questions/from-document', { token: T1, body: { kind: 'quiz', difficulty: 'Căn bản', count: 10, libraryId: L2 } });
+  const servedB = (await q(`SELECT DISTINCT chunk_hash FROM questions WHERE id = ANY($1::int[])`, [(r.data?.data || []).map((x) => x.id)])).map((x) => x.chunk_hash.trim());
+  check('TC-QB28', 'Đúng', 'Giáo trình mới chỉ phát câu của chính nó', 'libraryId sau khi đổi sang B', 'Mọi câu thuộc đoạn của B', r.status === 200 && servedB.length > 0 && servedB.every((h) => chunksGB.includes(h)), `${r.status} đoạn ngoài B: ${servedB.filter((h) => !chunksGB.includes(h)).length}`);
+
+  // Đoạn cũ còn được tài liệu khác dùng -> không lấy câu của nó
+  const L3 = await newLib('QA Giáo trình dùng chung');
+  const GT_C = prose(303);
+  await putLib(GT_C, 'C.txt', { id: L3, pregenerate: true });
+  const chunksC = await chunksOf(L3);
+  await waitFor(async () => (await q(`SELECT COUNT(DISTINCT chunk_hash)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND kind='quiz'`, [chunksC]))[0].n === chunksC.length);
+  await fromDoc(T1, { content: GT_C, count: 3 }); // SV1 vẫn giữ bản C trong máy
+  const ownBefore = (await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND status = 'active'`, [chunksC]))[0].n;
+  r = await putLib(GT_C.split(' ').map((w, i) => (i === 200 ? 'nghiệm' : w)).join(' '), 'C-sua.txt', { id: L3, pregenerate: false });
+  const ownAfter = (await q(`SELECT COUNT(*)::int n FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND status = 'active'`, [chunksC]))[0].n;
+  check('TC-QB29', 'Biên', 'Đoạn cũ còn được tài liệu khác dùng: không chuyển câu đi', 'SV1 giữ bản C, admin sửa nhẹ C', 'carried = 0, câu của bản C không giảm', r.status === 200 && r.data.questionBank?.carried?.chunks === 0 && ownAfter === ownBefore, `${short(r.data?.questionBank)} ${ownBefore}→${ownAfter}`);
+  await q(`DELETE FROM admin_library_resources WHERE id = ANY($1::int[])`, [[L2, L3]]);
+  await q(`DELETE FROM doc_index WHERE doc_key = ANY($1::text[])`, [[`lib:${L2}`, `lib:${L3}`]]);
 
   ai.fail = true;
   r = await fromDoc(T3, { content: [11, 12].map(chap).join('\n\n'), count: 3 });

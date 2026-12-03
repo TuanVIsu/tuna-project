@@ -394,3 +394,13 @@ HomeSection.checkTaskCompletion(type flash): chỉ đọc daily_flash_completed_
 TasksSection (2 nhãn ✓ Đã xong): bỏ class Bootstrap "badge" -> inline-flex rounded-md bg-emerald-50 text-[#047857] border px-1.5;
       dòng tiêu đề flex-wrap, khung truncate thêm min-w-0.
 Test: scratchpad/fl_e2e.js 4/4 (code cũ 2/4: thẻ báo Xong, màu chữ rgb(255,255,255), nhãn bị cắt); QA 162/162.
+
+[03/12/2026 +07:00] QB1, QB2: đổi giáo trình tốn ít token
+questionBank.js: thêm shingles/jaccard (cụm 3 từ), CARRY_MIN_SIMILARITY = 0.85, carryQuestions(client, {removed, addedChunks});
+      syncDocument gọi carryQuestions trong cùng giao dịch, trả thêm carried {chunks, questions}.
+      Điều kiện: đoạn cũ có chunk_texts, không còn trong doc_chunks nào, có câu active; đoạn mới chưa có câu active.
+      UPDATE questions SET chunk_hash = mới, origin = 'carried' (ghép tham lam theo độ giống giảm dần, mỗi đoạn 1 lần).
+exams.routes /attempt: điều kiện suspect origin IN ('ai','carried').
+library.routes: indexLibraryFile nhận pregenerate (mặc định false); /batch và PUT /:id đọc req.body.pregenerate; trả carried, pregenerate.
+ManageLibrary.jsx: state formPregenerate/editPregenerate; ô "Sinh sẵn câu hỏi ngay" ở form Đăng tải và form Sửa (chỉ khi chọn tệp thay thế).
+Test: TC-QB13/16 bật pregenerate; TC-QB22..29 -> 170/170 (code cũ lỗi 7/8 test mới); scratchpad/qb_e2e.js 5/5.

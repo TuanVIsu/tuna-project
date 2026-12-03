@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · FL1–FL2 (Lật thẻ báo xong sai, nhãn chữ trắng) · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 03/12/2026 · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -70,8 +70,8 @@ TUNA/
 | routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`); GET trả `dailyDate` dạng `YYYY-MM-DD` | — | db |
 | routes/ai.routes.js | Sinh nội dung AI (bộ đệm theo `content_hash`), ngân hàng câu theo môn, bài thử thách hằng ngày, cấu hình/thống kê AI cho admin | — | gemini, aiQuota, questionBank |
 | routes/questions.routes.js | `POST /from-document`: lấy câu theo đoạn, thiếu mới gọi AI | — | questionBank, chunker, aiQuota |
-| routes/exams.routes.js | Đề thi admin; `/attempt` ghi lượt trả lời, đánh dấu câu `suspect` | — | db |
-| routes/library.routes.js | Học liệu: tải lên lô, sửa, ẩn/hiện, xóa; trích chữ rồi đồng bộ đoạn `lib:<id>`, sinh sẵn câu chạy nền; nhập đề Excel | — | multer, extractText, questionBank |
+| routes/exams.routes.js | Đề thi admin; `/attempt` ghi lượt trả lời, đánh dấu câu `suspect` (origin ai/carried) | — | db |
+| routes/library.routes.js | Học liệu: tải lên lô, sửa, ẩn/hiện, xóa; trích chữ rồi đồng bộ đoạn `lib:<id>`; chỉ sinh sẵn câu khi Admin chọn `pregenerate` (mặc định sinh theo nhu cầu); nhập đề Excel | — | multer, extractText, questionBank |
 | routes/community.routes.js | Tin nhắn (gửi, thu hồi ≤ 60 phút), trạng thái khóa; admin: xem, xóa, cảnh cáo, khóa/mở khóa | — | io (`app.get('io')`) |
 | routes/users.routes.js | Admin: danh sách, duyệt, sửa, xóa SV; SV: đồng bộ hồ sơ, ảnh đại diện | — | db |
 | routes/staff.routes.js | (super admin) nhân sự, duyệt quyền, đặt lại mật khẩu | — | db |
@@ -83,7 +83,7 @@ TUNA/
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
 | sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
 | utils/chunker.js | Chuẩn hóa chữ, chia đoạn theo nội dung (600/2000/2600 ký tự), SHA-256 | `normalizeText`, `chunkText`, `hashChunk`, `analyzeDocument`, `canonical`, `sha256` | crypto |
-| utils/questionBank.js | Đồng bộ chỉ mục tài liệu, chọn câu chưa làm, gọi AI theo lô, sinh sẵn cho học liệu | `syncDocument`, `removeDocument`, `pickQuestions`, `pregenerateForLibrary`, `aiAvailable`, `KINDS`, `PUBLIC_BANK_SQL` | chunker, gemini |
+| utils/questionBank.js | Đồng bộ chỉ mục tài liệu (chuyển câu sang đoạn sửa nhẹ, Jaccard cụm 3 từ ≥ 0.85), chọn câu chưa làm, gọi AI theo lô, sinh sẵn cho học liệu | `syncDocument` (`carryQuestions`), `removeDocument`, `pickQuestions`, `pregenerateForLibrary`, `aiAvailable`, `KINDS`, `PUBLIC_BANK_SQL` | chunker, gemini |
 | utils/gemini.js | Gọi Gemini, thử `gemini-3.6-flash` rồi `gemini-3.5-flash-lite` | `generateContentWithFallback` | @google/genai |
 | utils/aiQuota.js | Cấu hình AI, hạn mức token/ngày, ghi `ai_token_logs` | `getOrCreateAiSettings`, `checkUserTokenLimit`, `normalizeOptions`, `logAiTokens` | db |
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
@@ -168,7 +168,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   ML[ManageLibrary] --> UP[POST /api/library/batch, PUT /:id] --> EX[extractText] --> LT[(library_texts, chunk_texts)]
-  EX --> SD[syncDocument lib:id] --> PG[pregenerateForLibrary chạy nền]
+  EX --> SD[syncDocument lib:id + chuyển câu đoạn sửa nhẹ] --> PG[pregenerateForLibrary chạy nền, chỉ khi pregenerate=true]
 ```
 
 **Cộng đồng**
@@ -225,7 +225,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 | doc_index (mig) | doc_key (`user:<id>`, `lib:<id>`, `content:<sha>`), owner_user_id, visibility, doc_hash | 1–n doc_chunks |
 | doc_chunks (mig) | (doc_key, position), chunk_hash | n–1 chunk_texts |
 | chunk_texts (mig) | chunk_hash, text (chỉ của tài liệu công khai) | |
-| questions | subject, difficulty, question, options, answer, explain, flashcard_data, chunk_hash, kind, prompt_version, status (active/suspect), visibility, origin | liên kết logic qua chunk_hash |
+| questions | subject, difficulty, question, options, answer, explain, flashcard_data, chunk_hash, kind, prompt_version, status (active/suspect), visibility, origin (legacy/ai/carried) | liên kết logic qua chunk_hash |
 | quiz_answer_attempts | user_id, question_id, subject, is_correct | n–1 users, questions |
 | exam_tests, exam_test_items | đề thi; (exam_id, question_id) UNIQUE | n–n questions |
 | ai_tasks | id, user_id, feature_id, content_hash (bộ đệm), status, result_data, is_daily, daily_date, hidden_in_history | n–1 users |

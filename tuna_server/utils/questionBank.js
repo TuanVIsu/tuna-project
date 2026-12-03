@@ -31,6 +31,84 @@ const shuffle = (arr) => {
 const aiAvailable = () => Boolean(process.env.GEMINI_API_KEY) || Boolean(gemini.__fake);
 
 // ---------------------------------------------------------------------------
+// [QB1] Chuyển câu của đoạn bị bỏ sang đoạn mới GẦN GIỐNG (sửa câu chữ nhẹ) — không gọi AI
+// ---------------------------------------------------------------------------
+// Độ giống = Jaccard trên tập "cụm 3 từ" của văn bản chuẩn hóa. Sửa ~1-2% số từ vẫn trên 0.85;
+// viết lại đoạn hay đổi sang giáo trình khác thì rơi xuống rất thấp -> sinh câu mới như cũ.
+const CARRY_MIN_SIMILARITY = 0.85;
+const shingles = (text) => {
+  const w = canonical(String(text || '')).split(' ').filter(Boolean);
+  const s = new Set();
+  if (w.length < 3) {
+    if (w.length) s.add(w.join(' '));
+    return s;
+  }
+  for (let i = 0; i + 2 < w.length; i++) s.add(`${w[i]} ${w[i + 1]} ${w[i + 2]}`);
+  return s;
+};
+const jaccard = (a, b) => {
+  if (!a.size || !b.size) return 0;
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  if (small.size / big.size < CARRY_MIN_SIMILARITY) return 0; // không thể đạt ngưỡng -> bỏ qua sớm
+  let inter = 0;
+  for (const x of small) if (big.has(x)) inter += 1;
+  return inter / (a.size + b.size - inter);
+};
+
+/**
+ * Ghép từng đoạn mới với đoạn bị bỏ giống nhất (mỗi đoạn dùng tối đa 1 lần), rồi chuyển câu ACTIVE sang.
+ * Chỉ chuyển khi: đoạn cũ không còn tài liệu nào dùng (không lấy mất câu của tài liệu khác),
+ * và đoạn mới chưa có câu nào (không làm trùng / vượt giới hạn câu mỗi đoạn).
+ * Câu được chuyển đánh dấu origin 'carried' (vẫn chịu cơ chế tự ngừng phát câu sai đáp án).
+ */
+const carryQuestions = async (client, { removed, addedChunks }) => {
+  const none = { chunks: 0, questions: 0, pairs: [] };
+  if (!removed.length || !addedChunks.length) return none;
+  const { rows: olds } = await client.query(
+    `SELECT ct.chunk_hash, ct.text
+     FROM chunk_texts ct
+     WHERE ct.chunk_hash = ANY($1::bpchar[])
+       AND NOT EXISTS (SELECT 1 FROM doc_chunks dc WHERE dc.chunk_hash = ct.chunk_hash)
+       AND EXISTS (SELECT 1 FROM questions q WHERE q.chunk_hash = ct.chunk_hash AND q.status = 'active')`,
+    [removed]
+  );
+  if (!olds.length) return none;
+  const { rows: busy } = await client.query(
+    `SELECT DISTINCT chunk_hash FROM questions WHERE chunk_hash = ANY($1::bpchar[]) AND status = 'active'`,
+    [addedChunks.map((c) => c.hash)]
+  );
+  const taken = new Set(busy.map((r) => r.chunk_hash.trim()));
+  const news = addedChunks.filter((c) => !taken.has(c.hash)).map((c) => ({ hash: c.hash, sh: shingles(c.text) }));
+  const oldSh = olds.map((o) => ({ hash: o.chunk_hash.trim(), sh: shingles(o.text) }));
+
+  const cands = [];
+  for (const o of oldSh) {
+    for (const n of news) {
+      const sim = jaccard(o.sh, n.sh);
+      if (sim >= CARRY_MIN_SIMILARITY) cands.push({ from: o.hash, to: n.hash, sim });
+    }
+  }
+  cands.sort((a, b) => b.sim - a.sim);
+  const usedFrom = new Set();
+  const usedTo = new Set();
+  const pairs = [];
+  for (const c of cands) {
+    if (usedFrom.has(c.from) || usedTo.has(c.to)) continue;
+    usedFrom.add(c.from);
+    usedTo.add(c.to);
+    pairs.push(c);
+  }
+  if (!pairs.length) return none;
+  const { rowCount } = await client.query(
+    `UPDATE questions q SET chunk_hash = m.to_hash, origin = 'carried'
+     FROM unnest($1::text[], $2::text[]) AS m(from_hash, to_hash)
+     WHERE q.chunk_hash = m.from_hash::bpchar AND q.status = 'active'`,
+    [pairs.map((p) => p.from), pairs.map((p) => p.to)]
+  );
+  return { chunks: pairs.length, questions: rowCount, pairs };
+};
+
+// ---------------------------------------------------------------------------
 // 1. Đồng bộ tài liệu -> danh sách đoạn
 // ---------------------------------------------------------------------------
 /**
@@ -83,16 +161,26 @@ const syncDocument = async ({ docKey, ownerUserId = null, visibility = 'private'
         [chunks.map((c) => c.hash), chunks.map((c) => c.text)]
       );
     }
-    await client.query('COMMIT');
 
     const now = new Set(chunks.map((c) => c.hash));
     const old = new Set(before);
+    const added = [...now].filter((h) => !old.has(h));
+    const removed = [...old].filter((h) => !now.has(h));
+    // [QB1] Đoạn chỉ sửa nhẹ -> giữ câu cũ (0 token). Cần chữ của đoạn cũ: chỉ có với học liệu (chunk_texts).
+    let carried = { chunks: 0, questions: 0, pairs: [] };
+    if (!unchanged && removed.length && added.length) {
+      const addedSet = new Set(added);
+      carried = await carryQuestions(client, { removed, addedChunks: chunks.filter((c) => addedSet.has(c.hash)) });
+    }
+    await client.query('COMMIT');
+
     return {
       docHash,
       chunks,
       kept: [...now].filter((h) => old.has(h)).length,
-      added: [...now].filter((h) => !old.has(h)),
-      removed: [...old].filter((h) => !now.has(h)),
+      added,
+      removed,
+      carried: { chunks: carried.chunks, questions: carried.questions },
       unchanged: Boolean(unchanged),
     };
   } catch (e) {

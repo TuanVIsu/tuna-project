@@ -12,10 +12,13 @@ const { getAuthUserId } = require('../middlewares/auth');
 const { extractText } = require('../utils/extractText');
 const { syncDocument, removeDocument, pregenerateForLibrary } = require('../utils/questionBank');
 
-// [Q2] Tách chữ của file học liệu -> danh sách đoạn (doc_key "lib:<id>") -> sinh sẵn câu cho đoạn MỚI (chạy nền).
+// [Q2] Tách chữ của file học liệu -> danh sách đoạn (doc_key "lib:<id>").
+// [QB2] Mặc định KHÔNG sinh sẵn câu: câu chỉ được sinh khi có SV làm bài tới đoạn đó (pickQuestions) -> chỉ tốn token
+// cho phần thật sự được học. Admin chọn "Sinh sẵn câu hỏi" (pregenerate) thì sinh nền cho đoạn MỚI như trước.
 // File không đọc được chữ (ảnh, slide, video) thì bỏ liên kết đoạn cũ: câu của nội dung cũ không còn phát cho học liệu này.
 const MIN_TEXT = 200;
-const indexLibraryFile = async ({ libraryId, file, subject, title, published, adminUserId }) => {
+const wantsPregenerate = (v) => v === true || v === 'true' || v === '1' || v === 'on';
+const indexLibraryFile = async ({ libraryId, file, subject, title, published, adminUserId, pregenerate = false }) => {
   const docKey = `lib:${libraryId}`;
   const text = file ? await extractText(file.path, file.originalname) : '';
   if (text.replace(/\s+/g, '').length < MIN_TEXT) {
@@ -36,14 +39,22 @@ const indexLibraryFile = async ({ libraryId, file, subject, title, published, ad
     subject,
     text,
   });
-  if (diff.added.length) {
+  if (pregenerate && diff.added.length) {
     setImmediate(() => {
       pregenerateForLibrary({ libraryId, subject, adminUserId, hashes: diff.added }).catch((e) =>
         console.warn(`[Q2] Sinh sẵn câu cho học liệu ${libraryId} lỗi:`, e.message)
       );
     });
   }
-  return { indexed: true, chunks: diff.chunks.length, kept: diff.kept, added: diff.added.length, removed: diff.removed.length };
+  return {
+    indexed: true,
+    chunks: diff.chunks.length,
+    kept: diff.kept,
+    added: diff.added.length,
+    removed: diff.removed.length,
+    carried: diff.carried,
+    pregenerate: Boolean(pregenerate && diff.added.length),
+  };
 };
 
 
@@ -342,7 +353,7 @@ router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
     const adminUserId = getAuthUserId(req);
     let indexed = 0;
     for (const job of toIndex) {
-      const r = await indexLibraryFile({ ...job, adminUserId }).catch((e) => {
+      const r = await indexLibraryFile({ ...job, adminUserId, pregenerate: wantsPregenerate(req.body?.pregenerate) }).catch((e) => {
         console.warn('[Q2] Không tách được chữ học liệu', job.libraryId, e.message);
         return { indexed: false };
       });
@@ -652,7 +663,8 @@ router.put('/:id', requireAdmin, upload.single('file'), async (req, res) => {
       return res.status(404).json({ success: false, error: 'Không tìm thấy học liệu!' });
     }
 
-    // [Q2] Thay file (tài liệu A -> B): chia đoạn lại, giữ câu của đoạn không đổi, đoạn mới thì sinh sẵn câu.
+    // [Q2] Thay file (tài liệu A -> B): chia đoạn lại, giữ câu của đoạn không đổi; [QB1] đoạn sửa nhẹ nhận lại câu cũ;
+    // [QB2] đoạn mới chỉ sinh sẵn câu khi Admin chọn, còn lại sinh khi SV học tới.
     // Không thay file: chỉ cập nhật trạng thái đăng (đoạn của học liệu chưa đăng không cấp câu cho bài hằng ngày).
     const published = isPublished === 'true' || isPublished === true;
     let questionBank = null;
@@ -664,6 +676,7 @@ router.put('/:id', requireAdmin, upload.single('file'), async (req, res) => {
         title: title.trim(),
         published,
         adminUserId: getAuthUserId(req),
+        pregenerate: wantsPregenerate(req.body?.pregenerate),
       }).catch((e) => {
         console.warn('[Q2] Không tách được chữ học liệu', realId, e.message);
         return { indexed: false };
