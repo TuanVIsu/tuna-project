@@ -23,14 +23,9 @@ const indexLibraryFile = async ({ libraryId, file, subject, title, published, ad
   const text = file ? await extractText(file.path, file.originalname) : '';
   if (text.replace(/\s+/g, '').length < MIN_TEXT) {
     await removeDocument(docKey).catch(() => {});
-    await pool.query(`DELETE FROM library_texts WHERE library_id = $1`, [libraryId]).catch(() => {});
     return { indexed: false };
   }
-  await pool.query(
-    `INSERT INTO library_texts (library_id, text, updated_at) VALUES ($1, $2, CURRENT_TIMESTAMP)
-     ON CONFLICT (library_id) DO UPDATE SET text = EXCLUDED.text, updated_at = CURRENT_TIMESTAMP`,
-    [libraryId, text]
-  );
+  // [DB2] Chữ của học liệu chỉ lưu theo đoạn (chunk_texts, thứ tự ở doc_chunks); không giữ thêm bản toàn văn.
   const diff = await syncDocument({
     docKey,
     visibility: published ? 'public' : 'draft',
@@ -722,7 +717,6 @@ router.delete('/:id', requireAdmin, async (req, res) => {
       await pool.query(`DELETE FROM admin_library_resources WHERE id = $1`, [realId]);
       // [Q2] Bỏ liên kết đoạn (câu hỏi KHÔNG bị xóa: tài liệu khác có cùng đoạn vẫn dùng được)
       await removeDocument(`lib:${realId}`).catch(() => {});
-      await pool.query(`DELETE FROM library_texts WHERE library_id = $1`, [realId]).catch(() => {});
     }
 
     res.json({ success: true, message: 'Đã xóa thành công' });

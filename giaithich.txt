@@ -553,3 +553,10 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     - exam_test_items là bảng nối giữa đề thi và câu hỏi.
     - doc_index, doc_chunks, chunk_texts giúp đoạn trùng chỉ lưu một lần.
     - academic_cohorts giữ năm nhập học, thông tin không suy ra chắc chắn từ mã khóa.
+
+75. Vì sao bỏ library_texts mà không mất dữ liệu học liệu?
+    library_texts lưu toàn văn mỗi học liệu, nhưng không có chỗ nào đọc lại; mọi chức năng tạo câu đều đọc theo đoạn
+    từ chunk_texts. Cùng một nội dung vì thế bị lưu hai lần. Toàn văn vẫn ghép lại được bằng cách nối chunk_texts
+    theo thứ tự trong doc_chunks.
+    Lệnh xóa bảng phải chạy SAU khi deploy: bản server cũ vẫn ghi vào bảng (lệnh INSERT không bỏ qua lỗi), nên xóa
+    trước thì việc tải học liệu sẽ lỗi.

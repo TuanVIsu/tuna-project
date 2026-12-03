@@ -420,3 +420,9 @@ Test: TC-LT01..09 -> 179/179 (code cũ lỗi LT01,02,03,05,06,07); scratchpad/lt
 CSDL thật (admin tự chạy): DROP TABLE IF EXISTS curriculum_roadmap_templates, subject_learning_weights, faculty_broadcasts, admin_access_requests;
 tests/schema.sql: bỏ khối CREATE của 4 bảng. CSDL test: DROP cùng 4 bảng -> QA 179/179 (3 lượt).
 Ghi chú: TC-C02 (OTP bấm trùng) lỗi 1 lần rồi đạt 3 lượt liền -> test chập chờn, cần xem riêng.
+
+[03/12/2026 +07:00] DB2: bỏ library_texts
+library.routes: indexLibraryFile bỏ INSERT/DELETE library_texts; DELETE /:id bỏ DELETE library_texts.
+migrations.ensureQuestionBankSchema: bỏ CREATE TABLE library_texts. extractText.js: sửa chú thích.
+Triển khai: deploy server TRƯỚC, rồi mới DROP TABLE IF EXISTS library_texts; (bảng đang có 0 dòng).
+Test: DROP trong DB test -> QA 179/179, to_regclass('public.library_texts') = null sau migration; qb_e2e 5/5.

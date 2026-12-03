@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 03/12/2026 · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -167,7 +167,7 @@ flowchart LR
 **Học liệu của admin**
 ```mermaid
 flowchart LR
-  ML[ManageLibrary] --> UP[POST /api/library/batch, PUT /:id] --> EX[extractText] --> LT[(library_texts, chunk_texts)]
+  ML[ManageLibrary] --> UP[POST /api/library/batch, PUT /:id] --> EX[extractText] --> LT[(chunk_texts)]
   EX --> SD[syncDocument lib:id + chuyển câu đoạn sửa nhẹ] --> PG[pregenerateForLibrary chạy nền, chỉ khi pregenerate=true]
 ```
 
@@ -220,8 +220,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 | learning_timelines | user_id, subject, timeline_date, time_slot, task_type, is_completed | n–1 users |
 | streak_logs | user_id, activity_date (UNIQUE theo user), xp_earned | n–1 users |
 | user_documents | id (chuỗi), user_id, name, subject, content | n–1 users |
-| admin_library_resources | faculty_majors[], subject_name, resource_type doc/video, title, download_url, is_published | 1–1 library_texts |
-| library_texts (mig) | library_id, text | |
+| admin_library_resources | faculty_majors[], subject_name, resource_type doc/video, title, download_url, is_published | doc_index lib:id |
 | doc_index (mig) | doc_key (`user:<id>`, `lib:<id>`, `content:<sha>`), owner_user_id, visibility, doc_hash | 1–n doc_chunks |
 | doc_chunks (mig) | (doc_key, position), chunk_hash | n–1 chunk_texts |
 | chunk_texts (mig) | chunk_hash, text (chỉ của tài liệu công khai) | |

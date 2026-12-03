@@ -48,11 +48,6 @@ const ensureQuestionBankSchema = (pool) =>
       text TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-    CREATE TABLE IF NOT EXISTS library_texts (
-      library_id INTEGER PRIMARY KEY,
-      text TEXT NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
     ALTER TABLE questions ADD COLUMN IF NOT EXISTS chunk_hash CHAR(64);
     ALTER TABLE questions ADD COLUMN IF NOT EXISTS kind VARCHAR(16) NOT NULL DEFAULT 'quiz';
     ALTER TABLE questions ADD COLUMN IF NOT EXISTS prompt_version INTEGER NOT NULL DEFAULT 1;

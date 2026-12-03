@@ -1,6 +1,6 @@
 // utils/extractText.js
 // [Q2] Trích chữ từ file học liệu admin (PDF, DOCX, TXT) ở server để tạo ngân hàng câu hỏi theo đoạn.
-// Chữ được lưu vào CSDL (library_texts / chunk_texts) nên câu hỏi vẫn còn dù file trên ổ đĩa Render bị xóa.
+// Chữ được lưu vào CSDL theo đoạn (chunk_texts, thứ tự ở doc_chunks) nên câu hỏi vẫn còn dù file trên ổ đĩa Render bị xóa.
 const fs = require('fs');
 const path = require('path');
 

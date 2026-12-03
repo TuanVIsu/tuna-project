@@ -21,6 +21,16 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Bỏ bảng `library_texts` (DB2)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| DB2 | Bỏ việc ghi và xóa bản toàn văn học liệu vào `library_texts`; bảng này chỉ được ghi, không nơi nào đọc. Chữ học liệu vẫn lưu theo đoạn trong `chunk_texts`, thứ tự ở `doc_chunks`. Migration không tạo bảng này nữa | `tuna_server/routes/library.routes.js`, `config/migrations.js`, `utils/extractText.js` |
+
+**Thứ tự triển khai:** deploy server trước, sau đó mới chạy `DROP TABLE IF EXISTS library_texts;` trên CSDL thật. Xóa bảng trước khi deploy thì bản server cũ vẫn ghi vào bảng, và việc tải học liệu sẽ lỗi.
+
+Kiểm thử: đã xóa bảng trong CSDL test. QA 179/179; migration không tạo lại bảng; e2e học liệu Admin 5/5 (thay tệp, tách đoạn).
+
 ### [03/12/2026 +07:00] Rút gọn CSDL: xóa 4 bảng không dùng (DB1)
 
 | Mã | Thay đổi | File thay đổi |
