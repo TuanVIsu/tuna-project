@@ -71,7 +71,7 @@ router.get('/profile/:userId', requireUser, async (req, res) => {
     const cleanId = String(userId).trim();
 
     const userRes = await pool.query(
-      `SELECT id, name, email, student_code, class_name, faculty, role, is_verified, verification_status, avatar_version,
+      `SELECT id, name, email, student_code, class_name, cohort, faculty, role, is_verified, verification_status, avatar_version,
               COALESCE(current_streak, 0) AS current_streak,
               COALESCE(xp_points, 0) AS xp_points
        FROM users 

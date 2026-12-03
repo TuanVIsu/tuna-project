@@ -21,6 +21,23 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Sinh viên tự chọn khóa; ngành và khóa lấy từ CSDL (KH1)
+
+Lý do: đọc khóa từ MSSV phụ thuộc quy ước mã của từng trường nên dễ sai. Sinh viên tự chọn ngành và khóa, Admin duyệt là bước xác nhận; dữ liệu lớp (Khung CTĐT, lịch) chỉ dùng để đối chiếu và cảnh báo.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| KH1 | CSDL: thêm cột `users.cohort VARCHAR(20)` (dạng "K23"). Migration tự chạy khi server khởi động | `tuna_server/config/migrations.js`, `tuna_server/tests/schema.sql` |
+| KH1 | `/users/sync` bắt buộc khóa và chuẩn hóa ("2023" thành K23). Admin sửa được khóa (`PUT /users/:id`). Thêm API `GET /users/profile-options` trả ngành đang hoạt động và khóa theo từng ngành. `/library/majors` bỏ ngành đã khóa. Hồ sơ trả kèm `cohort` | `tuna_server/routes/users.routes.js`, `routes/library.routes.js`, `routes/student.routes.js` |
+| KH1 | Lịch chung theo ngành và khóa sinh viên đã khai, sau khi được duyệt. Hồ sơ cũ chưa có khóa vẫn dùng ngành, khóa tra từ dữ liệu lớp nên không mất lịch | `tuna_server/rules/facts.js` (`ownScheduleFilter`, `normalizeCohort`), `routes/schedules.routes.js` |
+| KH1 | Form Sửa hồ sơ: chọn khóa bằng nút (lọc theo ngành); ô tìm ngành khi có trên 5 ngành, danh sách cuộn bên trong. Không còn suy lớp từ MSSV. Lớp đã có dữ liệu mà lệch lựa chọn thì hiện cảnh báo kèm nút "Dùng ngành, khóa của lớp" | `tuna_zalo/src/pages/index/ProfileSection.jsx` |
+| KH1 | Admin: hiện khóa cạnh lớp, sửa khóa trong form; cảnh báo khi chưa chọn khóa hoặc khóa khai khác khóa của lớp | `tuna_admin/src/admin/ManageUsers.jsx` |
+
+Kiểm thử:
+- Bộ QA 162/162 đạt, thêm TC-KH01 đến TC-KH07. Trên code cũ, 6 trong 7 test này báo lỗi.
+- Kịch bản e2e 14/14 đạt.
+- Vòng bấm thử Mini App và Admin: 0 lỗi. Build và ESLint sạch.
+
 ### [03/12/2026 +07:00] Lớp là gốc: ngành và khóa của sinh viên lấy theo lớp (CL1)
 
 Triệu chứng: sinh viên khai lớp KTPM2311 (ngành này chưa có thời khóa biểu) nhưng chọn ngành "Hệ Thống Thông Tin", nên vẫn thấy lịch chung của HTTT K23. Thêm một lỗi giao diện: danh sách "Chuyên ngành" (ô chọn gốc của trình duyệt) tràn ra ngoài khung và che nút "Lưu hồ sơ".

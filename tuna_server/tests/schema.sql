@@ -135,6 +135,8 @@ CREATE TABLE public.users (
 
 	class_name VARCHAR(50), 
 
+	cohort VARCHAR(20), 
+
 	faculty VARCHAR(100), 
 
 	total_credits INTEGER DEFAULT 0, 

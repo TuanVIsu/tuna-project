@@ -6,7 +6,7 @@ const { publicError, errorStatus } = require('../utils/publicError'); // [P8] kh
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
-const { resolveClassInfo } = require('../rules/facts'); // [CL1]
+const { resolveClassInfo, normalizeCohort, cohortKey } = require('../rules/facts'); // [CL1][KH1]
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
 router.get('/', requireAdmin, async (req, res) => {
@@ -23,8 +23,9 @@ router.get('/', requireAdmin, async (req, res) => {
         u.avatar, 
         u.role, 
         u.student_code AS "studentCode", 
-        u.class_name AS "className", 
-        COALESCE(u.total_credits, 0) AS "totalCredits", 
+        u.class_name AS "className",
+        u.cohort,
+        COALESCE(u.total_credits, 0) AS "totalCredits",
         u.faculty,
         COALESCE(u.is_verified, false) AS "isVerified",
         COALESCE(u.verification_status, 'pending') AS "verificationStatus",
@@ -95,7 +96,8 @@ router.get('/pending', requireAdmin, async (req, res) => {
         COALESCE(u.email, '') AS "email",
         u.avatar, 
         u.student_code AS "studentCode", 
-        u.class_name AS "className", 
+        u.class_name AS "className",
+        u.cohort,
         COALESCE(u.total_credits, 0) AS "totalCredits",
         u.faculty,
         COALESCE(u.is_verified, false) AS "isVerified",
@@ -122,6 +124,40 @@ router.get('/pending', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('Lỗi users.routes:', err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
+  }
+});
+
+// [KH1] Danh mục cho form hồ sơ SV: ngành đang hoạt động + các khóa nhà trường đã khai (Ngành, Khung CTĐT, lịch trường).
+// cohortsByMajor[ngành] = khóa của riêng ngành đó; ngành không có -> form hiện tất cả khóa.
+router.get('/profile-options', requireUser, async (req, res) => {
+  try {
+    const [majorsRes, pairsRes] = await Promise.all([
+      pool.query(`SELECT DISTINCT TRIM(major_name) AS name FROM faculty_majors
+                  WHERE COALESCE(is_active, true) = TRUE AND major_name IS NOT NULL AND TRIM(major_name) <> '' ORDER BY name`),
+      pool.query(`SELECT TRIM(m) AS major, c AS cohort FROM (
+                    SELECT major_name AS m, applied_cohort AS c FROM faculty_majors WHERE COALESCE(is_active, true) = TRUE
+                    UNION SELECT major_name, cohort FROM curriculum_plans
+                    UNION SELECT faculty_major, cohort FROM schedules WHERE schedule_scope = 'academic'
+                  ) x WHERE m IS NOT NULL AND TRIM(m) <> '' AND c IS NOT NULL`),
+    ]);
+    const majors = majorsRes.rows.map((r) => r.name);
+    const byKey = new Map(majors.map((m) => [m.toLowerCase(), m]));
+    const all = new Set();
+    const perMajor = {};
+    pairsRes.rows.forEach((r) => {
+      const k = normalizeCohort(r.cohort);
+      if (!k) return;
+      all.add(k);
+      const m = byKey.get(String(r.major).toLowerCase());
+      if (m) (perMajor[m] = perMajor[m] || new Set()).add(k);
+    });
+    const sortDesc = (set) => [...set].sort((a, b) => Number(cohortKey(b)) - Number(cohortKey(a)));
+    const cohortsByMajor = {};
+    Object.keys(perMajor).forEach((m) => { cohortsByMajor[m] = sortDesc(perMajor[m]); });
+    res.json({ success: true, majors, cohorts: sortDesc(all), cohortsByMajor });
+  } catch (err) {
+    console.error('Lỗi /users/profile-options:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -188,9 +224,10 @@ router.post('/verify', requireAdmin, async (req, res) => {
 // 4. ADMIN CHỈNH SỬA HỒ SƠ SINH VIÊN (LUÔN ĐƯA VỀ PENDING)
 router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
-  const { name, studentCode, className, totalCredits, faculty } = req.body;
+  const { name, studentCode, className, totalCredits, faculty, cohort } = req.body;
 
   try {
+    const cleanCohort = normalizeCohort(cohort); // [KH1]
     const cleanCode = studentCode ? studentCode.trim().toUpperCase() : null;
     const cleanClass = className ? className.trim().toUpperCase() : null;
     const cleanName = name ? name.trim() : null;
@@ -214,13 +251,14 @@ router.put('/:id', requireAdmin, async (req, res) => {
            student_code = $2, 
            class_name = $3, 
            total_credits = $4, 
-           faculty = $5, 
+           faculty = $5,
+           cohort = $7,
            is_verified = FALSE,
            verification_status = 'pending'
  WHERE id = $6 AND role = 'student'
-       RETURNING id, name, student_code AS "studentCode", class_name AS "className", faculty, 
+       RETURNING id, name, student_code AS "studentCode", class_name AS "className", faculty, cohort,
                  is_verified AS "isVerified", verification_status AS "verificationStatus"`,
-      [cleanName, cleanCode, cleanClass, Number(totalCredits) || 0, faculty || null, id]
+      [cleanName, cleanCode, cleanClass, Number(totalCredits) || 0, faculty || null, id, cleanCohort]
     );
 
     if (result.rows.length === 0) {
@@ -264,16 +302,20 @@ router.delete('/:id', requireAdmin, async (req, res) => {
 // 6. ĐỒNG BỘ HỒ SƠ TỪ ZALO MINI APP
 router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   try {
-    const { name, studentCode, className, faculty } = req.body;
+    const { name, studentCode, className, faculty, cohort } = req.body;
 
     // [P2] Làm sạch & giới hạn độ dài theo cột trong DB (name 100, student_code 30, class_name 50, faculty 100)
     const cleanName = cleanText(name, 100);
     const cleanCode = cleanText(studentCode, 30).toUpperCase();
     const cleanClass = cleanText(className, 50).toUpperCase() || null;
     const cleanFaculty = cleanText(faculty, 100) || 'Hệ Thống Thông Tin';
+    const cleanCohort = normalizeCohort(cohort); // [KH1] SV tự chọn khóa
 
     if (!cleanName || !cleanCode) {
       return res.status(400).json({ success: false, message: 'Vui lòng cung cấp Họ tên và Mã số sinh viên (MSSV)!' });
+    }
+    if (!cleanCohort) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn Khóa tuyển sinh!' });
     }
 
     // [Bảo mật] Chỉ cập nhật hồ sơ của chính người đang đăng nhập (xác định qua JWT)
@@ -309,12 +351,13 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
            student_code = $2, 
            class_name = $3, 
            faculty = $4,
+           cohort = $6,
            is_verified = FALSE,
            verification_status = 'pending'
-       WHERE id = $5 
-       RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, 
+       WHERE id = $5
+       RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, cohort,
                  avatar, avatar_version AS "avatarVersion", role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
-      [cleanName, cleanCode, cleanClass, cleanFaculty, existingUser.id]
+      [cleanName, cleanCode, cleanClass, cleanFaculty, existingUser.id, cleanCohort]
     );
     const updatedUser = updateRes.rows[0];
 

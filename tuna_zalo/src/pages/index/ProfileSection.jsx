@@ -60,6 +60,11 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
   const [studentCodeInput, setStudentCodeInput] = useState("");
   const [classNameInput, setClassNameInput] = useState("");
   const [facultyInput, setFacultyInput] = useState("");
+  // [KH1] Khóa SV tự chọn + danh mục khóa từ CSDL; ô tìm ngành khi có nhiều ngành
+  const [cohortInput, setCohortInput] = useState("");
+  const [allCohorts, setAllCohorts] = useState([]);
+  const [cohortsByMajor, setCohortsByMajor] = useState({});
+  const [facultySearch, setFacultySearch] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   // [CL1] Tra lớp khi sửa hồ sơ: lớp thuộc ngành/khóa nào theo dữ liệu nhà trường
   const [classLookup, setClassLookup] = useState(null);
@@ -83,17 +88,20 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     return headers;
   }, [myUserId]);
 
+  // [KH1] Ngành (đang hoạt động) + khóa lấy từ CSDL
   const fetchFaculties = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/library/majors`, { headers: getAuthHeaders() });
+      const res = await fetch(`${API_BASE}/users/profile-options`, { headers: getAuthHeaders() });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-        setAvailableFaculties(json.data);
+      if (json.success) {
+        if (Array.isArray(json.majors) && json.majors.length > 0) setAvailableFaculties(json.majors);
+        setAllCohorts(Array.isArray(json.cohorts) ? json.cohorts : []);
+        setCohortsByMajor(json.cohortsByMajor || {});
       }
     } catch (e) {}
   }, [getAuthHeaders]);
 
-  // [CL1] Gõ lớp -> hỏi server lớp thuộc ngành/khóa nào; lớp chỉ thuộc 1 ngành thì tự chọn ngành đó
+  // [CL1][KH1] Gõ lớp -> hỏi server lớp thuộc ngành/khóa nào để ĐỐI CHIẾU (SV tự chọn, không tự đổi lựa chọn của SV)
   useEffect(() => {
     const cls = classNameInput.trim().toUpperCase();
     if (!showEditModal || cls.length < 4) {
@@ -108,11 +116,6 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
         const d = await res.json();
         if (cancelled || !d.success) return;
         setClassLookup({ cls, known: !!d.known, majors: d.majors || [], cohorts: d.cohorts || [] });
-        if (d.known && d.majors?.length === 1) {
-          const m = d.majors[0];
-          const canonical = availableFaculties.find((f) => f.toLowerCase() === m.toLowerCase()) || m;
-          setFacultyInput(canonical);
-        }
       } catch (e) {
         if (!cancelled) setClassLookup(null);
       }
@@ -121,18 +124,36 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [classNameInput, showEditModal, getAuthHeaders, availableFaculties]);
+  }, [classNameInput, showEditModal, getAuthHeaders]);
 
   const facultyOptions = useMemo(() => {
     const seen = new Map();
-    [...availableFaculties, ...(classLookup?.majors || []), facultyInput || ""]
+    [...availableFaculties, facultyInput || ""]
       .map((f) => String(f || "").trim())
       .filter(Boolean)
       .forEach((f) => { if (!seen.has(f.toLowerCase())) seen.set(f.toLowerCase(), f); });
     return [...seen.values()];
-  }, [availableFaculties, classLookup, facultyInput]);
-  const facultyMismatch =
-    classLookup?.known && facultyInput && !classLookup.majors.some((m) => m.toLowerCase() === facultyInput.trim().toLowerCase());
+  }, [availableFaculties, facultyInput]);
+  const visibleFaculties = useMemo(() => {
+    const q = facultySearch.trim().toLowerCase();
+    return q ? facultyOptions.filter((f) => f.toLowerCase().includes(q) || f === facultyInput) : facultyOptions;
+  }, [facultyOptions, facultySearch, facultyInput]);
+  // Khóa của ngành đang chọn (ngành chưa khai khóa riêng -> tất cả khóa); luôn giữ khóa SV đang có
+  const cohortOptions = useMemo(() => {
+    const key = Object.keys(cohortsByMajor).find((m) => m.toLowerCase() === facultyInput.trim().toLowerCase());
+    const list = key ? cohortsByMajor[key] : allCohorts;
+    return cohortInput && !list.includes(cohortInput) ? [cohortInput, ...list] : list;
+  }, [cohortsByMajor, allCohorts, facultyInput, cohortInput]);
+  const sameText = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  const classMajorMismatch = classLookup?.known && facultyInput && !classLookup.majors.some((m) => sameText(m, facultyInput));
+  const classCohortMismatch = classLookup?.known && cohortInput && classLookup.cohorts.length > 0 && !classLookup.cohorts.includes(cohortInput);
+  const canUseClassData = classLookup?.known && classLookup.majors.length === 1 && classLookup.cohorts.length <= 1;
+  const applyClassData = () => {
+    if (!canUseClassData) return;
+    const m = classLookup.majors[0];
+    setFacultyInput(availableFaculties.find((f) => sameText(f, m)) || m);
+    if (classLookup.cohorts[0]) setCohortInput(classLookup.cohorts[0]);
+  };
 
   const applyAvatarVersion = (version) => {
     setUser((prev) => {
@@ -352,13 +373,9 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     };
   }, [user?.id, myUserId]);
 
+  // [KH1] MSSV nhập tự do: không suy lớp/khóa từ MSSV (mỗi trường quy ước mã khác nhau)
   const handleStudentCodeChange = (val) => {
-    const cleanVal = val.toUpperCase().trim();
-    setStudentCodeInput(cleanVal);
-    if (!classNameInput || classNameInput.length < 4) {
-      const match = cleanVal.match(/^([A-Z]{2,4}\d{4})/i);
-      if (match) setClassNameInput(match[1]);
-    }
+    setStudentCodeInput(val.toUpperCase().trim());
   };
 
   const handleOpenEdit = () => {
@@ -370,7 +387,9 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     setNameInput(user.name || "");
     setStudentCodeInput(user.student_code || user.studentCode || "");
     setClassNameInput(user.class_name || user.className || "");
-    setFacultyInput(user.faculty || (availableFaculties[0] || "Hệ Thống Thông Tin"));
+    setFacultyInput(user.faculty || "");
+    setCohortInput(user.cohort || "");
+    setFacultySearch("");
     setShowEditModal(true);
   };
 
@@ -381,14 +400,17 @@ const handleSaveProfile = async (e) => {
   const cleanCode = studentCodeInput.trim().toUpperCase();
   const cleanClass = classNameInput.trim().toUpperCase();
   const cleanFaculty = facultyInput.trim();
+  const cleanCohort = cohortInput.trim();
 
   const errors = {
     name: cleanName ? "" : "Nhập họ và tên",
     code: cleanCode ? "" : "Nhập MSSV",
     className: cleanClass ? "" : "Nhập lớp",
+    faculty: cleanFaculty ? "" : "Chọn chuyên ngành",
+    cohort: cleanCohort ? "" : "Chọn khóa",
   };
   setProfileErrors(errors);
-  if (errors.name || errors.code || errors.className) return;
+  if (Object.values(errors).some(Boolean)) return;
   if (isUpdating) return;
 
   setIsUpdating(true);
@@ -401,6 +423,7 @@ const handleSaveProfile = async (e) => {
       studentCode: cleanCode,
       className: cleanClass,
       faculty: cleanFaculty,
+      cohort: cleanCohort,
     };
 
     const res = await fetch(`${API_BASE}/users/sync`, {
@@ -433,6 +456,7 @@ const handleSaveProfile = async (e) => {
         class_name: cleanClass,
         className: cleanClass,
         faculty: cleanFaculty,
+        cohort: cleanCohort,
         is_verified: false,
         isVerified: false,
         verification_status: "pending",
@@ -610,7 +634,7 @@ const handleSaveProfile = async (e) => {
               MSSV: <b className="text-[#0045ce] font-mono">{user?.student_code || user?.studentCode || "Chưa cập nhật"}</b> 
               {(user?.class_name || user?.className) && <span> • Lớp: <b className="text-slate-800">{user?.class_name || user?.className}</b></span>}
             </p>
-            <p className="text-xs text-slate-500 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Hệ Thống Thông Tin"}</p>
+            <p className="text-xs text-slate-500 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Chưa chọn"} · {user?.cohort || "Chưa chọn khóa"}</p>
           </div>
         </div>
 
@@ -680,44 +704,71 @@ const handleSaveProfile = async (e) => {
                 </div>
               </div>
               {classLookup && (
-                <p className={`text-xs font-semibold m-0 -mt-1 flex items-start gap-1.5 ${classLookup.loading ? "text-slate-500" : classLookup.known ? "text-emerald-700" : "text-amber-700"}`} aria-live="polite">
-                  <i className={`bi ${classLookup.loading ? "bi-hourglass-split" : classLookup.known ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill"} shrink-0`} aria-hidden="true"></i>
+                <div className={`text-xs font-semibold m-0 -mt-1 flex items-start gap-1.5 ${classLookup.loading ? "text-slate-500" : classLookup.known ? "text-emerald-700" : "text-amber-700"}`} aria-live="polite">
+                  <i className={`bi ${classLookup.loading ? "bi-hourglass-split" : classLookup.known ? "bi-info-circle-fill" : "bi-exclamation-triangle-fill"} shrink-0 mt-px`} aria-hidden="true"></i>
                   <span>
                     {classLookup.loading
                       ? "Đang tra lớp…"
                       : classLookup.known
-                      ? `Lớp ${classLookup.cls} · ${classLookup.majors.join(", ")}${classLookup.cohorts.length ? ` · ${classLookup.cohorts.join(", ")}` : ""}`
-                      : `Lớp ${classLookup.cls} chưa có thời khóa biểu trên hệ thống. Kiểm tra lại tên lớp.`}
+                      ? `Theo dữ liệu nhà trường: lớp ${classLookup.cls} thuộc ${classLookup.majors.join(", ")}${classLookup.cohorts.length ? ` · ${classLookup.cohorts.join(", ")}` : ""}`
+                      : `Lớp ${classLookup.cls} chưa có trên hệ thống. Kiểm tra lại tên lớp; Admin sẽ xác nhận khi duyệt.`}
                   </span>
-                </p>
+                </div>
               )}
               <div>
                 <span id="pf-faculty-label" className="text-slate-600 text-xs font-bold mb-1 block">Chuyên ngành</span>
-                {/* [CL1] Danh sách chọn nằm trong modal (select gốc của trình duyệt bị tràn ra ngoài, che nút Lưu) */}
-                <div id="pf-faculty" role="radiogroup" aria-labelledby="pf-faculty-label" className="flex flex-col gap-1.5">
-                  {facultyOptions.map((f) => {
+                {facultyOptions.length > 5 && (
+                  <input type="search" value={facultySearch} onChange={(e) => setFacultySearch(e.target.value)} placeholder="Tìm chuyên ngành…" aria-label="Tìm chuyên ngành"
+                    className="w-full h-10 px-3 mb-1.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0045ce]" />
+                )}
+                {/* [CL1][KH1] Danh sách chọn nằm trong modal; nhiều ngành -> cuộn bên trong, nút Lưu không bị đẩy xuống */}
+                <div id="pf-faculty" role="radiogroup" aria-labelledby="pf-faculty-label" aria-invalid={!!profileErrors.faculty}
+                  className="flex flex-col gap-1.5 overflow-y-auto overscroll-contain pr-0.5" style={{ maxHeight: "188px" }}>
+                  {visibleFaculties.map((f) => {
                     const selected = f === facultyInput;
                     return (
-                      <button
-                        key={f}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setFacultyInput(f)}
-                        className={`press w-full min-h-[44px] px-3 py-2 rounded-xl border text-left text-sm font-semibold flex items-center justify-between gap-2 ${selected ? "border-[#0045ce] bg-blue-50 text-[#0045ce]" : "border-slate-200 bg-white text-slate-800"}`}
-                      >
+                      <button key={f} type="button" role="radio" aria-checked={selected}
+                        onClick={() => { setFacultyInput(f); if (profileErrors.faculty) setProfileErrors((p) => ({ ...p, faculty: "" })); }}
+                        className={`press w-full min-h-[44px] shrink-0 px-3 py-2 rounded-xl border text-left text-sm font-semibold flex items-center justify-between gap-2 ${selected ? "border-[#0045ce] bg-blue-50 text-[#0045ce]" : "border-slate-200 bg-white text-slate-800"}`}>
                         <span className="min-w-0 break-words">{f}</span>
                         <i className={`bi ${selected ? "bi-check-circle-fill" : "bi-circle"} shrink-0`} aria-hidden="true"></i>
                       </button>
                     );
                   })}
+                  {visibleFaculties.length === 0 && <p className="text-xs text-slate-500 m-0 py-2">Không có chuyên ngành khớp từ khóa.</p>}
                 </div>
-                {facultyMismatch && (
-                  <p className="text-xs text-rose-700 font-semibold m-0 mt-1">
-                    Lớp {classLookup.cls} thuộc ngành {classLookup.majors.join(", ")}. Thời khóa biểu sẽ theo ngành của lớp.
-                  </p>
-                )}
+                {profileErrors.faculty && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.faculty}</p>}
               </div>
+              <div>
+                <span id="pf-cohort-label" className="text-slate-600 text-xs font-bold mb-1 block">Khóa</span>
+                <div id="pf-cohort" role="radiogroup" aria-labelledby="pf-cohort-label" aria-invalid={!!profileErrors.cohort} className="flex flex-wrap gap-1.5">
+                  {cohortOptions.map((c) => {
+                    const selected = c === cohortInput;
+                    return (
+                      <button key={c} type="button" role="radio" aria-checked={selected}
+                        onClick={() => { setCohortInput(c); if (profileErrors.cohort) setProfileErrors((p) => ({ ...p, cohort: "" })); }}
+                        className={`press min-h-[40px] min-w-[56px] px-3 rounded-xl border text-sm font-bold ${selected ? "border-[#0045ce] bg-[#0045ce] text-white" : "border-slate-200 bg-white text-slate-700"}`}>
+                        {c}
+                      </button>
+                    );
+                  })}
+                  {cohortOptions.length === 0 && <p className="text-xs text-slate-500 m-0">Nhà trường chưa khai báo khóa nào.</p>}
+                </div>
+                {profileErrors.cohort && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.cohort}</p>}
+              </div>
+              {(classMajorMismatch || classCohortMismatch) && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs font-semibold text-amber-800 flex flex-col gap-2" role="alert">
+                  <span>
+                    <i className="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                    Lớp {classLookup.cls} theo dữ liệu nhà trường thuộc {classLookup.majors.join(", ")}{classLookup.cohorts.length ? ` · ${classLookup.cohorts.join(", ")}` : ""}, khác lựa chọn của bạn.
+                  </span>
+                  {canUseClassData && (
+                    <button type="button" onClick={applyClassData} className="press self-start h-9 px-3 rounded-lg border-0 bg-amber-600 text-white text-xs font-bold">
+                      Dùng ngành, khóa của lớp
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="flex gap-2 mt-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowEditModal(false)} className="press flex-1 h-11 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold bg-slate-50">Hủy</button>
                 <button type="submit" disabled={isUpdating} className="press flex-1 h-11 rounded-xl border-0 text-white text-sm font-bold bg-[#0045ce] shadow-xs flex items-center justify-center gap-2">{isUpdating && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}{isUpdating ? "Đang lưu…" : "Lưu hồ sơ"}</button>

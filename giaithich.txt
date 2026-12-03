@@ -479,3 +479,19 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Giao diện: <select> gốc mở danh sách do trình duyệt tự vẽ, nằm ngoài khung modal, che nút Lưu và không chỉnh được
     bằng CSS. Đổi sang danh sách nút chọn (radiogroup) nằm trong modal; modal giới hạn chiều cao theo màn hình và cuộn
     được, nên màn nhỏ vẫn thấy nút Lưu.
+
+70. Vì sao để sinh viên tự chọn khóa thay vì đọc từ MSSV?
+    Đọc khóa từ MSSV (ví dụ HTTT2311052 thì 23 là khóa) chỉ đúng khi trường theo đúng một quy ước mã. Trường khác,
+    sinh viên liên thông, hay mã cũ sẽ bị đọc sai, và một khóa sai làm sinh viên nhận lịch của khóa khác. Vì vậy hệ
+    thống không suy luận gì từ MSSV nữa (bỏ luôn việc tự điền lớp từ MSSV).
+    Thiết kế hiện tại:
+    - Sinh viên tự chọn ngành và khóa từ danh mục trong CSDL: ngành đang hoạt động, và các khóa nhà trường đã khai
+      ở Ngành, Khung CTĐT hay lịch. Danh sách khóa lọc theo ngành để giảm chọn nhầm.
+    - Admin duyệt là bước xác nhận. Lịch chung theo ngành và khóa đã khai chỉ mở sau khi duyệt.
+    - Dữ liệu lớp chỉ để đối chiếu: lệch thì cảnh báo cả sinh viên (kèm nút sửa nhanh) và Admin. Hệ thống không tự
+      sửa lựa chọn của người dùng.
+    - Khóa lưu một dạng chuẩn "K23" (server chuẩn hóa "2023", "k23", "Khóa 23"), nên mọi phép so khớp đều nhất quán.
+    - Tương thích ngược: hồ sơ cũ chưa có khóa vẫn được xếp lịch theo dữ liệu lớp (cách CL1), không ai bị mất lịch
+      sau khi nâng cấp.
+    Giao diện: danh sách ngành có thể dài, nên có ô tìm (khi trên 5 ngành) và vùng cuộn riêng cao cố định, để nút Lưu
+    không bao giờ bị đẩy khỏi màn hình.

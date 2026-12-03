@@ -26,6 +26,8 @@ const sameSubject = (a, b) => {
 
 // [CL1] Khóa chuẩn hóa = 2 số cuối: "K23", "2023", "Khóa 23" -> "23" (cùng cách validateMajorAndCohort đang dùng)
 const cohortKey = (c) => String(c || '').replace(/\D/g, '').slice(-2);
+// [KH1] Dạng lưu chuẩn của khóa: "K23"; không đọc được 2 chữ số -> null
+const normalizeCohort = (c) => (cohortKey(c).length === 2 ? `K${cohortKey(c)}` : null);
 const COHORT_KEY_SQL = (col) => `RIGHT(REGEXP_REPLACE(COALESCE(${col}, ''), '[^0-9]', '', 'g'), 2)`;
 
 /**
@@ -63,18 +65,24 @@ const resolveClassInfo = async (className) => {
  * - lịch có user_id của SV: luôn tính (lịch cá nhân);
  * - lịch trường: chỉ khi hồ sơ đã duyệt, và
  *     + lịch ghi đúng lớp của SV, hoặc
- *     + lịch chung (để trống lớp) của đúng NGÀNH + KHÓA mà lớp thuộc về (tra từ CTĐT/lịch, không theo ngành SV khai).
- *   Lớp chưa có trong dữ liệu -> không nhận lịch chung của ngành nào.
+ *     + lịch chung (để trống lớp) của NGÀNH + KHÓA SV đã khai và được duyệt [KH1];
+ *       hồ sơ cũ chưa có khóa -> ngành + khóa tra từ dữ liệu lớp (CTĐT/lịch); lớp chưa có dữ liệu -> không có lịch chung.
  * Trả về { sql, params ($1..$5, bí danh bảng "sch"), user, classInfo }.
  */
 const ownScheduleFilter = async (userId) => {
   const u = (await pool.query(
-    `SELECT COALESCE(faculty, '') AS faculty, class_name, student_code,
+    `SELECT COALESCE(faculty, '') AS faculty, class_name, student_code, cohort,
             (COALESCE(is_verified, false) AND COALESCE(verification_status, 'pending') = 'approved') AS approved
      FROM users WHERE id = $1`,
     [userId]
   )).rows[0] || {};
   const classInfo = u.approved ? await resolveClassInfo(u.class_name) : { known: false, pairs: [], majors: [], cohorts: [] };
+  // [KH1] SV đã chọn ngành + khóa (Admin duyệt xác nhận) -> lịch chung theo đúng ngành + khóa đã khai.
+  // Hồ sơ cũ chưa có khóa -> dùng ngành/khóa tra từ dữ liệu lớp (cách cũ) để không mất lịch.
+  const declaredKey = cohortKey(u.cohort);
+  const pairs = u.approved && declaredKey.length === 2 && String(u.faculty || '').trim()
+    ? [{ major: String(u.faculty).trim(), cohortKey: declaredKey }]
+    : classInfo.pairs;
   return {
     sql: `(
            sch.user_id = $1
@@ -97,8 +105,8 @@ const ownScheduleFilter = async (userId) => {
       userId,
       !!u.approved,
       String(u.class_name || '').trim().toUpperCase(),
-      classInfo.pairs.map((p) => p.major),
-      classInfo.pairs.map((p) => p.cohortKey),
+      pairs.map((p) => p.major),
+      pairs.map((p) => p.cohortKey),
     ],
     user: u,
     classInfo,
@@ -183,4 +191,4 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   return facts;
 };
 
-module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey };
+module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey, normalizeCohort };

@@ -727,7 +727,7 @@ router.get('/majors', async (req, res) => {
     const query = `
       SELECT DISTINCT major_name AS name 
       FROM faculty_majors 
-      WHERE major_name IS NOT NULL AND major_name <> ''
+      WHERE major_name IS NOT NULL AND major_name <> '' AND COALESCE(is_active, true) = TRUE -- [KH1] bỏ ngành đã khóa
       ORDER BY name ASC
     `;
     const { rows } = await pool.query(query);

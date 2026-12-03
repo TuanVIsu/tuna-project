@@ -444,8 +444,8 @@ router.get('/student-schedule', requireUser, async (req, res) => {
       verificationStatus: 'approved',
       studentInfo: {
         studentCode: user.student_code,
-        faculty: own.classInfo.majors[0] || user.faculty || null,
-        cohort: own.classInfo.cohorts[0] || null,
+        faculty: (own.user.cohort ? own.user.faculty : own.classInfo.majors[0] || own.user.faculty) || null,
+        cohort: own.user.cohort || own.classInfo.cohorts[0] || null,
         className: user.class_name,
         classKnown: own.classInfo.known,
       },

@@ -5,6 +5,8 @@
 const ensureAvatarSchema = (pool) =>
   pool.query(`
     ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_version BIGINT;
+    -- [KH1] Khóa tuyển sinh do SV tự chọn (dạng K23), Admin duyệt xác nhận
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS cohort VARCHAR(20);
     CREATE TABLE IF NOT EXISTS user_avatars (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       mime VARCHAR(20) NOT NULL,

@@ -210,7 +210,7 @@ async function run() {
   check('TC-I08b', 'IDOR', 'SV B xem trạng thái khóa của người khác', 'GET /community/user-status/6 (token B)', '403', r.status === 403, r.status);
   r = await call('GET', '/api/community/user-status/6', { token: tok(6) });
   check('TC-H03', 'Đúng', 'Chính chủ xem trạng thái khóa của mình', 'GET /community/user-status/6 (token 6)', '200, có lý do khóa', r.status === 200 && r.data?.isLocked === true && !!r.data?.lockReason, `${r.status} lockReason=${r.data?.lockReason}`);
-  r = await call('POST', '/api/users/sync', { token: B, body: { userId: 3, name: 'Đổi tên A', studentCode: 'SVB002', className: 'X' } });
+  r = await call('POST', '/api/users/sync', { token: B, body: { userId: 3, name: 'Đổi tên A', studentCode: 'SVB002', className: 'X', cohort: 'K23' } });
   const nameA = (await q(`SELECT name FROM users WHERE id=3`))[0].name;
   check('TC-I09', 'IDOR', 'SV B gửi userId của A khi cập nhật hồ sơ', 'body.userId=3', 'Chỉ sửa hồ sơ B', nameA !== 'Đổi tên A', `tên A = ${nameA}`);
 
@@ -712,6 +712,32 @@ async function run() {
   check('TC-CL05', 'Biên', 'Lớp nằm ở 2 khóa / lớp chưa có dữ liệu: Admin được báo', 'QADUP2311 có CTĐT K23 + lịch K24; QAKT2311 chưa có', 'classCohorts "K23 | K24"; QAKT2311 known=false', dup?.classCohorts === 'K23 | K24' && dup?.classKnown === true && kt?.known === false, short([dup?.classCohorts, kt?.known]));
   r = await call('GET', '/api/users/class-info?className=QACL2311');
   check('TC-CL06', 'Phân quyền', 'Tra lớp khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+
+  // ---------------- 16. [KH1] SV TỰ CHỌN KHÓA (Admin duyệt xác nhận) ----------------
+  await q(`INSERT INTO faculty_majors (major_code, major_name, applied_cohort, is_active) VALUES
+           ('QAKH', 'QA Ngành KH', 'K23', true), ('QAKX', 'QA Ngành Đã Khóa', 'K23', false)`);
+  await q(`INSERT INTO schedules (schedule_scope, faculty_major, cohort, class_name, title, schedule_type, specific_date, start_period, end_period) VALUES
+           ('academic','QA Ngành KH','K23',NULL,'QA KH chung K23','exam','2026-12-17',1,3),
+           ('academic','QA Ngành KH','K24',NULL,'QA KH chung K24','exam','2026-12-17',4,6)`);
+  const khU = (await q(`INSERT INTO users (email,name,role,is_active,faculty) VALUES ('kh1@student.ctuet.edu.vn','QA KH','student',true,'QA Ngành KH') RETURNING id`))[0].id;
+  const KH = tok(khU);
+  r = await call('POST', '/api/users/sync', { token: KH, body: { name: 'QA KH', studentCode: 'QAKH001', className: 'QAKH2311', faculty: 'QA Ngành KH' } });
+  check('TC-KH01', 'Biên', 'Lưu hồ sơ khi chưa chọn khóa', 'Không gửi cohort', '400', r.status === 400, r.status);
+  r = await call('POST', '/api/users/sync', { token: KH, body: { name: 'QA KH', studentCode: 'QAKH001', className: 'QAKH2311', faculty: 'QA Ngành KH', cohort: '2023' } });
+  const khRow = (await q(`SELECT cohort, verification_status FROM users WHERE id=$1`, [khU]))[0];
+  check('TC-KH02', 'Đúng', 'SV chọn khóa, server chuẩn hóa', 'cohort "2023"', 'Lưu "K23", hồ sơ về chờ duyệt', r.status === 200 && khRow.cohort === 'K23' && khRow.verification_status === 'pending' && r.data.user?.cohort === 'K23', short(khRow));
+  let khT = (await call('GET', '/api/schedules/student-schedule', { token: KH })).data;
+  check('TC-KH03', 'Phân quyền', 'Đã khai khóa nhưng chưa được duyệt', 'pending', 'Không có lịch trường', khT.isPending === true && (khT.data || []).length === 0, short(khT.verificationStatus));
+  await q(`UPDATE users SET is_verified=true, verification_status='approved' WHERE id=$1`, [khU]);
+  khT = (await call('GET', '/api/schedules/student-schedule', { token: KH })).data;
+  const khTitles = (khT.data || []).map((d) => d.title).filter((t) => /^QA KH/.test(t));
+  check('TC-KH04', 'Đúng', 'Lịch chung theo ngành + khóa SV đã khai (lớp chưa có dữ liệu)', 'QA Ngành KH · K23, lớp QAKH2311 chưa có CTĐT', 'Có "chung K23", không có "chung K24"; studentInfo.cohort = K23', khTitles.includes('QA KH chung K23') && !khTitles.includes('QA KH chung K24') && khT.studentInfo?.cohort === 'K23', short([khTitles, khT.studentInfo?.cohort]));
+  r = await call('GET', '/api/users/profile-options', { token: KH });
+  check('TC-KH05', 'Đúng', 'Danh mục ngành/khóa cho form hồ sơ lấy từ CSDL', 'GET /users/profile-options', 'Có "QA Ngành KH" (khóa K24, K23), không có ngành đã khóa', r.status === 200 && r.data.majors.includes('QA Ngành KH') && !r.data.majors.includes('QA Ngành Đã Khóa') && r.data.cohortsByMajor['QA Ngành KH']?.join() === 'K24,K23', short([r.data.majors?.length, r.data.cohortsByMajor?.['QA Ngành KH']]));
+  r = await call('PUT', `/api/users/${khU}`, { token: ADM, body: { name: 'QA KH', studentCode: 'QAKH001', className: 'QAKH2311', faculty: 'QA Ngành KH', cohort: '24' } });
+  check('TC-KH06', 'Đúng', 'Admin sửa khóa của SV', 'PUT /users/:id cohort "24"', 'Lưu "K24", về chờ duyệt', r.status === 200 && r.data.data?.cohort === 'K24' && r.data.data?.verificationStatus === 'pending', short(r.data.data));
+  r = await call('GET', '/api/library/majors', {});
+  check('TC-KH07', 'Đúng', 'Danh sách ngành công khai bỏ ngành đã khóa', 'GET /library/majors', 'Không có "QA Ngành Đã Khóa"', r.status === 200 && !(r.data.data || []).includes('QA Ngành Đã Khóa') && (r.data.data || []).includes('QA Ngành KH'), short(r.data.data?.length));
 
 }
 

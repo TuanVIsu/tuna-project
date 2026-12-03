@@ -377,3 +377,13 @@ routes/users.routes.js: GET /class-info [U]; GET /pending gắn classKnown/class
 ManageUsers.jsx: classWarnings() (lớp lạ / nhiều ngành-khóa / ngành khai lệch) hiện đỏ + confirm khi Duyệt.
 ProfileSection.jsx: tra lớp (debounce 400ms) -> gợi ý + tự chọn ngành; radiogroup thay <select>; modal max-height 100dvh-24px, cuộn.
 Test: TC-CL01..06 -> 155/155 (code cũ: CL01..06 lỗi); sc_e2e 12/12; SHALLOW 0 lỗi.
+
+[03/12/2026 +07:00] KH1: SV tự chọn khóa (users.cohort), ngành/khóa lấy từ CSDL
+CSDL: ALTER TABLE users ADD COLUMN IF NOT EXISTS cohort VARCHAR(20) (migrations.ensureAvatarSchema + tests/schema.sql).
+facts.js: normalizeCohort(); ownScheduleFilter dùng cặp (faculty, cohort) SV khai khi đã duyệt + có khóa, nếu không thì cặp từ resolveClassInfo.
+users.routes: GET /profile-options [U] (majors active, cohorts, cohortsByMajor); /sync bắt buộc cohort (400 nếu thiếu), lưu K##;
+      PUT /:id nhận cohort; GET / và /pending trả cohort. library /majors: COALESCE(is_active,true)=TRUE. student /profile trả cohort.
+ProfileSection: cohortInput + chip chọn khóa; profile-options thay /library/majors; ô tìm ngành (>5), list max-height 188px cuộn;
+      bỏ suy lớp từ MSSV; bỏ tự chọn ngành theo lớp -> cảnh báo lệch + nút "Dùng ngành, khóa của lớp"; thẻ hồ sơ hiện khóa.
+ManageUsers: classWarnings thêm "chưa chọn khóa", "khóa khai khác khóa của lớp"; cột lớp hiện "· K23"; form sửa có ô Khóa (datalist).
+Test: TC-I09 thêm cohort để vẫn kiểm IDOR; TC-KH01..07 -> 162/162 (code cũ: KH01,02,04..07 lỗi); sc_e2e 14/14; SHALLOW 0 lỗi.

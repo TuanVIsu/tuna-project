@@ -51,6 +51,7 @@ export const ManageUsers = () => {
     studentCode: "",
     className: "",
     faculty: "",
+    cohort: "",
     totalCredits: 0,
   });
 
@@ -309,12 +310,14 @@ const parsedNL = useMemo(() => {
 
   // [SC2][CL1] Đối chiếu lớp SV khai với dữ liệu CTĐT + lịch trường (lớp quyết định ngành/khóa, ngành SV khai chỉ để hiển thị)
   const classWarnings = (u) => {
-    if (!u || !u.className) return [];
+    if (!u) return [];
     const list = [];
+    if (!u.cohort) list.push("SV chưa chọn khóa");
+    if (!u.className) return list;
     const majors = String(u.classMajors || "").split(" | ").map((m) => m.trim()).filter(Boolean);
     const cohorts = String(u.classCohorts || "").split(" | ").map((m) => m.trim()).filter(Boolean);
     if (!u.classKnown) {
-      list.push(`Lớp ${u.className} chưa có trong Khung CTĐT hay lịch nào: SV sẽ chỉ thấy lịch ghi đúng tên lớp`);
+      list.push(`Lớp ${u.className} chưa có trong Khung CTĐT hay lịch nào: kiểm tra lại lớp, ngành, khóa SV khai`);
       return list;
     }
     if (majors.length > 1 || cohorts.length > 1) {
@@ -322,7 +325,10 @@ const parsedNL = useMemo(() => {
     }
     const own = String(u.faculty || "").trim().toLowerCase();
     if (majors.length && !majors.some((m) => m.toLowerCase() === own)) {
-      list.push(`Lớp ${u.className} thuộc ngành ${majors.join(", ")}${cohorts.length ? ` (${cohorts.join(", ")})` : ""}, SV khai "${u.faculty || "(trống)"}"`);
+      list.push(`Lớp ${u.className} thuộc ngành ${majors.join(", ")}, SV khai "${u.faculty || "(trống)"}"`);
+    }
+    if (u.cohort && cohorts.length && !cohorts.includes(u.cohort)) {
+      list.push(`Lớp ${u.className} thuộc khóa ${cohorts.join(", ")}, SV khai ${u.cohort}`);
     }
     return list;
   };
@@ -381,6 +387,7 @@ const parsedNL = useMemo(() => {
       studentCode: user.studentCode || "",
       className: user.className || "",
       faculty: user.faculty || options.majors[0]?.majorName || "Hệ Thống Thông Tin",
+      cohort: user.cohort || "",
       totalCredits: user.totalCredits || 0,
     });
   };
@@ -671,7 +678,7 @@ const parsedNL = useMemo(() => {
                           <span className="text-danger small fst-italic">Thiếu MSSV</span>
                         )}
                         <span className="small font-monospace fw-bold text-primary" style={{ fontSize: "11px" }}>
-                          {u.className || "Chưa xếp lớp"}
+                          {u.className || "Chưa xếp lớp"}{u.cohort ? ` · ${u.cohort}` : ""}
                         </span>
                       </div>
                     </td>
@@ -865,7 +872,7 @@ const parsedNL = useMemo(() => {
                     </div>
                   </div>
                   <div className="row g-2">
-                    <div className="col-8">
+                    <div className="col-6">
                       <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Chuyên Ngành</label>
                       <select value={editFormData.faculty} onChange={(e) => setEditFormData({ ...editFormData, faculty: e.target.value })} className="form-select form-select-sm rounded-3 shadow-none fw-semibold">
                         {options.majors.map((m) => (
@@ -873,7 +880,15 @@ const parsedNL = useMemo(() => {
                         ))}
                       </select>
                     </div>
-                    <div className="col-4">
+                    <div className="col-3">
+                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Khóa</label>
+                      {/* [KH1] Khóa dạng K23; server chuẩn hóa ("2023" -> K23) */}
+                      <input type="text" list="mu-cohort-options" placeholder="K23" value={editFormData.cohort} onChange={(e) => setEditFormData({ ...editFormData, cohort: e.target.value.toUpperCase() })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />
+                      <datalist id="mu-cohort-options">
+                        {(options.cohorts || []).map((c) => <option key={c} value={c} />)}
+                      </datalist>
+                    </div>
+                    <div className="col-3">
                       <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tín Chỉ</label>
                       <input type="number" value={editFormData.totalCredits} onChange={(e) => setEditFormData({ ...editFormData, totalCredits: Number(e.target.value) })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />
                     </div>
