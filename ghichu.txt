@@ -415,3 +415,8 @@ questions.routes: difficulty 'auto' -> suggestLevel; mode 'path'; body goal; tr�
 aiService: generateFromDocument/questionsForDoc nhận mode, goal, onMeta; máy chủ cũ: 'auto' -> 'Căn bản'.
 TasksSection: daily dùng {difficulty:'auto', mode:'path', goal}; config.difficulty = bậc server trả; source "... · đoạn x/y".
 Test: TC-LT01..09 -> 179/179 (code cũ lỗi LT01,02,03,05,06,07); scratchpad/lt_e2e.js 5/5; SHALLOW mini 0 lỗi.
+
+[03/12/2026 +07:00] DB1: xóa 4 bảng không dùng
+CSDL thật (admin tự chạy): DROP TABLE IF EXISTS curriculum_roadmap_templates, subject_learning_weights, faculty_broadcasts, admin_access_requests;
+tests/schema.sql: bỏ khối CREATE của 4 bảng. CSDL test: DROP cùng 4 bảng -> QA 179/179 (3 lượt).
+Ghi chú: TC-C02 (OTP bấm trùng) lỗi 1 lần rồi đạt 3 lượt liền -> test chập chờn, cần xem riêng.

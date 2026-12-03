@@ -541,3 +541,15 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     - Mức nắm đoạn tính trên mọi bậc; bậc khó tính theo từng tài liệu của môn. Đổi sang tài liệu khác thì bắt đầu lại
       từ "Dễ", vì nội dung và cách trình bày khác nhau.
     - Trang Tạo bài tự do (AI Hub) vẫn để sinh viên tự chọn độ khó; lộ trình chỉ áp dụng cho bài hằng ngày.
+
+74. Vì sao xóa được 4 bảng, và vì sao không gộp thêm bảng khác?
+    Bốn bảng curriculum_roadmap_templates, subject_learning_weights, faculty_broadcasts và admin_access_requests là
+    phần còn lại của các tính năng cũ đã bỏ hoặc chưa làm. Tìm trong toàn bộ mã nguồn không thấy nơi nào đọc hay ghi
+    chúng (WRR tự tính trọng số mỗi lần chạy, không lưu vào bảng). Giữ lại chỉ làm sơ đồ CSDL khó đọc và gây hiểu lầm
+    là tính năng đang chạy. Lệnh xóa không dùng CASCADE: nếu còn đối tượng nào phụ thuộc, PostgreSQL báo lỗi thay vì
+    âm thầm xóa thêm.
+    Các bảng còn lại không gộp vì mỗi bảng có lý do riêng:
+    - user_avatars tách ảnh nhị phân khỏi users để truy vấn người dùng nhẹ.
+    - exam_test_items là bảng nối giữa đề thi và câu hỏi.
+    - doc_index, doc_chunks, chunk_texts giúp đoạn trùng chỉ lưu một lần.
+    - academic_cohorts giữ năm nhập học, thông tin không suy ra chắc chắn từ mã khóa.

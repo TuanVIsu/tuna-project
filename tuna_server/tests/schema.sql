@@ -309,68 +309,6 @@ CREATE TABLE public.admin_library_resources (
 
 
 
--- Table: public.curriculum_roadmap_templates
-
-CREATE TABLE public.curriculum_roadmap_templates (
-
-	id SERIAL NOT NULL, 
-
-	faculty_major VARCHAR(100) NOT NULL, 
-
-	academic_year INTEGER DEFAULT 1 NOT NULL, 
-
-	semester INTEGER DEFAULT 1 NOT NULL, 
-
-	goal_level VARCHAR(50) NOT NULL, 
-
-	daily_pace INTEGER DEFAULT 15 NOT NULL, 
-
-	weekly_pattern JSONB NOT NULL, 
-
-	subjects_covered TEXT[] NOT NULL, 
-
-	usage_count INTEGER DEFAULT 1, 
-
-	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP, 
-
-	CONSTRAINT curriculum_roadmap_templates_pkey PRIMARY KEY (id), 
-
-	CONSTRAINT unique_shared_roadmap UNIQUE NULLS DISTINCT (faculty_major, academic_year, semester, goal_level, daily_pace)
-
-);
-
-
-
--- Table: public.subject_learning_weights
-
-CREATE TABLE public.subject_learning_weights (
-
-	id SERIAL NOT NULL, 
-
-	user_id INTEGER NOT NULL, 
-
-	subject_name VARCHAR(150) NOT NULL, 
-
-	credits INTEGER DEFAULT 3, 
-
-	weakness_score NUMERIC(4, 2) DEFAULT 0.50, 
-
-	exam_urgency NUMERIC(4, 2) DEFAULT 0.50, 
-
-	calculated_weight NUMERIC(5, 2) NOT NULL, 
-
-	updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP, 
-
-	CONSTRAINT subject_learning_weights_pkey PRIMARY KEY (id), 
-
-	CONSTRAINT subject_learning_weights_user_id_fkey FOREIGN KEY(user_id) REFERENCES public.users (id) ON DELETE CASCADE, 
-
-	CONSTRAINT unique_user_subject_weight UNIQUE NULLS DISTINCT (user_id, subject_name)
-
-);
-
-
-
 -- Table: public.learning_timelines
 
 CREATE TABLE public.learning_timelines (
@@ -669,36 +607,6 @@ CREATE TABLE public.community_messages (
 
 
 
--- Table: public.faculty_broadcasts
-
-CREATE TABLE public.faculty_broadcasts (
-
-	id SERIAL NOT NULL, 
-
-	created_by INTEGER, 
-
-	title VARCHAR(255) NOT NULL, 
-
-	content TEXT NOT NULL, 
-
-	type VARCHAR(30) DEFAULT 'info'::character varying, 
-
-	target_major VARCHAR(100) DEFAULT 'ALL'::character varying, 
-
-	is_active BOOLEAN DEFAULT true, 
-
-	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP, 
-
-	CONSTRAINT faculty_broadcasts_pkey PRIMARY KEY (id), 
-
-	CONSTRAINT faculty_broadcasts_created_by_fkey FOREIGN KEY(created_by) REFERENCES public.users (id) ON DELETE SET NULL, 
-
-	CONSTRAINT faculty_broadcasts_type_check CHECK (type::text = ANY (ARRAY['urgent'::character varying, 'info'::character varying, 'event'::character varying, 'exam'::character varying]::text[]))
-
-);
-
-
-
 -- Table: public.admin_audit_logs
 
 CREATE TABLE public.admin_audit_logs (
@@ -722,36 +630,6 @@ CREATE TABLE public.admin_audit_logs (
 	CONSTRAINT admin_audit_logs_pkey PRIMARY KEY (id), 
 
 	CONSTRAINT admin_audit_logs_actor_id_fkey FOREIGN KEY(actor_id) REFERENCES public.users (id) ON DELETE SET NULL
-
-);
-
-
-
--- Table: public.admin_access_requests
-
-CREATE TABLE public.admin_access_requests (
-
-	id SERIAL NOT NULL, 
-
-	full_name VARCHAR(150) NOT NULL, 
-
-	email VARCHAR(150) NOT NULL, 
-
-	reason TEXT, 
-
-	requested_role VARCHAR(50) DEFAULT 'instructor'::character varying, 
-
-	status VARCHAR(20) DEFAULT 'pending'::character varying, 
-
-	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP, 
-
-	CONSTRAINT admin_access_requests_pkey PRIMARY KEY (id), 
-
-	CONSTRAINT admin_access_requests_email_key UNIQUE NULLS DISTINCT (email), 
-
-	CONSTRAINT admin_access_requests_requested_role_check CHECK (requested_role::text = ANY (ARRAY['instructor'::character varying, 'moderator'::character varying]::text[])), 
-
-	CONSTRAINT admin_access_requests_status_check CHECK (status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying]::text[]))
 
 );
 

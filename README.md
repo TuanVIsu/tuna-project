@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Rút gọn CSDL: xóa 4 bảng không dùng (DB1)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| DB1 | Xóa `curriculum_roadmap_templates`, `subject_learning_weights`, `faculty_broadcasts`, `admin_access_requests`. Không còn dòng code nào (server, Python, Mini App, Admin) đọc hay ghi các bảng này. Admin đã chạy `DROP TABLE` trên CSDL thật sau khi kiểm tra số dòng (0, 5, 0, 1; dữ liệu cũ đã được xuất ra trước) | `tuna_server/tests/schema.sql` |
+
+Kiểm thử: xóa đúng 4 bảng này trong CSDL test (từ 28 còn 24 bảng) rồi chạy bộ QA 3 lần liên tiếp, đều đạt 179/179.
+
 ### [03/12/2026 +07:00] Bài hằng ngày theo lộ trình: học theo thứ tự chương, độ khó tăng dần (LT1, LT2)
 
 | Mã | Thay đổi | File thay đổi |
