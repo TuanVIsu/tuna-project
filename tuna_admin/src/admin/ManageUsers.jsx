@@ -307,11 +307,27 @@ const parsedNL = useMemo(() => {
     });
   }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, selectedClass]);
 
+  // [SC2] Lớp đã có lịch/chương trình nhưng thuộc ngành khác ngành sinh viên khai -> trả về tên các ngành đó
+  const classMajorMismatch = (u) => {
+    if (!u?.classMajors || !u.className) return null;
+    const own = String(u.faculty || "").trim().toLowerCase();
+    const majors = String(u.classMajors).split(" | ").map((m) => m.trim()).filter(Boolean);
+    return majors.some((m) => m.toLowerCase() === own) ? null : majors.join(", ");
+  };
+
   const handleVerify = (...args) => runBusy("handleVerify", () => handleVerifyImpl(...args));
 
 
   const handleVerifyImpl = async (userId, action) => {
     setActiveMenuData(null);
+    if (action === "approve") {
+      const u = pendingUsers.find((x) => String(x.id) === String(userId));
+      const other = classMajorMismatch(u);
+      if (other && !window.confirm(`Lớp ${u.className} đang có lịch của ngành "${other}", nhưng sinh viên khai ngành "${u.faculty || "(trống)"}".
+Duyệt như vậy sinh viên sẽ nhận lịch chung của ngành đã khai, không đúng lớp.
+
+Vẫn duyệt?`)) return;
+    }
     try {
       const d = await safeFetchUsersApi(`/verify`, {
         method: "POST",
@@ -651,7 +667,15 @@ const parsedNL = useMemo(() => {
                       </div>
                     </td>
 
-                    <td className="fw-semibold text-secondary">{u.faculty || "Hệ Thống Thông Tin"}</td>
+                    <td className="fw-semibold text-secondary">
+                      {u.faculty || "Hệ Thống Thông Tin"}
+                      {activeTab === "pending" && classMajorMismatch(u) && (
+                        <div className="small fw-bold text-danger text-wrap" style={{ fontSize: "11px", maxWidth: "220px" }}>
+                          <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                          Lớp {u.className} thuộc ngành: {classMajorMismatch(u)}
+                        </div>
+                      )}
+                    </td>
                     <td className="text-center"><span className="badge bg-light text-dark border px-2.5 py-1 fw-bold">{u.totalCredits || 0} tín</span></td>
                     <td className="text-center">
                       {Number(u.currentStreak) > 0 ? (

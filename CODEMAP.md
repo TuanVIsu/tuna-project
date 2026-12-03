@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · DQ1 (dailyDate của GET /api/tasks trả dạng YYYY-MM-DD)
+> Cập nhật lần cuối: 03/12/2026 · SC1–SC3 (lịch đúng lớp sau khi đổi hồ sơ) · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -78,7 +78,7 @@ TUNA/
 | routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành | — | db |
 | routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
 | routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
-| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày, lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey` | db |
+| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey` | db |
 | rules/studyRules.js | Cơ sở tri thức R1–R6 | mảng luật | — |
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
 | sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
@@ -106,13 +106,13 @@ TUNA/
 | pages/index/ProfileSection.jsx | Hồ sơ, ảnh đại diện, đăng xuất |
 | components/Header.jsx, BottomBar.jsx, layout.jsx, PageHero.jsx, ScreenBar.jsx | Khung giao diện, thanh tab, chuông thông báo |
 | components/NotificationModal.jsx | Ngăn trượt thông báo (`/student/notifications`) |
-| components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân |
+| components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân; export `syncStudentSchedules`, `clearScheduleCache` (lịch lưu `user_custom_schedules` cho Trang chủ/Lộ trình) |
 | components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu |
 | components/AcademicSurveyModal.jsx | Khảo sát hồ sơ học tập (ngành, năm, môn, mục tiêu), lưu `user_academic_profile` |
 | components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ |
 | services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; đọc người dùng đã lưu (`getInitialUser`, `getCurrentUser`). Luồng đăng nhập Zalo cũ đã bỏ |
-| services/dailyProgress.js | `getDaily` / `setDaily` theo ngày |
+| services/dailyProgress.js | `getDaily` / `setDaily` theo ngày; `resetTodayFocus` (bỏ môn trọng tâm đã khóa khi hồ sơ đổi) |
 | services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của Zalo, tải trang lười, câu lỗi dễ hiểu |
 
 ### 3.3 tuna_admin/src/admin
@@ -121,7 +121,7 @@ TUNA/
 | AdminLogin.jsx | Đăng nhập mật khẩu/Google (`VITE_GOOGLE_CLIENT_ID`), xin quyền, quên mật khẩu |
 | AdminLayout.jsx | Khung, menu, chuông thông báo; lưu `admin_token`, `admin_profile` |
 | AdminDashboard.jsx | Thống kê tổng quan |
-| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`) |
+| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`) |
 | ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình, ngành |
 | ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel |
 | ManageLibrary.jsx | Học liệu, đề thi Excel |
@@ -274,6 +274,8 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - câu từ tài liệu riêng không được lọt vào bài theo môn;
   - mọi truy vấn ngân hàng chung phải dùng `PUBLIC_BANK_SQL`.
 - **Nợ kỹ thuật đã biết:**
+  - `generate-wrr-plan` (schedules.routes) vẫn lấy lịch theo `faculty_major ILIKE`, chưa lọc theo lớp như `rules/facts.js`;
+  - lịch lưu trong máy (`user_custom_schedules`) phải xóa mỗi khi hồ sơ đổi; thêm nơi đọc lịch mới thì đọc qua key này;
   - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
   - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect;
   - `ManageSchedules.jsx`: state `activeMenuData` và `menuDropdownRef` của một menu thả xuống mà ref không gắn vào phần tử nào (code chết, giữ lại sau đợt DC vì còn 5 chỗ gọi);

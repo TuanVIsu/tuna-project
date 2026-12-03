@@ -355,3 +355,14 @@ Kiểm thử: test:qa 143/143 sau mỗi đợt; build Mini App + Admin; node --c
 tuna_server/routes/tasks.routes.js (GET /): daily_date AS "dailyDate" -> TO_CHAR(daily_date, 'YYYY-MM-DD') AS "dailyDate".
 tuna_server/tests/qa.harness.js: thêm TC-DQ01 (POST bài daily rồi GET /tasks, dailyDate phải = '2026-12-03').
 Kiểm thử: QA 144/144 đạt; khi tạm bỏ bản sửa thì TC-DQ01 lỗi (đã xác nhận test bắt được lỗi).
+
+[03/12/2026 +07:00] SC1–SC3: lịch hiện sai lớp sau khi đổi lớp/MSSV
+SC1 tuna_zalo: ScheduleModal.jsx tách syncStudentSchedules()/clearScheduleCache() (bỏ tham số identifier thừa, server dùng JWT);
+      ProfileSection.jsx: lưu hồ sơ -> clearScheduleCache(); socket user_verify_status: approved -> syncStudentSchedules(), khác -> clear;
+      HomeSection.jsx: thiếu lịch lưu -> setSchedules([]); nghe sự kiện "storage" để nạp lại; session.js: thêm user_custom_schedules vào khóa bị xóa khi đăng xuất.
+SC2 users.routes.js GET /pending: thêm "classMajors" (ngành có lịch academic/CTĐT cho lớp, so không phân biệt hoa thường);
+      ManageUsers.jsx: dòng cảnh báo đỏ dưới cột Chuyên ngành (tab Chờ duyệt) + confirm khi bấm Duyệt nếu lệch.
+SC3 rules/facts.js: lịch cho luật = user_id của SV, hoặc academic khi đã duyệt + khớp ngành/khóa/lớp (giống /student-schedule);
+      dailyProgress.js: resetTodayFocus(); ProfileSection gọi khi lưu hồ sơ và khi đổi trạng thái duyệt.
+Test: qa.harness TC-UV01/02, TC-RB06/07 -> 148/148; scratchpad/sc_e2e.js 9/9; e2e SHALLOW tab 0,4,h + Admin: 0 lỗi.
+Còn lại: schedules.routes generate-wrr-plan (dòng ~1068, ~1192) vẫn lọc lịch theo "faculty_major ILIKE" (chưa theo lớp) — chờ duyệt.

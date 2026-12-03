@@ -10,6 +10,8 @@ import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import { avatarUrlOf, makeAvatarDataUrl } from "../../services/avatar";
 import { clearSession } from "../../services/session";
+import { clearScheduleCache, syncStudentSchedules } from "../../components/ScheduleModal";
+import { resetTodayFocus } from "../../services/dailyProgress";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
 export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
@@ -281,6 +283,11 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
         return updated;
       });
 
+      // [SC1] Đã duyệt -> tải lịch theo lớp mới; chưa duyệt/bị từ chối -> bỏ lịch lớp cũ đang lưu trong máy
+      if (data.status === "approved") syncStudentSchedules().catch(() => {});
+      else clearScheduleCache();
+      resetTodayFocus(); // [SC3] chọn lại môn trọng tâm theo lịch đúng của hồ sơ mới
+
       if (data.status === "approved") {
         showToast("Hồ sơ của bạn đã được Admin duyệt vào lớp thành công!", "success");
       } else if (data.status === "rejected") {
@@ -370,6 +377,8 @@ const handleSaveProfile = async (e) => {
 
     if (res.ok && data.success) {
       showToast("Đã gửi hồ sơ, vui lòng chờ Admin duyệt vào lớp!", "warning");
+      clearScheduleCache(); // [SC1] Hồ sơ về "Chờ duyệt": không còn hiện lịch của lớp cũ
+      resetTodayFocus(); // [SC3] bỏ môn trọng tâm đã chọn theo lớp cũ
       
       const serverUser = data.user;
       const updatedUser = {

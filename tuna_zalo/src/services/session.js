@@ -6,7 +6,8 @@ export const SESSION_NOTICE_KEY = "tuna_session_notice";
 
 const SESSION_KEYS = ["user_token", "token", "user_role", "user_info", "user", "tuna_current_user", "tuna_user_id"];
 // [J3] Số liệu tạm của tài khoản cũ (để người đăng nhập sau không thấy XP/chuỗi ngày của người trước)
-const CACHED_STATS_KEYS = ["user_study_xp", "user_current_streak", "tuna_user_name", "user_academic_profile"];
+// [SC1] + lịch lớp lưu trong máy (người đăng nhập sau không thấy thời khóa biểu của người trước)
+const CACHED_STATS_KEYS = ["user_study_xp", "user_current_streak", "tuna_user_name", "user_academic_profile", "user_custom_schedules"];
 const LOGIN_PREFILL_KEY = "tuna_login_prefill";
 
 /** forgetLogin: chủ động đăng xuất thì quên luôn email/MSSV đã ghi nhớ; hết phiên thì giữ lại để điền sẵn */

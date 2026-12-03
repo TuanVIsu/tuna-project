@@ -648,6 +648,34 @@ async function run() {
   r = await call('POST', '/api/student/recommendations', { body: { subjects: ['A'] } });
   check('TC-RB05', 'Phân quyền', 'Xin gợi ý khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
 
+  // ---------------- 14. [SC2] DUYỆT SINH VIÊN: CẢNH BÁO LỚP THUỘC NGÀNH KHÁC ----------------
+  await q(`INSERT INTO schedules (schedule_scope, faculty_major, cohort, class_name, title, schedule_type, specific_date, start_period, end_period)
+           VALUES ('academic', 'QA Ngành CN', 'K23', 'QACN2311', 'QA lịch CN', 'study', '2026-12-10', 1, 3)`);
+  await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,student_code,class_name,faculty) VALUES
+           ('sc1@student.ctuet.edu.vn','QA SC Lệch','student',true,false,'pending','QASC001','qacn2311','QA Ngành HT'),
+           ('sc2@student.ctuet.edu.vn','QA SC Khớp','student',true,false,'pending','QASC002','QACN2311','QA Ngành CN'),
+           ('sc3@student.ctuet.edu.vn','QA SC Lớp mới','student',true,false,'pending','QASC003','QAXX2311','QA Ngành HT')`);
+  r = await call('GET', '/api/users/pending', { token: ADM });
+  const scBy = (code) => (r.data?.data || []).find((x) => x.studentCode === code);
+  check('TC-UV01', 'Đúng', 'Duyệt SV: lớp đã có lịch của ngành khác', 'lớp qacn2311 (chữ thường), ngành khai "QA Ngành HT"', 'classMajors = "QA Ngành CN"', scBy('QASC001')?.classMajors === 'QA Ngành CN', short(scBy('QASC001')?.classMajors));
+  check('TC-UV02', 'Đúng', 'Duyệt SV: lớp khớp ngành / lớp chưa có lịch', 'QACN2311 + "QA Ngành CN"; QAXX2311', 'Khớp ngành; lớp mới classMajors = null', scBy('QASC002')?.classMajors === 'QA Ngành CN' && scBy('QASC003')?.classMajors === null, short([scBy('QASC002')?.classMajors, scBy('QASC003')?.classMajors]));
+
+  // [SC3] Hệ luật chỉ dùng lịch thi của đúng lớp SV, và chỉ khi hồ sơ đã được duyệt
+  const scU = (await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,student_code,class_name,faculty)
+                        VALUES ('sc4@student.ctuet.edu.vn','QA SC Luật','student',true,true,'approved','QASC004','QACN2311','QA Ngành CN') RETURNING id`))[0].id;
+  await q(`INSERT INTO schedules (schedule_scope, faculty_major, cohort, class_name, title, schedule_type, specific_date, start_period, end_period) VALUES
+           ('academic','QA Ngành CN','K23','QACN2311','QA Môn Lớp Mình','exam',${VNd} + 2,1,3),
+           ('academic','QA Ngành CN','K23','QACN2312','QA Môn Lớp Khác','exam',${VNd} + 1,1,3)`);
+  const SC = tok(scU);
+  const scSubj = { subjects: ['QA Môn Lớp Mình', 'QA Môn Lớp Khác'] };
+  r = await call('POST', '/api/student/recommendations', { token: SC, body: scSubj });
+  const r1 = (r.data?.recommendations || []).filter((x) => x.ruleId === 'R1_EXAM_SOON').map((x) => x.subject);
+  check('TC-RB06', 'Đúng', 'Luật "sắp thi" chỉ theo lịch của lớp mình', 'Lớp QACN2311 thi sau 2 ngày; lớp QACN2312 cùng ngành thi sau 1 ngày', 'R1 có "Lớp Mình", không có "Lớp Khác"', r1.includes('QA Môn Lớp Mình') && !r1.includes('QA Môn Lớp Khác'), short(r1));
+  await q(`UPDATE users SET is_verified=false, verification_status='pending' WHERE id=$1`, [scU]);
+  r = await call('POST', '/api/student/recommendations', { token: SC, body: scSubj });
+  const r1p = (r.data?.recommendations || []).filter((x) => x.ruleId === 'R1_EXAM_SOON');
+  check('TC-RB07', 'Phân quyền', 'Hồ sơ chờ duyệt không nhận gợi ý từ lịch lớp', 'SV đổi lớp -> pending', 'Không có luật R1', r.status === 200 && r1p.length === 0, `${r.status} ${short(r1p)}`);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)

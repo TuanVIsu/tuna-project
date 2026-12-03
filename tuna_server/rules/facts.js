@@ -29,15 +29,35 @@ const sameSubject = (a, b) => {
  * @param {{ subjects?: string[], targetGoal?: string }} input  môn trong hồ sơ học tập của SV (app gửi lên)
  */
 const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}) => {
-  const faculty = (await pool.query(`SELECT COALESCE(faculty, '') AS f FROM users WHERE id = $1`, [userId])).rows[0]?.f || '';
+  // [SC3] Lịch dùng cho luật phải đúng lịch SV được xem (cùng điều kiện với GET /schedules/student-schedule):
+  // lịch cá nhân luôn tính; lịch trường chỉ khi hồ sơ đã duyệt và khớp ngành + khóa + lớp (lớp trống = lịch chung ngành/khóa).
+  // Trước đây lọc "faculty_major ILIKE %ngành%" -> lấy lịch của mọi lớp cùng ngành, kể cả khi SV đang chờ duyệt / vừa đổi lớp.
+  const u = (await pool.query(
+    `SELECT COALESCE(faculty, '') AS faculty, class_name, student_code,
+            (COALESCE(is_verified, false) AND COALESCE(verification_status, 'pending') = 'approved') AS approved
+     FROM users WHERE id = $1`,
+    [userId]
+  )).rows[0] || {};
+  const cohortMatch = (u.class_name || '').match(/K?(\d{2})/i) || (u.student_code || '').match(/(\d{2})/);
+  const cohort = cohortMatch ? `K${cohortMatch[1]}` : 'K23';
   const [schedRes, statRes, lastRes, streakRes] = await Promise.all([
     pool.query(
-      `SELECT title, schedule_type, TO_CHAR(specific_date, 'YYYY-MM-DD') AS d, (specific_date - ${TODAY_VN}) AS days
-       FROM schedules
-       WHERE (user_id = $1 OR ($2 <> '' AND faculty_major ILIKE '%' || $2 || '%'))
-         AND specific_date BETWEEN ${TODAY_VN} AND ${TODAY_VN} + 14
-       ORDER BY specific_date`,
-      [userId, faculty]
+      `SELECT COALESCE(cp.subject_name, sch.title) AS title, sch.schedule_type,
+              TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS d, (sch.specific_date - ${TODAY_VN}) AS days
+       FROM schedules sch
+       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
+       WHERE (
+           sch.user_id = $1
+           OR (
+             $2::boolean AND $3 <> '' AND sch.schedule_scope = 'academic'
+             AND sch.faculty_major ILIKE $3
+             AND (sch.cohort ILIKE $4 OR sch.cohort IS NULL OR sch.cohort = '' OR sch.cohort ILIKE '%' || $5 || '%')
+             AND ($6::text IS NULL OR sch.class_name IS NULL OR sch.class_name = '' OR sch.class_name = $6)
+           )
+         )
+         AND sch.specific_date BETWEEN ${TODAY_VN} AND ${TODAY_VN} + 14
+       ORDER BY sch.specific_date`,
+      [userId, !!u.approved, u.faculty || '', cohort, cohort.replace(/\D/g, ''), u.class_name || null]
     ),
     pool.query(
       `SELECT subject, COUNT(*)::int AS total, SUM(CASE WHEN is_correct THEN 1 ELSE 0 END)::int AS correct

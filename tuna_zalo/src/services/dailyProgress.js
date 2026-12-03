@@ -18,3 +18,11 @@ const scoped = (key) => `${key}__u${getOwnerId()}`;
 export const getDaily = (key) => localStorage.getItem(scoped(key));
 
 export const setDaily = (key, value) => localStorage.setItem(scoped(key), value);
+
+// [SC3] Bỏ "môn trọng tâm hôm nay" đã khóa (Trang chủ lưu cả ngày) khi hồ sơ đổi lớp/ngành hoặc đổi trạng thái duyệt,
+// để hệ luật chọn lại theo lịch đúng của lớp mới thay vì giữ môn của lớp cũ tới hết ngày.
+export const resetTodayFocus = () => {
+  const d = new Date();
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  localStorage.removeItem(scoped(`tuna_today_focus_${day}`));
+};

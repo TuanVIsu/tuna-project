@@ -436,3 +436,24 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       nhau, dễ lệch ngày.
     - Sửa tại chỗ dữ liệu bị đổi dạng thì mọi nơi dùng API này đều nhận đúng một dạng ngày thống nhất.
     Bài học: cột DATE trả qua API nên luôn dùng TO_CHAR (như các route lịch đã làm), không trả thẳng đối tượng Date.
+
+68. Vì sao đổi lớp rồi mà Mini App vẫn hiện thời khóa biểu, lịch thi của lớp cũ?
+    Có ba nguồn độc lập cùng giữ lịch lớp cũ:
+    (1) Lịch lưu trong máy. Thời khóa biểu tải từ server rồi lưu vào localStorage để Trang chủ và Lộ trình đọc nhanh.
+        Không có chỗ nào xóa bản lưu đó khi hồ sơ đổi, khi chuyển về "Chờ duyệt" hay khi đăng xuất. Server đã trả lịch
+        rỗng, nhưng Trang chủ vẫn đọc bản cũ. Nay bản lưu được xóa đúng các thời điểm đó và nạp lại khi Admin duyệt.
+    (2) Hệ luật gợi ý ("Nhiệm vụ hôm nay"). Truy vấn lịch trong rules/facts.js chỉ lọc theo ngành (ILIKE %ngành%),
+        không lọc theo lớp, khóa hay trạng thái duyệt, nên lấy cả lịch thi của lớp khác cùng ngành. Nay truy vấn dùng
+        cùng điều kiện với API thời khóa biểu. Dùng một điều kiện chung bảo đảm "luật gợi ý" và "lịch hiển thị" không
+        bao giờ nói hai điều khác nhau. Môn trọng tâm được khóa cả ngày (để bài hằng ngày không đổi môn giữa chừng), nên
+        cũng phải bỏ khóa khi hồ sơ đổi, nếu không vẫn giữ môn của lớp cũ tới hết ngày.
+    (3) Dữ liệu lệch ngành và lớp. Lịch Admin tạo mà để trống lớp là lịch chung của cả ngành và khóa. Sinh viên đổi lớp
+        sang CNTT2311 nhưng quên đổi ngành (vẫn là HTTT) sẽ nhận lịch chung của HTTT. Server lọc đúng theo hồ sơ; lỗi nằm
+        ở dữ liệu hồ sơ. Không thể tự suy ra ngành từ tên lớp vì không có bảng ánh xạ lớp và ngành, nên chọn cách cảnh
+        báo Admin lúc duyệt: server liệt kê các ngành đang có lịch hoặc chương trình cho lớp đó, và nếu ngành sinh viên
+        khai không nằm trong danh sách thì màn duyệt hiện cảnh báo đỏ và hỏi xác nhận.
+    Cách kiểm chứng: test tự động cho hệ luật (lớp khác cùng ngành thi sớm hơn nhưng không được gợi ý; hồ sơ chờ duyệt
+    không nhận gợi ý từ lịch lớp), chạy lại trên code cũ thì test báo lỗi. Thêm kịch bản e2e chạy đúng các bước sinh viên
+    làm: xem lịch, đổi lớp, về Trang chủ, Admin duyệt.
+    Chính kịch bản e2e đã phát hiện nguồn (2): sau khi sửa (1), phần lịch trên Trang chủ đã trống nhưng thẻ "Nhiệm vụ
+    hôm nay" vẫn nêu môn của lớp cũ.

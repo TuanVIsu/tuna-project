@@ -101,7 +101,15 @@ router.get('/pending', requireAdmin, async (req, res) => {
         COALESCE(u.verification_status, 'pending') AS "verificationStatus",
         TO_CHAR(u.created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt",
         COALESCE(u.current_streak, 0) AS "currentStreak",
-        COALESCE(u.longest_streak, 0) AS "longestStreak"
+        COALESCE(u.longest_streak, 0) AS "longestStreak",
+        -- [SC2] Các ngành đang có lịch/chương trình cho lớp này: Admin đối chiếu với ngành sinh viên khai trước khi duyệt
+        (SELECT string_agg(DISTINCT m, ' | ') FROM (
+           SELECT TRIM(s.faculty_major) AS m FROM schedules s
+            WHERE s.schedule_scope = 'academic' AND UPPER(TRIM(s.class_name)) = UPPER(TRIM(u.class_name))
+           UNION
+           SELECT TRIM(cp.major_name) FROM curriculum_plans cp
+            WHERE UPPER(TRIM(cp.class_name)) = UPPER(TRIM(u.class_name))
+         ) km WHERE m IS NOT NULL AND m <> '') AS "classMajors"
        FROM users u
        WHERE (u.verification_status = 'pending' OR u.verification_status = 'rejected' OR u.is_verified = FALSE) 
          AND u.role = 'student'

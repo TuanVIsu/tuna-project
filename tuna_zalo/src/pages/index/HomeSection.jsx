@@ -59,10 +59,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         setShowSurveyModal(true);
       }
 
+      // [SC1] Không còn lịch lưu (hồ sơ chờ duyệt / đổi lớp) -> xóa luôn lịch đang hiện, không giữ lịch lớp cũ
       const savedSchedules = localStorage.getItem("user_custom_schedules");
-      if (savedSchedules && savedSchedules !== "undefined") {
-        setSchedules(JSON.parse(savedSchedules));
-      }
+      setSchedules(savedSchedules && savedSchedules !== "undefined" ? JSON.parse(savedSchedules) : []);
 
       const cachedTodayTasks = localStorage.getItem("tuna_today_tasks");
       if (cachedTodayTasks) {
@@ -81,6 +80,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
 
   useEffect(() => {
     loadStoredData();
+    // [SC1] Thời khóa biểu cập nhật lịch lưu trong máy (mở từ Trang chủ / Admin vừa duyệt) -> nạp lại ngay
+    window.addEventListener("storage", loadStoredData);
+    return () => window.removeEventListener("storage", loadStoredData);
   }, [loadStoredData]);
 
   const fetchStreak = useCallback(async () => {

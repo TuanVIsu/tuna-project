@@ -53,6 +53,57 @@ const periodToTimeSlot = (pStr) => {
   return "Theo tiết học";
 };
 
+// [SC1] Lịch lưu trong máy cho Trang chủ / Lộ trình đọc. Hồ sơ chưa được duyệt -> phải xóa, không giữ lịch lớp cũ
+export const SCHEDULE_CACHE_KEY = "user_custom_schedules";
+export const clearScheduleCache = () => {
+  try {
+    localStorage.removeItem(SCHEDULE_CACHE_KEY);
+    window.dispatchEvent(new Event("storage"));
+  } catch (e) {}
+};
+
+const normalizeSchedule = (s) => {
+  const rawPeriod = s.time || (s.startPeriod ? `Tiết ${s.startPeriod} - ${s.endPeriod}` : "1 - 3");
+  return {
+    id: s.id,
+    title: s.title || s.subjectName || "Học phần chính khóa",
+    date: s.date || s.specificDate,
+    period: rawPeriod,
+    time: s.timeSlot && s.timeSlot !== "Theo tiết học" ? s.timeSlot : periodToTimeSlot(rawPeriod),
+    room: s.room || "C201",
+    teacher: s.teacher || s.teacherName || "Chưa phân công",
+    category:
+      s.category === "Lịch trực tuyến" || s.room?.toLowerCase().includes("truc tuyen") || s.scheduleType === "online"
+        ? "online"
+        : s.scheduleType === "exam" || s.category === "Lịch thi"
+        ? "exam"
+        : "study",
+  };
+};
+
+/** Tải lịch của chính người đăng nhập (server lấy danh tính từ JWT) và cập nhật lịch lưu trong máy.
+ *  Trả về { pending: {status, message} } khi hồ sơ chưa được duyệt, { items } khi thành công, null khi lỗi mạng. */
+export const syncStudentSchedules = async () => {
+  const res = await fetch(`${API_BASE}/schedules/student-schedule`, { headers: getScheduleHeaders() });
+  const data = await res.json();
+  if (!data.success) return null;
+  if (data.isPending || data.verificationStatus === "pending" || data.verificationStatus === "rejected") {
+    clearScheduleCache();
+    return {
+      pending: {
+        status: data.verificationStatus || "pending",
+        message: data.message || "Hồ sơ của bạn đang chờ phê duyệt vào lớp để xem thời khóa biểu chính thức.",
+      },
+    };
+  }
+  const items = (data.data || []).map(normalizeSchedule);
+  try {
+    localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(items));
+    window.dispatchEvent(new Event("storage"));
+  } catch (e) {}
+  return { items };
+};
+
 // Helper nén ảnh bằng canvas
 const compressImage = (file) => {
   return new Promise((resolve) => {
@@ -118,7 +169,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
   const syncToLocalAndApp = (items) => {
     try {
-      localStorage.setItem("user_custom_schedules", JSON.stringify(items));
+      localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(items));
       window.dispatchEvent(new Event("storage"));
     } catch (e) {}
   };
@@ -127,58 +178,12 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
     setLoading(true);
     setPendingNotice(null);
     try {
-      let currentIdentifier = "";
-      try {
-        const u = JSON.parse(localStorage.getItem("user") || localStorage.getItem("user_info") || "{}");
-        currentIdentifier = u.student_code || u.studentCode || u.email || u.zalo_id || u.id || "";
-      } catch (e) {}
-
-      if (!currentIdentifier) {
-        currentIdentifier = localStorage.getItem("user_email") || localStorage.getItem("tuna_user_id") || "";
-      }
-
-      if (!currentIdentifier) {
-        setLoading(false);
-        return;
-      }
-
-      const res = await fetch(
-        `${API_BASE}/schedules/student-schedule?identifier=${encodeURIComponent(currentIdentifier)}`,
-        { headers: getScheduleHeaders() }
-      );
-      const data = await res.json();
-
-      if (data.success) {
-        if (data.isPending || data.verificationStatus === "pending" || data.verificationStatus === "rejected") {
-          setPendingNotice({
-            status: data.verificationStatus || "pending",
-            message: data.message || "Hồ sơ của bạn đang chờ phê duyệt vào lớp để xem thời khóa biểu chính thức.",
-          });
-          setSchedules([]);
-          return;
-        }
-
-        const normalized = (data.data || []).map((s) => {
-          const rawPeriod = s.time || (s.startPeriod ? `Tiết ${s.startPeriod} - ${s.endPeriod}` : "1 - 3");
-          return {
-            id: s.id,
-            title: s.title || s.subjectName || "Học phần chính khóa",
-            date: s.date || s.specificDate,
-            period: rawPeriod,
-            time: s.timeSlot && s.timeSlot !== "Theo tiết học" ? s.timeSlot : periodToTimeSlot(rawPeriod),
-            room: s.room || "C201",
-            teacher: s.teacher || s.teacherName || "Chưa phân công",
-            category:
-              s.category === "Lịch trực tuyến" || s.room?.toLowerCase().includes("truc tuyen") || s.scheduleType === "online"
-                ? "online"
-                : s.scheduleType === "exam" || s.category === "Lịch thi"
-                ? "exam"
-                : "study",
-          };
-        });
-
-        setSchedules(normalized);
-        syncToLocalAndApp(normalized);
+      const r = await syncStudentSchedules();
+      if (r?.pending) {
+        setPendingNotice(r.pending);
+        setSchedules([]);
+      } else if (r?.items) {
+        setSchedules(r.items);
       }
     } catch (err) {
       console.error("Lỗi lấy thời khóa biểu:", err);
