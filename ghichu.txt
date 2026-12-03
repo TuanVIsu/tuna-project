@@ -445,3 +445,6 @@ Test: km_e2e thêm đo nhãn đè/tràn -> bản cũ mobile lỗi (2 tràn, 1 đ
 [04/12/2026 +07:00] IDX1: chỉ mục trên CSDL thật (admin tự chạy, CONCURRENTLY)
 quiz_answer_attempts(user_id, question_id) = idx_attempts_user_question; ai_token_logs(user_id, created_at) = idx_token_logs_user_time.
 Đã kiểm qua pg_indexes. Migration chưa có 2 chỉ mục này (CSDL mới/test sẽ thiếu nếu không thêm).
+[04/12/2026 +07:00] IDX1 (tiếp): đưa chỉ mục vào migration
+migrations.js: ensurePerformanceIndexes(pool) (to_regclass kiểm tra trước, có rồi thì bỏ qua); server.js gọi riêng (lỗi không chặn khối khác);
+      qa.harness ensureSchema gọi ở cả 2 nhánh (CSDL có sẵn / dựng mới). QA 186/186; chạy lần 2 trả []; EXPLAIN dùng index.

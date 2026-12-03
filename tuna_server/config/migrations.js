@@ -58,4 +58,23 @@ const ensureQuestionBankSchema = (pool) =>
     CREATE INDEX IF NOT EXISTS idx_questions_chunk ON questions (chunk_hash, kind, difficulty) WHERE chunk_hash IS NOT NULL;
   `);
 
-module.exports = { ensureAvatarSchema, ensureQuestionBankSchema };
+// [IDX1] Chỉ mục cho 2 truy vấn chạy thường xuyên:
+//  - lịch sử làm bài của 1 SV (bài hằng ngày: đoạn đã nắm, bậc độ khó, câu đã làm)
+//  - token đã dùng trong ngày của 1 người (kiểm tra hạn mức mỗi lần gọi AI)
+// Chỉ tạo khi chưa có (CSDL thật đã tạo tay bằng CONCURRENTLY) -> có rồi thì không đụng tới bảng, không khóa ghi.
+const PERFORMANCE_INDEXES = [
+  ['idx_attempts_user_question', 'CREATE INDEX IF NOT EXISTS idx_attempts_user_question ON quiz_answer_attempts (user_id, question_id)'],
+  ['idx_token_logs_user_time', 'CREATE INDEX IF NOT EXISTS idx_token_logs_user_time ON ai_token_logs (user_id, created_at)'],
+];
+const ensurePerformanceIndexes = async (pool) => {
+  const created = [];
+  for (const [name, sql] of PERFORMANCE_INDEXES) {
+    const { rows } = await pool.query(`SELECT to_regclass($1) AS idx`, [`public.${name}`]);
+    if (rows[0].idx) continue;
+    await pool.query(sql);
+    created.push(name);
+  }
+  return created;
+};
+
+module.exports = { ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes };

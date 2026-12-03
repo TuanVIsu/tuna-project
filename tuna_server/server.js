@@ -60,6 +60,11 @@ require('./config/migrations')
   .ensureQuestionBankSchema(pool)
   .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] question bank:', err.message));
 
+// [IDX1] Chỉ mục lịch sử làm bài + nhật ký token (chỉ tạo khi chưa có)
+require('./config/migrations')
+  .ensurePerformanceIndexes(pool)
+  .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] indexes:', err.message));
+
 // Hàm kiểm tra nguồn gốc truy cập (CORS whitelist)
 // Có thể khai báo thêm domain qua biến môi trường ALLOWED_ORIGINS (phân tách bằng dấu phẩy),
 // ví dụ: ALLOWED_ORIGINS=https://tuna-admin.onrender.com,https://admin.example.com

@@ -916,9 +916,9 @@ async function run() {
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
 async function ensureSchema() {
-  const { ensureAvatarSchema, ensureQuestionBankSchema } = require(path.join(SERVER, 'config', 'migrations'));
+  const { ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes } = require(path.join(SERVER, 'config', 'migrations'));
   const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);
-  if (rows[0].t) { await ensureAvatarSchema(pool); return ensureQuestionBankSchema(pool); }
+  if (rows[0].t) { await ensureAvatarSchema(pool); await ensureQuestionBankSchema(pool); return ensurePerformanceIndexes(pool); }
   const fs = require('fs');
   let pending = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8')
     .split(/;\s*\n/)
@@ -934,6 +934,7 @@ async function ensureSchema() {
   if (pending.length) throw new Error(`Không dựng được ${pending.length} câu lệnh trong tests/schema.sql`);
   await ensureAvatarSchema(pool);
   await ensureQuestionBankSchema(pool);
+  await ensurePerformanceIndexes(pool);
 }
 
 // Chạy toàn bộ kịch bản, trả về mảng { id, group, name, input, expected, status, actual }

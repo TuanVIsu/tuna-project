@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 04/12/2026 · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 04/12/2026 · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -58,7 +58,7 @@ TUNA/
 |---|---|---|---|
 | server.js | Khởi động HTTP + Socket.IO, CORS, `/uploads`, gắn route, gọi migration | — | routes/*, sockets/chat.socket, config/migrations |
 | config/db.js | Pool PostgreSQL (`DATABASE_URL` hoặc `DB_*`) | pool | pg |
-| config/migrations.js | Tạo bảng/cột bổ sung khi khởi động | `ensureAvatarSchema`, `ensureQuestionBankSchema` | db |
+| config/migrations.js | Tạo bảng/cột/chỉ mục bổ sung khi khởi động | `ensureAvatarSchema`, `ensureQuestionBankSchema`, `ensurePerformanceIndexes` (attempts(user_id, question_id), ai_token_logs(user_id, created_at)) | db |
 | config/streak.js | Hằng số XP điểm danh, biểu thức "hôm nay" giờ VN | `DAILY_CHECKIN_XP` (10), `TODAY_VN` | — |
 | middlewares/auth.js | Ký/kiểm JWT; SV 30 ngày, còn < 7 ngày thì trả `X-Renewed-Token`; 401 `SESSION_EXPIRED` | `signStudentToken`, `verifyToken`, `optionalAuth`, `requireUser`, `requireAdmin`, `requireSuperAdmin`, `requireRole`, `getAuthUserId`, `isAdminToken` | jsonwebtoken, db |
 | middlewares/rateLimit.js | Giới hạn tần suất trong bộ nhớ | `createRateLimiter`, `byUserOrIp` | — |

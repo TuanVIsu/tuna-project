@@ -25,7 +25,9 @@ Hệ thống gồm 4 thành phần:
 
 | Mã | Thay đổi | Nơi áp dụng |
 |---|---|---|
-| IDX1 | `idx_attempts_user_question ON quiz_answer_attempts (user_id, question_id)` dùng cho bài hằng ngày (đoạn đã nắm, bậc độ khó, lọc câu đã làm). `idx_token_logs_user_time ON ai_token_logs (user_id, created_at)` dùng cho kiểm tra hạn mức token mỗi lần gọi AI | Admin tự chạy `CREATE INDEX CONCURRENTLY` trên CSDL thật; đã xác nhận qua `pg_indexes`. Chưa đưa vào migration |
+| IDX1 | `idx_attempts_user_question ON quiz_answer_attempts (user_id, question_id)` dùng cho bài hằng ngày (đoạn đã nắm, bậc độ khó, lọc câu đã làm). `idx_token_logs_user_time ON ai_token_logs (user_id, created_at)` dùng cho kiểm tra hạn mức token mỗi lần gọi AI | Admin tự chạy `CREATE INDEX CONCURRENTLY` trên CSDL thật; đã xác nhận qua `pg_indexes`. Migration `ensurePerformanceIndexes` (`tuna_server/config/migrations.js`, gọi từ `server.js` và bộ QA) tạo cho CSDL mới, chỉ khi chưa có nên không đụng tới CSDL thật |
+
+Kiểm thử: CSDL test trước đó chưa có chỉ mục; chạy QA (186/186) thì migration tạo đúng 2 chỉ mục, định nghĩa khớp bản trên CSDL thật; chạy lại không tạo thêm. EXPLAIN cho thấy cả 2 truy vấn dùng chỉ mục.
 
 ### [04/12/2026 +07:00] Form Quản lý Ngành trên điện thoại: nhãn đè nhau (UI-MJ1)
 
