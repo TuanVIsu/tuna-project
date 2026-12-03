@@ -21,6 +21,21 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Một ngành áp dụng nhiều khóa; hiển thị "Khóa 2023" (KH2)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| KH2 | Quản lý Ngành: ô "Khóa tuyển sinh áp dụng" nhận nhiều khóa cách nhau bằng dấu phẩy (VD `K22, K23, Khóa 2024`); trống hoặc có `ALL` là mọi khóa. Server giữ nguyên từng khóa như Admin nhập (Khung CTĐT cũ so khớp theo chuỗi), bỏ khóa trùng theo 2 chữ số, từ chối khóa không có số. Cột `faculty_majors.applied_cohort` được nới lên VARCHAR(255): migration tự chạy khi khởi động, chỉ khi cột còn ngắn hơn | `tuna_server/routes/major.routes.js`, `rules/facts.js` (`splitCohorts`, `isAllCohorts`), `tests/schema.sql` |
+| KH2 | Bốn chỗ đọc khóa của ngành hiểu dạng danh sách: form hồ sơ sinh viên (`/users/profile-options`), Khung CTĐT và Thời khóa biểu (`/curriculum/meta-options`), kiểm tra khóa khi tạo/nhập lịch (`validateMajorAndCohort`) | `routes/users.routes.js`, `routes/curriculum.routes.js`, `routes/schedules.routes.js` |
+| KH2 | Sửa lỗi có sẵn: khóa dạng "K23" (không có năm 4 chữ số) bị ghi năm nhập học là năm hiện tại trong `academic_cohorts`; nay là 2000 + 2 chữ số | `routes/major.routes.js` |
+| KH2 | Hiển thị nhãn "Khóa 2023" thay vì "K23"; giá trị lưu không đổi. Mini App: nút chọn khóa, thẻ hồ sơ, cảnh báo lệch lớp. Admin: bảng và form Quản lý Ngành (có xem trước từng khóa, báo khóa sai ngay khi gõ), trang Sinh viên (cột lớp, cảnh báo, bộ lọc, gợi ý ô khóa). Lưu thành công thì tắt thông báo lỗi cũ | `tuna_zalo/src/services/cohort.js`, `src/pages/index/ProfileSection.jsx`, `tuna_admin/src/admin/cohort.js`, `ManageMajors.jsx`, `ManageUsers.jsx` |
+
+Kiểm thử:
+- Bộ QA 186/186 đạt. Thêm TC-KH08 đến TC-KH14; trên code cũ, 6 trong 7 test báo lỗi (test còn lại kiểm phân quyền).
+- e2e Quản lý Ngành 13/13 trên desktop và mobile; e2e hồ sơ và lịch 16/16.
+- Vòng bấm thử Admin: 1 lỗi 403 ở nút "Kiểm tra API". Đây là hạn mức token của tài khoản test đã dùng hết trong ngày, không liên quan thay đổi này.
+- Build và ESLint sạch.
+
 ### [03/12/2026 +07:00] Bỏ bảng `library_texts` (DB2)
 
 | Mã | Thay đổi | File thay đổi |

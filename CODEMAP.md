@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 04/12/2026 · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -75,7 +75,7 @@ TUNA/
 | routes/community.routes.js | Tin nhắn (gửi, thu hồi ≤ 60 phút), trạng thái khóa; admin: xem, xóa, cảnh cáo, khóa/mở khóa | — | io (`app.get('io')`) |
 | routes/users.routes.js | Admin: danh sách, duyệt, sửa, xóa SV; SV: đồng bộ hồ sơ, ảnh đại diện | — | db |
 | routes/staff.routes.js | (super admin) nhân sự, duyệt quyền, đặt lại mật khẩu | — | db |
-| routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành | — | db |
+| routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành; một ngành nhiều khóa (`applied_cohort` = "K22, K23", `parseAppliedCohorts`) | — | db |
 | routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
 | routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
 | rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung cho /student-schedule, luật, WRR), `resolveClassInfo` (lớp -> ngành/khóa từ CTĐT + lịch), `cohortKey` | db |
@@ -122,7 +122,7 @@ TUNA/
 | AdminLayout.jsx | Khung, menu, chuông thông báo; lưu `admin_token`, `admin_profile` |
 | AdminDashboard.jsx | Thống kê tổng quan |
 | ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`) |
-| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình, ngành |
+| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình, ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts` |
 | ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel |
 | ManageLibrary.jsx | Học liệu, đề thi Excel |
 | ManageAI.jsx | Cấu hình AI, xóa bộ đệm, thống kê token |
@@ -230,7 +230,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 | ai_tasks | id, user_id, feature_id, content_hash (bộ đệm), status, result_data, is_daily, daily_date, hidden_in_history | n–1 users |
 | ai_token_logs, system_ai_settings | token theo lần gọi; hạn mức 15000/ngày, cache_ttl_hours 24 | |
 | community_messages | user_id, category, content, image_url, reply_to, is_recalled | n–1 users |
-| faculty_majors, academic_cohorts, curriculum_plans, student_course_grades | ngành, khóa, khung CTĐT, điểm | |
+| faculty_majors, academic_cohorts, curriculum_plans, student_course_grades | ngành (applied_cohort VARCHAR(255): danh sách khóa hoặc ALL), khóa + năm nhập học, khung CTĐT, điểm | |
 | admin_audit_logs | nhật ký quản trị | |
 
 ## 7. Biến môi trường (chỉ tên)
@@ -275,6 +275,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 - **Nợ kỹ thuật đã biết:**
   - đọc lịch "của sinh viên" ở server phải dùng `ownScheduleFilter` (rules/facts.js): lịch chung theo ngành + khóa SV khai (đã duyệt); hồ sơ chưa có khóa thì theo dữ liệu lớp;
   - không suy luận khóa/lớp từ MSSV (quy ước mã khác nhau giữa các trường);
+  - đọc `faculty_majors.applied_cohort` luôn qua `splitCohorts`/`isAllCohorts` (rules/facts.js); hiển thị khóa bằng `cohortLabel` ("Khóa 2023"), giá trị lưu vẫn "K23";
   - lịch lưu trong máy (`user_custom_schedules`) phải xóa mỗi khi hồ sơ đổi; thêm nơi đọc lịch mới thì đọc qua key này;
   - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
   - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect;

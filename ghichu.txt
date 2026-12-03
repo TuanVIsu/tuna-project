@@ -426,3 +426,14 @@ library.routes: indexLibraryFile bỏ INSERT/DELETE library_texts; DELETE /:id b
 migrations.ensureQuestionBankSchema: bỏ CREATE TABLE library_texts. extractText.js: sửa chú thích.
 Triển khai: deploy server TRƯỚC, rồi mới DROP TABLE IF EXISTS library_texts; (bảng đang có 0 dòng).
 Test: DROP trong DB test -> QA 179/179, to_regclass('public.library_texts') = null sau migration; qb_e2e 5/5.
+
+[04/12/2026 +07:00] KH2: nhiều khóa trên một ngành + nhãn "Khóa 2023"
+facts.js: splitCohorts(raw) tách theo , ; | xuống dòng; isAllCohorts(raw) (rỗng hoặc có ALL).
+major.routes: parseAppliedCohorts (giữ nguyên văn, bỏ trùng theo cohortKey, lỗi 400 khi khóa không có 2 chữ số, <= 255 ký tự);
+      admissionYearOf (năm 4 số trong chuỗi, không có thì 2000+NN; trước đây = năm hiện tại); syncAcademicCohorts từng khóa;
+      migration: ALTER applied_cohort TYPE VARCHAR(255) nếu độ dài < 255.
+curriculum /meta-options, users /profile-options, schedules validateMajorAndCohort: tách danh sách khóa.
+Client: cohortLabel(raw) -> "Khóa 20NN" (năm 4 số giữ nguyên; NN > năm sau -> "Khóa NN"); Mini App services/cohort.js, Admin admin/cohort.js.
+ProfileSection: nút khóa hiện nhãn (data-cohort giữ K23), thẻ hồ sơ, cảnh báo. ManageMajors: ô nhập nhiều khóa + xem trước, bảng nhãn từng khóa,
+      chặn lưu khi khóa sai, hideToast khi lưu thành công. ManageUsers: nhãn ở cột lớp, cảnh báo, bộ lọc, datalist.
+Test: TC-KH08..14 -> 186/186 (code cũ lỗi 6/7); km_e2e 13/13; sc_e2e 16/16 (đổi so khớp nút khóa sang data-cohort).

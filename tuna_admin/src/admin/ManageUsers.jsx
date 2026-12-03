@@ -1,5 +1,6 @@
 // src/admin/ManageUsers.jsx
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { cohortLabel } from "./cohort"; // [KH2]
 import { io } from "socket.io-client";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
@@ -321,14 +322,14 @@ const parsedNL = useMemo(() => {
       return list;
     }
     if (majors.length > 1 || cohorts.length > 1) {
-      list.push(`Lớp ${u.className} đang thuộc nhiều ngành/khóa (${[...majors, ...cohorts].join(", ")}): kiểm tra lại dữ liệu nhập`);
+      list.push(`Lớp ${u.className} đang thuộc nhiều ngành/khóa (${[...majors, ...cohorts.map(cohortLabel)].join(", ")}): kiểm tra lại dữ liệu nhập`);
     }
     const own = String(u.faculty || "").trim().toLowerCase();
     if (majors.length && !majors.some((m) => m.toLowerCase() === own)) {
       list.push(`Lớp ${u.className} thuộc ngành ${majors.join(", ")}, SV khai "${u.faculty || "(trống)"}"`);
     }
     if (u.cohort && cohorts.length && !cohorts.includes(u.cohort)) {
-      list.push(`Lớp ${u.className} thuộc khóa ${cohorts.join(", ")}, SV khai ${u.cohort}`);
+      list.push(`Lớp ${u.className} thuộc ${cohorts.map(cohortLabel).join(", ")}, SV khai ${cohortLabel(u.cohort)}`);
     }
     return list;
   };
@@ -562,7 +563,7 @@ const parsedNL = useMemo(() => {
               <option value="all">Tất cả khóa</option>
               {options.cohorts.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {cohortLabel(c)}
                 </option>
               ))}
             </select>
@@ -678,7 +679,7 @@ const parsedNL = useMemo(() => {
                           <span className="text-danger small fst-italic">Thiếu MSSV</span>
                         )}
                         <span className="small font-monospace fw-bold text-primary" style={{ fontSize: "11px" }}>
-                          {u.className || "Chưa xếp lớp"}{u.cohort ? ` · ${u.cohort}` : ""}
+                          {u.className || "Chưa xếp lớp"}{u.cohort ? ` · ${cohortLabel(u.cohort)}` : ""}
                         </span>
                       </div>
                     </td>
@@ -885,7 +886,7 @@ const parsedNL = useMemo(() => {
                       {/* [KH1] Khóa dạng K23; server chuẩn hóa ("2023" -> K23) */}
                       <input type="text" list="mu-cohort-options" placeholder="K23" value={editFormData.cohort} onChange={(e) => setEditFormData({ ...editFormData, cohort: e.target.value.toUpperCase() })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />
                       <datalist id="mu-cohort-options">
-                        {(options.cohorts || []).map((c) => <option key={c} value={c} />)}
+                        {(options.cohorts || []).map((c) => <option key={c} value={c} label={cohortLabel(c)} />)}
                       </datalist>
                     </div>
                     <div className="col-3">

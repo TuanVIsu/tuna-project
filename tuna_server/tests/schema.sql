@@ -537,7 +537,7 @@ CREATE TABLE public.faculty_majors (
 
 	is_active BOOLEAN DEFAULT true, 
 
-	applied_cohort VARCHAR(50) DEFAULT 'ALL'::character varying, 
+	applied_cohort VARCHAR(255) DEFAULT 'ALL'::character varying, 
 
 	CONSTRAINT faculty_majors_pkey PRIMARY KEY (id), 
 

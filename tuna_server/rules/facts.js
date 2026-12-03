@@ -28,6 +28,13 @@ const sameSubject = (a, b) => {
 const cohortKey = (c) => String(c || '').replace(/\D/g, '').slice(-2);
 // [KH1] Dạng lưu chuẩn của khóa: "K23"; không đọc được 2 chữ số -> null
 const normalizeCohort = (c) => (cohortKey(c).length === 2 ? `K${cohortKey(c)}` : null);
+// [KH2] Một ngành áp dụng cho nhiều khóa: faculty_majors.applied_cohort lưu danh sách "K22, K23, KHÓA 2024" (hoặc ALL).
+// Giữ nguyên từng chuỗi Admin nhập (Khung CTĐT cũ so khớp theo chuỗi), chỉ tách danh sách khi đọc.
+const splitCohorts = (raw) => String(raw || '').split(/[,;|\n]+/).map((s) => s.trim()).filter(Boolean);
+const isAllCohorts = (raw) => {
+  const list = splitCohorts(raw);
+  return list.length === 0 || list.some((s) => s.toUpperCase() === 'ALL');
+};
 const COHORT_KEY_SQL = (col) => `RIGHT(REGEXP_REPLACE(COALESCE(${col}, ''), '[^0-9]', '', 'g'), 2)`;
 
 /**
@@ -191,4 +198,4 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   return facts;
 };
 
-module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey, normalizeCohort };
+module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey, normalizeCohort, splitCohorts, isAllCohorts };

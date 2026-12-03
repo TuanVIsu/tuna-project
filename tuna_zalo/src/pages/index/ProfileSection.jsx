@@ -10,6 +10,7 @@ import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import { avatarUrlOf, makeAvatarDataUrl } from "../../services/avatar";
 import { clearSession } from "../../services/session";
+import { cohortLabel } from "../../services/cohort"; // [KH2] hiển thị "Khóa 2023", lưu "K23"
 import { clearScheduleCache, syncStudentSchedules } from "../../components/ScheduleModal";
 import { resetTodayFocus } from "../../services/dailyProgress";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
@@ -634,7 +635,7 @@ const handleSaveProfile = async (e) => {
               MSSV: <b className="text-[#0045ce] font-mono">{user?.student_code || user?.studentCode || "Chưa cập nhật"}</b> 
               {(user?.class_name || user?.className) && <span> • Lớp: <b className="text-slate-800">{user?.class_name || user?.className}</b></span>}
             </p>
-            <p className="text-xs text-slate-500 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Chưa chọn"} · {user?.cohort || "Chưa chọn khóa"}</p>
+            <p className="text-xs text-slate-500 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Chưa chọn"} · {user?.cohort ? cohortLabel(user.cohort) : "Chưa chọn khóa"}</p>
           </div>
         </div>
 
@@ -710,7 +711,7 @@ const handleSaveProfile = async (e) => {
                     {classLookup.loading
                       ? "Đang tra lớp…"
                       : classLookup.known
-                      ? `Theo dữ liệu nhà trường: lớp ${classLookup.cls} thuộc ${classLookup.majors.join(", ")}${classLookup.cohorts.length ? ` · ${classLookup.cohorts.join(", ")}` : ""}`
+                      ? `Theo dữ liệu nhà trường: lớp ${classLookup.cls} thuộc ${classLookup.majors.join(", ")}${classLookup.cohorts.length ? ` · ${classLookup.cohorts.map(cohortLabel).join(", ")}` : ""}`
                       : `Lớp ${classLookup.cls} chưa có trên hệ thống. Kiểm tra lại tên lớp; Admin sẽ xác nhận khi duyệt.`}
                   </span>
                 </div>
@@ -747,8 +748,9 @@ const handleSaveProfile = async (e) => {
                     return (
                       <button key={c} type="button" role="radio" aria-checked={selected}
                         onClick={() => { setCohortInput(c); if (profileErrors.cohort) setProfileErrors((p) => ({ ...p, cohort: "" })); }}
-                        className={`press min-h-[40px] min-w-[56px] px-3 rounded-xl border text-sm font-bold ${selected ? "border-[#0045ce] bg-[#0045ce] text-white" : "border-slate-200 bg-white text-slate-700"}`}>
-                        {c}
+                        data-cohort={c}
+                        className={`press min-h-[40px] min-w-[56px] px-3 rounded-xl border text-sm font-bold whitespace-nowrap ${selected ? "border-[#0045ce] bg-[#0045ce] text-white" : "border-slate-200 bg-white text-slate-700"}`}>
+                        {cohortLabel(c)}
                       </button>
                     );
                   })}
@@ -760,7 +762,7 @@ const handleSaveProfile = async (e) => {
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs font-semibold text-amber-800 flex flex-col gap-2" role="alert">
                   <span>
                     <i className="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
-                    Lớp {classLookup.cls} theo dữ liệu nhà trường thuộc {classLookup.majors.join(", ")}{classLookup.cohorts.length ? ` · ${classLookup.cohorts.join(", ")}` : ""}, khác lựa chọn của bạn.
+                    Lớp {classLookup.cls} theo dữ liệu nhà trường thuộc {classLookup.majors.join(", ")}{classLookup.cohorts.length ? ` · ${classLookup.cohorts.map(cohortLabel).join(", ")}` : ""}, khác lựa chọn của bạn.
                   </span>
                   {canUseClassData && (
                     <button type="button" onClick={applyClassData} className="press self-start h-9 px-3 rounded-lg border-0 bg-amber-600 text-white text-xs font-bold">

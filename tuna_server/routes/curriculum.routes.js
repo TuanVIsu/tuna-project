@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { splitCohorts, isAllCohorts } = require('../rules/facts'); // [KH2]
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const multer = require('multer');
 const xlsx = require('xlsx');
@@ -43,7 +44,6 @@ router.get('/meta-options', async (req, res) => {
     majorsRes.rows.forEach(r => {
       const mName = r.major_name.trim();
       const mCode = r.major_code;
-      const cName = r.applied_cohort ? r.applied_cohort.trim() : null;
       
       if (!majorMap[mName]) {
         majorMap[mName] = {
@@ -53,8 +53,11 @@ router.get('/meta-options', async (req, res) => {
         };
       }
       
-      if (cName && cName.toUpperCase() !== 'ALL' && !majorMap[mName].cohorts.includes(cName)) {
-        majorMap[mName].cohorts.push(cName);
+      // [KH2] applied_cohort có thể là danh sách "K22, K23"
+      if (!isAllCohorts(r.applied_cohort)) {
+        splitCohorts(r.applied_cohort).forEach((c) => {
+          if (!majorMap[mName].cohorts.includes(c)) majorMap[mName].cohorts.push(c);
+        });
       }
     });
 

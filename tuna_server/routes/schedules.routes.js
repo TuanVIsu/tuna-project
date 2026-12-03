@@ -1,7 +1,7 @@
 // routes/schedules.routes.js
 const express = require('express');
 const router = express.Router();
-const { buildFacts, sameSubject, ownScheduleFilter } = require('../rules/facts'); // [RB-4] [SC4]
+const { buildFacts, sameSubject, ownScheduleFilter, splitCohorts, isAllCohorts, cohortKey } = require('../rules/facts'); // [RB-4] [SC4] [KH2]
 const { run: runRules } = require('../rules/engine');
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
@@ -108,15 +108,11 @@ const validateMajorAndCohort = async (majorName, cohort) => {
   }
 
   const major = majorRes.rows[0];
-  const appliedCohort = (major.applied_cohort || '').trim().toUpperCase();
+  // [KH2] Ngành có thể áp dụng cho nhiều khóa ("K22, K23"): khớp khi trùng một khóa bất kỳ (nguyên văn hoặc 2 chữ số)
   const inputCohort = cohort.trim().toUpperCase();
-
-  const numApplied = appliedCohort.replace(/\D/g, '').slice(-2);
-  const numInput = inputCohort.replace(/\D/g, '').slice(-2);
-
-  const isMatched = appliedCohort === 'ALL' || 
-                    appliedCohort === inputCohort || 
-                    (numApplied && numInput && numApplied === numInput);
+  const numInput = cohortKey(inputCohort);
+  const isMatched = isAllCohorts(major.applied_cohort) ||
+    splitCohorts(major.applied_cohort).some((c) => c.toUpperCase() === inputCohort || (numInput.length === 2 && cohortKey(c) === numInput));
 
   if (!isMatched) {
     return { 

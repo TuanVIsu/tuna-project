@@ -6,7 +6,7 @@ const { publicError, errorStatus } = require('../utils/publicError'); // [P8] kh
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
-const { resolveClassInfo, normalizeCohort, cohortKey } = require('../rules/facts'); // [CL1][KH1]
+const { resolveClassInfo, normalizeCohort, cohortKey, splitCohorts } = require('../rules/facts'); // [CL1][KH1][KH2]
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
 router.get('/', requireAdmin, async (req, res) => {
@@ -144,12 +144,15 @@ router.get('/profile-options', requireUser, async (req, res) => {
     const byKey = new Map(majors.map((m) => [m.toLowerCase(), m]));
     const all = new Set();
     const perMajor = {};
+    // [KH2] applied_cohort của ngành có thể là danh sách "K22, K23, KHÓA 2024" -> tách từng khóa
     pairsRes.rows.forEach((r) => {
-      const k = normalizeCohort(r.cohort);
-      if (!k) return;
-      all.add(k);
       const m = byKey.get(String(r.major).toLowerCase());
-      if (m) (perMajor[m] = perMajor[m] || new Set()).add(k);
+      splitCohorts(r.cohort).forEach((c) => {
+        const k = normalizeCohort(c);
+        if (!k) return;
+        all.add(k);
+        if (m) (perMajor[m] = perMajor[m] || new Set()).add(k);
+      });
     });
     const sortDesc = (set) => [...set].sort((a, b) => Number(cohortKey(b)) - Number(cohortKey(a)));
     const cohortsByMajor = {};

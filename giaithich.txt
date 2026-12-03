@@ -560,3 +560,18 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     theo thứ tự trong doc_chunks.
     Lệnh xóa bảng phải chạy SAU khi deploy: bản server cũ vẫn ghi vào bảng (lệnh INSERT không bỏ qua lỗi), nên xóa
     trước thì việc tải học liệu sẽ lỗi.
+
+76. Một ngành áp dụng cho nhiều khóa, và vì sao hiển thị "Khóa 2023" mà vẫn lưu "K23"?
+    Trước đây mỗi ngành chỉ khai được một khóa, trong khi thực tế một ngành tuyển sinh nhiều khóa cùng lúc (K22, K23,
+    K24...). Nay ô khóa nhận danh sách cách nhau bằng dấu phẩy. Không tách sang bảng mới vì:
+    - Danh sách ngắn, chỉ đọc theo từng ngành, nên một cột văn bản đủ dùng.
+    - Mọi chỗ đọc đã đi qua một hàm tách chung (splitCohorts), nên quy tắc nhất quán.
+    - Chỉ cần nới cột từ 50 lên 255 ký tự. Tăng độ dài VARCHAR trong PostgreSQL không phải ghi lại dữ liệu nên an toàn.
+    Server giữ nguyên từng khóa như Admin nhập ("KHÓA 2023" vẫn là "KHÓA 2023"), vì Khung CTĐT cũ lưu khóa theo đúng
+    chuỗi đó; đổi định dạng sẽ làm mất liên kết với các môn đã nhập. Việc so khớp dùng 2 chữ số cuối, nên "K23",
+    "2023" và "Khóa 2023" được hiểu là cùng một khóa (bỏ trùng khi lưu).
+    Hiển thị: người dùng quen đọc "Khóa 2023" hơn mã "K23", nên mọi màn hình dùng nhãn này, còn giá trị lưu vẫn là
+    K23 để các phép so khớp không đổi. Trường đánh số khóa kiểu "K48" (không phải năm) thì hiển thị "Khóa 48", không
+    đoán thành năm 2048.
+    Kèm theo: sửa lỗi năm nhập học. Khóa "K23" trước đây bị ghi năm nhập học là năm hiện tại; nay là 2023. Năm này
+    được Khung CTĐT dùng để tính năm học của từng học kỳ.

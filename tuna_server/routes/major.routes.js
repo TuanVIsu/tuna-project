@@ -4,6 +4,47 @@ const router = express.Router();
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin } = require('../middlewares/auth');
+const { splitCohorts, isAllCohorts, cohortKey } = require('../rules/facts');
+
+/**
+ * [KH2] Chuẩn hóa ô "Khóa tuyển sinh áp dụng": nhận chuỗi "K22, K23" hoặc mảng.
+ * Giữ nguyên từng khóa như Admin nhập (dữ liệu Khung CTĐT cũ so khớp theo chuỗi), bỏ trùng theo 2 chữ số khóa.
+ * Rỗng hoặc có "ALL" -> 'ALL'. Khóa không có 2 chữ số (VD "Khóa mới") -> lỗi.
+ */
+const parseAppliedCohorts = (input) => {
+  const raw = Array.isArray(input) ? input.join(',') : String(input ?? '');
+  if (isAllCohorts(raw)) return { value: 'ALL', list: [] };
+  const seen = new Set();
+  const list = [];
+  for (const c of splitCohorts(raw)) {
+    const k = cohortKey(c);
+    if (k.length !== 2) return { error: `Khóa "${c}" không hợp lệ: cần có số khóa, VD K23 hoặc Khóa 2023.` };
+    if (seen.has(k)) continue;
+    seen.add(k);
+    list.push(c.slice(0, 40));
+  }
+  const value = list.join(', ');
+  if (value.length > 255) return { error: 'Danh sách khóa quá dài (tối đa 255 ký tự).' };
+  return { value, list };
+};
+
+// Năm nhập học của khóa: năm 4 chữ số nếu có trong chuỗi ("Khóa 2023"), nếu không thì 2000 + 2 chữ số ("K23").
+// (Trước đây khóa dạng "K23" bị ghi năm nhập học = năm hiện tại.)
+const admissionYearOf = (c) => {
+  const y = String(c).match(/\b(19\d{2}|20\d{2})\b/);
+  return y ? parseInt(y[1], 10) : 2000 + parseInt(cohortKey(c), 10);
+};
+const syncAcademicCohorts = async (list) => {
+  for (const c of list) {
+    await pool
+      .query(
+        `INSERT INTO academic_cohorts (cohort_code, admission_year, is_active) VALUES ($1, $2, true)
+         ON CONFLICT (cohort_code) DO NOTHING`,
+        [c, admissionYearOf(c)]
+      )
+      .catch(() => {});
+  }
+};
 
 // Tự động kiểm tra và thêm cột nếu CSDL chưa có
 (async () => {
@@ -16,6 +57,14 @@ const { requireAdmin } = require('../middlewares/auth');
       ADD COLUMN IF NOT EXISTS total_credits_required INT DEFAULT 130,
       ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
     `);
+    // [KH2] Nhiều khóa trên một ngành: nới cột (tăng độ dài VARCHAR không ghi lại bảng)
+    const len = await pool.query(
+      `SELECT character_maximum_length AS n FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'faculty_majors' AND column_name = 'applied_cohort'`
+    );
+    if (len.rows[0] && len.rows[0].n !== null && len.rows[0].n < 255) {
+      await pool.query(`ALTER TABLE faculty_majors ALTER COLUMN applied_cohort TYPE VARCHAR(255)`);
+    }
   } catch (e) {}
 })();
 
@@ -56,8 +105,10 @@ router.post('/', requireAdmin, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Mã và tên ngành là bắt buộc!' });
     }
 
-    // Giữ nguyên chuỗi người dùng nhập (không tự ý đổi sang K20/K23)
-    const rawCohort = applied_cohort ? String(applied_cohort).trim() : 'ALL';
+    // Giữ nguyên chuỗi người dùng nhập (không tự ý đổi sang K20/K23); [KH2] có thể là danh sách nhiều khóa
+    const cohorts = parseAppliedCohorts(applied_cohort);
+    if (cohorts.error) return res.status(400).json({ success: false, message: cohorts.error });
+    const rawCohort = cohorts.value;
     const cleanYears = parseFloat(total_years) || 4.0;
     const cleanSemPerYear = parseInt(semesters_per_year, 10) || 3;
     const cleanCredits = parseInt(total_credits_required, 10) || 130;
@@ -69,15 +120,7 @@ router.post('/', requireAdmin, async (req, res) => {
     `, [major_code.trim(), major_name.trim(), rawCohort, cleanYears, cleanSemPerYear, cleanCredits]);
 
     // Đồng bộ vào academic_cohorts nếu cần
-    if (rawCohort && rawCohort.toUpperCase() !== 'ALL') {
-      const yearMatch = rawCohort.match(/\b(19\d{2}|20\d{2})\b/);
-      const admYear = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
-      await pool.query(`
-        INSERT INTO academic_cohorts (cohort_code, admission_year, is_active)
-        VALUES ($1, $2, true)
-        ON CONFLICT (cohort_code) DO NOTHING
-      `, [rawCohort, admYear]).catch(() => {});
-    }
+    await syncAcademicCohorts(cohorts.list);
 
     res.json({ success: true, message: 'Thêm ngành đào tạo thành công!', data: result.rows[0] });
   } catch (error) {
@@ -103,8 +146,10 @@ router.put('/:id', requireAdmin, async (req, res) => {
     }
     const prevMajor = prevRes.rows[0];
 
-    // Giữ nguyên chuỗi nhập (KHÓA 2023 -> KHÓA 2023, 2023 -> 2023, K23 -> K23)
-    const rawCohort = applied_cohort ? String(applied_cohort).trim() : 'ALL';
+    // Giữ nguyên chuỗi nhập (KHÓA 2023 -> KHÓA 2023, 2023 -> 2023, K23 -> K23); [KH2] có thể là danh sách nhiều khóa
+    const cohorts = parseAppliedCohorts(applied_cohort);
+    if (cohorts.error) return res.status(400).json({ success: false, message: cohorts.error });
+    const rawCohort = cohorts.value;
     const cleanYears = parseFloat(total_years) || 4.0;
     const cleanSemPerYear = parseInt(semesters_per_year, 10) || 3;
     const cleanCredits = parseInt(total_credits_required, 10) || 130;
@@ -144,15 +189,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
     ]);
 
     // Đồng bộ vào academic_cohorts
-    if (rawCohort && rawCohort.toUpperCase() !== 'ALL') {
-      const yearMatch = rawCohort.match(/\b(19\d{2}|20\d{2})\b/);
-      const admYear = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
-      await pool.query(`
-        INSERT INTO academic_cohorts (cohort_code, admission_year, is_active)
-        VALUES ($1, $2, true)
-        ON CONFLICT (cohort_code) DO NOTHING
-      `, [rawCohort, admYear]).catch(() => {});
-    }
+    await syncAcademicCohorts(cohorts.list);
 
     if (targetName !== prevMajor.major_name) {
       await pool.query('UPDATE curriculum_plans SET major_name = $1 WHERE major_code = $2', [targetName, targetCode]).catch(() => {});

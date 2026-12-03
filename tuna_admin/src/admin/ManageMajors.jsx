@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
+import { cohortLabel, splitCohorts, isAllCohorts } from "./cohort"; // [KH2] một ngành áp dụng nhiều khóa
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -85,7 +86,14 @@ export const ManageMajors = () => {
     const newYears = parseFloat(formData.total_years) || 4;
     const newSemPerYear = parseInt(formData.semesters_per_year, 10) || 3;
     const newTotalSemesters = Math.ceil(newYears * newSemPerYear);
-    const finalCohort = formData.applied_cohort.trim() || "ALL";
+    // [KH2] Nhiều khóa cách nhau bằng dấu phẩy; trống hoặc ALL = mọi khóa
+    const cohortList = splitCohorts(formData.applied_cohort);
+    const badCohort = !isAllCohorts(formData.applied_cohort) && cohortList.find((c) => c.replace(/\D/g, "").length < 2);
+    if (badCohort) {
+      showToast(`Khóa "${badCohort}" không hợp lệ: cần có số khóa, VD K23 hoặc Khóa 2023.`);
+      return;
+    }
+    const finalCohort = isAllCohorts(formData.applied_cohort) ? "ALL" : cohortList.join(", ");
 
     if (editingMajor && Number(editingMajor.subject_count) > 0) {
       const oldYears = parseFloat(editingMajor.total_years) || 4;
@@ -121,6 +129,7 @@ export const ManageMajors = () => {
       });
       const d = await res.json();
       if (d.success) {
+        hideToast(); // bỏ thông báo lỗi cũ (nếu có) khi đã lưu được
         setShowModal(false);
         fetchMajors();
       } else {
@@ -342,11 +351,15 @@ export const ManageMajors = () => {
                       <td>
                         <span className="fw-bold text-dark">{item.major_name}</span>
                       </td>
-                      {/* Hiển thị nguyên văn giá trị bạn nhập (VD: KHÓA 2023) */}
+                      {/* [KH2] Mỗi khóa một nhãn "Khóa 2023"; rê chuột xem nguyên văn đã nhập */}
                       <td className="text-center">
-                        <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 font-monospace fw-bold" style={{ fontSize: "12px" }}>
-                          {item.applied_cohort || "ALL"}
-                        </span>
+                        <div className="d-inline-flex flex-wrap justify-content-center gap-1" style={{ maxWidth: "220px" }} title={item.applied_cohort || "ALL"}>
+                          {(isAllCohorts(item.applied_cohort) ? ["ALL"] : splitCohorts(item.applied_cohort)).map((c) => (
+                            <span key={c} className="rounded-pill border px-2 py-0.5 fw-bold text-nowrap" style={{ fontSize: "12px", backgroundColor: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" }}>
+                              {cohortLabel(c)}
+                            </span>
+                          ))}
+                        </div>
                       </td>
                       <td className="text-center">
                         <span className="badge rounded-pill bg-light text-secondary border px-2.5 py-1 fw-bold">
@@ -493,12 +506,28 @@ export const ManageMajors = () => {
                     <input
                       type="text"
                       required
-                      placeholder="VD: KHÓA 2023, K23..."
+                      id="mj-cohorts"
+                      placeholder="VD: K22, K23, Khóa 2024 (ALL = mọi khóa)"
+                      aria-describedby="mj-cohorts-hint"
                       value={formData.applied_cohort}
                       onChange={(e) => setFormData({ ...formData, applied_cohort: e.target.value })}
                       className="form-control rounded-3 fw-bold font-monospace text-primary border"
                       style={{ height: "40px", fontSize: "13px", borderColor: "#cbd5e1" }}
                     />
+                    <div id="mj-cohorts-hint" className="d-flex flex-wrap align-items-center gap-1 mt-1.5" style={{ fontSize: "12px" }}>
+                      {isAllCohorts(formData.applied_cohort) ? (
+                        <span className="text-secondary">Áp dụng cho mọi khóa. Nhiều khóa: cách nhau bằng dấu phẩy.</span>
+                      ) : (
+                        splitCohorts(formData.applied_cohort).map((c) => {
+                          const bad = c.replace(/\D/g, "").length < 2;
+                          return (
+                            <span key={c} className="rounded-pill border px-2 py-0.5 fw-bold text-nowrap" style={bad ? { color: "#b91c1c", backgroundColor: "#fef2f2", borderColor: "#fecaca" } : { color: "#1d4ed8", backgroundColor: "#eff6ff", borderColor: "#bfdbfe" }}>
+                              {bad ? `"${c}" thiếu số khóa` : cohortLabel(c)}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
 
                   <div className="col-6">
@@ -603,7 +632,7 @@ export const ManageMajors = () => {
                     <i className="bi bi-info-circle-fill fs-6"></i>
                   </div>
                   <div className="text-slate-700 fw-medium" style={{ fontSize: "12px", lineHeight: "1.4" }}>
-                    Khóa áp dụng: <b className="text-primary font-monospace">{formData.applied_cohort || "ALL"}</b> • Lộ trình <b>{formData.total_years} năm</b>, mỗi năm <b>{formData.semesters_per_year} kỳ</b> (tổng <b>{previewTotalSemesters} học kỳ</b>).
+                    Khóa áp dụng: <b className="text-primary">{isAllCohorts(formData.applied_cohort) ? "Mọi khóa" : splitCohorts(formData.applied_cohort).map(cohortLabel).join(", ")}</b> • Lộ trình <b>{formData.total_years} năm</b>, mỗi năm <b>{formData.semesters_per_year} kỳ</b> (tổng <b>{previewTotalSemesters} học kỳ</b>).
                   </div>
                 </div>
               </div>

@@ -883,6 +883,35 @@ async function run() {
   r = await call('GET', '/api/library/majors', {});
   check('TC-KH07', 'Đúng', 'Danh sách ngành công khai bỏ ngành đã khóa', 'GET /library/majors', 'Không có "QA Ngành Đã Khóa"', r.status === 200 && !(r.data.data || []).includes('QA Ngành Đã Khóa') && (r.data.data || []).includes('QA Ngành KH'), short(r.data.data?.length));
 
+  // ---- KH2: một ngành áp dụng cho nhiều khóa ----
+  const MK = 'QA Ngành Nhiều Khóa';
+  await q(`DELETE FROM faculty_majors WHERE major_name = $1 OR major_code = 'QAMK'`, [MK]);
+  await q(`DELETE FROM academic_cohorts WHERE cohort_code IN ('K17', 'K18', 'Khóa 2016')`);
+  await q(`DELETE FROM schedules WHERE room = 'QA-KH2-ROOM'`);
+  r = await call('POST', '/api/majors', { token: ADM, body: { major_code: 'QAMK', major_name: MK, applied_cohort: 'K17, K18,Khóa 2016, 2018' } });
+  const mkId = r.data?.data?.id;
+  check('TC-KH08', 'Đúng', 'Khai nhiều khóa cho một ngành', 'applied_cohort "K17, K18,Khóa 2016, 2018"', 'Lưu "K17, K18, Khóa 2016" (bỏ trùng 2018 = K18, giữ nguyên văn)', r.status === 200 && r.data.data?.applied_cohort === 'K17, K18, Khóa 2016', `${r.status} ${short(r.data?.data?.applied_cohort || r.data?.message)}`);
+  const acs = await q(`SELECT cohort_code, admission_year FROM academic_cohorts WHERE cohort_code IN ('K17', 'K18', 'Khóa 2016') ORDER BY cohort_code`);
+  check('TC-KH09', 'Đúng', 'Năm nhập học của từng khóa đúng', 'academic_cohorts', 'K17=2017, K18=2018, Khóa 2016=2016 (trước đây K17 bị ghi năm hiện tại)', acs.length === 3 && acs.every((x) => x.admission_year === ({ K17: 2017, K18: 2018, 'Khóa 2016': 2016 })[x.cohort_code]), short(acs));
+  r = await call('GET', '/api/users/profile-options', { token: KH });
+  check('TC-KH10', 'Đúng', 'Form hồ sơ SV thấy đủ các khóa của ngành', 'GET /users/profile-options', 'cohortsByMajor = K18, K17, K16', r.status === 200 && JSON.stringify(r.data.cohortsByMajor?.[MK]) === JSON.stringify(['K18', 'K17', 'K16']), short(r.data?.cohortsByMajor?.[MK]));
+  r = await call('GET', '/api/curriculum/meta-options', {});
+  check('TC-KH11', 'Đúng', 'Khung CTĐT / Lịch (Admin) chọn được từng khóa', 'GET /curriculum/meta-options', 'majorMap[ngành].cohorts = 3 khóa riêng', r.status === 200 && JSON.stringify(r.data.data?.majorMap?.[MK]?.cohorts) === JSON.stringify(['K17', 'K18', 'Khóa 2016']), short(r.data?.data?.majorMap?.[MK]));
+  const sch = (cohort) => call('POST', '/api/schedules/admin/create', { token: ADM, body: { facultyMajor: MK, cohort, className: 'QAMK1711', subjectName: 'QA KH2 Môn', credits: 3, specificDate: '2030-01-07', startPeriod: 1, endPeriod: 3, room: 'QA-KH2-ROOM', scheduleType: 'study' } });
+  const okSch = await sch('K17');
+  await q(`DELETE FROM schedules WHERE room = 'QA-KH2-ROOM'`);
+  const okSch2 = await sch('2016');
+  await q(`DELETE FROM schedules WHERE room = 'QA-KH2-ROOM'`);
+  const badSch = await sch('K19');
+  check('TC-KH12', 'Đúng', 'Tạo lịch: nhận mọi khóa của ngành, từ chối khóa ngoài danh sách', 'K17, "2016" và K19', '200, 200, 400', okSch.status === 200 && okSch2.status === 200 && badSch.status === 400 && /chưa được thiết lập/.test(badSch.data?.message || ''), `${okSch.status} ${short(okSch.data?.message)} | ${okSch2.status} | ${badSch.status} ${short(badSch.data?.message)}`);
+  r = await call('PUT', `/api/majors/${mkId}`, { token: ADM, body: { major_code: 'QAMK', major_name: MK, applied_cohort: 'K17, Khóa mới' } });
+  const allR = await call('PUT', `/api/majors/${mkId}`, { token: ADM, body: { major_code: 'QAMK', major_name: MK, applied_cohort: 'ALL, K17' } });
+  check('TC-KH13', 'Biên', 'Khóa không có số bị từ chối; có ALL thì áp dụng mọi khóa', '"K17, Khóa mới" rồi "ALL, K17"', '400 với thông báo rõ; sau đó lưu "ALL"', r.status === 400 && /Khóa mới/.test(r.data?.message || '') && allR.status === 200 && allR.data.data?.applied_cohort === 'ALL', `${r.status} ${short(r.data?.message)} | ${allR.status} ${allR.data?.data?.applied_cohort}`);
+  r = await call('POST', '/api/majors', { token: KH, body: { major_code: 'QAMK2', major_name: 'QA Không Quyền', applied_cohort: 'K17' } });
+  check('TC-KH14', 'Phân quyền', 'Sinh viên tạo ngành', 'token SV', '401/403', r.status === 401 || r.status === 403, r.status);
+  await q(`DELETE FROM faculty_majors WHERE id = $1`, [mkId]);
+  await q(`DELETE FROM academic_cohorts WHERE cohort_code IN ('K17', 'K18', 'Khóa 2016')`);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
