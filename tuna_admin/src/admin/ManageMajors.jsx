@@ -499,8 +499,8 @@ export const ManageMajors = () => {
 
                 {/* Hàng 2: Khóa Tuyển Sinh Áp Dụng (Nhập nguyên văn) & Cấu trúc kỳ học */}
                 <div className="row g-3">
-                  <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
+                  <div className="col-12 col-sm-6">
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
                       KHÓA TUYỂN SINH ÁP DỤNG *
                     </label>
                     <input
@@ -530,8 +530,8 @@ export const ManageMajors = () => {
                     </div>
                   </div>
 
-                  <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
+                  <div className="col-12 col-sm-6">
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
                       CẤU TRÚC KỲ HỌC
                     </label>
                     <select
@@ -549,8 +549,8 @@ export const ManageMajors = () => {
 
                 {/* Hàng 3: Thời gian đào tạo & Tổng tín chỉ */}
                 <div className="row g-3">
-                  <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
+                  <div className="col-12 col-sm-6">
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
                       THỜI GIAN ĐÀO TẠO
                     </label>
                     <div className="input-group">
@@ -571,8 +571,8 @@ export const ManageMajors = () => {
                     </div>
                   </div>
 
-                  <div className="col-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 text-truncate" style={{ fontSize: "11px" }}>
+                  <div className="col-12 col-sm-6">
+                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
                       TỔNG SỐ TÍN CHỈ TỐT NGHIỆP *
                     </label>
                     <div className="input-group">

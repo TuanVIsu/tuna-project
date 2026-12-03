@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Form Quản lý Ngành trên điện thoại: nhãn đè nhau (UI-MJ1)
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| UI-MJ1 | Hai hàng "Khóa tuyển sinh / Cấu trúc kỳ học" và "Thời gian đào tạo / Tổng tín chỉ" luôn chia đôi (`col-6`), nên trên màn hình hẹp nhãn "KHÓA TUYỂN SINH ÁP DỤNG *" đè lên "CẤU TRÚC KỲ HỌC" và "TỔNG SỐ TÍN CHỈ TỐT NGHIỆP *" tràn ra ngoài. Nay dưới 576px mỗi trường một dòng (`col-12 col-sm-6`); nhãn chuyển sang dạng khối (`d-block`) để `text-truncate` có tác dụng | `tuna_admin/src/admin/ManageMajors.jsx` |
+
+Kiểm thử: thêm bước đo vị trí từng nhãn vào e2e Quản lý Ngành. Bản cũ trên mobile báo 2 nhãn tràn và 1 cặp nhãn đè nhau; bản mới 0 trên cả desktop và mobile. e2e 15/15; build và ESLint sạch.
+
 ### [04/12/2026 +07:00] Một ngành áp dụng nhiều khóa; hiển thị "Khóa 2023" (KH2)
 
 | Mã | Thay đổi | File thay đổi |

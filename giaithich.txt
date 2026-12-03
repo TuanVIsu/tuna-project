@@ -575,3 +575,10 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     đoán thành năm 2048.
     Kèm theo: sửa lỗi năm nhập học. Khóa "K23" trước đây bị ghi năm nhập học là năm hiện tại; nay là 2023. Năm này
     được Khung CTĐT dùng để tính năm học của từng học kỳ.
+
+77. Vì sao nhãn trong form Quản lý Ngành đè nhau trên điện thoại?
+    Hai trường đứng cạnh nhau luôn chiếm mỗi bên một nửa chiều ngang (col-6). Trên màn hình khoảng 390px, mỗi nửa chỉ
+    còn khoảng 150px, không đủ cho nhãn dài như "KHÓA TUYỂN SINH ÁP DỤNG *". Nhãn có class text-truncate (cắt chữ thêm
+    "...") nhưng vẫn là phần tử inline, mà text-truncate chỉ có tác dụng với phần tử dạng khối, nên chữ tràn sang ô
+    bên cạnh. Cách sửa: trên màn hình hẹp mỗi trường chiếm cả dòng, từ 576px trở lên mới chia đôi; nhãn chuyển sang
+    dạng khối để nếu vẫn thiếu chỗ thì được cắt gọn thay vì đè lên ô khác.
