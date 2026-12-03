@@ -582,3 +582,9 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     "...") nhưng vẫn là phần tử inline, mà text-truncate chỉ có tác dụng với phần tử dạng khối, nên chữ tràn sang ô
     bên cạnh. Cách sửa: trên màn hình hẹp mỗi trường chiếm cả dòng, từ 576px trở lên mới chia đôi; nhãn chuyển sang
     dạng khối để nếu vẫn thiếu chỗ thì được cắt gọn thay vì đè lên ô khác.
+
+78. Vì sao thêm 2 chỉ mục?
+    Mỗi lần tạo bài hằng ngày, server đọc lịch sử làm bài của chính sinh viên đó (tính đoạn đã nắm, bậc độ khó, câu
+    đã làm). Mỗi lần gọi AI, server cộng số token người dùng đã dùng trong ngày. Không có chỉ mục thì PostgreSQL phải
+    đọc toàn bộ bảng, và bảng càng lớn thì càng chậm. Chỉ mục (user_id, question_id) và (user_id, created_at) cho phép
+    nhảy thẳng tới dòng của một người. Tạo bằng CONCURRENTLY để app vẫn ghi được trong lúc tạo.

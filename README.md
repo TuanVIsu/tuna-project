@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Thêm chỉ mục cho lịch sử làm bài và nhật ký token (IDX1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| IDX1 | `idx_attempts_user_question ON quiz_answer_attempts (user_id, question_id)` dùng cho bài hằng ngày (đoạn đã nắm, bậc độ khó, lọc câu đã làm). `idx_token_logs_user_time ON ai_token_logs (user_id, created_at)` dùng cho kiểm tra hạn mức token mỗi lần gọi AI | Admin tự chạy `CREATE INDEX CONCURRENTLY` trên CSDL thật; đã xác nhận qua `pg_indexes`. Chưa đưa vào migration |
+
 ### [04/12/2026 +07:00] Form Quản lý Ngành trên điện thoại: nhãn đè nhau (UI-MJ1)
 
 | Mã | Thay đổi | File thay đổi |

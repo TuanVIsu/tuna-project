@@ -441,3 +441,7 @@ Test: TC-KH08..14 -> 186/186 (code cũ lỗi 6/7); km_e2e 13/13; sc_e2e 16/16 (�
 [04/12/2026 +07:00] UI-MJ1: form Quản lý Ngành trên mobile
 ManageMajors.jsx: 4 ô (khóa, cấu trúc kỳ, thời gian, tổng tín chỉ) col-6 -> col-12 col-sm-6; nhãn thêm d-block (label inline nên text-truncate không cắt).
 Test: km_e2e thêm đo nhãn đè/tràn -> bản cũ mobile lỗi (2 tràn, 1 đè), bản mới 15/15.
+
+[04/12/2026 +07:00] IDX1: chỉ mục trên CSDL thật (admin tự chạy, CONCURRENTLY)
+quiz_answer_attempts(user_id, question_id) = idx_attempts_user_question; ai_token_logs(user_id, created_at) = idx_token_logs_user_time.
+Đã kiểm qua pg_indexes. Migration chưa có 2 chỉ mục này (CSDL mới/test sẽ thiếu nếu không thêm).
