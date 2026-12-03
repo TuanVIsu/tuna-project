@@ -368,3 +368,12 @@ Test: qa.harness TC-UV01/02, TC-RB06/07 -> 148/148; scratchpad/sc_e2e.js 9/9; e2
 SC4 (đã duyệt WRR): rules/facts.js tách ownScheduleFilter(userId) -> { sql, params $1..$6, bí danh sch }, buildFacts dùng lại;
       schedules.routes generate-wrr-plan: 2 truy vấn (lấy môn khi không gửi danh sách, né trùng giờ) dùng ownScheduleFilter thay "faculty_major ILIKE";
       bỏ biến thừa userFaculty, user. Test TC-RB08 (149/149; trên code cũ TC-RB08 lỗi).
+
+[03/12/2026 +07:00] CL1: lớp là gốc (ngành + khóa theo lớp), sửa lỗi tràn ô chọn ngành
+rules/facts.js: cohortKey(), COHORT_KEY_SQL (2 số cuối), resolveClassInfo(class) tra schedules academic + curriculum_plans -> pairs (ngành, khóa);
+      ownScheduleFilter: user_id của SV OR (đã duyệt AND (đúng lớp OR lịch trống lớp khớp 1 cặp ngành/khóa của lớp)); tham số $1..$5.
+routes/schedules.routes.js /student-schedule: dùng ownScheduleFilter (bỏ đoán khóa bằng regex, bỏ lọc theo ngành SV khai); studentInfo lấy từ classInfo.
+routes/users.routes.js: GET /class-info [U]; GET /pending gắn classKnown/classMajors/classCohorts (resolveClassInfo, cache theo lớp).
+ManageUsers.jsx: classWarnings() (lớp lạ / nhiều ngành-khóa / ngành khai lệch) hiện đỏ + confirm khi Duyệt.
+ProfileSection.jsx: tra lớp (debounce 400ms) -> gợi ý + tự chọn ngành; radiogroup thay <select>; modal max-height 100dvh-24px, cuộn.
+Test: TC-CL01..06 -> 155/155 (code cũ: CL01..06 lỗi); sc_e2e 12/12; SHALLOW 0 lỗi.

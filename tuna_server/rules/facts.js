@@ -24,11 +24,48 @@ const sameSubject = (a, b) => {
   return Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x));
 };
 
+// [CL1] Khóa chuẩn hóa = 2 số cuối: "K23", "2023", "Khóa 23" -> "23" (cùng cách validateMajorAndCohort đang dùng)
+const cohortKey = (c) => String(c || '').replace(/\D/g, '').slice(-2);
+const COHORT_KEY_SQL = (col) => `RIGHT(REGEXP_REPLACE(COALESCE(${col}, ''), '[^0-9]', '', 'g'), 2)`;
+
 /**
- * [SC3] Điều kiện "lịch của chính sinh viên này" — dùng chung cho hệ luật, lộ trình WRR (và khớp GET /schedules/student-schedule):
- * lịch có user_id của SV luôn tính; lịch trường chỉ khi hồ sơ đã duyệt và khớp ngành + khóa + lớp (lớp trống = lịch chung ngành/khóa).
- * Trước đây lọc "faculty_major ILIKE %ngành%" -> lấy lịch của mọi lớp cùng ngành, kể cả khi SV đang chờ duyệt / vừa đổi lớp.
- * Trả về { sql, params } dùng bí danh bảng "sch" và tham số $1..$6.
+ * [CL1] LỚP LÀ GỐC: tra lớp trong dữ liệu Admin đã nhập (Khung CTĐT + lịch trường) để biết lớp thuộc ngành nào, khóa nào.
+ * Không đoán khóa từ chữ số trong tên lớp, không tin ngành SV tự khai.
+ * @returns {{ known: boolean, pairs: {major: string, cohortKey: string}[], majors: string[], cohorts: string[] }}
+ */
+const resolveClassInfo = async (className) => {
+  const cls = String(className || '').trim();
+  if (!cls) return { known: false, pairs: [], majors: [], cohorts: [] };
+  const { rows } = await pool.query(
+    `SELECT MIN(TRIM(m)) AS major, ${COHORT_KEY_SQL('c')} AS ck
+     FROM (
+       SELECT faculty_major AS m, cohort AS c FROM schedules
+        WHERE schedule_scope = 'academic' AND UPPER(TRIM(class_name)) = UPPER($1)
+       UNION ALL
+       SELECT major_name, cohort FROM curriculum_plans WHERE UPPER(TRIM(class_name)) = UPPER($1)
+     ) x
+     WHERE m IS NOT NULL AND TRIM(m) <> ''
+     GROUP BY LOWER(TRIM(m)), ${COHORT_KEY_SQL('c')}`,
+    [cls]
+  );
+  // Ngành đã có khóa cụ thể thì bỏ dòng "không ghi khóa" của cùng ngành (tránh mở lịch chung của mọi khóa)
+  const withKey = new Set(rows.filter((r) => r.ck).map((r) => r.major.toLowerCase()));
+  const pairs = rows
+    .filter((r) => r.ck || !withKey.has(r.major.toLowerCase()))
+    .map((r) => ({ major: r.major, cohortKey: r.ck || '' }));
+  const majors = [...new Map(pairs.map((p) => [p.major.toLowerCase(), p.major])).values()];
+  const cohorts = [...new Set(pairs.map((p) => p.cohortKey).filter(Boolean))].map((k) => `K${k}`);
+  return { known: pairs.length > 0, pairs, majors, cohorts };
+};
+
+/**
+ * [SC3][CL1] Điều kiện "lịch của chính sinh viên này" — dùng chung cho Thời khóa biểu (/student-schedule), hệ luật và WRR:
+ * - lịch có user_id của SV: luôn tính (lịch cá nhân);
+ * - lịch trường: chỉ khi hồ sơ đã duyệt, và
+ *     + lịch ghi đúng lớp của SV, hoặc
+ *     + lịch chung (để trống lớp) của đúng NGÀNH + KHÓA mà lớp thuộc về (tra từ CTĐT/lịch, không theo ngành SV khai).
+ *   Lớp chưa có trong dữ liệu -> không nhận lịch chung của ngành nào.
+ * Trả về { sql, params ($1..$5, bí danh bảng "sch"), user, classInfo }.
  */
 const ownScheduleFilter = async (userId) => {
   const u = (await pool.query(
@@ -37,19 +74,34 @@ const ownScheduleFilter = async (userId) => {
      FROM users WHERE id = $1`,
     [userId]
   )).rows[0] || {};
-  const cohortMatch = (u.class_name || '').match(/K?(\d{2})/i) || (u.student_code || '').match(/(\d{2})/);
-  const cohort = cohortMatch ? `K${cohortMatch[1]}` : 'K23';
+  const classInfo = u.approved ? await resolveClassInfo(u.class_name) : { known: false, pairs: [], majors: [], cohorts: [] };
   return {
     sql: `(
            sch.user_id = $1
            OR (
-             $2::boolean AND $3 <> '' AND sch.schedule_scope = 'academic'
-             AND sch.faculty_major ILIKE $3
-             AND (sch.cohort ILIKE $4 OR sch.cohort IS NULL OR sch.cohort = '' OR sch.cohort ILIKE '%' || $5 || '%')
-             AND ($6::text IS NULL OR sch.class_name IS NULL OR sch.class_name = '' OR sch.class_name = $6)
+             $2::boolean AND sch.schedule_scope = 'academic'
+             AND (
+               ($3::text <> '' AND UPPER(TRIM(sch.class_name)) = $3)
+               OR (
+                 (sch.class_name IS NULL OR TRIM(sch.class_name) = '')
+                 AND EXISTS (
+                   SELECT 1 FROM unnest($4::text[], $5::text[]) AS p(m, k)
+                   WHERE LOWER(TRIM(sch.faculty_major)) = LOWER(p.m)
+                     AND (p.k = '' OR sch.cohort IS NULL OR TRIM(sch.cohort) = '' OR ${COHORT_KEY_SQL('sch.cohort')} = p.k)
+                 )
+               )
+             )
            )
          )`,
-    params: [userId, !!u.approved, u.faculty || '', cohort, cohort.replace(/\D/g, ''), u.class_name || null],
+    params: [
+      userId,
+      !!u.approved,
+      String(u.class_name || '').trim().toUpperCase(),
+      classInfo.pairs.map((p) => p.major),
+      classInfo.pairs.map((p) => p.cohortKey),
+    ],
+    user: u,
+    classInfo,
   };
 };
 
@@ -131,4 +183,4 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   return facts;
 };
 
-module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter };
+module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey };

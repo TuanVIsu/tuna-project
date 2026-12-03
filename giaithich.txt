@@ -460,3 +460,22 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     Bổ sung (SC4): lộ trình tự học WRR cũng đọc lịch bằng điều kiện "cùng ngành" nên lấy môn và né giờ theo lịch của lớp
     khác. Điều kiện "lịch của chính sinh viên" được gom thành một hàm duy nhất (ownScheduleFilter trong rules/facts.js) cho
     cả hệ luật và WRR. Một nguồn sự thật thì sau này sửa luật lọc ở một chỗ, không còn cảnh nơi này đúng, nơi kia sai.
+
+69. Vì sao chuyển sang "lớp là gốc" để xác định ngành và khóa?
+    Trước đây server xác định lịch theo hai thông tin không đáng tin:
+    - Ngành do sinh viên tự chọn. Form mặc định chọn HTTT, nên lớp KTPM2311 vẫn nhận lịch chung của HTTT.
+    - Khóa đoán bằng 2 chữ số đầu trong tên lớp. "DH11CNTT23" bị đoán thành K11; không có số thì mặc định K23.
+      Khóa lại được so theo kiểu "chứa" (%23%), và mỗi nơi chuẩn hóa một kiểu.
+    Thực tế ở trường, mỗi lớp sinh hoạt thuộc đúng một ngành và một khóa, và Admin đã ghi đủ ngành, khóa, lớp khi nhập
+    Khung CTĐT và lịch. Dữ liệu chuẩn có sẵn nên không cần đoán:
+    - Tra lớp trong curriculum_plans và schedules (academic) để ra cặp (ngành, khóa).
+    - Khóa chuẩn hóa về 2 số cuối, cùng quy ước validateMajorAndCohort đang dùng.
+    - Lịch hiện ra = lịch ghi đúng lớp + lịch chung (trống lớp) của đúng ngành và khóa của lớp + lịch cá nhân.
+    - Lớp chưa có dữ liệu chỉ nhận lịch ghi đúng tên lớp. Thà không hiện còn hơn hiện lịch của ngành khác.
+    Điều kiện này nằm trong một hàm duy nhất (ownScheduleFilter) cho Thời khóa biểu, hệ luật và WRR, nên ba nơi
+    không thể nói khác nhau.
+    Đánh đổi: lớp chưa được nhập vào CTĐT sẽ không thấy lịch chung. Màn duyệt cảnh báo lớp chưa có dữ liệu để Admin
+    bổ sung, và form Sửa hồ sơ nhắc sinh viên kiểm tra tên lớp ngay khi gõ.
+    Giao diện: <select> gốc mở danh sách do trình duyệt tự vẽ, nằm ngoài khung modal, che nút Lưu và không chỉnh được
+    bằng CSS. Đổi sang danh sách nút chọn (radiogroup) nằm trong modal; modal giới hạn chiều cao theo màn hình và cuộn
+    được, nên màn nhỏ vẫn thấy nút Lưu.

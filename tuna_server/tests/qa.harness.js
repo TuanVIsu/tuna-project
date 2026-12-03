@@ -681,6 +681,38 @@ async function run() {
   const wrrSubs = (await q(`SELECT DISTINCT subject FROM learning_timelines WHERE user_id = $1`, [scU])).map((x) => x.subject);
   check('TC-RB08', 'Đúng', 'Lộ trình WRR chỉ lấy môn từ lịch lớp mình', 'Không gửi môn; có lịch lớp mình + lớp khác cùng ngành', 'Có "Lớp Mình", không có "Lớp Khác"', r.status === 200 && wrrSubs.includes('QA Môn Lớp Mình') && !wrrSubs.includes('QA Môn Lớp Khác'), `${r.status} ${short(wrrSubs)}`);
 
+  // ---------------- 15. [CL1] LỚP LÀ GỐC: NGÀNH + KHÓA LẤY TỪ LỚP (CTĐT / LỊCH), KHÔNG ĐOÁN, KHÔNG TIN NGÀNH SV KHAI ----------------
+  await q(`INSERT INTO curriculum_plans (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, subject_code, subject_name, credits) VALUES
+           ('QA1', 'QA Ngành CL', 'K23', 'QACL2311', '2023-2024', 1, 'HK1', 'QACL01', 'QA CL Môn', 3),
+           ('QA1', 'QA Ngành CL', 'K23', 'QADUP2311', '2023-2024', 1, 'HK1', 'QACL02', 'QA CL Môn 2', 3)`);
+  await q(`INSERT INTO schedules (schedule_scope, faculty_major, cohort, class_name, title, schedule_type, specific_date, start_period, end_period) VALUES
+           ('academic','QA Ngành CL','K23',NULL,'QA CL chung K23','exam','2026-12-15',1,3),
+           ('academic','QA Ngành CL','2023',NULL,'QA CL chung 2023','study','2026-12-15',4,6),
+           ('academic','QA Ngành CL','K24',NULL,'QA CL chung K24','exam','2026-12-15',7,9),
+           ('academic','QA Ngành CLHT','K23',NULL,'QA CL chung ngành khai','exam','2026-12-15',1,3),
+           ('academic','QA Ngành CL','K24','QADUP2311','QA CL dup K24','study','2026-12-16',1,3)`);
+  const clUsers = await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,student_code,class_name,faculty) VALUES
+           ('cl1@student.ctuet.edu.vn','QA CL Sai Ngành','student',true,true,'approved','QACL001','QACL2311','QA Ngành CLHT'),
+           ('cl2@student.ctuet.edu.vn','QA CL Lớp Lạ','student',true,true,'approved','QAKT2311','QAKT2311','QA Ngành CLHT'),
+           ('cl3@student.ctuet.edu.vn','QA CL Dup','student',true,false,'pending','QACL003','QADUP2311','QA Ngành CL') RETURNING id`);
+  const clTitles = async (uid) => {
+    const x = await call('GET', '/api/schedules/student-schedule', { token: tok(uid) });
+    return (x.data?.data || []).map((d) => d.title).filter((t) => /^QA CL/.test(t));
+  };
+  let tl = await clTitles(clUsers[0].id);
+  check('TC-CL01', 'Đúng', 'Lớp có trong CTĐT nhưng SV khai sai ngành', 'Lớp QACL2311 (CTĐT: QA Ngành CL, K23), SV khai "QA Ngành CLHT"', 'Lịch chung của ngành CL K23; KHÔNG có lịch ngành khai sai', tl.includes('QA CL chung K23') && !tl.includes('QA CL chung ngành khai'), short(tl));
+  check('TC-CL02', 'Biên', 'Khóa ghi "2023" khớp K23, lịch K24 không hiện', 'Lịch chung cohort "2023" và "K24"', 'Có "chung 2023", không có "chung K24"', tl.includes('QA CL chung 2023') && !tl.includes('QA CL chung K24'), short(tl));
+  tl = await clTitles(clUsers[1].id);
+  check('TC-CL03', 'Đúng', 'Lớp chưa có dữ liệu (KTPM) không nhận lịch chung', 'Lớp QAKT2311 chưa có CTĐT/lịch, ngành khai "QA Ngành CLHT" (có lịch chung K23)', 'Không có lịch chung nào', tl.length === 0, short(tl));
+  r = await call('GET', '/api/users/class-info?className=qacl2311', { token: tok(clUsers[0].id) });
+  check('TC-CL04', 'Đúng', 'Mini App tra lớp khi sửa hồ sơ', 'GET /users/class-info?className=qacl2311', 'known, ngành "QA Ngành CL", khóa K23', r.status === 200 && r.data.known === true && r.data.majors?.[0] === 'QA Ngành CL' && r.data.cohorts?.join() === 'K23', short(r.data));
+  r = await call('GET', '/api/users/pending', { token: ADM });
+  const dup = (r.data?.data || []).find((x) => x.studentCode === 'QACL003');
+  const kt = (await call('GET', '/api/users/class-info?className=QAKT2311', { token: tok(clUsers[1].id) })).data;
+  check('TC-CL05', 'Biên', 'Lớp nằm ở 2 khóa / lớp chưa có dữ liệu: Admin được báo', 'QADUP2311 có CTĐT K23 + lịch K24; QAKT2311 chưa có', 'classCohorts "K23 | K24"; QAKT2311 known=false', dup?.classCohorts === 'K23 | K24' && dup?.classKnown === true && kt?.known === false, short([dup?.classCohorts, kt?.known]));
+  r = await call('GET', '/api/users/class-info?className=QACL2311');
+  check('TC-CL06', 'Phân quyền', 'Tra lớp khi chưa đăng nhập', 'không token', '401', r.status === 401, r.status);
+
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)

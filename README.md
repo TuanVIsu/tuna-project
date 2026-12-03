@@ -21,6 +21,24 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Lớp là gốc: ngành và khóa của sinh viên lấy theo lớp (CL1)
+
+Triệu chứng: sinh viên khai lớp KTPM2311 (ngành này chưa có thời khóa biểu) nhưng chọn ngành "Hệ Thống Thông Tin", nên vẫn thấy lịch chung của HTTT K23. Thêm một lỗi giao diện: danh sách "Chuyên ngành" (ô chọn gốc của trình duyệt) tràn ra ngoài khung và che nút "Lưu hồ sơ".
+
+Cách làm: lớp sinh hoạt quyết định ngành và khóa, tra từ dữ liệu Admin đã nhập (Khung CTĐT và lịch trường). Hệ thống không còn đoán khóa từ chữ số trong tên lớp và không còn tin ngành sinh viên tự khai.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| CL1 | `resolveClassInfo` tra lớp ra cặp (ngành, khóa). `cohortKey` chuẩn hóa khóa về 2 số cuối ("K23", "2023" đều thành 23). `ownScheduleFilter` (dùng chung cho Thời khóa biểu, hệ luật và WRR) chỉ hiện lịch ghi đúng lớp và lịch chung của đúng ngành, khóa của lớp. Lớp chưa có dữ liệu thì không nhận lịch chung nào | `tuna_server/rules/facts.js`, `tuna_server/routes/schedules.routes.js` (`/student-schedule` bỏ điều kiện riêng) |
+| CL1 | Thêm API `GET /api/users/class-info` để sinh viên tra lớp. `GET /pending` trả `classKnown`, `classMajors`, `classCohorts`. Màn duyệt cảnh báo 3 trường hợp: lớp chưa có dữ liệu, lớp ở nhiều ngành hoặc khóa, ngành khai khác ngành của lớp | `tuna_server/routes/users.routes.js`, `tuna_admin/src/admin/ManageUsers.jsx` |
+| CL1 | Form Sửa hồ sơ: gõ lớp thì app hiện "Lớp · ngành · khóa" và tự chọn ngành; lớp lạ thì hiện nhắc kiểm tra tên lớp. Ô chọn ngành đổi thành danh sách nằm trong modal. Modal được giới hạn chiều cao và cuộn được | `tuna_zalo/src/pages/index/ProfileSection.jsx` |
+
+Kiểm thử:
+- Bộ QA 155/155 đạt, thêm TC-CL01 đến TC-CL06. Trên code cũ, các test này báo lỗi.
+- Kịch bản e2e đổi lớp 12/12 đạt: có bước gõ KTPM2311, tự chọn ngành, kiểm tra modal nằm gọn màn hình.
+- Vòng bấm thử Mini App và Admin: 0 lỗi. Build và ESLint sạch. Không đổi cấu trúc DB.
+- Lưu ý vận hành: lớp nào chưa có trong Khung CTĐT và chưa có lịch riêng thì không thấy lịch chung. Admin cần nhập lớp vào CTĐT; màn duyệt sẽ cảnh báo những lớp này.
+
 ### [03/12/2026 +07:00] Thời khóa biểu / lịch thi hiện sai lớp sau khi sinh viên đổi lớp, MSSV (SC1–SC4)
 
 Triệu chứng: sinh viên đổi lớp, ví dụ từ HTTT2311 sang CNTT2311. Hồ sơ đã về "Chờ duyệt" nhưng Mini App vẫn hiện thời khóa biểu, lịch thi và "Nhiệm vụ hôm nay" của lớp cũ.

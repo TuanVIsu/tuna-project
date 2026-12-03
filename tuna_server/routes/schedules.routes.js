@@ -404,14 +404,10 @@ router.get('/student-schedule', requireUser, async (req, res) => {
       });
     }
 
-    const facultyMajor = user.faculty || 'Hệ Thống Thông Tin';
-    const className = user.class_name;
-    const cohortMatch = (className || '').match(/K?(\d{2})/i) || (user.student_code || '').match(/(\d{2})/);
-    const cohort = cohortMatch ? `K${cohortMatch[1]}` : 'K23';
-    const cleanCohort = cohort.replace(/\D/g, '');
-
+    // [CL1] Lớp là gốc: lịch đúng lớp + lịch chung của đúng ngành/khóa mà lớp thuộc về (điều kiện dùng chung, rules/facts.js)
+    const own = await ownScheduleFilter(user.id);
     let scheduleQuery = `
-      SELECT 
+      SELECT
         sch.id,
         COALESCE(cp.subject_name, sch.title) AS title,
         TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS date,
@@ -419,7 +415,7 @@ router.get('/student-schedule', requireUser, async (req, res) => {
         COALESCE(sch.time_slot, 'Theo tiết học') AS "timeSlot",
         sch.room,
         sch.teacher_name AS teacher,
-        CASE 
+        CASE
           WHEN sch.room ILIKE '%truc tuyen%' THEN 'Lịch trực tuyến'
           WHEN sch.schedule_type = 'exam' THEN 'Lịch thi'
           ELSE 'Lịch học'
@@ -427,20 +423,10 @@ router.get('/student-schedule', requireUser, async (req, res) => {
         sch.schedule_scope AS "scheduleScope"
       FROM schedules sch
       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
-      WHERE (
-        (
-          sch.schedule_scope = 'academic'
-          AND sch.faculty_major ILIKE $1 
-          AND (sch.cohort ILIKE $2 OR sch.cohort IS NULL OR sch.cohort = '' OR sch.cohort ILIKE '%' || $3 || '%')
-          AND ($4::text IS NULL OR sch.class_name IS NULL OR sch.class_name = '' OR sch.class_name = $4)
-        )
-        OR (
-          sch.schedule_scope = 'personal' AND sch.user_id = $5
-        )
-      )
+      WHERE ${own.sql}
       AND sch.specific_date IS NOT NULL
     `;
-    const scheduleParams = [facultyMajor, cohort, cleanCohort, className || null, user.id];
+    const scheduleParams = [...own.params];
 
     if (month && year) {
       scheduleParams.push(Number(month), Number(year));
@@ -458,9 +444,10 @@ router.get('/student-schedule', requireUser, async (req, res) => {
       verificationStatus: 'approved',
       studentInfo: {
         studentCode: user.student_code,
-        faculty: facultyMajor,
-        cohort,
-        className,
+        faculty: own.classInfo.majors[0] || user.faculty || null,
+        cohort: own.classInfo.cohorts[0] || null,
+        className: user.class_name,
+        classKnown: own.classInfo.known,
       },
     });
   } catch (err) {

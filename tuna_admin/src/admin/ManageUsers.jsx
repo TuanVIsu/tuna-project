@@ -307,12 +307,24 @@ const parsedNL = useMemo(() => {
     });
   }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, selectedClass]);
 
-  // [SC2] Lớp đã có lịch/chương trình nhưng thuộc ngành khác ngành sinh viên khai -> trả về tên các ngành đó
-  const classMajorMismatch = (u) => {
-    if (!u?.classMajors || !u.className) return null;
+  // [SC2][CL1] Đối chiếu lớp SV khai với dữ liệu CTĐT + lịch trường (lớp quyết định ngành/khóa, ngành SV khai chỉ để hiển thị)
+  const classWarnings = (u) => {
+    if (!u || !u.className) return [];
+    const list = [];
+    const majors = String(u.classMajors || "").split(" | ").map((m) => m.trim()).filter(Boolean);
+    const cohorts = String(u.classCohorts || "").split(" | ").map((m) => m.trim()).filter(Boolean);
+    if (!u.classKnown) {
+      list.push(`Lớp ${u.className} chưa có trong Khung CTĐT hay lịch nào: SV sẽ chỉ thấy lịch ghi đúng tên lớp`);
+      return list;
+    }
+    if (majors.length > 1 || cohorts.length > 1) {
+      list.push(`Lớp ${u.className} đang thuộc nhiều ngành/khóa (${[...majors, ...cohorts].join(", ")}): kiểm tra lại dữ liệu nhập`);
+    }
     const own = String(u.faculty || "").trim().toLowerCase();
-    const majors = String(u.classMajors).split(" | ").map((m) => m.trim()).filter(Boolean);
-    return majors.some((m) => m.toLowerCase() === own) ? null : majors.join(", ");
+    if (majors.length && !majors.some((m) => m.toLowerCase() === own)) {
+      list.push(`Lớp ${u.className} thuộc ngành ${majors.join(", ")}${cohorts.length ? ` (${cohorts.join(", ")})` : ""}, SV khai "${u.faculty || "(trống)"}"`);
+    }
+    return list;
   };
 
   const handleVerify = (...args) => runBusy("handleVerify", () => handleVerifyImpl(...args));
@@ -322,11 +334,8 @@ const parsedNL = useMemo(() => {
     setActiveMenuData(null);
     if (action === "approve") {
       const u = pendingUsers.find((x) => String(x.id) === String(userId));
-      const other = classMajorMismatch(u);
-      if (other && !window.confirm(`Lớp ${u.className} đang có lịch của ngành "${other}", nhưng sinh viên khai ngành "${u.faculty || "(trống)"}".
-Duyệt như vậy sinh viên sẽ nhận lịch chung của ngành đã khai, không đúng lớp.
-
-Vẫn duyệt?`)) return;
+      const warns = classWarnings(u);
+      if (warns.length && !window.confirm(`${warns.join("\n")}\n\nVẫn duyệt?`)) return;
     }
     try {
       const d = await safeFetchUsersApi(`/verify`, {
@@ -669,12 +678,12 @@ Vẫn duyệt?`)) return;
 
                     <td className="fw-semibold text-secondary">
                       {u.faculty || "Hệ Thống Thông Tin"}
-                      {activeTab === "pending" && classMajorMismatch(u) && (
-                        <div className="small fw-bold text-danger text-wrap" style={{ fontSize: "11px", maxWidth: "220px" }}>
+                      {activeTab === "pending" && classWarnings(u).map((w, i) => (
+                        <div key={i} className="small fw-bold text-danger text-wrap" style={{ fontSize: "11px", maxWidth: "240px" }}>
                           <i className="bi bi-exclamation-triangle-fill me-1"></i>
-                          Lớp {u.className} thuộc ngành: {classMajorMismatch(u)}
+                          {w}
                         </div>
-                      )}
+                      ))}
                     </td>
                     <td className="text-center"><span className="badge bg-light text-dark border px-2.5 py-1 fw-bold">{u.totalCredits || 0} tín</span></td>
                     <td className="text-center">

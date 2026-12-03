@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · SC1–SC4 (lịch đúng lớp sau khi đổi hồ sơ) · DQ1
+> Cập nhật lần cuối: 03/12/2026 · CL1 (lớp là gốc: ngành + khóa theo lớp) · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -78,7 +78,7 @@ TUNA/
 | routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành | — | db |
 | routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
 | routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
-| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung với WRR) | db |
+| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung cho /student-schedule, luật, WRR), `resolveClassInfo` (lớp -> ngành/khóa từ CTĐT + lịch), `cohortKey` | db |
 | rules/studyRules.js | Cơ sở tri thức R1–R6 | mảng luật | — |
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
 | sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
@@ -192,7 +192,7 @@ Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng
 | /api/exams | GET /admin/list, GET /admin/:id, POST /admin/create, PATCH /admin/:id/toggle, DELETE /admin/:id [A]; POST /attempt, GET /:id [U] | exams.routes |
 | /api/library | GET /, GET /curriculum-sync-subjects, GET /majors [—]; POST /batch, PUT /:id, PATCH /:id/toggle-status, DELETE /:id, POST /exams/upload-excel [A] | library.routes |
 | /api/community (+ /api/admin/community) | GET /messages/:category, GET /categories [—]; POST /messages, POST /messages/recall, GET /user-status/:userId [U]; GET /messages, DELETE /messages/:id, POST /messages/bulk-delete, POST /user/warn, /user/lock, /user/unlock [A] | community.routes |
-| /api/users (+ /api/admin/users) | GET /, GET /pending, POST /verify, PUT /:id, DELETE /:id [A]; POST /sync, /student/link, PUT·DELETE /me/avatar [U]; GET /avatar/:id [—] | users.routes |
+| /api/users (+ /api/admin/users) | GET /, GET /pending, POST /verify, PUT /:id, DELETE /:id [A]; GET /class-info, POST /sync, /student/link, PUT·DELETE /me/avatar [U]; GET /avatar/:id [—] | users.routes |
 | /api/admin/staff | GET·POST /, PUT·DELETE /:id, PATCH /:id/toggle, GET /access-requests, /password-resets, /notifications, POST /approve-access, /approve-reset-password [SA] | staff.routes |
 | /api/admin | GET /stats, POST /toggle-ai [A] | admin.routes |
 | /api/admin/ai, /api/ai, /api | GET stats, POST toggle, PUT settings, POST clear-cache [A]; POST /generate, POST /daily-quiz/generate [U]; GET /bank-questions [—] | ai.routes |
@@ -274,7 +274,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - câu từ tài liệu riêng không được lọt vào bài theo môn;
   - mọi truy vấn ngân hàng chung phải dùng `PUBLIC_BANK_SQL`.
 - **Nợ kỹ thuật đã biết:**
-  - đọc lịch "của sinh viên" ở server phải dùng `ownScheduleFilter` (rules/facts.js); `/student-schedule` vẫn có bản điều kiện riêng tương đương;
+  - đọc lịch "của sinh viên" ở server phải dùng `ownScheduleFilter` (rules/facts.js). Lớp là gốc: lớp chưa có trong CTĐT/lịch thì không nhận lịch chung;
   - lịch lưu trong máy (`user_custom_schedules`) phải xóa mỗi khi hồ sơ đổi; thêm nơi đọc lịch mới thì đọc qua key này;
   - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
   - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect;

@@ -6,6 +6,7 @@ const { publicError, errorStatus } = require('../utils/publicError'); // [P8] kh
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
+const { resolveClassInfo } = require('../rules/facts'); // [CL1]
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
 router.get('/', requireAdmin, async (req, res) => {
@@ -101,24 +102,39 @@ router.get('/pending', requireAdmin, async (req, res) => {
         COALESCE(u.verification_status, 'pending') AS "verificationStatus",
         TO_CHAR(u.created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt",
         COALESCE(u.current_streak, 0) AS "currentStreak",
-        COALESCE(u.longest_streak, 0) AS "longestStreak",
-        -- [SC2] Các ngành đang có lịch/chương trình cho lớp này: Admin đối chiếu với ngành sinh viên khai trước khi duyệt
-        (SELECT string_agg(DISTINCT m, ' | ') FROM (
-           SELECT TRIM(s.faculty_major) AS m FROM schedules s
-            WHERE s.schedule_scope = 'academic' AND UPPER(TRIM(s.class_name)) = UPPER(TRIM(u.class_name))
-           UNION
-           SELECT TRIM(cp.major_name) FROM curriculum_plans cp
-            WHERE UPPER(TRIM(cp.class_name)) = UPPER(TRIM(u.class_name))
-         ) km WHERE m IS NOT NULL AND m <> '') AS "classMajors"
+        COALESCE(u.longest_streak, 0) AS "longestStreak"
        FROM users u
        WHERE (u.verification_status = 'pending' OR u.verification_status = 'rejected' OR u.is_verified = FALSE) 
          AND u.role = 'student'
        ORDER BY u.created_at DESC`
     );
+    // [SC2][CL1] Lớp thuộc ngành/khóa nào theo CTĐT + lịch trường -> Admin đối chiếu trước khi duyệt
+    const cache = new Map();
+    for (const r of rows) {
+      const key = String(r.className || '').trim().toUpperCase();
+      if (!cache.has(key)) cache.set(key, await resolveClassInfo(key));
+      const info = cache.get(key);
+      r.classKnown = info.known;
+      r.classMajors = info.majors.length ? info.majors.join(' | ') : null;
+      r.classCohorts = info.cohorts.length ? info.cohorts.join(' | ') : null;
+    }
     res.json({ success: true, data: rows });
   } catch (err) {
     console.error('Lỗi users.routes:', err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
+  }
+});
+
+// [CL1] SV tra lớp khi sửa hồ sơ: lớp thuộc ngành/khóa nào (để tự chọn ngành, cảnh báo lớp chưa có dữ liệu)
+router.get('/class-info', requireUser, async (req, res) => {
+  try {
+    const cls = cleanText(req.query.className, 50).toUpperCase();
+    if (!cls) return res.json({ success: true, known: false, majors: [], cohorts: [] });
+    const info = await resolveClassInfo(cls);
+    res.json({ success: true, className: cls, known: info.known, majors: info.majors, cohorts: info.cohorts });
+  } catch (err) {
+    console.error('Lỗi /users/class-info:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

@@ -61,6 +61,8 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
   const [classNameInput, setClassNameInput] = useState("");
   const [facultyInput, setFacultyInput] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
+  // [CL1] Tra lớp khi sửa hồ sơ: lớp thuộc ngành/khóa nào theo dữ liệu nhà trường
+  const [classLookup, setClassLookup] = useState(null);
 
   const myUserId = useMemo(() => {
     if (user?.id) return String(user.id);
@@ -90,6 +92,47 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
       }
     } catch (e) {}
   }, [getAuthHeaders]);
+
+  // [CL1] Gõ lớp -> hỏi server lớp thuộc ngành/khóa nào; lớp chỉ thuộc 1 ngành thì tự chọn ngành đó
+  useEffect(() => {
+    const cls = classNameInput.trim().toUpperCase();
+    if (!showEditModal || cls.length < 4) {
+      setClassLookup(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setClassLookup({ cls, loading: true });
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API_BASE}/users/class-info?className=${encodeURIComponent(cls)}`, { headers: getAuthHeaders() });
+        const d = await res.json();
+        if (cancelled || !d.success) return;
+        setClassLookup({ cls, known: !!d.known, majors: d.majors || [], cohorts: d.cohorts || [] });
+        if (d.known && d.majors?.length === 1) {
+          const m = d.majors[0];
+          const canonical = availableFaculties.find((f) => f.toLowerCase() === m.toLowerCase()) || m;
+          setFacultyInput(canonical);
+        }
+      } catch (e) {
+        if (!cancelled) setClassLookup(null);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [classNameInput, showEditModal, getAuthHeaders, availableFaculties]);
+
+  const facultyOptions = useMemo(() => {
+    const seen = new Map();
+    [...availableFaculties, ...(classLookup?.majors || []), facultyInput || ""]
+      .map((f) => String(f || "").trim())
+      .filter(Boolean)
+      .forEach((f) => { if (!seen.has(f.toLowerCase())) seen.set(f.toLowerCase(), f); });
+    return [...seen.values()];
+  }, [availableFaculties, classLookup, facultyInput]);
+  const facultyMismatch =
+    classLookup?.known && facultyInput && !classLookup.majors.some((m) => m.toLowerCase() === facultyInput.trim().toLowerCase());
 
   const applyAvatarVersion = (version) => {
     setUser((prev) => {
@@ -606,7 +649,7 @@ const handleSaveProfile = async (e) => {
       {/* Modal Sửa Hồ Sơ */}
       {showEditModal && (
         <div className="fixed inset-0 flex items-center justify-center p-3 z-50 animate-fade-in" style={{ backgroundColor: "rgba(15, 23, 42, 0.65)", backdropFilter: "blur(4px)" }}>
-          <div className="sheet-enter bg-white p-5 rounded-3xl shadow-2xl w-full border border-slate-200" style={{ maxWidth: "400px" }}>
+          <div className="sheet-enter bg-white p-5 rounded-3xl shadow-2xl w-full border border-slate-200 overflow-y-auto" style={{ maxWidth: "400px", maxHeight: "calc(100dvh - 24px)" }}>
             <div className="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
               <h6 className="font-bold text-slate-900 mb-0 text-sm">Sửa hồ sơ</h6>
               <button type="button" onClick={() => setShowEditModal(false)} aria-label="Đóng" className="tap-target w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center border-0"><i className="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -636,11 +679,44 @@ const handleSaveProfile = async (e) => {
                   {profileErrors.className && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.className}</p>}
                 </div>
               </div>
+              {classLookup && (
+                <p className={`text-xs font-semibold m-0 -mt-1 flex items-start gap-1.5 ${classLookup.loading ? "text-slate-500" : classLookup.known ? "text-emerald-700" : "text-amber-700"}`} aria-live="polite">
+                  <i className={`bi ${classLookup.loading ? "bi-hourglass-split" : classLookup.known ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill"} shrink-0`} aria-hidden="true"></i>
+                  <span>
+                    {classLookup.loading
+                      ? "Đang tra lớp…"
+                      : classLookup.known
+                      ? `Lớp ${classLookup.cls} · ${classLookup.majors.join(", ")}${classLookup.cohorts.length ? ` · ${classLookup.cohorts.join(", ")}` : ""}`
+                      : `Lớp ${classLookup.cls} chưa có thời khóa biểu trên hệ thống. Kiểm tra lại tên lớp.`}
+                  </span>
+                </p>
+              )}
               <div>
-                <label htmlFor="pf-faculty" className="text-slate-600 text-xs font-bold mb-1 block">Chuyên ngành</label>
-                <select id="pf-faculty" value={facultyInput} onChange={(e) => setFacultyInput(e.target.value)} className="w-full h-11 px-3 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#0045ce] bg-white">
-                  {availableFaculties.length > 0 ? availableFaculties.map((f, i) => <option key={i} value={f}>{f}</option>) : <option value={facultyInput || "Hệ Thống Thông Tin"}>{facultyInput || "Hệ Thống Thông Tin"}</option>}
-                </select>
+                <span id="pf-faculty-label" className="text-slate-600 text-xs font-bold mb-1 block">Chuyên ngành</span>
+                {/* [CL1] Danh sách chọn nằm trong modal (select gốc của trình duyệt bị tràn ra ngoài, che nút Lưu) */}
+                <div id="pf-faculty" role="radiogroup" aria-labelledby="pf-faculty-label" className="flex flex-col gap-1.5">
+                  {facultyOptions.map((f) => {
+                    const selected = f === facultyInput;
+                    return (
+                      <button
+                        key={f}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setFacultyInput(f)}
+                        className={`press w-full min-h-[44px] px-3 py-2 rounded-xl border text-left text-sm font-semibold flex items-center justify-between gap-2 ${selected ? "border-[#0045ce] bg-blue-50 text-[#0045ce]" : "border-slate-200 bg-white text-slate-800"}`}
+                      >
+                        <span className="min-w-0 break-words">{f}</span>
+                        <i className={`bi ${selected ? "bi-check-circle-fill" : "bi-circle"} shrink-0`} aria-hidden="true"></i>
+                      </button>
+                    );
+                  })}
+                </div>
+                {facultyMismatch && (
+                  <p className="text-xs text-rose-700 font-semibold m-0 mt-1">
+                    Lớp {classLookup.cls} thuộc ngành {classLookup.majors.join(", ")}. Thời khóa biểu sẽ theo ngành của lớp.
+                  </p>
+                )}
               </div>
               <div className="flex gap-2 mt-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowEditModal(false)} className="press flex-1 h-11 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold bg-slate-50">Hủy</button>
