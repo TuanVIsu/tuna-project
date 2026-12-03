@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [03/12/2026 +07:00] Sửa lỗi "Thử thách hôm nay" bị mất khi chuyển trang (DQ1)
+
+Triệu chứng: sinh viên bấm "Tạo ngay" và thấy câu hỏi. Chuyển sang trang khác rồi quay lại thì mục này báo "Chưa có bài tập hôm nay" và bắt tạo lại, làm tốn token AI.
+
+| Mã | Thay đổi | File thay đổi |
+|---|---|---|
+| DQ1 | `GET /api/tasks` trả `dailyDate` dạng `YYYY-MM-DD` (`TO_CHAR`) thay vì đối tượng Date. Trước đây giá trị này được chuyển thành `"2026-12-02T17:00:00.000Z"` nên không khớp với ngày hôm nay mà client so sánh | `tuna_server/routes/tasks.routes.js` |
+| DQ1 | Thêm test TC-DQ01: lưu bài daily, tải lại danh sách và kiểm tra `dailyDate` | `tuna_server/tests/qa.harness.js` |
+
+Kiểm thử: bộ QA 144/144 đạt. Trên code cũ, TC-DQ01 báo lỗi, chứng tỏ test bắt đúng lỗi này. Không đổi CSDL, không sửa Mini App. Bài đã tạo trước đó sẽ tự hiện lại sau khi deploy server.
+
 ### [02/12/2026 23:30 +07:00] Dọn code dư thừa: nhóm an toàn và nhóm cần xem (DC1–DC19)
 
 Đây là đợt dọn code không đổi hành vi, gồm khoảng 230 dòng và 4 file. Cách tìm code thừa:

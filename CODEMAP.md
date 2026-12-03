@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 02/12/2026 23:45 · commit "chore: remove dead code (DC1–DC19)" (ngay sau `595a404`)
+> Cập nhật lần cuối: 03/12/2026 · DQ1 (dailyDate của GET /api/tasks trả dạng YYYY-MM-DD)
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -67,7 +67,7 @@ TUNA/
 | routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch, lập lộ trình WRR (gọi Python, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
 | routes/timelines.routes.js | CRUD ca tự học của SV | — | auth |
 | routes/documents.routes.js | Tài liệu cá nhân của SV | — | db |
-| routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`) | — | db |
+| routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`); GET trả `dailyDate` dạng `YYYY-MM-DD` | — | db |
 | routes/ai.routes.js | Sinh nội dung AI (bộ đệm theo `content_hash`), ngân hàng câu theo môn, bài thử thách hằng ngày, cấu hình/thống kê AI cho admin | — | gemini, aiQuota, questionBank |
 | routes/questions.routes.js | `POST /from-document`: lấy câu theo đoạn, thiếu mới gọi AI | — | questionBank, chunker, aiQuota |
 | routes/exams.routes.js | Đề thi admin; `/attempt` ghi lượt trả lời, đánh dấu câu `suspect` | — | db |
@@ -261,6 +261,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - nạp đồng thời Tailwind và Bootstrap, nên các class như `px-5` của Bootstrap đè lên Tailwind;
   - muốn chắc chắn thì dùng giá trị cụ thể như `px-[20px]`.
 - **Ngày giờ:**
+  - cột DATE trả qua API phải dùng `TO_CHAR(col, 'YYYY-MM-DD')`; client so khớp chuỗi ngày (lỗi DQ1);
   - server và CSDL chạy giờ UTC;
   - mọi phép tính "hôm nay" phải dùng `TODAY_VN` trong `config/streak.js`.
 - **Route gắn nhiều tiền tố:**

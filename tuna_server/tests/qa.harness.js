@@ -179,6 +179,11 @@ async function run() {
   r = await call('POST', '/api/timelines', { token: A, body: { title: 'Ôn CSDL', timelineDate: '2026-12-10' } });
   const tlA = r.data?.data?.id;
   check('TC-H01', 'Chuẩn', 'Thêm ca tự học', 'title, ngày hợp lệ', '200', r.status === 200 && !!tlA, r.status);
+  // [DQ1] Thử thách hôm nay: dailyDate trả về phải đúng dạng YYYY-MM-DD (client so khớp chuỗi với ngày hôm nay)
+  await call('POST', '/api/tasks', { token: A, body: { id: 'daily_quiz_QA_2026-12-03', featureId: 'quiz', docName: '[Hôm nay] QA', status: 'done', resultData: [{ q: 1 }], isDaily: true, dailyDate: '2026-12-03' } });
+  r = await call('GET', '/api/tasks', { token: A });
+  const dq = (r.data?.data || []).find((x) => x.id === 'daily_quiz_QA_2026-12-03');
+  check('TC-DQ01', 'Đúng', 'Thử thách hôm nay còn sau khi tải lại danh sách', 'GET /tasks sau khi lưu bài daily', 'dailyDate = "2026-12-03"', dq?.dailyDate === '2026-12-03' && dq?.isDaily === true, short(dq && { dailyDate: dq.dailyDate, isDaily: dq.isDaily }));
   r = await call('PUT', `/api/timelines/${tlA}`, { token: B, body: { title: 'HACK' } });
   check('TC-I04', 'IDOR', 'SV B sửa ca tự học của A', `PUT /timelines/${tlA}`, '404', r.status === 404, r.status);
   r = await call('DELETE', `/api/timelines/${tlA}`, { token: B });

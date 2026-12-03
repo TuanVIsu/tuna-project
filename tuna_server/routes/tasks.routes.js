@@ -37,7 +37,7 @@ router.get('/', requireUser, async (req, res) => {
         COALESCE(is_saved, false) AS "isSaved",
         COALESCE(hidden_in_history, false) AS "hiddenInHistory",
         COALESCE(is_daily, false) AS "isDaily",
-        daily_date AS "dailyDate",
+        TO_CHAR(daily_date, 'YYYY-MM-DD') AS "dailyDate",
         created_at AS "createdAt",
         TO_CHAR(created_at, 'HH24:MI DD/MM') AS "time"
       FROM ai_tasks

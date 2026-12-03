@@ -422,3 +422,17 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       đã được hoàn tác. Từ nay sau mỗi đợt xóa phải chạy thêm ESLint no-undef (bắt biến chưa định nghĩa ngay lúc quét).
     - Thư viện trong package.json chưa gỡ, vì gỡ sẽ đổi file lock và có thư viện được build dùng ngầm (sass biên dịch
       .scss, postcss cho Tailwind), nên cần duyệt riêng.
+
+67. Vì sao "Thử thách hôm nay" vừa tạo xong, chuyển trang quay lại thì mất và bắt tạo lại?
+    Câu hỏi không bị xóa: lúc tạo, Mini App lưu vào máy và gửi lên bảng ai_tasks (cột daily_date kiểu DATE).
+    Khi đọc ra, thư viện pg đổi giá trị DATE thành đối tượng Date của JavaScript lấy mốc 0 giờ theo giờ máy chủ, và
+    khi trả JSON thì nó thành chuỗi "2026-12-02T17:00:00.000Z" (lệch cả ngày khi nhìn theo UTC).
+    Màn Bài tập nhận ra bài hôm nay bằng phép so chuỗi dailyDate === "2026-12-03".
+    Ngay sau khi tạo, app dùng bản trong máy nên vẫn thấy. Khi quay lại trang, danh sách tải từ server đè lên bản
+    trong máy (cùng id), phép so sánh sai, app tưởng chưa có bài và hiện nút "Tạo ngay". Mỗi lần bấm lại tốn token.
+    Cách sửa: server trả ngày dạng chuỗi bằng TO_CHAR(daily_date, 'YYYY-MM-DD').
+    Vì sao sửa ở server thay vì ở app:
+    - Chuỗi ISO mang múi giờ, nên app phải tự đổi về giờ Việt Nam; máy chủ chạy UTC hay UTC+7 lại cho kết quả khác
+      nhau, dễ lệch ngày.
+    - Sửa tại chỗ dữ liệu bị đổi dạng thì mọi nơi dùng API này đều nhận đúng một dạng ngày thống nhất.
+    Bài học: cột DATE trả qua API nên luôn dùng TO_CHAR (như các route lịch đã làm), không trả thẳng đối tượng Date.

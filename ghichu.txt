@@ -350,3 +350,8 @@ Kiểm thử: test:qa 143/143 sau mỗi đợt; build Mini App + Admin; node --c
       Gemini ở môi trường thử).
       (Lần chạy giữa đợt có 1 ca TC-NT05 lỗi do 6 dòng học liệu giả "E2E…" script e2e chèn vào CSDL kiểm thử; đã xóa
       trên CSDL kiểm thử 55432 và sửa script e2e tự dọn; không liên quan code.)
+
+[03/12/2026 +07:00] DQ1: "Thử thách hôm nay" bị mất khi chuyển trang
+tuna_server/routes/tasks.routes.js (GET /): daily_date AS "dailyDate" -> TO_CHAR(daily_date, 'YYYY-MM-DD') AS "dailyDate".
+tuna_server/tests/qa.harness.js: thêm TC-DQ01 (POST bài daily rồi GET /tasks, dailyDate phải = '2026-12-03').
+Kiểm thử: QA 144/144 đạt; khi tạm bỏ bản sửa thì TC-DQ01 lỗi (đã xác nhận test bắt được lỗi).
