@@ -365,4 +365,6 @@ SC2 users.routes.js GET /pending: thêm "classMajors" (ngành có lịch academi
 SC3 rules/facts.js: lịch cho luật = user_id của SV, hoặc academic khi đã duyệt + khớp ngành/khóa/lớp (giống /student-schedule);
       dailyProgress.js: resetTodayFocus(); ProfileSection gọi khi lưu hồ sơ và khi đổi trạng thái duyệt.
 Test: qa.harness TC-UV01/02, TC-RB06/07 -> 148/148; scratchpad/sc_e2e.js 9/9; e2e SHALLOW tab 0,4,h + Admin: 0 lỗi.
-Còn lại: schedules.routes generate-wrr-plan (dòng ~1068, ~1192) vẫn lọc lịch theo "faculty_major ILIKE" (chưa theo lớp) — chờ duyệt.
+SC4 (đã duyệt WRR): rules/facts.js tách ownScheduleFilter(userId) -> { sql, params $1..$6, bí danh sch }, buildFacts dùng lại;
+      schedules.routes generate-wrr-plan: 2 truy vấn (lấy môn khi không gửi danh sách, né trùng giờ) dùng ownScheduleFilter thay "faculty_major ILIKE";
+      bỏ biến thừa userFaculty, user. Test TC-RB08 (149/149; trên code cũ TC-RB08 lỗi).

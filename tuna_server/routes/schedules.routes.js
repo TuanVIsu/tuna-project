@@ -1,7 +1,7 @@
 // routes/schedules.routes.js
 const express = require('express');
 const router = express.Router();
-const { buildFacts, sameSubject } = require('../rules/facts'); // [RB-4]
+const { buildFacts, sameSubject, ownScheduleFilter } = require('../rules/facts'); // [RB-4] [SC4]
 const { run: runRules } = require('../rules/engine');
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
@@ -1038,9 +1038,6 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
       return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ người dùng!' });
     }
 
-    const user = userRes.rows[0];
-    const userFaculty = user.faculty || req.body.facultyMajor || 'Hệ Thống Thông Tin';
-
     // 2. GPA & MỤC TIÊU
     const gpaRes = await pool.query(
       `SELECT 
@@ -1063,12 +1060,14 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
 
     if (targetSubjects.length === 0) {
       // Ưu tiên lấy các môn đang có trong thời khóa biểu chính khóa của sinh viên
+      // [SC4] Chỉ lịch của đúng lớp SV (đã duyệt) + lịch cá nhân, không lấy lịch mọi lớp cùng ngành
+      const own = await ownScheduleFilter(userId);
       const scheduleSubs = await pool.query(
-        `SELECT DISTINCT title FROM schedules 
-         WHERE (user_id = $1 OR faculty_major ILIKE $2) 
-           AND specific_date >= CURRENT_DATE - INTERVAL '14 days' 
+        `SELECT DISTINCT sch.title FROM schedules sch
+         WHERE ${own.sql}
+           AND sch.specific_date >= CURRENT_DATE - INTERVAL '14 days' 
          LIMIT 4`,
-        [userId, `%${userFaculty}%`]
+        own.params
       ).catch(() => ({ rows: [] }));
 
       if (scheduleSubs.rows.length > 0) {
@@ -1186,12 +1185,14 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
     await pool.query(`DELETE FROM learning_timelines WHERE user_id = $1`, [userId]).catch(() => {});
 
     // 7. LẤY TOÀN BỘ LỊCH HỌC CHÍNH KHÓA ĐỂ NÉ TRÙNG GIỜ
+    // [SC4] Né trùng giờ theo lịch của đúng lớp SV, không né lịch của lớp khác cùng ngành
+    const ownSch = await ownScheduleFilter(userId);
     const classSchedulesRes = await pool.query(
-      `SELECT TO_CHAR(specific_date, 'YYYY-MM-DD') AS date, start_period, end_period 
-       FROM schedules 
-       WHERE (user_id = $1 OR faculty_major ILIKE $2) 
-         AND specific_date IS NOT NULL`,
-      [userId, `%${userFaculty}%`]
+      `SELECT TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS date, sch.start_period, sch.end_period 
+       FROM schedules sch
+       WHERE ${ownSch.sql}
+         AND sch.specific_date IS NOT NULL`,
+      ownSch.params
     ).catch(() => ({ rows: [] }));
 
     const classScheduleMap = new Set();

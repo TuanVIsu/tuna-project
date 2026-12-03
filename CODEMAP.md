@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 03/12/2026 · SC1–SC3 (lịch đúng lớp sau khi đổi hồ sơ) · DQ1
+> Cập nhật lần cuối: 03/12/2026 · SC1–SC4 (lịch đúng lớp sau khi đổi hồ sơ) · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -78,7 +78,7 @@ TUNA/
 | routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành | — | db |
 | routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
 | routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
-| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey` | db |
+| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung với WRR) | db |
 | rules/studyRules.js | Cơ sở tri thức R1–R6 | mảng luật | — |
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
 | sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
@@ -274,7 +274,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - câu từ tài liệu riêng không được lọt vào bài theo môn;
   - mọi truy vấn ngân hàng chung phải dùng `PUBLIC_BANK_SQL`.
 - **Nợ kỹ thuật đã biết:**
-  - `generate-wrr-plan` (schedules.routes) vẫn lấy lịch theo `faculty_major ILIKE`, chưa lọc theo lớp như `rules/facts.js`;
+  - đọc lịch "của sinh viên" ở server phải dùng `ownScheduleFilter` (rules/facts.js); `/student-schedule` vẫn có bản điều kiện riêng tương đương;
   - lịch lưu trong máy (`user_custom_schedules`) phải xóa mỗi khi hồ sơ đổi; thêm nơi đọc lịch mới thì đọc qua key này;
   - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
   - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect;

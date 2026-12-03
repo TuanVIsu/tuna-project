@@ -25,13 +25,12 @@ const sameSubject = (a, b) => {
 };
 
 /**
- * @param {number} userId
- * @param {{ subjects?: string[], targetGoal?: string }} input  môn trong hồ sơ học tập của SV (app gửi lên)
+ * [SC3] Điều kiện "lịch của chính sinh viên này" — dùng chung cho hệ luật, lộ trình WRR (và khớp GET /schedules/student-schedule):
+ * lịch có user_id của SV luôn tính; lịch trường chỉ khi hồ sơ đã duyệt và khớp ngành + khóa + lớp (lớp trống = lịch chung ngành/khóa).
+ * Trước đây lọc "faculty_major ILIKE %ngành%" -> lấy lịch của mọi lớp cùng ngành, kể cả khi SV đang chờ duyệt / vừa đổi lớp.
+ * Trả về { sql, params } dùng bí danh bảng "sch" và tham số $1..$6.
  */
-const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}) => {
-  // [SC3] Lịch dùng cho luật phải đúng lịch SV được xem (cùng điều kiện với GET /schedules/student-schedule):
-  // lịch cá nhân luôn tính; lịch trường chỉ khi hồ sơ đã duyệt và khớp ngành + khóa + lớp (lớp trống = lịch chung ngành/khóa).
-  // Trước đây lọc "faculty_major ILIKE %ngành%" -> lấy lịch của mọi lớp cùng ngành, kể cả khi SV đang chờ duyệt / vừa đổi lớp.
+const ownScheduleFilter = async (userId) => {
   const u = (await pool.query(
     `SELECT COALESCE(faculty, '') AS faculty, class_name, student_code,
             (COALESCE(is_verified, false) AND COALESCE(verification_status, 'pending') = 'approved') AS approved
@@ -40,13 +39,8 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   )).rows[0] || {};
   const cohortMatch = (u.class_name || '').match(/K?(\d{2})/i) || (u.student_code || '').match(/(\d{2})/);
   const cohort = cohortMatch ? `K${cohortMatch[1]}` : 'K23';
-  const [schedRes, statRes, lastRes, streakRes] = await Promise.all([
-    pool.query(
-      `SELECT COALESCE(cp.subject_name, sch.title) AS title, sch.schedule_type,
-              TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS d, (sch.specific_date - ${TODAY_VN}) AS days
-       FROM schedules sch
-       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
-       WHERE (
+  return {
+    sql: `(
            sch.user_id = $1
            OR (
              $2::boolean AND $3 <> '' AND sch.schedule_scope = 'academic'
@@ -54,10 +48,27 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
              AND (sch.cohort ILIKE $4 OR sch.cohort IS NULL OR sch.cohort = '' OR sch.cohort ILIKE '%' || $5 || '%')
              AND ($6::text IS NULL OR sch.class_name IS NULL OR sch.class_name = '' OR sch.class_name = $6)
            )
-         )
+         )`,
+    params: [userId, !!u.approved, u.faculty || '', cohort, cohort.replace(/\D/g, ''), u.class_name || null],
+  };
+};
+
+/**
+ * @param {number} userId
+ * @param {{ subjects?: string[], targetGoal?: string }} input  môn trong hồ sơ học tập của SV (app gửi lên)
+ */
+const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}) => {
+  const own = await ownScheduleFilter(userId);
+  const [schedRes, statRes, lastRes, streakRes] = await Promise.all([
+    pool.query(
+      `SELECT COALESCE(cp.subject_name, sch.title) AS title, sch.schedule_type,
+              TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS d, (sch.specific_date - ${TODAY_VN}) AS days
+       FROM schedules sch
+       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
+       WHERE ${own.sql}
          AND sch.specific_date BETWEEN ${TODAY_VN} AND ${TODAY_VN} + 14
        ORDER BY sch.specific_date`,
-      [userId, !!u.approved, u.faculty || '', cohort, cohort.replace(/\D/g, ''), u.class_name || null]
+      own.params
     ),
     pool.query(
       `SELECT subject, COUNT(*)::int AS total, SUM(CASE WHEN is_correct THEN 1 ELSE 0 END)::int AS correct
@@ -120,4 +131,4 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   return facts;
 };
 
-module.exports = { buildFacts, sameSubject, subjectKey };
+module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter };

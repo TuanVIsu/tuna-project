@@ -21,7 +21,7 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
-### [03/12/2026 +07:00] Thời khóa biểu / lịch thi hiện sai lớp sau khi sinh viên đổi lớp, MSSV (SC1–SC3)
+### [03/12/2026 +07:00] Thời khóa biểu / lịch thi hiện sai lớp sau khi sinh viên đổi lớp, MSSV (SC1–SC4)
 
 Triệu chứng: sinh viên đổi lớp, ví dụ từ HTTT2311 sang CNTT2311. Hồ sơ đã về "Chờ duyệt" nhưng Mini App vẫn hiện thời khóa biểu, lịch thi và "Nhiệm vụ hôm nay" của lớp cũ.
 
@@ -30,9 +30,10 @@ Triệu chứng: sinh viên đổi lớp, ví dụ từ HTTT2311 sang CNTT2311. 
 | SC1 | Lịch lưu trong máy (`user_custom_schedules`) bị xóa khi lưu hồ sơ, khi server báo chờ duyệt hoặc bị từ chối, khi đăng xuất. Khi Admin duyệt thì app tải lại lịch theo lớp mới. Trang chủ nạp lại ngay khi lịch lưu thay đổi. Tách hàm `syncStudentSchedules` và `clearScheduleCache` để dùng chung | `tuna_zalo/src/components/ScheduleModal.jsx`, `pages/index/ProfileSection.jsx`, `pages/index/HomeSection.jsx`, `services/session.js` |
 | SC2 | Màn duyệt sinh viên cảnh báo khi lớp sinh viên khai đang có lịch hoặc chương trình đào tạo của ngành khác. Trường hợp này thường là đổi lớp nhưng quên đổi ngành, khiến sinh viên nhận lịch chung của ngành cũ. Admin vẫn duyệt được nhưng phải xác nhận | `tuna_server/routes/users.routes.js` (`GET /pending` trả `classMajors`), `tuna_admin/src/admin/ManageUsers.jsx` |
 | SC3 | Hệ luật gợi ý chỉ dùng lịch sinh viên được phép xem: lịch cá nhân, và lịch trường khi hồ sơ đã duyệt và khớp ngành, khóa, lớp. Trước đây hệ luật lấy lịch của mọi lớp cùng ngành. Môn trọng tâm đã khóa trong ngày được chọn lại khi hồ sơ đổi | `tuna_server/rules/facts.js`, `tuna_zalo/src/services/dailyProgress.js` (`resetTodayFocus`), `ProfileSection.jsx` |
+| SC4 | Lộ trình tự học WRR lấy danh sách môn và né trùng giờ theo lịch của đúng lớp sinh viên (đã duyệt) và lịch cá nhân. Trước đây WRR lấy lịch mọi lớp cùng ngành. Điều kiện lọc gom thành hàm dùng chung `ownScheduleFilter` cho hệ luật và WRR | `tuna_server/rules/facts.js`, `tuna_server/routes/schedules.routes.js` |
 
 Kiểm thử:
-- Bộ QA 148/148 đạt. Có 4 test mới: TC-UV01, TC-UV02, TC-RB06, TC-RB07. Trên code cũ, TC-RB06 và TC-RB07 báo lỗi.
+- Bộ QA 149/149 đạt. Có 5 test mới: TC-UV01, TC-UV02, TC-RB06, TC-RB07, TC-RB08. Trên code cũ, TC-RB06, TC-RB07 và TC-RB08 báo lỗi.
 - Kịch bản e2e đổi lớp (Chrome headless, DB test) 9/9 đạt.
 - Vòng bấm thử các tab Mini App và trang Admin: 0 lỗi. Build và ESLint `no-undef` sạch.
 - Không đổi cấu trúc DB.

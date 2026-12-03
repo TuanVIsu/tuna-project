@@ -675,6 +675,11 @@ async function run() {
   r = await call('POST', '/api/student/recommendations', { token: SC, body: scSubj });
   const r1p = (r.data?.recommendations || []).filter((x) => x.ruleId === 'R1_EXAM_SOON');
   check('TC-RB07', 'Phân quyền', 'Hồ sơ chờ duyệt không nhận gợi ý từ lịch lớp', 'SV đổi lớp -> pending', 'Không có luật R1', r.status === 200 && r1p.length === 0, `${r.status} ${short(r1p)}`);
+  // [SC4] Lộ trình WRR: khi không gửi danh sách môn, lấy môn từ lịch của đúng lớp SV (không lấy lớp khác cùng ngành)
+  await q(`UPDATE users SET is_verified=true, verification_status='approved' WHERE id=$1`, [scU]);
+  r = await call('POST', '/api/timelines/generate-wrr-plan', { token: SC, body: { goalLevel: 'KhaGioi' } });
+  const wrrSubs = (await q(`SELECT DISTINCT subject FROM learning_timelines WHERE user_id = $1`, [scU])).map((x) => x.subject);
+  check('TC-RB08', 'Đúng', 'Lộ trình WRR chỉ lấy môn từ lịch lớp mình', 'Không gửi môn; có lịch lớp mình + lớp khác cùng ngành', 'Có "Lớp Mình", không có "Lớp Khác"', r.status === 200 && wrrSubs.includes('QA Môn Lớp Mình') && !wrrSubs.includes('QA Môn Lớp Khác'), `${r.status} ${short(wrrSubs)}`);
 
 }
 

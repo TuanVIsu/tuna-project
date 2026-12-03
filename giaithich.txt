@@ -457,3 +457,6 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     làm: xem lịch, đổi lớp, về Trang chủ, Admin duyệt.
     Chính kịch bản e2e đã phát hiện nguồn (2): sau khi sửa (1), phần lịch trên Trang chủ đã trống nhưng thẻ "Nhiệm vụ
     hôm nay" vẫn nêu môn của lớp cũ.
+    Bổ sung (SC4): lộ trình tự học WRR cũng đọc lịch bằng điều kiện "cùng ngành" nên lấy môn và né giờ theo lịch của lớp
+    khác. Điều kiện "lịch của chính sinh viên" được gom thành một hàm duy nhất (ownScheduleFilter trong rules/facts.js) cho
+    cả hệ luật và WRR. Một nguồn sự thật thì sau này sửa luật lọc ở một chỗ, không còn cảnh nơi này đúng, nơi kia sai.
