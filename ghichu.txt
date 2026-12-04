@@ -487,3 +487,10 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
   Test: smoke 47/47 (tunaseed + tunaseed_userschema); QA 186/186; vite build admin OK.
 [04/12/2026 +07:00] UI-SC6: ManageSchedules.jsx — itemsPerPage const 8 -> useState(8) + ô chọn 5/8/15/25/50; khối phân trang chép kiểu ManageUsers.jsx (« ‹ x / n › », luôn hiện khi !loading); btn-group loại lịch -> div rounded-pill nền #f1f5f9, nút active #185bf0; setFilterType kèm setCurrentPage(1).
   Không hiện số lượng theo loại: API admin/list lọc type ở server nên chỉ biết số của loại đang chọn. Test: vite build OK; eslint không phát sinh lỗi mới (7 lỗi cũ ở dòng không sửa).
+[04/12/2026 +07:00] CT4: curriculum.routes.js — + cohortDigits, COHORT_KEY_EXPR, classesOfCohort (curriculum_plans UNION users approved), SAME_SUBJECT_WHERE/sameSubjectParams.
+  POST /subject: class_name rỗng -> INSERT cho mọi lớp (transaction), trả classCount. PUT/DELETE /subject/:id?scope=group -> theo nhóm, trả count; không scope giữ nguyên.
+  upload-excel: target_class 'all' -> mọi lớp của khóa (khóa chưa có lớp -> 1 bản class_name NULL, xóa bản NULL cũ cùng ngành+khóa); DELETE + INSERT trong 1 transaction; 0 học phần -> 400, không xóa.
+  ManageCurriculum.jsx: bỏ availableClasses/selectedClass + ô Lớp (Ngành col-md-7, Khóa col-md-5); sửa/xóa gọi ?scope=group, hiện lại nút trên dòng gộp, title + confirm ghi số lớp; modal ghi "Áp dụng cho N lớp"; toast message server.
+[04/12/2026 +07:00] SC6: schedules.routes.js admin/meta-options + classInfo [{className, major, cohortKey}], classes khử trùng. ManageSchedules.jsx: classes = classInfo, classOptions (useMemo lọc ngành + khóa), applyCohort reset filterClass='all', cột Lớp khi filterClass='all' (colCount 9/8).
+[04/12/2026 +07:00] UI-US1: ManageUsers.jsx selectedClass -> searchCode; API gửi className 'all'; lọc u.studentCode includes (upper).
+  Test: smoke 53/53 (+6: thêm/sửa/xóa theo nhóm, sửa không scope 1 dòng, Excel rỗng 400, classInfo HTTT K23); thử tay nạp Excel 'all' HTTT K23 -> 2 lớp x 2 môn, không có "Chưa xếp lớp" (rồi nạp lại seed); QA 186/186; vite build OK; eslint không lỗi mới.

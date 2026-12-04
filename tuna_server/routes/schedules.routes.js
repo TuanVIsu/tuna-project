@@ -298,8 +298,10 @@ router.get('/admin/meta-options', requireAdmin, async (req, res) => {
         WHERE is_active = TRUE
         ORDER BY id ASC
       `),
+      // [SC6] kèm ngành + khóa của từng lớp để ô Lớp chỉ hiện lớp thuộc ngành/khóa đang chọn
       pool.query(`
-        SELECT DISTINCT class_name AS "className"
+        SELECT DISTINCT class_name AS "className", major_name AS "major",
+               RIGHT(regexp_replace(COALESCE(cohort, ''), '[^0-9]', '', 'g'), 2) AS "cohortKey"
         FROM curriculum_plans 
         WHERE class_name IS NOT NULL AND class_name <> ''
         ORDER BY "className" ASC
@@ -339,7 +341,8 @@ router.get('/admin/meta-options', requireAdmin, async (req, res) => {
         majorMap,
         cohortYears,
         cohorts: Array.from(allCohorts),
-        classes: classesRes.rows.map(r => r.className).filter(Boolean)
+        classes: [...new Set(classesRes.rows.map(r => r.className).filter(Boolean))],
+        classInfo: classesRes.rows.filter((r) => r.className)
       }
     });
   } catch (err) {

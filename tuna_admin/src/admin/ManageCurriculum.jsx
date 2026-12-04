@@ -13,11 +13,9 @@ export const ManageCurriculum = () => {
   const { run: runBusy, isBusy } = useBusy();
   const [majorMap, setMajorMap] = useState({});
   const [majors, setMajors] = useState([]);
-  const [availableClasses, setAvailableClasses] = useState(["all"]);
 
   const [selectedMajor, setSelectedMajor] = useState("");
   const [selectedCohort, setSelectedCohort] = useState("");
-  const [selectedClass, setSelectedClass] = useState("all");
 
   const [semestersPerYear, setSemestersPerYear] = useState(3);
   const [selectedYearTab, setSelectedYearTab] = useState(1);
@@ -56,11 +54,9 @@ export const ManageCurriculum = () => {
         if (isMounted && d.success && d.data) {
           const mMap = d.data.majorMap || {};
           const mList = Object.keys(mMap);
-          const clsList = d.data.classes || [];
 
           setMajorMap(mMap);
           setMajors(mList);
-          setAvailableClasses(["all", ...clsList]);
 
           if (mList.length > 0) {
             const initMajor = mList[0];
@@ -99,7 +95,7 @@ export const ManageCurriculum = () => {
       const qSem = new URLSearchParams({
         major: selectedMajor,
         cohort: selectedCohort,
-        className: selectedClass,
+        className: "all", // [CT4] khung quản lý theo ngành + khóa, không lọc lớp
         semester: selectedSemester,
       }).toString();
 
@@ -111,7 +107,7 @@ export const ManageCurriculum = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedMajor, selectedCohort, selectedClass, selectedSemester, getHeaders]);
+  }, [selectedMajor, selectedCohort, selectedSemester, getHeaders]);
 
   useEffect(() => {
     fetchCurriculum();
@@ -139,7 +135,7 @@ export const ManageCurriculum = () => {
     data.append("file", file);
     data.append("target_major", selectedMajor);
     data.append("target_cohort", selectedCohort);
-    data.append("target_class", selectedClass);
+    data.append("target_class", "all"); // [CT4] server nạp cho mọi lớp của khóa
 
     setUploading(true);
     try {
@@ -168,14 +164,15 @@ export const ManageCurriculum = () => {
     e.preventDefault();
     try {
       const isEdit = !!editingItem;
-      const url = isEdit ? `${API_BASE}/curriculum/subject/${editingItem.id}` : `${API_BASE}/curriculum/subject`;
+      // [CT4] sửa theo nhóm: đổi môn này ở mọi lớp của khóa (dòng trên trang là dòng gộp)
+      const url = isEdit ? `${API_BASE}/curriculum/subject/${editingItem.id}?scope=group` : `${API_BASE}/curriculum/subject`;
       const method = isEdit ? "PUT" : "POST";
 
       const payload = {
         ...formData,
         major_name: selectedMajor,
         cohort: selectedCohort,
-        class_name: selectedClass === "all" ? null : selectedClass,
+        class_name: null, // [CT4] server thêm cho mọi lớp của khóa
         semester_index: selectedSemester,
         semester_name: `Học kỳ ${selectedSemester}`,
       };
@@ -185,6 +182,7 @@ export const ManageCurriculum = () => {
       if (d.success) {
         setShowModal(false);
         setEditingItem(null);
+        if (d.message) showToast(d.message);
         fetchCurriculum();
       } else {
         showToast(d.message || "Không thể lưu môn học");
@@ -197,12 +195,14 @@ export const ManageCurriculum = () => {
   // 6. Xóa học phần
   const handleDelete = (...args) => runBusy("handleDelete", () => handleDeleteImpl(...args));
 
-  const handleDeleteImpl = async (id, name) => {
-    if (!window.confirm(`Xác nhận xóa môn "${name}" khỏi Học kỳ ${selectedSemester}?`)) return;
+  const handleDeleteImpl = async (id, name, classCount = 1) => {
+    const scopeText = classCount > 1 ? ` của cả ${classCount} lớp trong khóa` : "";
+    if (!window.confirm(`Xác nhận xóa môn "${name}" khỏi Học kỳ ${selectedSemester}${scopeText}?`)) return;
     try {
-      const res = await fetch(`${API_BASE}/curriculum/subject/${id}`, { method: "DELETE", headers: getHeaders() });
+      const res = await fetch(`${API_BASE}/curriculum/subject/${id}?scope=group`, { method: "DELETE", headers: getHeaders() });
       const d = await res.json();
-      if (d.success) fetchCurriculum();
+      if (d.success) { showToast(d.message || "Đã xóa học phần!"); fetchCurriculum(); }
+      else showToast(d.message || "Không thể xóa môn học");
     } catch (e) {
       showToast("Lỗi khi xóa môn học");
     }
@@ -296,9 +296,9 @@ export const ManageCurriculum = () => {
           </div>
         </div>
 
-        {/* Bộ lọc Ngành, Khóa và Lớp */}
+        {/* Bộ lọc Ngành, Khóa ([CT4] bỏ ô Lớp: các lớp cùng khóa học chung khung) */}
         <div className="row g-2.5 pt-3 pb-3">
-          <div className="col-12 col-md-5">
+          <div className="col-12 col-md-7">
             <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Ngành Đào Tạo
             </label>
@@ -322,7 +322,7 @@ export const ManageCurriculum = () => {
             </select>
           </div>
 
-          <div className="col-6 col-md-3">
+          <div className="col-12 col-md-5">
             <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
               Khóa Tuyển Sinh
             </label>
@@ -344,22 +344,6 @@ export const ManageCurriculum = () => {
             </select>
           </div>
 
-          <div className="col-6 col-md-4">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Lớp Học
-            </label>
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
-              className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "13px" }}
-            >
-              <option value="all">Tất cả các lớp</option>
-              {availableClasses.filter((cls) => cls !== "all").map((cls) => (
-                <option key={cls} value={cls}>{cls}</option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {/* Hàng chọn Năm & Kỳ Động Theo Mô Hình */}
@@ -544,12 +528,7 @@ export const ManageCurriculum = () => {
                       )}
                     </td>
                     <td className="text-end pe-3">
-                      {item.class_count > 1 ? (
-                        // [CT3] dòng gộp nhiều lớp: sửa/xóa ở đây chỉ đổi 1 lớp -> buộc chọn lớp cụ thể
-                        <span className="text-muted" style={{ fontSize: "11px" }} title="Môn này thuộc nhiều lớp. Chọn một lớp cụ thể ở ô Lớp học để sửa hoặc xóa.">
-                          Chọn lớp để sửa
-                        </span>
-                      ) : (
+                      {/* [CT4] sửa/xóa áp dụng cho mọi lớp của khóa (server ?scope=group) */}
                       <div className="d-flex align-items-center justify-content-end gap-1.5">
                         <button
                           onClick={() => {
@@ -566,20 +545,19 @@ export const ManageCurriculum = () => {
                           }}
                           className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                           style={{ width: "30px", height: "30px" }}
-                          title="Chỉnh sửa"
+                          title={item.class_count > 1 ? `Chỉnh sửa (áp dụng cho ${item.class_count} lớp)` : "Chỉnh sửa"}
                         >
                           <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "11px" }}></i>
                         </button>
                         <button
-                          onClick={() => handleDelete(item.id, item.subject_name)} disabled={isBusy("handleDelete")}
+                          onClick={() => handleDelete(item.id, item.subject_name, item.class_count)} disabled={isBusy("handleDelete")}
                           className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                           style={{ width: "30px", height: "30px" }}
-                          title="Xóa"
+                          title={item.class_count > 1 ? `Xóa (áp dụng cho ${item.class_count} lớp)` : "Xóa"}
                         >
                           <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "11px" }}></i>
                         </button>
                       </div>
-                      )}
                     </td>
                   </tr>
                 ))
@@ -597,6 +575,11 @@ export const ManageCurriculum = () => {
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
                 <h6 className="fw-bold mb-0 text-dark">
                   {editingItem ? "Chỉnh Sửa Học Phần" : `Thêm Môn - Học kỳ ${selectedSemester}`}
+                  <small className="d-block text-muted fw-normal mt-1" style={{ fontSize: "11px" }}>
+                    {editingItem && editingItem.class_count > 1
+                      ? `Áp dụng cho ${editingItem.class_count} lớp của ${cohortLabel(selectedCohort)}`
+                      : `Áp dụng cho mọi lớp của ${cohortLabel(selectedCohort)}`}
+                  </small>
                 </h6>
                 <button type="button" onClick={() => setShowModal(false)} className="btn btn-sm btn-light rounded-circle p-0" style={{ width: "28px", height: "28px" }}>
                   <i className="bi bi-x-lg"></i>

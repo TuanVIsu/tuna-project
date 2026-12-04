@@ -90,6 +90,7 @@ export const ManageSchedules = () => {
   // [SC5] Chọn khóa + tự nhảy tới năm/kỳ khóa đó đang học (vẫn đổi tay được sau đó)
   const applyCohort = (cohort, majorInfo, cYears) => {
     setFilterCohort(cohort);
+    setFilterClass("all"); // [SC6] đổi ngành/khóa thì lớp cũ không còn thuộc bộ lọc
     if (!cohort) return;
     const key = String(cohort).replace(/\D/g, "").slice(-2);
     const t = currentTermOf(cohort, cYears?.[key], majorInfo?.semestersPerYear || 3);
@@ -109,7 +110,8 @@ export const ManageSchedules = () => {
           const mList = d.data.majors || [];
           setMajorMap(mMap);
           setMajors(mList);
-          setClasses(d.data.classes || []);
+          // [SC6] lớp kèm ngành + khóa (server cũ chỉ trả tên lớp -> vẫn chạy, không lọc được)
+          setClasses(d.data.classInfo || (d.data.classes || []).map((c) => ({ className: c })));
           const cYears = d.data.cohortYears || {};
           setCohortYears(cYears);
 
@@ -381,6 +383,15 @@ export const ManageSchedules = () => {
     }
   };
 
+  // [SC6] Ô Lớp chỉ hiện lớp thuộc ngành + khóa đang chọn (trước đây hiện mọi lớp của trường, vd ANM2611 khi đang xem HTTT K23)
+  const classOptions = useMemo(() => {
+    const key = String(filterCohort || "").replace(/\D/g, "").slice(-2);
+    const list = classes.filter((c) => !c.major || (c.major === filterMajor && (!key || c.cohortKey === key)));
+    return [...new Set(list.map((c) => c.className))];
+  }, [classes, filterMajor, filterCohort]);
+  const showClassCol = filterClass === "all";
+  const colCount = showClassCol ? 9 : 8;
+
   const totalPages = Math.ceil(schedules.length / itemsPerPage) || 1;
   const paginatedData = schedules.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
@@ -477,12 +488,12 @@ export const ManageSchedules = () => {
             <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Lớp Học</label>
             <select
               value={filterClass}
-              onChange={(e) => setFilterClass(e.target.value)}
+              onChange={(e) => { setFilterClass(e.target.value); setCurrentPage(1); }}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
               style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               <option value="all">Tất cả các lớp</option>
-              {classes.map((cls) => (
+              {classOptions.map((cls) => (
                 <option key={cls} value={cls}>{cls}</option>
               ))}
             </select>
@@ -565,6 +576,7 @@ export const ManageSchedules = () => {
               <tr style={{ fontSize: "11px", color: "#64748b" }} className="text-uppercase">
                 <th style={{ width: "50px", textAlign: "center" }}>STT</th>
                 <th>Môn Học & Mã HP (Theo Khung CTĐT)</th>
+                {showClassCol && <th>Lớp</th>}
                 <th>Phân Loại</th>
                 <th>Ngày Diễn Ra</th>
                 <th>Tiết Học</th>
@@ -575,17 +587,17 @@ export const ManageSchedules = () => {
             </thead>
             <tbody style={{ fontSize: "13px" }}>
               {loading ? (
-                <tr><td colSpan={8} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
+                <tr><td colSpan={colCount} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
               ) : activeCohorts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 fw-semibold" style={{ color: "#92400e" }}>
+                  <td colSpan={colCount} className="text-center py-5 fw-semibold" style={{ color: "#92400e" }}>
                     <i className="bi bi-exclamation-triangle fs-2 d-block text-warning mb-1" aria-hidden="true"></i>
                     Ngành "{filterMajor}" chưa có khóa tuyển sinh nào trong Quản Lý Ngành. Vui lòng tạo khóa trước!
                   </td>
                 </tr>
               ) : paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 text-muted">
+                  <td colSpan={colCount} className="text-center py-5 text-muted">
                     <i className="bi bi-calendar-x fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>
                     Chưa có lịch cho tiêu chí này. Bấm <b>"Nhập Excel TKB"</b> hoặc <b>"Xếp Lịch Mới"</b>.
                   </td>
@@ -614,6 +626,15 @@ export const ManageSchedules = () => {
                           </span>
                         </div>
                       </td>
+                      {showClassCol && (
+                        <td>
+                          {item.className ? (
+                            <span className="badge bg-light text-dark border font-monospace fw-semibold" style={{ fontSize: "11px" }}>{item.className}</span>
+                          ) : (
+                            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold" style={{ fontSize: "11px" }} title="Lịch chung cho mọi lớp của ngành + khóa">Chung khóa</span>
+                          )}
+                        </td>
+                      )}
                       <td>
                         <span
                           className={`badge rounded-pill px-2.5 py-1 fw-bold ${

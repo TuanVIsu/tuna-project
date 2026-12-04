@@ -704,3 +704,25 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     lựa chọn một-trong-nhiều, mục đang chọn nổi bật, bớt đường viền -> đầu bảng đỡ rối.
   - Đổi bộ lọc hoặc số dòng thì về trang 1, tránh đang ở trang 15 mà kết quả mới chỉ có 3 trang.
   - Không thêm số lượng vào từng mục: server lọc theo type nên muốn đếm đủ phải gọi thêm API; không đáng so với lợi ích.
+
+[04/12/2026] CT4 + SC6 + UI-US1 — Bỏ ô Lớp ở Khung CTĐT, sửa ô Lớp ở TKB, tìm SV theo MSSV
+  1. Vì sao bỏ ô Lớp ở Khung CTĐT nhưng vẫn lưu theo lớp?
+    - Thực tế khung CTĐT ban hành theo ngành + khóa; HTTT2311 và HTTT2312 học y hệt. Ô Lớp chỉ làm admin phải sửa
+      cùng một môn nhiều lần. Nhưng TKB, điểm, nhận diện ngành/khóa của SV (rules/facts.js resolveClassInfo) đang tra
+      curriculum_plans theo class_name -> đổi cấu trúc bảng sẽ lan ra nhiều module. Nên giữ "mỗi lớp 1 bản", chỉ đổi
+      cách GHI: mọi thao tác ở trang này nhân ra cho tất cả lớp của khóa.
+    - "Lớp của khóa" = lớp đã có khung (cùng ngành, cùng 2 số cuối khóa) + lớp của SV đã duyệt. Phần SV giúp lớp mới
+      mở (chưa có khung) vẫn được nạp khung khi nhập Excel. Chỉ lấy SV đã duyệt để lớp gõ sai trong hồ sơ chờ duyệt
+      không sinh ra khung rác.
+    - "Cùng môn" = cùng ngành + 2 số cuối khóa + học kỳ + mã môn: đúng tiêu chí GET / dùng để gộp (CT3), nên dòng
+      admin thấy và các dòng bị sửa/xóa luôn khớp nhau. Sửa không kèm ?scope=group vẫn chỉ đổi 1 dòng (tương thích).
+    - Lỗi cũ: thêm môn khi chọn "Tất cả các lớp" tạo dòng class_name NULL (SV các lớp không thấy); nhập Excel không chọn
+      lớp lưu vào lớp ảo "Chưa xếp lớp". Nay cả hai ghi cho đúng các lớp thật.
+    - Nhập Excel dùng transaction: xóa khung cũ + nạp mới của mọi lớp cùng thành công hoặc cùng hủy, không để nửa
+      lớp có khung mới, nửa lớp mất khung. File đọc ra 0 học phần thì dừng trước khi xóa.
+  2. Vì sao TKB vẫn giữ ô Lớp?
+    - Mỗi lớp có giờ/phòng riêng (HTTT2311 và HTTT2312 học cùng môn khác giờ), nên Xếp lịch / Nhập Excel TKB cần biết
+      lớp. Lỗi thật là ô Lớp hiện mọi lớp của trường -> nay server trả kèm ngành + khóa của lớp để lọc. Xem "Tất cả các
+      lớp" thì thêm cột Lớp để phân biệt dòng; lịch không ghi lớp hiện "Chung khóa".
+  3. Ô MSSV thay ô Lớp sinh hoạt: lớp đã lọc được qua ô tìm kiếm thông minh; MSSV là thứ admin cần tra nhanh nhất.
+    Lọc ngay trên danh sách đã tải nên gõ tới đâu lọc tới đó, không gọi lại API mỗi phím.

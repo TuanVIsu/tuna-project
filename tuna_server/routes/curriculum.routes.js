@@ -18,6 +18,34 @@ const upload = multer({
   },
 });
 
+// [CT4] Khung CTĐT quản lý theo NGÀNH + KHÓA (các lớp cùng khóa học chung khung), nhưng vẫn lưu mỗi lớp 1 bản
+// để TKB / điểm / hồ sơ SV tra theo lớp như cũ. Các hàm dưới đây tìm mọi lớp của 1 khóa và điều kiện "cùng môn".
+const cohortDigits = (c) => String(c || '').replace(/\D/g, '').slice(-2);
+const COHORT_KEY_EXPR = (col) => `RIGHT(regexp_replace(COALESCE(${col}, ''), '[^0-9]', '', 'g'), 2)`;
+
+// Lớp của ngành + khóa: lớp đã có khung CTĐT + lớp của SV đã duyệt (lớp mới chưa có khung vẫn được nạp)
+const classesOfCohort = async (db, major, cohort) => {
+  const key = cohortDigits(cohort);
+  if (!major || !key) return [];
+  const { rows } = await db.query(
+    `SELECT TRIM(class_name) AS c FROM curriculum_plans
+      WHERE major_name = $1 AND ${COHORT_KEY_EXPR('cohort')} = $2
+        AND class_name IS NOT NULL AND TRIM(class_name) NOT IN ('', 'Chưa xếp lớp')
+     UNION
+     SELECT TRIM(class_name) FROM users
+      WHERE role = 'student' AND faculty = $1 AND ${COHORT_KEY_EXPR('cohort')} = $2 AND verification_status = 'approved'
+        AND class_name IS NOT NULL AND TRIM(class_name) <> ''
+     ORDER BY 1`,
+    [major, key]
+  );
+  return rows.map((r) => r.c);
+};
+
+// Mọi dòng "cùng môn" với dòng id: cùng ngành, cùng khóa, cùng học kỳ, cùng mã môn (đúng nhóm mà GET / gộp lại)
+const SAME_SUBJECT_WHERE = `major_name = $1 AND ${COHORT_KEY_EXPR('cohort')} = $2 AND semester_index = $3
+  AND COALESCE(subject_code, subject_name) = $4`;
+const sameSubjectParams = (row) => [row.major_name, cohortDigits(row.cohort), row.semester_index, row.subject_code || row.subject_name];
+
 // =============================================================================
 // 1. ROUTE LẤY DANH MỤC NGÀNH, KHÓA, LỚP (GOM NHÓM CHUẨN XÁC)
 // =============================================================================
@@ -166,16 +194,13 @@ router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, re
     }
     
     const majorCode = majorCheck.rows[0].major_code;
-    const className = target_class && target_class !== 'all' ? target_class.trim() : 'Chưa xếp lớp';
+    // [CT4] Không chọn lớp -> nạp cho mọi lớp của khóa (trước đây lưu vào lớp ảo "Chưa xếp lớp", SV không thấy)
+    const oneClass = target_class && target_class !== 'all' ? target_class.trim() : null;
 
     const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
     const sheetName = workbook.SheetNames[0];
     const rawData = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1 });
 
-    // Xóa dữ liệu cũ của Lớp/Khóa này trước khi nạp mới đè lên
-    if (className !== 'Chưa xếp lớp') {
-       await pool.query('DELETE FROM curriculum_plans WHERE class_name = $1', [className]);
-    }
 
     let currentYear = '2025-2026';
     let currentSemIdx = 1;
@@ -210,7 +235,6 @@ router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, re
           majorCode: majorCode,
           majorName: target_major.trim(),
           cohort: target_cohort.trim(),
-          className: className,
           academicYear: currentYear,
           semesterIndex: currentSemIdx,
           semesterName: currentSemName,
@@ -224,23 +248,48 @@ router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, re
       }
     }
 
-    for (const s of parsedSubjects) {
-      await pool.query(`
-        INSERT INTO curriculum_plans 
-        (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, 
-         subject_code, subject_name, credits_structure, credits, subject_type, prerequisite)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-        ON CONFLICT ON CONSTRAINT unique_curriculum_record DO NOTHING
-      `, [
-        s.majorCode, s.majorName, s.cohort, s.className, s.academicYear,
-        s.semesterIndex, s.semesterName, s.subjectCode, s.subjectName,
-        s.creditsStructure, s.credits, s.subjectType, s.prerequisite
-      ]);
+    // [CT4] File không có học phần nào thì dừng, KHÔNG xóa khung cũ
+    if (parsedSubjects.length === 0) {
+      return res.status(400).json({ success: false, message: 'Không đọc được học phần nào trong file. Khung CTĐT hiện tại được giữ nguyên.' });
     }
 
+    const targetClasses = oneClass ? [oneClass] : await classesOfCohort(pool, target_major.trim(), target_cohort.trim());
+    const classList = targetClasses.length ? targetClasses : [null]; // khóa chưa có lớp nào -> 1 bản chung không ghi lớp
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const cls of classList) {
+        // Xóa khung cũ của lớp (hoặc bản chung của khóa) rồi nạp mới đè lên
+        if (cls) await client.query('DELETE FROM curriculum_plans WHERE class_name = $1', [cls]);
+        else await client.query('DELETE FROM curriculum_plans WHERE class_name IS NULL AND major_name = $1 AND cohort = $2', [target_major.trim(), target_cohort.trim()]);
+        for (const s of parsedSubjects) {
+          await client.query(`
+            INSERT INTO curriculum_plans 
+            (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, 
+             subject_code, subject_name, credits_structure, credits, subject_type, prerequisite)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            ON CONFLICT ON CONSTRAINT unique_curriculum_record DO NOTHING
+          `, [
+            s.majorCode, s.majorName, s.cohort, cls, s.academicYear,
+            s.semesterIndex, s.semesterName, s.subjectCode, s.subjectName,
+            s.creditsStructure, s.credits, s.subjectType, s.prerequisite
+          ]);
+        }
+      }
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
+    }
+
+    const clsText = classList[0] ? ` (${classList.length} lớp: ${classList.join(', ')})` : '';
     res.json({
       success: true,
-      message: `Đã nạp thành công ${parsedSubjects.length} học phần cho ${target_major} - ${target_cohort}!`,
+      classCount: classList.filter(Boolean).length,
+      message: `Đã nạp thành công ${parsedSubjects.length} học phần cho ${target_major} - ${target_cohort}${clsText}!`,
     });
   } catch (err) {
     console.error('Lỗi curriculum.routes:', err);
@@ -298,38 +347,56 @@ router.post('/subject', requireAdmin, async (req, res) => {
     const finalSemName = semester_name?.trim() || `Học kỳ ${semIdx}`;
     const finalStructure = credits_structure?.trim() || `${cleanCredits}(${cleanCredits},0,0)`;
 
-    const result = await pool.query(
-      `INSERT INTO curriculum_plans 
-       (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, 
-        subject_code, subject_name, credits_structure, credits, subject_type, prerequisite)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-       ON CONFLICT ON CONSTRAINT unique_curriculum_record
-       DO UPDATE SET 
-          subject_name = EXCLUDED.subject_name,
-          credits_structure = EXCLUDED.credits_structure,
-          credits = EXCLUDED.credits,
-          subject_type = EXCLUDED.subject_type,
-          prerequisite = EXCLUDED.prerequisite,
-          academic_year = EXCLUDED.academic_year
-       RETURNING *`,
-      [
-        resolvedMajorCode,
-        major_name.trim(),
-        cohort.trim(),
-        finalClassName,
-        calculatedAcademicYear,
-        semIdx,
-        finalSemName,
-        subject_code.trim(),
-        subject_name.trim(),
-        finalStructure,
-        cleanCredits,
-        subject_type,
-        prerequisite?.trim() || null,
-      ]
-    );
+    // [CT4] Không chọn lớp -> thêm môn cho mọi lớp của khóa (trước đây tạo 1 dòng không ghi lớp, SV của lớp không thấy)
+    const targetClasses = finalClassName ? [finalClassName] : await classesOfCohort(pool, major_name.trim(), cohort.trim());
+    const classList = targetClasses.length ? targetClasses : [null];
+    const client = await pool.connect();
+    let result;
+    try {
+      await client.query('BEGIN');
+      for (const cls of classList) {
+        const r = await client.query(
+          `INSERT INTO curriculum_plans 
+           (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, 
+            subject_code, subject_name, credits_structure, credits, subject_type, prerequisite)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           ON CONFLICT ON CONSTRAINT unique_curriculum_record
+           DO UPDATE SET 
+              subject_name = EXCLUDED.subject_name,
+              credits_structure = EXCLUDED.credits_structure,
+              credits = EXCLUDED.credits,
+              subject_type = EXCLUDED.subject_type,
+              prerequisite = EXCLUDED.prerequisite,
+              academic_year = EXCLUDED.academic_year
+           RETURNING *`,
+          [
+            resolvedMajorCode,
+            major_name.trim(),
+            cohort.trim(),
+            cls,
+            calculatedAcademicYear,
+            semIdx,
+            finalSemName,
+            subject_code.trim(),
+            subject_name.trim(),
+            finalStructure,
+            cleanCredits,
+            subject_type,
+            prerequisite?.trim() || null,
+          ]
+        );
+        if (!result) result = r;
+      }
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
+    }
 
-    res.json({ success: true, message: 'Đã lưu học phần thành công!', data: result.rows[0] });
+    const n = classList.filter(Boolean).length;
+    res.json({ success: true, classCount: n, message: n > 1 ? `Đã lưu học phần cho ${n} lớp!` : 'Đã lưu học phần thành công!', data: result.rows[0] });
   } catch (error) {
     console.error('Lỗi thêm học phần:', error);
     res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
@@ -341,9 +408,22 @@ router.put('/subject/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { subject_code, subject_name, credits_structure, credits, subject_type, prerequisite } = req.body;
+    const values = [subject_code?.trim(), subject_name?.trim(), credits_structure?.trim(), Number(credits)||3, subject_type||'mandatory', prerequisite?.trim()||null];
+    // [CT4] ?scope=group: sửa môn này ở mọi lớp cùng ngành + khóa + học kỳ (dòng gộp trên trang Khung CTĐT)
+    if (req.query.scope === 'group') {
+      const base = await pool.query('SELECT * FROM curriculum_plans WHERE id = $1', [id]);
+      if (base.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
+      const result = await pool.query(
+        `UPDATE curriculum_plans SET subject_code=$5, subject_name=$6, credits_structure=$7, credits=$8, subject_type=$9, prerequisite=$10
+          WHERE ${SAME_SUBJECT_WHERE} RETURNING *`,
+        [...sameSubjectParams(base.rows[0]), ...values]
+      );
+      const n = result.rows.length;
+      return res.json({ success: true, count: n, message: n > 1 ? `Đã cập nhật học phần ở ${n} lớp!` : 'Cập nhật học phần thành công!', data: result.rows[0] });
+    }
     const result = await pool.query(
       `UPDATE curriculum_plans SET subject_code=$1, subject_name=$2, credits_structure=$3, credits=$4, subject_type=$5, prerequisite=$6 WHERE id=$7 RETURNING *`,
-      [subject_code?.trim(), subject_name?.trim(), credits_structure?.trim(), Number(credits)||3, subject_type||'mandatory', prerequisite?.trim()||null, id]
+      [...values, id]
     );
     if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
     res.json({ success: true, message: 'Cập nhật học phần thành công!', data: result.rows[0] });
@@ -352,6 +432,14 @@ router.put('/subject/:id', requireAdmin, async (req, res) => {
 
 router.delete('/subject/:id', requireAdmin, async (req, res) => {
   try {
+    // [CT4] ?scope=group: xóa môn này ở mọi lớp cùng ngành + khóa + học kỳ
+    if (req.query.scope === 'group') {
+      const base = await pool.query('SELECT * FROM curriculum_plans WHERE id = $1', [req.params.id]);
+      if (base.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
+      const result = await pool.query(`DELETE FROM curriculum_plans WHERE ${SAME_SUBJECT_WHERE} RETURNING id`, sameSubjectParams(base.rows[0]));
+      const n = result.rows.length;
+      return res.json({ success: true, count: n, message: n > 1 ? `Đã xóa học phần ở ${n} lớp!` : 'Đã xóa học phần!' });
+    }
     const result = await pool.query(`DELETE FROM curriculum_plans WHERE id = $1 RETURNING id`, [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
     res.json({ success: true, message: 'Đã xóa học phần!' });

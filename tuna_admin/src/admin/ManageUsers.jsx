@@ -37,7 +37,7 @@ export const ManageUsers = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedMajor, setSelectedMajor] = useState("all");
   const [selectedCohort, setSelectedCohort] = useState("all");
-  const [selectedClass, setSelectedClass] = useState("all");
+  const [searchCode, setSearchCode] = useState(""); // [UI-US1] tìm theo MSSV (thay ô Lớp sinh hoạt)
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(8);
@@ -123,7 +123,7 @@ export const ManageUsers = () => {
       const q = new URLSearchParams({
         major: selectedMajor,
         cohort: selectedCohort,
-        className: selectedClass,
+        className: "all", // [UI-US1] lọc lớp qua ô tìm kiếm thông minh, MSSV lọc ngay trên trình duyệt
       }).toString();
 
       const d = await safeFetchUsersApi(`?${q}`);
@@ -133,7 +133,7 @@ export const ManageUsers = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedMajor, selectedCohort, selectedClass, safeFetchUsersApi]);
+  }, [selectedMajor, selectedCohort, safeFetchUsersApi]);
 
   const fetchPendingUsers = useCallback(async () => {
     try {
@@ -278,7 +278,7 @@ const parsedNL = useMemo(() => {
       }
 
       if (selectedMajor !== "all" && u.faculty !== selectedMajor) return false;
-      if (selectedClass !== "all" && !String(u.className || "").toLowerCase().includes(selectedClass.toLowerCase())) return false;
+      if (searchCode.trim() && !String(u.studentCode || "").toUpperCase().includes(searchCode.trim().toUpperCase())) return false;
 
       if (parsedNL) {
         if (parsedNL.major) {
@@ -307,7 +307,7 @@ const parsedNL = useMemo(() => {
 
       return true;
     });
-  }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, selectedClass]);
+  }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, searchCode]);
 
   // [SC2][CL1] Đối chiếu lớp SV khai với dữ liệu CTĐT + lịch trường (lớp quyết định ngành/khóa, ngành SV khai chỉ để hiển thị)
   const classWarnings = (u) => {
@@ -572,14 +572,17 @@ const parsedNL = useMemo(() => {
           <div className="col-8 col-md-2">
             <div className="mb-1" style={{ minHeight: "15px" }}>
               <label className="form-label text-uppercase text-secondary fw-bold mb-0 d-block" style={{ fontSize: "11px" }}>
-                Lớp Sinh Hoạt
+                MSSV
               </label>
             </div>
             <input
-              type="text"
-              value={selectedClass === "all" ? "" : selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value.trim() || "all")}
-              placeholder="VD: HTTT2311"
+              type="search"
+              value={searchCode}
+              onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
+              placeholder="VD: HTTT2311052"
+              aria-label="Tìm theo mã số sinh viên"
+              inputMode="text"
+              autoComplete="off"
               className="form-control form-control-sm rounded-3 bg-white shadow-none fw-semibold font-monospace text-primary"
               style={{ fontSize: "13px", borderColor: "#e2e8f0", height: "32px" }}
             />
@@ -592,7 +595,7 @@ const parsedNL = useMemo(() => {
                 setSearchTerm("");
                 setSelectedMajor("all");
                 setSelectedCohort("all");
-                setSelectedClass("all");
+                setSearchCode("");
               }}
               className="btn btn-outline-secondary btn-sm w-100 fw-bold rounded-3 shadow-none d-flex align-items-center justify-content-center cursor-pointer bg-white"
               style={{ height: "32px", fontSize: "12px", borderColor: "#e2e8f0" }}

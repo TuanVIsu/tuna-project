@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 04/12/2026 · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 04/12/2026 · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -76,7 +76,7 @@ TUNA/
 | routes/community.routes.js | Tin nhắn (gửi, thu hồi ≤ 60 phút), trạng thái khóa; admin: xem, xóa, cảnh cáo, khóa/mở khóa | — | io (`app.get('io')`) |
 | routes/users.routes.js | Admin: danh sách, duyệt, sửa, xóa SV; SV: đồng bộ hồ sơ, ảnh đại diện | — | db |
 | routes/staff.routes.js | (super admin) nhân sự, duyệt quyền, đặt lại mật khẩu | — | db |
-| routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành; một ngành nhiều khóa (`applied_cohort` = "K22, K23", `parseAppliedCohorts`; "ALL" = mọi khóa đang mở); GET / ở "Tất cả các lớp" gộp môn trùng (DISTINCT ON) + `class_count` | — | db |
+| routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành; một ngành nhiều khóa (`applied_cohort` = "K22, K23", `parseAppliedCohorts`; "ALL" = mọi khóa đang mở); GET / ở "Tất cả các lớp" gộp môn trùng (DISTINCT ON) + `class_count`; [CT4] `classesOfCohort`, POST /subject không lớp -> mọi lớp của khóa, PUT·DELETE `?scope=group`, upload-excel "all" -> mọi lớp (transaction) | — | db |
 | routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
 | routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
 | rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung cho /student-schedule, luật, WRR), `resolveClassInfo` (lớp -> ngành/khóa từ CTĐT + lịch), `cohortKey` | db |
@@ -90,7 +90,7 @@ TUNA/
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
 | utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
 | tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 142 ca | `runQa` | toàn bộ routes |
-| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 23 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 47 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
+| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 23 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 53 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
 
 ### 3.2 tuna_zalo/src
 | File | Vai trò |
@@ -123,9 +123,9 @@ TUNA/
 | AdminLogin.jsx | Đăng nhập mật khẩu/Google (`VITE_GOOGLE_CLIENT_ID`), xin quyền, quên mật khẩu |
 | AdminLayout.jsx | Khung, menu, chuông thông báo; lưu `admin_token`, `admin_profile` |
 | AdminDashboard.jsx | Thống kê tổng quan |
-| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`) |
-| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình (nhãn "N lớp" + ẩn sửa/xóa ở dòng gộp), ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts`, `currentTermOf` (năm/kỳ hiện tại của khóa) |
-| ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel; `applyCohort` tự chọn Năm/Kỳ hiện tại theo `cohortYears`; nhãn khóa dùng `cohortLabel` |
+| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`); ô MSSV `searchCode` lọc trên trình duyệt (UI-US1) |
+| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình (lọc Ngành + Khóa, không có ô Lớp; nhãn "N lớp", sửa/xóa áp dụng mọi lớp), ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts`, `currentTermOf` (năm/kỳ hiện tại của khóa) |
+| ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel; `applyCohort` tự chọn Năm/Kỳ hiện tại theo `cohortYears`; nhãn khóa dùng `cohortLabel`; ô Lớp lọc theo `classInfo` (ngành + khóa), cột Lớp khi xem tất cả lớp (SC6); chuyển trang kiểu trang Người dùng (UI-SC6) |
 | ManageLibrary.jsx | Học liệu, đề thi Excel |
 | ManageAI.jsx | Cấu hình AI, xóa bộ đệm, thống kê token |
 | ManageCommunity.jsx | Kiểm duyệt tin nhắn (làm mới định kỳ), cảnh cáo, khóa |

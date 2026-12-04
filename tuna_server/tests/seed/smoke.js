@@ -110,6 +110,40 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
     { const rows = arr(r.data); check('TKB admin: KTPM K24 Năm 3 Kỳ 1 có lịch của KTPM2411', r.status === 200 && rows.length > 0 && rows.some((x) => x.className === 'KTPM2411') && rows.every((x) => /24/.test(x.cohort || '')), rows.length); }
     r = await call('GET', '/api/schedules/student-schedule', { token: tok(46) }); check('TKB của SV CNTT2311 (id 46)', r.status === 200 && arr(r.data).length > 10, arr(r.data).length);
     r = await call('GET', '/api/schedules/student-schedule', { token: tok(51) }); check('TKB của SV KTPM2411 (id 51)', r.status === 200 && arr(r.data).length > 50, arr(r.data).length);
+    // [CT4] Khung CTĐT theo ngành + khóa: thêm / sửa / xóa áp dụng mọi lớp của khóa; file Excel rỗng không xóa khung cũ
+    {
+      const H = 'Hệ Thống Thông Tin';
+      const cnt = async (sql, p) => (await pool.query(sql, p)).rows[0].n;
+      r = await call('POST', '/api/curriculum/subject', { token: ADM, body: { major_name: H, cohort: 'K23', class_name: null, semester_index: 1, subject_code: 'SMK999', subject_name: 'Môn thử smoke', credits: 2, subject_type: 'mandatory' } });
+      const cls = (await pool.query(`SELECT array_agg(class_name ORDER BY class_name) AS c FROM curriculum_plans WHERE subject_code = 'SMK999'`)).rows[0].c || [];
+      check('CTĐT thêm môn (không chọn lớp) -> thêm cho mọi lớp của khóa, không có dòng thiếu lớp', r.status === 200 && r.data?.classCount >= 2 && cls.includes('HTTT2311') && cls.includes('HTTT2312') && !cls.includes(null), { cc: r.data?.classCount, cls });
+      const newId = r.data?.data?.id;
+      r = await call('PUT', `/api/curriculum/subject/${newId}?scope=group`, { token: ADM, body: { subject_code: 'SMK999', subject_name: 'Môn thử smoke (sửa)', credits_structure: '2(2,0,0)', credits: 2, subject_type: 'elective' } });
+      const edited = await cnt(`SELECT count(*)::int AS n FROM curriculum_plans WHERE subject_code = 'SMK999' AND subject_name = 'Môn thử smoke (sửa)' AND subject_type = 'elective'`);
+      check('CTĐT sửa dòng gộp -> đổi ở mọi lớp', r.status === 200 && r.data?.count === cls.length && edited === cls.length, { count: r.data?.count, edited });
+      r = await call('DELETE', `/api/curriculum/subject/${newId}?scope=group`, { token: ADM });
+      const left = await cnt(`SELECT count(*)::int AS n FROM curriculum_plans WHERE subject_code = 'SMK999'`);
+      check('CTĐT xóa dòng gộp -> xóa ở mọi lớp', r.status === 200 && r.data?.count === cls.length && left === 0, { count: r.data?.count, left });
+      // Sửa 1 dòng không scope vẫn chỉ đổi đúng 1 dòng (tương thích ngược)
+      const one = (await pool.query(`SELECT * FROM curriculum_plans WHERE class_name = 'HTTT2311' AND semester_index = 1 ORDER BY id LIMIT 1`)).rows[0];
+      r = await call('PUT', `/api/curriculum/subject/${one.id}`, { token: ADM, body: { subject_code: one.subject_code, subject_name: one.subject_name, credits_structure: 'SMOKE', credits: one.credits, subject_type: one.subject_type, prerequisite: one.prerequisite } });
+      const smoke1 = await cnt(`SELECT count(*)::int AS n FROM curriculum_plans WHERE credits_structure = 'SMOKE'`);
+      await call('PUT', `/api/curriculum/subject/${one.id}`, { token: ADM, body: { subject_code: one.subject_code, subject_name: one.subject_name, credits_structure: one.credits_structure, credits: one.credits, subject_type: one.subject_type, prerequisite: one.prerequisite } });
+      check('CTĐT sửa không scope -> chỉ 1 dòng', r.status === 200 && smoke1 === 1, smoke1);
+      // File Excel không có học phần -> 400, khung cũ giữ nguyên
+      const XLSX = require(path.join(SERVER, 'node_modules', 'xlsx'));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['STT', 'Mã HP', 'Tên HP']]), 'S');
+      const fd = new FormData(); fd.append('file', new Blob([XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })]), 'rong.xlsx');
+      fd.append('target_major', H); fd.append('target_cohort', 'K23'); fd.append('target_class', 'all');
+      const before = await cnt(`SELECT count(*)::int AS n FROM curriculum_plans WHERE class_name IN ('HTTT2311', 'HTTT2312')`);
+      const up = await fetch(`http://127.0.0.1:${PORT}/api/curriculum/upload-excel`, { method: 'POST', headers: { Authorization: 'Bearer ' + ADM }, body: fd });
+      const after = await cnt(`SELECT count(*)::int AS n FROM curriculum_plans WHERE class_name IN ('HTTT2311', 'HTTT2312')`);
+      check('CTĐT nạp Excel rỗng -> 400, không xóa khung cũ', up.status === 400 && before === after && before > 0, { status: up.status, before, after });
+    }
+    // [SC6] Meta TKB trả ngành + khóa của từng lớp
+    r = await call('GET', '/api/schedules/admin/meta-options', { token: ADM });
+    { const ci = r.data?.data?.classInfo || []; const k23 = ci.filter((c) => c.major === 'Hệ Thống Thông Tin' && c.cohortKey === '23').map((c) => c.className).sort();
+      check('Meta TKB: lớp của HTTT K23 = HTTT2311, HTTT2312 (không lẫn ANM2611)', JSON.stringify(k23) === '["HTTT2311","HTTT2312"]', k23); }
   } catch (e) { console.error(e); fail++; }
   console.log(`\n${pass} PASS / ${fail} FAIL`);
   srv.close(); await pool.end(); process.exit(fail ? 1 : 0);

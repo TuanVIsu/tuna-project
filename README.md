@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Khung CTĐT quản lý theo ngành + khóa, bỏ ô Lớp (CT4); ô Lớp trang TKB lọc đúng ngành/khóa + cột Lớp (SC6); trang Sinh viên tìm theo MSSV (UI-US1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| CT4 | Trang Khung CTĐT bỏ ô "Lớp học" (các lớp cùng khóa học chung khung). Thêm môn → thêm cho mọi lớp của khóa (trước đây tạo dòng không ghi lớp, SV không thấy). Sửa/xóa dòng gộp (`?scope=group`) → đổi ở mọi lớp cùng ngành + khóa + học kỳ + mã môn; hộp sửa và hộp xác nhận ghi rõ số lớp. Nhập Excel → nạp cho mọi lớp của khóa trong 1 giao dịch (trước đây lưu vào lớp ảo "Chưa xếp lớp"); file không có học phần nào → báo lỗi, giữ nguyên khung cũ. Lớp của khóa = lớp đã có khung + lớp của SV đã duyệt | `tuna_server/routes/curriculum.routes.js`, `tuna_admin/src/admin/ManageCurriculum.jsx` |
+| SC6 | Trang TKB: ô Lớp chỉ hiện lớp thuộc ngành + khóa đang chọn (trước đây hiện mọi lớp, vd ANM2611 khi xem HTTT K23), đổi ngành/khóa thì về "Tất cả các lớp"; xem tất cả lớp thì bảng có cột Lớp ("Chung khóa" cho lịch chung). `admin/meta-options` trả thêm `classInfo` (lớp, ngành, khóa) | `tuna_server/routes/schedules.routes.js`, `tuna_admin/src/admin/ManageSchedules.jsx` |
+| UI-US1 | Trang Sinh viên: ô "Lớp sinh hoạt" đổi thành ô "MSSV" (gõ một phần, không phân biệt hoa thường, lọc ngay trên trình duyệt); lọc lớp vẫn gõ vào ô tìm kiếm thông minh | `tuna_admin/src/admin/ManageUsers.jsx` |
+
 ### [04/12/2026 +07:00] Trang TKB admin: chuyển trang giống trang Người dùng, thanh lọc loại lịch bo tròn (UI-SC6)
 
 | Mã | Thay đổi | Nơi áp dụng |
