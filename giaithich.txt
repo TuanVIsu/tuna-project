@@ -592,7 +592,7 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 79. Bộ dữ liệu kiểm thử cho Supabase được làm thế nào, vì sao như vậy?
     Mục tiêu: dựng một CSDL test từ con số 0 mà mọi màn hình của app đều có dữ liệu để thử, kể cả các trường hợp biên.
     - Cấu trúc bảng (01) không viết tay mà xuất bằng pg_dump từ CSDL test đã đối chiếu khớp CSDL thật, nên không lệch
-      cột hay ràng buộc. Đã bỏ các dòng chỉ psql hiểu (estrict) và lệnh CREATE SCHEMA vì Supabase đã có sẵn schema
+      cột hay ràng buộc. Đã bỏ các dòng chỉ psql hiểu (\restrict) và lệnh CREATE SCHEMA vì Supabase đã có sẵn schema
       public; nhờ vậy dán thẳng vào SQL Editor chạy được.
     - Dữ liệu (02) do script gen.js sinh, không viết tay từng dòng: khóa ngoại luôn trỏ đúng, mã băm đoạn tài liệu
       (chunk_hash) được tính thật từ nội dung nên ngân hàng câu hỏi khớp với tài liệu, và đổi cấu trúc thì chỉ cần

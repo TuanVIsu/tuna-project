@@ -450,7 +450,7 @@ migrations.js: ensurePerformanceIndexes(pool) (to_regclass kiểm tra trước, 
       qa.harness ensureSchema gọi ở cả 2 nhánh (CSDL có sẵn / dựng mới). QA 186/186; chạy lần 2 trả []; EXPLAIN dùng index.
 
 [04/12/2026 +07:00] SEED1: bộ dữ liệu test cho Supabase (tuna_server/tests/seed/)
-01_tao_bang.sql = pg_dump --schema-only --no-owner --no-privileges CSDL test (bỏ estrict, SET, CREATE SCHEMA); 00 = DROP 23 bảng (chỉ test).
+01_tao_bang.sql = pg_dump --schema-only --no-owner --no-privileges CSDL test (bỏ \restrict, SET, CREATE SCHEMA); 00 = DROP 23 bảng (chỉ test).
 02_du_lieu_mau.sql sinh bằng gen.js + content.js (ngày tương đối CURRENT_DATE, id cố định + setval cuối file, mật khẩu băm bcrypt).
 Sửa trong lúc làm: options/result_data phải ép ::jsonb (mảng JS mặc định sinh text[]); daily_date là DATE nên dùng CURRENT_DATE thay TO_CHAR;
   thẻ ghi nhớ lọc theo bậc -> thêm thẻ bậc Căn bản; bỏ giá trị không có trong app (status 'retired', origin 'manual').
