@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 04/12/2026 · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 04/12/2026 · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -36,7 +36,7 @@ TUNA/
 │   ├── rules/             # hệ dựa trên luật: facts.js, studyRules.js, engine.js
 │   ├── sockets/           # chat.socket.js (kênh cộng đồng thời gian thực)
 │   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError
-│   └── tests/             # qa.harness.js (142 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu)
+│   └── tests/             # qa.harness.js (142 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
 ├── tuna_zalo/src/
 │   ├── app.jsx, config.js # API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
 │   ├── pages/index/       # index.jsx (đăng nhập + điều hướng tab) và các Section
@@ -89,6 +89,7 @@ TUNA/
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
 | utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
 | tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 142 ca | `runQa` | toàn bộ routes |
+| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 23 bảng, chỉ test), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*) | `node tests/seed/gen.js` | bcryptjs, toàn bộ routes |
 
 ### 3.2 tuna_zalo/src
 | File | Vai trò |

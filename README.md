@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Bộ dữ liệu kiểm thử toàn diện cho Supabase test (SEED1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| SEED1 | Bộ SQL dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (xóa 23 bảng, chỉ dùng cho test), `01_tao_bang.sql` (cấu trúc 23 bảng, khóa ngoại, ràng buộc, chỉ mục, xuất từ CSDL test đã khớp CSDL thật), `02_du_lieu_mau.sql` (dữ liệu giả phủ đủ 23 bảng và các trạng thái biên). Ngày tháng tính theo `CURRENT_DATE` nên dữ liệu luôn khớp "hôm nay". Tài khoản Admin/GV mẫu dùng mật khẩu `TunaTest@2026` | Thư mục mới `tuna_server/tests/seed/`: 3 file SQL, `gen.js` + `content.js` (sinh lại `02_du_lieu_mau.sql`), `smoke.js` (chạy router thật trên CSDL đã nạp, từ chối CSDL không có chữ test/seed trong tên) |
+
+Kiểm thử: nạp 00 → 01 → 02 vào CSDL trống (PostgreSQL 17, cổng 55432) không lỗi, đủ 23 bảng; `smoke.js` 26/26 (đăng nhập Admin/GV, GV chờ duyệt bị chặn, TKB theo lớp + lịch chung ngành-khóa, SV chờ duyệt không thấy lịch trường, bài hằng ngày theo lộ trình lấy từ ngân hàng không gọi AI, thẻ ghi nhớ, thư viện ẩn bản nháp, khóa chat, hạn mức token...). Không sửa code ứng dụng; QA 186/186.
+
 ### [04/12/2026 +07:00] Thêm chỉ mục cho lịch sử làm bài và nhật ký token (IDX1)
 
 | Mã | Thay đổi | Nơi áp dụng |

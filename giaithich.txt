@@ -588,3 +588,23 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     đã làm). Mỗi lần gọi AI, server cộng số token người dùng đã dùng trong ngày. Không có chỉ mục thì PostgreSQL phải
     đọc toàn bộ bảng, và bảng càng lớn thì càng chậm. Chỉ mục (user_id, question_id) và (user_id, created_at) cho phép
     nhảy thẳng tới dòng của một người. Tạo bằng CONCURRENTLY để app vẫn ghi được trong lúc tạo.
+
+79. Bộ dữ liệu kiểm thử cho Supabase được làm thế nào, vì sao như vậy?
+    Mục tiêu: dựng một CSDL test từ con số 0 mà mọi màn hình của app đều có dữ liệu để thử, kể cả các trường hợp biên.
+    - Cấu trúc bảng (01) không viết tay mà xuất bằng pg_dump từ CSDL test đã đối chiếu khớp CSDL thật, nên không lệch
+      cột hay ràng buộc. Đã bỏ các dòng chỉ psql hiểu (estrict) và lệnh CREATE SCHEMA vì Supabase đã có sẵn schema
+      public; nhờ vậy dán thẳng vào SQL Editor chạy được.
+    - Dữ liệu (02) do script gen.js sinh, không viết tay từng dòng: khóa ngoại luôn trỏ đúng, mã băm đoạn tài liệu
+      (chunk_hash) được tính thật từ nội dung nên ngân hàng câu hỏi khớp với tài liệu, và đổi cấu trúc thì chỉ cần
+      sinh lại.
+    - Ngày tháng viết dạng CURRENT_DATE ± n chứ không ghi ngày cố định. Nhờ vậy nạp vào ngày nào thì lịch học 14 ngày
+      tới, bài hằng ngày, chuỗi học liên tiếp và hạn mức token "hôm nay" vẫn đúng.
+    - Dùng id cố định để các bảng tham chiếu nhau dễ đọc, rồi đặt lại bộ đếm id (setval) ở cuối; nếu không, bản ghi
+      đầu tiên app tạo ra sẽ trùng id và lỗi.
+    - Mỗi môn có sẵn câu hỏi ở cả 3 bậc gắn với từng đoạn, nên bài hằng ngày theo lộ trình lấy câu từ ngân hàng mà
+      không cần khóa AI. Môi trường test không tốn token và chạy được cả khi chưa cấu hình Gemini.
+    - Có sẵn các trạng thái hay gây lỗi: hồ sơ chờ duyệt / bị từ chối / bị khóa chat / ngừng hoạt động / chưa có khóa,
+      lịch chung ngành-khóa và khóa ghi nhiều kiểu (K23, 2024, Khóa 2025, ALL), câu bị báo lỗi, đề nháp, bài AI lỗi,
+      tin nhắn đã thu hồi, nhật ký mà người thao tác đã bị xóa, người dùng sắp chạm hạn mức token.
+    - smoke.js chạy router thật trên CSDL vừa nạp để chứng minh dữ liệu dùng được trong app, không chỉ nạp được. Script
+      từ chối chạy nếu tên CSDL không có chữ test/seed, để tránh chạy nhầm vào CSDL thật.
