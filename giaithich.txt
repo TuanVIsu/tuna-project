@@ -696,3 +696,11 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       đổi, bỏ id thì trùng khớp 100%).
     - CNTT2311 chỉ có 28 buổi: CNTT 3 kỳ/năm -> K23 đang ở kỳ 10 (Năm 4 Kỳ 1), chỉ có Big Data cần lên lớp, thực tập
       tốt nghiệp không xếp TKB. Đây là đúng với khung CTĐT, không phải thiếu dữ liệu.
+
+[04/12/2026] UI-SC6 — Chuyển trang + thanh lọc trang TKB admin
+  - 172 lịch / 8 dòng = 22 nút số trải dài, khó nhìn và tràn trên màn hình hẹp. Dùng lại đúng mẫu của trang Người
+    dùng (« ‹ x / n › » + chọn số dòng) để các trang admin thống nhất, người dùng chỉ phải học một kiểu.
+  - Bộ lọc cũ là btn-group viền xám, trông giống 4 ô nhập. Thanh viên thuốc (segmented control) cho thấy rõ đây là
+    lựa chọn một-trong-nhiều, mục đang chọn nổi bật, bớt đường viền -> đầu bảng đỡ rối.
+  - Đổi bộ lọc hoặc số dòng thì về trang 1, tránh đang ở trang 15 mà kết quả mới chỉ có 3 trang.
+  - Không thêm số lượng vào từng mục: server lọc theo type nên muốn đếm đủ phải gọi thêm API; không đáng so với lợi ích.

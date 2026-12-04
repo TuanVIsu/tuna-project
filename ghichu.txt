@@ -485,3 +485,5 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
   02 sinh lại: users 55, plans 272, schedules 618, grades 630. So diff: 41 dòng cũ đổi chỉ do id (Khóa 2025 plans, lịch thi, lịch chung, lịch cá nhân).
   smoke.js: SV 36 -> 46, "cả 8 lớp có lịch tuần này"; +7 kiểm tra (meta CTĐT CNTT có K23/K24/K26, gộp class_count = 2, chọn 1 lớp không gộp, admin/list CNTT K23 + KTPM K24, TKB SV id 46 + 51).
   Test: smoke 47/47 (tunaseed + tunaseed_userschema); QA 186/186; vite build admin OK.
+[04/12/2026 +07:00] UI-SC6: ManageSchedules.jsx — itemsPerPage const 8 -> useState(8) + ô chọn 5/8/15/25/50; khối phân trang chép kiểu ManageUsers.jsx (« ‹ x / n › », luôn hiện khi !loading); btn-group loại lịch -> div rounded-pill nền #f1f5f9, nút active #185bf0; setFilterType kèm setCurrentPage(1).
+  Không hiện số lượng theo loại: API admin/list lọc type ở server nên chỉ biết số của loại đang chọn. Test: vite build OK; eslint không phát sinh lỗi mới (7 lỗi cũ ở dòng không sửa).

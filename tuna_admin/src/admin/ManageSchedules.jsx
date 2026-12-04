@@ -42,7 +42,7 @@ export const ManageSchedules = () => {
   const [selectedPlanId, setSelectedPlanId] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const [itemsPerPage, setItemsPerPage] = useState(8); // [UI-SC6] chọn số dòng/trang như trang Người dùng
 
   const getTodayStr = () => new Date().toISOString().split("T")[0];
 
@@ -527,24 +527,33 @@ export const ManageSchedules = () => {
               {filterMajor} • {filterCohort ? cohortLabel(filterCohort) : "Chưa chọn khóa"} • Năm {filterYear} (Kỳ {filterSemester})
             </span>
             {/* [R5] Lọc theo loại lịch (state & API đã có sẵn nhưng trước đây chưa có ô chọn) */}
-            <div className="btn-group btn-group-sm" role="group" aria-label="Lọc theo loại lịch">
+            {/* [UI-SC6] Thanh lọc dạng viên thuốc: nền xám nhạt, mục đang chọn bo tròn màu xanh, không viền rời */}
+            <div
+              className="d-inline-flex align-items-center gap-1 p-1 rounded-pill"
+              role="group"
+              aria-label="Lọc theo loại lịch"
+              style={{ background: "#f1f5f9", maxWidth: "100%", overflowX: "auto", whiteSpace: "nowrap" }}
+            >
               {[
                 ["all", "Tất cả"],
                 ["study", "Lý thuyết"],
                 ["practice", "Thực hành"],
                 ["exam", "Lịch thi"],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filterType === value}
-                  onClick={() => setFilterType(value)}
-                  className={`btn fw-semibold ${filterType === value ? "btn-primary text-white" : "btn-outline-secondary"}`}
-                  style={{ fontSize: "12px", ...(filterType === value ? { background: "#185bf0", borderColor: "#185bf0" } : {}) }}
-                >
-                  {label}
-                </button>
-              ))}
+              ].map(([value, label]) => {
+                const active = filterType === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => { setFilterType(value); setCurrentPage(1); }}
+                    className={`btn btn-sm rounded-pill border-0 fw-semibold px-3 shadow-none ${active ? "text-white" : "text-secondary"}`}
+                    style={{ fontSize: "12px", lineHeight: 1.6, background: active ? "#185bf0" : "transparent", boxShadow: active ? "0 1px 3px rgba(24,91,240,.35)" : "none" }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <small className="text-muted fw-semibold">Tổng: <b>{schedules.length}</b> tiết học/lịch thi</small>
@@ -656,40 +665,38 @@ export const ManageSchedules = () => {
           </table>
         </div>
 
-        {/* [S2] Chuyển trang khi có hơn 8 dòng (trước đây các dòng sau bị ẩn) */}
-        {schedules.length > itemsPerPage && (
-          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3">
-            <small className="text-muted fw-semibold">
-              Hiển thị {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, schedules.length)} / {schedules.length}
-            </small>
-            <nav aria-label="Chuyển trang thời khóa biểu" className="d-flex align-items-center gap-1">
-              <button
-                type="button"
-                className="btn btn-sm btn-light border rounded-pill px-3"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+        {/* [UI-SC6] Chuyển trang giống trang Người dùng: chọn số dòng + « ‹ trang/tổng › » (trước đây dãy nút số dài tới 22 nút) */}
+        {!loading && (
+          <div className="d-flex flex-wrap justify-content-between align-items-center pt-3 mt-2 border-top gap-2" style={{ borderColor: "#f1f5f9" }}>
+            <div className="d-flex align-items-center gap-2">
+              <small className="text-muted fw-bold">Hiển thị:</small>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                className="form-select form-select-sm fw-bold border rounded-2 py-0 px-2 cursor-pointer shadow-none"
+                style={{ width: "65px", height: "28px", fontSize: "12px", borderColor: "#e2e8f0" }}
+                aria-label="Số dòng mỗi trang"
               >
-                Trước
+                {[5, 8, 15, 25, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <small className="text-muted" style={{ fontSize: "12px" }}>
+                (Dòng <b>{schedules.length ? (currentPage - 1) * itemsPerPage + 1 : 0}</b> - <b>{Math.min(currentPage * itemsPerPage, schedules.length)}</b> / <b>{schedules.length}</b> lịch)
+              </small>
+            </div>
+
+            <nav aria-label="Chuyển trang thời khóa biểu" className="d-flex align-items-center gap-1 ms-auto">
+              <button type="button" aria-label="Trang đầu" className="btn btn-sm btn-light border px-2 py-1 rounded-2 shadow-none cursor-pointer" disabled={currentPage === 1} onClick={() => setCurrentPage(1)}>
+                <i className="bi bi-chevron-double-left small"></i>
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-current={p === currentPage ? "page" : undefined}
-                  className={`btn btn-sm rounded-circle fw-bold ${p === currentPage ? "btn-primary text-white" : "btn-light border"}`}
-                  style={{ width: "32px", height: "32px", padding: 0, ...(p === currentPage ? { background: "#185bf0", borderColor: "#185bf0" } : {}) }}
-                  onClick={() => setCurrentPage(p)}
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="btn btn-sm btn-light border rounded-pill px-3"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Sau
+              <button type="button" aria-label="Trang trước" className="btn btn-sm btn-light border px-2 py-1 rounded-2 shadow-none cursor-pointer" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}>
+                <i className="bi bi-chevron-left small"></i>
+              </button>
+              <span className="small fw-bold px-2 text-secondary" style={{ fontSize: "12px" }}>{currentPage} / {totalPages}</span>
+              <button type="button" aria-label="Trang sau" className="btn btn-sm btn-light border px-2 py-1 rounded-2 shadow-none cursor-pointer" disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}>
+                <i className="bi bi-chevron-right small"></i>
+              </button>
+              <button type="button" aria-label="Trang cuối" className="btn btn-sm btn-light border px-2 py-1 rounded-2 shadow-none cursor-pointer" disabled={currentPage === totalPages} onClick={() => setCurrentPage(totalPages)}>
+                <i className="bi bi-chevron-double-right small"></i>
               </button>
             </nav>
           </div>

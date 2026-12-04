@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Trang TKB admin: chuyển trang giống trang Người dùng, thanh lọc loại lịch bo tròn (UI-SC6)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UI-SC6 | Thanh chuyển trang đổi từ dãy nút số (tới 22 nút) sang kiểu trang Người dùng: chọn số dòng 5/8/15/25/50, "(Dòng 1 - 8 / 172 lịch)", nút « ‹ trang/tổng › ». Bộ lọc Tất cả / Lý thuyết / Thực hành / Lịch thi thành thanh viên thuốc nền xám, mục đang chọn bo tròn màu xanh; đổi bộ lọc thì về trang 1 | `tuna_admin/src/admin/ManageSchedules.jsx` |
+
 ### [04/12/2026 +07:00] Khung CTĐT gộp môn trùng khi xem "Tất cả các lớp" (CT3), thêm 2 lớp mẫu CNTT2311 + KTPM2411 (SEED4)
 
 | Mã | Thay đổi | Nơi áp dụng |
