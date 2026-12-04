@@ -734,3 +734,10 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - "+N" là nút bấm chứ không chỉ tooltip vì điện thoại không rê chuột được. Rê chuột (title) vẫn xem đủ trên máy tính.
   - Hàm tách riêng compactCohorts (thuần, không phụ thuộc React) để test được bằng node, và bỏ trùng theo nhãn
     hiển thị nên "K23, Khóa 2023" không thành 2 khóa.
+
+[04/12/2026] GR1 — Lời chào theo giờ trong app Zalo
+  - Lỗi cũ: chỉ có 3 mốc (<12 sáng, <18 chiều, còn lại tối) nên 0h–4h59 hiện "Chào buổi sáng"; SV ôn bài khuya gặp
+    ngay. Khung mới theo thói quen tiếng Việt (có buổi trưa) và thêm lời nhắc khuya hợp với app học tập.
+  - Trước đây lời chào tính lúc vẽ màn hình: mở app 17h50 để tới 18h10 vẫn "buổi chiều". Nay kiểm tra mỗi phút;
+    setState cùng chuỗi thì React không vẽ lại, nên gần như không tốn gì.
+  - Tách greetingFor ra services/greeting.js (hàm thuần) để test bằng node mà không cần dựng React.

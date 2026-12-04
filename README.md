@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] App Zalo: lời chào theo khung giờ đúng hơn, tự đổi khi sang khung mới (GR1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| GR1 | 05–10h "Chào buổi sáng", 11–12h "Chào buổi trưa", 13–17h "Chào buổi chiều", 18–21h "Chào buổi tối", 22–04h "Khuya rồi, nghỉ sớm nhé" (trước đây 0h–5h hiện "Chào buổi sáng", không có buổi trưa). Kiểm tra mỗi phút nên để app mở qua mốc giờ vẫn đổi đúng | `tuna_zalo/src/services/greeting.js` (mới), `tuna_zalo/src/components/layout.jsx` |
+
 ### [04/12/2026 +07:00] Trang Quản lý ngành: cột Khóa tuyển sinh gọn 1 dòng khi ngành có nhiều khóa (UI-MJ2)
 
 | Mã | Thay đổi | Nơi áp dụng |

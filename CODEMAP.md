@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 04/12/2026 · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 04/12/2026 · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -106,7 +106,7 @@ TUNA/
 | pages/index/TimelinePage.jsx | Lộ trình tự học, tạo lịch WRR, CRUD ca tự học |
 | pages/index/StreakLeaderboardSection.jsx | Chuỗi ngày học, bảng xếp hạng |
 | pages/index/ProfileSection.jsx | Hồ sơ, ảnh đại diện, đăng xuất |
-| components/Header.jsx, BottomBar.jsx, layout.jsx, PageHero.jsx, ScreenBar.jsx | Khung giao diện, thanh tab, chuông thông báo |
+| components/Header.jsx, BottomBar.jsx, layout.jsx, PageHero.jsx, ScreenBar.jsx | Khung giao diện, thanh tab, chuông thông báo; lời chào theo giờ `services/greeting.js` `greetingFor` (GR1) |
 | components/NotificationModal.jsx | Ngăn trượt thông báo (`/student/notifications`) |
 | components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân; export `syncStudentSchedules`, `clearScheduleCache` (lịch lưu `user_custom_schedules` cho Trang chủ/Lộ trình) |
 | components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu; `matchesMajor`, `priorityOf` (đúng ngành + năm/kỳ hồ sơ lên đầu, không ẩn) |

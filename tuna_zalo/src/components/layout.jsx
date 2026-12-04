@@ -5,6 +5,7 @@ import { BottomBar } from "./BottomBar";
 import { avatarUrlOf } from "../services/avatar";
 import { NotificationModal } from "./NotificationModal";
 import { ConfirmHost } from "./ConfirmSheet";
+import { greetingFor } from "../services/greeting";
 
 // Avatar mặc định học sinh 3D
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
@@ -31,12 +32,12 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser, onNavig
     return () => window.removeEventListener("tuna_daily_progress", onProgress);
   }, []);
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Chào buổi sáng";
-    if (hour < 18) return "Chào buổi chiều";
-    return "Chào buổi tối";
-  };
+  // [GR1] Lời chào theo khung giờ; kiểm tra mỗi phút, chỉ vẽ lại khi sang khung mới (để app mở qua 18h vẫn đổi đúng)
+  const [greeting, setGreeting] = useState(() => greetingFor(new Date().getHours()));
+  useEffect(() => {
+    const timer = setInterval(() => setGreeting(greetingFor(new Date().getHours())), 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Lấy họ tên đầy đủ từ props hoặc localStorage
   const getRawName = () => {
@@ -76,7 +77,7 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser, onNavig
       <Header
         userName={shortName}
         avatarUrl={userAvatar}
-        greeting={getGreeting()}
+        greeting={greeting}
         progress={dailyProgress}
         notificationCount={unreadCount}
         onNotificationClick={() => {

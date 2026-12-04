@@ -496,3 +496,5 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
   Test: smoke 53/53 (+6: thêm/sửa/xóa theo nhóm, sửa không scope 1 dòng, Excel rỗng 400, classInfo HTTT K23); thử tay nạp Excel 'all' HTTT K23 -> 2 lớp x 2 môn, không có "Chưa xếp lớp" (rồi nạp lại seed); QA 186/186; vite build OK; eslint không lỗi mới.
 [04/12/2026 +07:00] UI-MJ2: cohort.js + compactCohorts(raw, maxShown=2) -> all | list | range | more (+ full). ManageMajors.jsx: ô Khóa tuyển sinh dùng compactCohorts, flex-nowrap; state openCohortRow cho nút "+N"/"Thu gọn" (aria-expanded).
   Test: compactCohorts 11/11 ca (rỗng, ALL, 1, 2, trùng K23/Khóa 2023, 5 liên tiếp, lẫn "Khóa 2025", rời rạc, K46-48, dấu ; |); vite build OK; eslint không lỗi mới.
+[04/12/2026 +07:00] GR1: mới tuna_zalo/src/services/greeting.js greetingFor(hour). layout.jsx: bỏ getGreeting, state greeting + setInterval 60s (React bỏ qua setState cùng giá trị nên chỉ vẽ lại khi đổi khung), Header nhận greeting={greeting}.
+  Test: greetingFor 12 mốc biên + đủ 24 giờ; vite build tuna_zalo OK; Header dùng truncate nên câu dài không vỡ dòng.
