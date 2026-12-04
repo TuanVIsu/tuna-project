@@ -478,3 +478,10 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
   smoke.js: thư viện 8 học liệu + 3 đề = 11; +3 kiểm tra SC5 (meta tách khóa/ALL/cohortYears, admin/list K23 Năm4 Kỳ1 = 172 dòng, K24 Năm3 Kỳ1 = 79 dòng).
 [04/12/2026 +07:00] LIB-PRIO: tuna_zalo LibraryModal.jsx — tách matchesMajor(); priorityOf() 2/1/0; filterResources sắp xếp ổn định theo ưu tiên; profile.known (chỉ dùng năm/kỳ khi có hồ sơ khảo sát).
   Test: currentTermOf 12/12; smoke 40/40 (tunaseed + schema người dùng, TRUNCATE chạy lại 2 lần); QA 186/186; vite build admin + zalo OK.
+[04/12/2026 +07:00] CT3: curriculum.routes.js — GET / khi className rỗng/'all': bọc truy vấn DISTINCT ON (semester_index, COALESCE(subject_code, subject_name)) + COUNT(*) OVER -> class_count (dòng id nhỏ nhất làm đại diện). meta-options: thêm truy vấn academic_cohorts is_active, isAllCohorts -> mọi khóa đang mở.
+  ManageCurriculum.jsx: nhãn "N lớp" khi class_count > 1; ô thao tác thay bằng "Chọn lớp để sửa".
+[04/12/2026 +07:00] SEED4: school.js — CLASSES + CNTT2311 (adm 2023, GVCN T.NAM) + KTPM2411 (adm 2024, GVCN T.TANH); TEACHER_OF + Big Data/SOA/QA-QC/Fullstack/Agile; LAB + Big Data, Web Fullstack.
+  gen.js: NEW_SV2 (svN 126-135, user id 46-55, MSSV CNTT2311001-005, KTPM2411001-005) dùng rnd3 (seed 20261206) riêng, không vào NEW_SV -> rnd2 của SV cũ không lệch; điểm các kỳ < curOf + total_credits.
+  02 sinh lại: users 55, plans 272, schedules 618, grades 630. So diff: 41 dòng cũ đổi chỉ do id (Khóa 2025 plans, lịch thi, lịch chung, lịch cá nhân).
+  smoke.js: SV 36 -> 46, "cả 8 lớp có lịch tuần này"; +7 kiểm tra (meta CTĐT CNTT có K23/K24/K26, gộp class_count = 2, chọn 1 lớp không gộp, admin/list CNTT K23 + KTPM K24, TKB SV id 46 + 51).
+  Test: smoke 47/47 (tunaseed + tunaseed_userschema); QA 186/186; vite build admin OK.

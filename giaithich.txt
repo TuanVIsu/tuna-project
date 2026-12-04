@@ -674,3 +674,25 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       liệu mẫu sai schema (đã kiểm tra trên đúng 24 bảng của bạn).
     - 00_xoa_bang_test.sql DROP bảng nên phải chạy lại 01. File mới chỉ TRUNCATE ... RESTART IDENTITY CASCADE: giữ
       nguyên cấu trúc, chỉ số, quyền của bảng đang có, id đếm lại từ 1, rồi chạy thẳng 02. Đã thử chạy 2 lần liên tiếp.
+
+[04/12/2026] CT3 + SEED4 — Khung CTĐT gộp môn trùng, CNTT "ALL", thêm lớp CNTT2311 + KTPM2411
+  1. Vì sao trang Khung CTĐT hiện môn trùng?
+    - Khung CTĐT lưu theo từng LỚP (curriculum_plans.class_name). Khóa K23 HTTT có 2 lớp (HTTT2311, HTTT2312) học
+      cùng khung nên mỗi môn có 2 dòng. Chọn "Tất cả các lớp" thì API trả hết -> mỗi môn hiện 2 lần.
+    - Cách sửa: gộp ngay trong SQL (DISTINCT ON học kỳ + mã môn) và đếm số lớp bằng COUNT(*) OVER, thay vì gộp ở
+      giao diện -> app Zalo (AcademicSurveyModal gọi cùng API) cũng hết trùng, số dòng trả về nhỏ hơn.
+    - Dòng gộp đại diện cho nhiều bản ghi nên không cho sửa/xóa (sửa 1 dòng sẽ chỉ đổi 1 lớp, gây hiểu nhầm). Muốn
+      sửa thì chọn lớp cụ thể: khi có className thì API không gộp, trả đúng như cũ.
+  2. Vì sao CNTT hiện "Chưa có khóa" ở Khung CTĐT?
+    - Ngành CNTT có applied_cohort = 'ALL'. meta-options của TKB (SC5) đã hiểu 'ALL' = mọi khóa đang mở, nhưng
+      meta-options của Khung CTĐT vẫn tách chuỗi như thường -> ra khóa tên "ALL" không khớp gì. Nay dùng cùng quy tắc
+      (isAllCohorts -> danh sách academic_cohorts is_active).
+  3. Thêm lớp mẫu mà không làm lệch dữ liệu cũ
+    - gen.js dùng bộ sinh số ngẫu nhiên có hạt giống (rnd2) theo thứ tự: nếu chèn SV mới vào giữa dòng đó thì điểm,
+      lượt làm bài của mọi SV phía sau đổi hết -> ảnh chụp/so sánh trước đây mất giá trị. Nên SV mới dùng rnd3 riêng
+      và mảng NEW_SV2 riêng, được tạo sau 45 tài khoản cũ (id 46-55).
+    - school.js xếp lịch tham lam theo thứ tự CLASSES; 2 lớp mới đặt cuối nên lịch học của 6 lớp cũ được xếp trước,
+      giữ nguyên ngày/tiết/phòng. Lịch thi và lịch chung được thêm sau phần TKB nên chỉ đổi số id (đã so diff: 41 dòng
+      đổi, bỏ id thì trùng khớp 100%).
+    - CNTT2311 chỉ có 28 buổi: CNTT 3 kỳ/năm -> K23 đang ở kỳ 10 (Năm 4 Kỳ 1), chỉ có Big Data cần lên lớp, thực tập
+      tốt nghiệp không xếp TKB. Đây là đúng với khung CTĐT, không phải thiếu dữ liệu.

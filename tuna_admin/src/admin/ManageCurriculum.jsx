@@ -504,6 +504,12 @@ export const ManageCurriculum = () => {
                     </td>
                     <td>
                       <span className="fw-bold text-dark">{item.subject_name}</span>
+                      {item.class_count > 1 && (
+                        // [CT3] môn chung của nhiều lớp trong khóa (chế độ "Tất cả các lớp")
+                        <span className="badge rounded-pill bg-light text-secondary border ms-2 fw-semibold" style={{ fontSize: "11px" }}>
+                          {item.class_count} lớp
+                        </span>
+                      )}
                     </td>
                     <td className="text-center font-monospace text-secondary fw-semibold" style={{ fontSize: "12px" }}>
                       {item.credits_structure || "3(3,0,0)"}
@@ -538,6 +544,12 @@ export const ManageCurriculum = () => {
                       )}
                     </td>
                     <td className="text-end pe-3">
+                      {item.class_count > 1 ? (
+                        // [CT3] dòng gộp nhiều lớp: sửa/xóa ở đây chỉ đổi 1 lớp -> buộc chọn lớp cụ thể
+                        <span className="text-muted" style={{ fontSize: "11px" }} title="Môn này thuộc nhiều lớp. Chọn một lớp cụ thể ở ô Lớp học để sửa hoặc xóa.">
+                          Chọn lớp để sửa
+                        </span>
+                      ) : (
                       <div className="d-flex align-items-center justify-content-end gap-1.5">
                         <button
                           onClick={() => {
@@ -567,6 +579,7 @@ export const ManageCurriculum = () => {
                           <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "11px" }}></i>
                         </button>
                       </div>
+                      )}
                     </td>
                   </tr>
                 ))

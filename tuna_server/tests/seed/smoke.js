@@ -43,7 +43,7 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
     r = await call('POST', '/api/auth/admin-password-login', { body: { account: 'gv.moi@tuna.test', password: 'TunaTest@2026' } });
     check('GV chờ duyệt bị chặn (403)', r.status === 403, r.status);
     r = await call('GET', '/api/admin/stats', { token: ADM }); check('Thống kê admin', r.status === 200, r.data);
-    r = await call('GET', '/api/admin/users', { token: ADM }); check('Danh sách người dùng', r.status === 200 && r.data?.total === 36, 'SV: ' + r.data?.total);
+    r = await call('GET', '/api/admin/users', { token: ADM }); check('Danh sách người dùng', r.status === 200 && r.data?.total === 46, 'SV: ' + r.data?.total);
     r = await call('GET', '/api/users/pending', { token: ADM }); check('Hồ sơ chờ duyệt có SV + GV chờ', r.status === 200 && arr(r.data).length >= 1, arr(r.data).length);
     r = await call('GET', '/api/users/profile-options', { token: S1 }); check('Lựa chọn ngành/khóa cho hồ sơ', r.status === 200, r.data);
     r = await call('GET', '/api/curriculum/meta-options', { token: ADM }); check('Meta khung CTĐT', r.status === 200, r.data);
@@ -78,7 +78,7 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
       const { n } = await q1(clashSql(col)); check(`TKB: không trùng giờ theo ${label}`, n === 0, n);
     }
     { const { n } = await q1(`SELECT count(*)::int AS n FROM schedules WHERE specific_date IS NOT NULL AND day_of_week <> EXTRACT(ISODOW FROM specific_date)::int + 1`); check('TKB: thứ khớp với ngày học', n === 0, n); }
-    { const { n } = await q1(`SELECT count(DISTINCT class_name)::int AS n FROM schedules WHERE schedule_type = 'study' AND specific_date BETWEEN date_trunc('week', CURRENT_DATE)::date AND date_trunc('week', CURRENT_DATE)::date + 6`); check('TKB: cả 6 lớp có lịch học tuần này', n === 6, n); }
+    { const { n } = await q1(`SELECT count(DISTINCT class_name)::int AS n FROM schedules WHERE schedule_type = 'study' AND specific_date BETWEEN date_trunc('week', CURRENT_DATE)::date AND date_trunc('week', CURRENT_DATE)::date + 6`); check('TKB: cả 8 lớp có lịch học tuần này', n === 8, n); }
     { const { n } = await q1(`SELECT count(*)::int AS n FROM (SELECT DISTINCT class_name FROM users WHERE role = 'student' AND verification_status = 'approved' AND class_name IS NOT NULL) c
         WHERE NOT EXISTS (SELECT 1 FROM schedules s WHERE s.schedule_type = 'exam' AND s.specific_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 14
           AND (s.class_name = c.class_name OR (s.class_name IS NULL AND s.curriculum_plan_id IN (SELECT id FROM curriculum_plans WHERE class_name = c.class_name))))`);
@@ -96,6 +96,20 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
     { const rows = arr(r.data); check('TKB admin: HTTT K23 Năm 4 Kỳ 1 có lịch, chỉ của K23', r.status === 200 && rows.length > 0 && rows.every((x) => /23/.test(x.cohort || '')), rows.length); }
     r = await call('GET', `/api/schedules/admin/list?${new URLSearchParams({ major: 'Hệ Thống Thông Tin', cohort: 'K24', className: 'all', year: '3', semester: '1', type: 'all' })}`, { token: ADM });
     { const rows = arr(r.data); check('TKB admin: HTTT K24 Năm 3 Kỳ 1 có lịch, chỉ của K24', r.status === 200 && rows.length > 0 && rows.every((x) => /24/.test(x.cohort || '')), rows.length); }
+    // [CT3] Khung CTĐT: ALL = mọi khóa đang mở; "Tất cả các lớp" gộp môn trùng + class_count
+    r = await call('GET', '/api/curriculum/meta-options', { token: ADM });
+    { const c = r.data?.data?.majorMap?.['Công Nghệ Thông Tin']?.cohorts || []; check('Meta CTĐT: CNTT (ALL) có K23, K24, K26', r.status === 200 && ['K23', 'K24', 'K26'].every((k) => c.includes(k)), c); }
+    r = await call('GET', `/api/curriculum?${new URLSearchParams({ major: 'Hệ Thống Thông Tin', cohort: 'K23', className: 'all', year: '1', semester: '1' })}`, { token: ADM });
+    { const rows = arr(r.data); const codes = rows.map((x) => x.subject_code); check('CTĐT HTTT K23 tất cả lớp: mỗi môn 1 dòng, class_count = 2', r.status === 200 && rows.length > 0 && new Set(codes).size === codes.length && rows.every((x) => x.class_count === 2), rows.map((x) => `${x.subject_code}:${x.class_count}`)); }
+    r = await call('GET', `/api/curriculum?${new URLSearchParams({ major: 'Hệ Thống Thông Tin', cohort: 'K23', className: 'HTTT2311', year: '1', semester: '1' })}`, { token: ADM });
+    { const rows = arr(r.data); check('CTĐT chọn 1 lớp: không gộp, không có class_count', r.status === 200 && rows.length > 0 && rows.every((x) => x.class_name === 'HTTT2311' && x.class_count === undefined), rows.length); }
+    // [SEED4] 2 lớp thêm: CNTT2311 (CNTT K23, 3 kỳ/năm -> Năm 4 Kỳ 1) và KTPM2411 (KTPM K24, 2 kỳ/năm -> Năm 3 Kỳ 1)
+    r = await call('GET', `/api/schedules/admin/list?${new URLSearchParams({ major: 'Công Nghệ Thông Tin', cohort: 'K23', className: 'all', year: '4', semester: '1', type: 'all' })}`, { token: ADM });
+    { const rows = arr(r.data); check('TKB admin: CNTT K23 Năm 4 Kỳ 1 có lịch của CNTT2311', r.status === 200 && rows.length > 0 && rows.some((x) => x.className === 'CNTT2311') && rows.every((x) => /23/.test(x.cohort || '')), rows.length); }
+    r = await call('GET', `/api/schedules/admin/list?${new URLSearchParams({ major: 'Kỹ Thuật Phần Mềm', cohort: 'K24', className: 'all', year: '3', semester: '1', type: 'all' })}`, { token: ADM });
+    { const rows = arr(r.data); check('TKB admin: KTPM K24 Năm 3 Kỳ 1 có lịch của KTPM2411', r.status === 200 && rows.length > 0 && rows.some((x) => x.className === 'KTPM2411') && rows.every((x) => /24/.test(x.cohort || '')), rows.length); }
+    r = await call('GET', '/api/schedules/student-schedule', { token: tok(46) }); check('TKB của SV CNTT2311 (id 46)', r.status === 200 && arr(r.data).length > 10, arr(r.data).length);
+    r = await call('GET', '/api/schedules/student-schedule', { token: tok(51) }); check('TKB của SV KTPM2411 (id 51)', r.status === 200 && arr(r.data).length > 50, arr(r.data).length);
   } catch (e) { console.error(e); fail++; }
   console.log(`\n${pass} PASS / ${fail} FAIL`);
   srv.close(); await pool.end(); process.exit(fail ? 1 : 0);

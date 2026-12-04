@@ -1,7 +1,8 @@
 // tests/seed/school.js
 // [SEED2] Dữ liệu đào tạo "như thật" cho bộ dữ liệu test:
 //  - Khung CTĐT đủ 4 năm của 4 ngành (danh sách môn lấy từ dữ liệu đào tạo của trường do người dùng cung cấp)
-//  - 6 lớp đang học, mỗi lớp ở đúng học kỳ hiện tại theo khóa (K23 năm 4, K24 năm 3, K25 năm 2, K26 năm 1)
+//  - 8 lớp đang học, mỗi lớp ở đúng học kỳ hiện tại theo khóa (K23 năm 4, K24 năm 3, K25 năm 2, K26 năm 1)
+//    [SEED4] thêm CNTT2311 (CNTT K23) và KTPM2411 (KTPM K24)
 //  - Thời khóa biểu 15 tuần: mỗi môn cố định thứ/ca/phòng/giảng viên, thực hành 2 tuần/lần, nghỉ lễ + học bù,
 //    thi giữa kỳ tuần tới, thi cuối kỳ tuần 16-17. Tự kiểm tra: lớp / giảng viên / phòng không bị trùng giờ.
 // Mọi ngày học được biểu diễn bằng (tuần w, thứ d): w = 0 là tuần hiện tại, d = 2 (Thứ Hai) .. 8 (Chủ nhật).
@@ -80,7 +81,8 @@ const PREREQ = {
 const NO_TIMETABLE = /Thực tập tốt nghiệp|Thực tập doanh nghiệp|Khóa luận/;
 // Môn có buổi thực hành ở phòng máy (2 tuần/lần)
 const LAB = new Set(['Phát triển ứng dụng IoT', 'Blockchain căn bản', 'Phát triển ứng dụng Web', 'Khai phá dữ liệu (Data Mining)', 'Lập trình Web & Ứng dụng',
-  'Lập trình hướng đối tượng (Java/C#)', 'Cơ sở dữ liệu', 'Cấu trúc dữ liệu & Giải thuật', 'Tin học cơ sở', 'Hệ thống phân tán', 'An toàn mạng']);
+  'Lập trình hướng đối tượng (Java/C#)', 'Cơ sở dữ liệu', 'Cấu trúc dữ liệu & Giải thuật', 'Tin học cơ sở', 'Hệ thống phân tán', 'An toàn mạng',
+  'Công nghệ dữ liệu lớn (Big Data)', 'Phát triển Web Fullstack']);
 
 const T = {
   KHOA: 'ThS. Trần Minh Khoa', HA: 'TS. Lê Thu Hà', TU: 'ThS. Nguyễn Đình Tứ', VINH: 'ThS. Võ Thanh Vinh', HANH: 'ThS. Nguyễn Thị Hồng Hạnh',
@@ -92,6 +94,9 @@ const TEACHER_OF = {
   'Lập trình Web & Ứng dụng': T.HA, 'Trí tuệ nhân tạo': T.NAM, 'Phân tích và thiết kế thuật toán': T.NAM, 'An toàn mạng': T.VINH,
   'Lập trình hướng đối tượng (Java/C#)': T.TANH, 'Cơ sở dữ liệu': T.KHOA, 'Cấu trúc dữ liệu & Giải thuật': T.NAM, 'Kiến trúc máy tính': T.TU,
   'Nhập môn An toàn thông tin': T.VINH, 'Tin học cơ sở': T.QVINH, 'Toán cao cấp': T.QVINH, 'Pháp luật và Đạo đức trong CNTT': T.HANH,
+  // [SEED4] môn học kỳ hiện tại của 2 lớp thêm: CNTT2311 (K23 năm 4) và KTPM2411 (K24 năm 3)
+  'Công nghệ dữ liệu lớn (Big Data)': T.NAM, 'Phát triển phần mềm hướng dịch vụ (SOA)': T.TANH,
+  'Kiểm thử và đảm bảo chất lượng phần mềm (QA/QC)': T.KHOA, 'Phát triển Web Fullstack': T.HA, 'Quản lý dự án Agile/Scrum': T.HANH,
 };
 // Phòng cố định theo môn (lấy từ thời khóa biểu gốc của lớp HTTT2311); còn lại chọn phòng trống
 const ROOM_OF = { 'Phát triển ứng dụng IoT': 'C305', 'Blockchain căn bản': 'C401' };
@@ -109,6 +114,9 @@ const CLASSES = [
   { name: 'CNTT2411', major: 'CNTT', cohort: 'K24', adm: 2024, advisor: T.HA, midterm: 'An toàn mạng', midtermAsGeneral: '2024' },
   { name: 'KTPM2511', major: 'KTPM', cohort: 'K25', adm: 2025, advisor: T.TANH, midterm: 'Cơ sở dữ liệu', homeroomUndated: true },
   { name: 'ANM2611', major: 'ANM', cohort: 'K26', adm: 2026, advisor: T.VINH, midterm: 'Nhập môn An toàn thông tin' },
+  // [SEED4] thêm ở CUỐI danh sách để lịch của 6 lớp trên giữ nguyên (bộ xếp lịch chạy lần lượt theo thứ tự lớp)
+  { name: 'CNTT2311', major: 'CNTT', cohort: 'K23', adm: 2023, advisor: T.NAM, midterm: 'Công nghệ dữ liệu lớn (Big Data)' },
+  { name: 'KTPM2411', major: 'KTPM', cohort: 'K24', adm: 2024, advisor: T.TANH, midterm: 'Phát triển Web Fullstack' },
 ];
 const SEMESTER_START_WEEK = -8; // học kỳ: tuần -8 .. +6 (15 tuần), thi cuối kỳ tuần +7, +8
 const STUDY_WEEKS = Array.from({ length: 15 }, (_, i) => SEMESTER_START_WEEK + i);

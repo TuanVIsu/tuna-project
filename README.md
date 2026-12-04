@@ -21,6 +21,13 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Khung CTĐT gộp môn trùng khi xem "Tất cả các lớp" (CT3), thêm 2 lớp mẫu CNTT2311 + KTPM2411 (SEED4)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| CT3 | `GET /api/curriculum` ở chế độ "Tất cả các lớp": các lớp cùng khóa dùng chung khung nên mỗi môn (cùng học kỳ + mã môn) chỉ trả 1 dòng, kèm `class_count`. Trang Khung CTĐT hiện nhãn "N lớp" và ẩn nút sửa/xóa ở dòng gộp (chọn 1 lớp cụ thể để sửa). `meta-options` của Khung CTĐT: ngành `applied_cohort = 'ALL'` nhận mọi khóa đang mở (trước đây CNTT hiện "Chưa có khóa") | `tuna_server/routes/curriculum.routes.js`, `tuna_admin/src/admin/ManageCurriculum.jsx` |
+| SEED4 | Dữ liệu mẫu thêm lớp CNTT2311 (CNTT K23, đang Năm 4 Kỳ 1: Big Data + thực tập) và KTPM2411 (KTPM K24, Năm 3 Kỳ 1: SOA, QA/QC, Web Fullstack, Agile), mỗi lớp khung CTĐT 4 năm + TKB 15 tuần (thực hành, sinh hoạt lớp, thi giữa kỳ, thi cuối kỳ) + 5 SV có điểm các kỳ đã qua. 45 tài khoản cũ và lịch của 6 lớp cũ giữ nguyên nội dung (chỉ id của lịch thi/lịch chung đổi số) | `tuna_server/tests/seed/`: `school.js`, `gen.js`, `02_du_lieu_mau.sql` (sinh lại), `smoke.js` (47 kiểm tra) |
+
 ### [04/12/2026 +07:00] Trang TKB admin tách khóa + mở đúng kỳ đang học (SC5), nhãn "Khóa 2024" (E), dữ liệu học liệu khớp CTĐT (SEED3), ưu tiên học liệu của SV (LIB-PRIO)
 
 | Mã | Thay đổi | Nơi áp dụng |

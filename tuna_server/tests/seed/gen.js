@@ -63,7 +63,7 @@ insert('academic_cohorts', [
   { id: 5, cohort_code: 'K26', admission_year: 2026, is_active: true, created_at: ts(-30) },
 ], 'K22 đã đóng, K23-K26 đang học');
 
-// Khung CTĐT đủ 4 năm của 6 lớp + thời khóa biểu học kỳ hiện tại (năm học 2026-2027, HK1) -> school.js
+// Khung CTĐT đủ 4 năm của 8 lớp + thời khóa biểu học kỳ hiện tại (năm học 2026-2027, HK1) -> school.js
 const SCHOOL = buildSchool({ MAJORS, refYear: 2026 });
 const PLANS = SCHOOL.plans.map((p, i) => ({ id: i + 1, ...p, created_at: ts(-150) }));
 // trường hợp biên giữ từ bộ cũ: khung CTĐT ghi khóa kiểu chữ "Khóa 2025" và không ghi lớp
@@ -73,7 +73,7 @@ const PLANS = SCHOOL.plans.map((p, i) => ({ id: i + 1, ...p, created_at: ts(-150
     semester_index: si, semester_name: `Học kỳ ${si}`, subject_code: code, subject_name: name, credits_structure: `${cr}(${cr - 1},1,${cr * 2})`, credits: cr,
     subject_type: type, difficulty_base: type === 'elective' ? 1.0 : 1.5, prerequisite: pre, cumulative_credits: all.slice(0, i + 1).reduce((s, x) => s + x[3], 0), created_at: ts(-150) });
 });
-insert('curriculum_plans', PLANS, 'khung CTĐT đủ 4 năm của 6 lớp (4 ngành), có môn tự chọn, môn tiên quyết, 1 khung ghi "Khóa 2025" không ghi lớp');
+insert('curriculum_plans', PLANS, 'khung CTĐT đủ 4 năm của 8 lớp (4 ngành), có môn tự chọn, môn tiên quyết, 1 khung ghi "Khóa 2025" không ghi lớp');
 const planOfName = (cls, name) => PLANS.find((p) => p.class_name === cls && p.subject_name === name);
 
 // =============== 2. Người dùng ===============
@@ -136,6 +136,26 @@ for (const [cls, firstSeq, count] of [['HTTT2312', 1, 6], ['HTTT2411', 2, 5], ['
     NEW_SV.push(u);
   }
 }
+// [SEED4] SV của 2 lớp thêm (CNTT2311 = CNTT K23, KTPM2411 = KTPM K24): dãy ngẫu nhiên riêng (rnd3) và mảng riêng,
+// để điểm / lượt làm bài / id của 45 tài khoản cũ giữ nguyên từng byte
+let seed3 = 20261206;
+const rnd3 = () => ((seed3 = (seed3 * 1103515245 + 12345) % 2147483648) / 2147483648);
+const NEW_SV2 = [];
+for (const [cls, count] of [['CNTT2311', 5], ['KTPM2411', 5]]) {
+  const c = SCHOOL.CLASSES.find((x) => x.name === cls);
+  for (let i = 0; i < count; i++) {
+    svN += 1;
+    const k = svN - 101;
+    const u = sv(svN, {
+      student_code: `${cls}${String(i + 1).padStart(3, '0')}`, name: `${HO[(k * 3) % HO.length]} ${DEM[(k * 7) % DEM.length]} ${TEN[(k * 11) % TEN.length]}`,
+      class_name: cls, faculty: MAJOR_NAME[c.major], cohort: c.cohort, xp_points: 50 + Math.floor(rnd3() * 1500), created_at: ts(-80 + i),
+      current_streak: k % 4, longest_streak: (k % 4) + (k % 5), last_active_date: day(-(k % 3)),
+    });
+    u.skill = 0.45 + rnd3() * 0.5;
+    u.major = c.major;
+    NEW_SV2.push(u);
+  }
+}
 // điểm các học kỳ đã qua (tổng tín chỉ đạt = total_credits)
 const LETTERS = [['A', 4, 0.9], ['B+', 3.5, 0.78], ['B', 3, 0.66], ['C+', 2.5, 0.54], ['C', 2, 0.42], ['D+', 1.5, 0.3], ['D', 1, 0.18], ['F', 0, 0]];
 const NEW_GRADES = [];
@@ -148,7 +168,16 @@ for (const u of NEW_SV) {
   }
   u.total_credits = NEW_GRADES.filter((g) => g.u === u && g.passed).reduce((sum, g) => sum + g.cr, 0);
 }
-insert('users', U.map(({ skill, major, ...u }) => u), '1 super_admin, 5 GV đã duyệt + 1 GV chờ duyệt, 13 SV mặc định với đủ trạng thái (duyệt/chờ/từ chối/khóa chat/ngừng/chưa có khóa/chưa có lớp/Google+OTP) + 25 SV thêm cho 6 lớp');
+for (const u of NEW_SV2) { // [SEED4] cùng cách tính, dùng rnd3
+  const cur = SCHOOL.curOf[u.class_name];
+  for (const p of PLANS.filter((x) => x.class_name === u.class_name && x.semester_index < cur)) {
+    const score = Math.min(1, Math.max(0, u.skill + (rnd3() - 0.5) * 0.45));
+    const [letter, num] = LETTERS.find(([, , min]) => score >= min);
+    NEW_GRADES.push({ u, code: p.subject_code, name: p.subject_name, cr: p.credits, letter, num, passed: letter !== 'F', sem: p.semester_index, yr: p.academic_year });
+  }
+  u.total_credits = NEW_GRADES.filter((g) => g.u === u && g.passed).reduce((sum, g) => sum + g.cr, 0);
+}
+insert('users', U.map(({ skill, major, ...u }) => u), '1 super_admin, 5 GV đã duyệt + 1 GV chờ duyệt, 13 SV mặc định với đủ trạng thái (duyệt/chờ/từ chối/khóa chat/ngừng/chưa có khóa/chưa có lớp/Google+OTP) + 35 SV thêm cho 8 lớp');
 const ACTIVE = [S1, S2, S3, S4, S5, S6, S12, S13];
 
 // 1x1 PNG xanh
@@ -174,7 +203,7 @@ for (const r of SCHOOL.schedules) {
 sch({ schedule_scope: 'personal', user_id: S1.id, student_code: S1.student_code, title: 'Học nhóm ôn CSDL', schedule_type: 'custom', day_of_week: dow(1), specific_date: day(1), time_slot: '19:30 - 21:00', note: 'Thư viện tầng 2', credits: null });
 sch({ schedule_scope: 'personal', user_id: S1.id, student_code: S1.student_code, title: 'Tự luyện đề Mạng máy tính', schedule_type: 'practice', day_of_week: dow(3), specific_date: day(3), time_slot: '20:00 - 21:00', credits: null });
 sch({ schedule_scope: 'personal', user_id: S5.id, student_code: S5.student_code, title: 'Làm đồ án Web', schedule_type: 'custom', day_of_week: dow(0), specific_date: day(0), time_slot: '19:00 - 21:30', credits: null });
-insert('schedules', SCH, 'TKB học kỳ 15 tuần của 6 lớp (lý thuyết hằng tuần, thực hành 2 tuần/lần, nghỉ lễ + học bù, sinh hoạt lớp), thi giữa kỳ tuần tới, thi cuối kỳ, lịch chung ngành-khóa, lịch lặp theo thứ, lịch cá nhân buổi tối');
+insert('schedules', SCH, 'TKB học kỳ 15 tuần của 8 lớp (lý thuyết hằng tuần, thực hành 2 tuần/lần, nghỉ lễ + học bù, sinh hoạt lớp), thi giữa kỳ tuần tới, thi cuối kỳ, lịch chung ngành-khóa, lịch lặp theo thứ, lịch cá nhân buổi tối');
 
 const GRADES = [];
 const grade = (u, code, name, cr, letter, num, passed, sem, yr) => GRADES.push({ id: GRADES.length + 1, user_id: u.id, subject_code: code, subject_name: name, credits: cr, grade_letter: letter, grade_number: num, is_passed: passed, semester_learned: sem, academic_year: yr, created_at: ts(-90) });
@@ -412,7 +441,7 @@ const header = `-- =============================================================
 -- Mật khẩu chung của tài khoản quản trị / giảng viên: ${PASSWORD}
 --   admin@tuna.test (super_admin) · gv.csdl@tuna.test · gv.web@tuna.test · gv.moi@tuna.test (chờ duyệt)
 --   gv.tu@tuna.test · gv.vinh@tuna.test · gv.hanh@tuna.test (GV thêm ở SEED2)
--- Sinh viên đăng nhập bằng Zalo/Google nên không có mật khẩu (zalo_id: zalo_test_001..012, zalo_test_101..125).
+-- Sinh viên đăng nhập bằng Zalo/Google nên không có mật khẩu (zalo_id: zalo_test_001..012, zalo_test_101..135).
 -- Lớp theo quy ước <NGÀNH><năm vào><số lớp> (HTTT2311, HTTT2312, HTTT2411, CNTT2411, KTPM2511, ANM2611); MSSV = <lớp><3 số>.
 -- Toàn bộ tên, email, mã SV là dữ liệu giả.
 -- =====================================================================

@@ -23,7 +23,7 @@ const upload = multer({
 // =============================================================================
 router.get('/meta-options', async (req, res) => {
   try {
-    const [majorsRes, classesRes] = await Promise.all([
+    const [majorsRes, classesRes, cohortsRes] = await Promise.all([
       // Chỉ đọc từ bảng quản lý ngành, lấy luôn số kỳ/năm
       pool.query(`
         SELECT major_name, major_code, applied_cohort, COALESCE(semesters_per_year, 3) AS semesters_per_year
@@ -36,8 +36,11 @@ router.get('/meta-options', async (req, res) => {
         FROM curriculum_plans 
         WHERE class_name IS NOT NULL AND class_name <> '' 
         ORDER BY class_name ASC
-      `)
+      `),
+      // [CT3] ALL = mọi khóa đang mở trong Quản lý khóa (giống trang Thời khóa biểu - SC5)
+      pool.query(`SELECT cohort_code FROM academic_cohorts WHERE is_active = TRUE ORDER BY admission_year ASC`)
     ]);
+    const activeCohortCodes = cohortsRes.rows.map((c) => c.cohort_code).filter(Boolean);
 
     // Gom nhóm khóa và cấu hình theo từng ngành
     const majorMap = {};
@@ -53,12 +56,11 @@ router.get('/meta-options', async (req, res) => {
         };
       }
       
-      // [KH2] applied_cohort có thể là danh sách "K22, K23"
-      if (!isAllCohorts(r.applied_cohort)) {
-        splitCohorts(r.applied_cohort).forEach((c) => {
-          if (!majorMap[mName].cohorts.includes(c)) majorMap[mName].cohorts.push(c);
-        });
-      }
+      // [KH2] applied_cohort có thể là danh sách "K22, K23"; [CT3] ALL = mọi khóa đang mở
+      const list = isAllCohorts(r.applied_cohort) ? activeCohortCodes : splitCohorts(r.applied_cohort);
+      list.forEach((c) => {
+        if (!majorMap[mName].cohorts.includes(c)) majorMap[mName].cohorts.push(c);
+      });
     });
 
     const classes = classesRes.rows.map(r => r.class_name);
@@ -121,6 +123,17 @@ router.get('/', async (req, res) => {
       query += ` AND semester_index = $${params.length}`;
     }
 
+    // [CT3] "Tất cả các lớp": một khóa có nhiều lớp (HTTT2311, HTTT2312) dùng chung khung -> mỗi môn chỉ hiện 1 lần,
+    // kèm class_count = số lớp đang có môn đó (dòng đại diện là dòng id nhỏ nhất)
+    const allClasses = !className || className === 'all';
+    if (allClasses) {
+      query = `SELECT * FROM (
+          SELECT DISTINCT ON (semester_index, COALESCE(subject_code, subject_name)) g.*
+          FROM (SELECT *, COUNT(*) OVER (PARTITION BY semester_index, COALESCE(subject_code, subject_name))::int AS class_count
+                FROM (${query}) base) g
+          ORDER BY semester_index, COALESCE(subject_code, subject_name), id
+        ) d`;
+    }
     query += ` ORDER BY semester_index ASC, id ASC`;
     const result = await pool.query(query, params);
 
