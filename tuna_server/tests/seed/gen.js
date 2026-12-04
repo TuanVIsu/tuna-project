@@ -6,13 +6,14 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const CONTENT = require('./content');
+const { buildSchool } = require('./school');
 
 const OUT = process.argv[2] || __dirname;
 fs.mkdirSync(OUT, { recursive: true });
 const PASSWORD = 'TunaTest@2026';
-const HASH = bcrypt.hashSync(PASSWORD, 10);
+// bcrypt của PASSWORD, cố định để mỗi lần sinh lại tài khoản mặc định không đổi (bcryptjs.compareSync(PASSWORD, HASH) === true)
+const HASH = '$2b$10$ONe48YxuAj3wHKAXtpIz7.4ULd66emU3CZWQn020aZHU.hWlbCXFW';
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 // ---- tiện ích SQL ----
@@ -42,64 +43,38 @@ let seed = 20261204;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
 // =============== 1. Đào tạo ===============
+// key: mã ngắn dùng trong school.js (không phải cột của bảng)
 const MAJORS = [
-  { id: 1, major_code: '7480104', major_name: 'Hệ Thống Thông Tin', total_years: 4, semesters_per_year: 3, total_credits_required: 130, is_active: true, applied_cohort: 'K23, K24' },
-  { id: 2, major_code: '7480201', major_name: 'Công Nghệ Thông Tin', total_years: 4, semesters_per_year: 3, total_credits_required: 135, is_active: true, applied_cohort: 'ALL' },
-  { id: 3, major_code: '7480103', major_name: 'Kỹ Thuật Phần Mềm', total_years: 4.5, semesters_per_year: 2, total_credits_required: 140, is_active: true, applied_cohort: 'K24, Khóa 2025' },
-  { id: 4, major_code: '7340101', major_name: 'Quản Trị Kinh Doanh', total_years: 3.5, semesters_per_year: 2, total_credits_required: 120, is_active: false, applied_cohort: 'K22' },
+  { id: 1, key: 'HTTT', major_code: '7480104', major_name: 'Hệ Thống Thông Tin', total_years: 4, semesters_per_year: 3, total_credits_required: 130, is_active: true, applied_cohort: 'K23, K24' },
+  { id: 2, key: 'CNTT', major_code: '7480201', major_name: 'Công Nghệ Thông Tin', total_years: 4, semesters_per_year: 3, total_credits_required: 135, is_active: true, applied_cohort: 'ALL' },
+  { id: 3, key: 'KTPM', major_code: '7480103', major_name: 'Kỹ Thuật Phần Mềm', total_years: 4.5, semesters_per_year: 2, total_credits_required: 140, is_active: true, applied_cohort: 'K24, Khóa 2025' },
+  { id: 4, key: 'QTKD', major_code: '7340101', major_name: 'Quản Trị Kinh Doanh', total_years: 3.5, semesters_per_year: 2, total_credits_required: 120, is_active: false, applied_cohort: 'K22' },
+  { id: 5, key: 'ANM', major_code: '7480202', major_name: 'An Ninh Mạng', total_years: 4, semesters_per_year: 3, total_credits_required: 132, is_active: true, applied_cohort: 'K26' },
+  { id: 6, key: 'KHMT', major_code: '7480101', major_name: 'Khoa Học Máy Tính', total_years: 4, semesters_per_year: 3, total_credits_required: 135, is_active: true, applied_cohort: 'K25, K26' },
 ];
-insert('faculty_majors', MAJORS.map((m) => ({ ...m, created_at: ts(-200) })), '3 ngành đang mở (danh sách khóa, ALL, khóa viết kiểu "Khóa 2025") + 1 ngành đã ngừng');
+insert('faculty_majors', MAJORS.map(({ key, ...m }) => ({ ...m, created_at: ts(m.id > 4 ? -20 : -200) })),
+  '5 ngành đang mở (danh sách khóa, ALL, khóa viết kiểu "Khóa 2025"; KHMT chưa có lớp) + 1 ngành đã ngừng');
 
 insert('academic_cohorts', [
   { id: 1, cohort_code: 'K22', admission_year: 2022, is_active: false, created_at: ts(-900) },
   { id: 2, cohort_code: 'K23', admission_year: 2023, is_active: true, created_at: ts(-600) },
   { id: 3, cohort_code: 'K24', admission_year: 2024, is_active: true, created_at: ts(-300) },
   { id: 4, cohort_code: 'K25', admission_year: 2025, is_active: true, created_at: ts(-60) },
-], 'K22 đã đóng, K23-K25 đang học');
+  { id: 5, cohort_code: 'K26', admission_year: 2026, is_active: true, created_at: ts(-30) },
+], 'K22 đã đóng, K23-K26 đang học');
 
-const SUBJ = {
-  HTTT: [
-    [1, 'Học kỳ 1', 'TT101', 'Tin học đại cương', 3, 'mandatory', null],
-    [1, 'Học kỳ 1', 'TT102', 'Toán rời rạc', 3, 'mandatory', null],
-    [2, 'Học kỳ 2', 'TT201', 'Cấu trúc dữ liệu và giải thuật', 4, 'mandatory', 'TT101'],
-    [2, 'Học kỳ 2', 'TT202', 'Kỹ năng mềm', 2, 'elective', null],
-    [3, 'Học kỳ 3', 'HTTT204', 'Cơ sở dữ liệu', 3, 'mandatory', 'TT201'],
-    [3, 'Học kỳ 3', 'CNTT205', 'Mạng máy tính', 3, 'mandatory', null],
-    [4, 'Học kỳ 4', 'CNTT301', 'Lập trình Web', 3, 'mandatory', 'HTTT204'],
-    [4, 'Học kỳ 4', 'HTTT305', 'Phân tích thiết kế hệ thống', 3, 'mandatory', 'HTTT204'],
-  ],
-  CNTT: [
-    [1, 'Học kỳ 1', 'TT101', 'Tin học đại cương', 3, 'mandatory', null],
-    [1, 'Học kỳ 1', 'TT103', 'Giải tích', 3, 'mandatory', null],
-    [2, 'Học kỳ 2', 'TT201', 'Cấu trúc dữ liệu và giải thuật', 4, 'mandatory', 'TT101'],
-    [2, 'Học kỳ 2', 'CNTT205', 'Mạng máy tính', 3, 'mandatory', null],
-    [3, 'Học kỳ 3', 'CNTT301', 'Lập trình Web', 3, 'mandatory', null],
-    [3, 'Học kỳ 3', 'CNTT302', 'Trí tuệ nhân tạo', 3, 'elective', 'TT201'],
-  ],
-  KTPM: [
-    [1, 'Học kỳ 1', 'TT101', 'Tin học đại cương', 3, 'mandatory', null],
-    [1, 'Học kỳ 1', 'KTPM101', 'Nhập môn công nghệ phần mềm', 3, 'mandatory', null],
-    [2, 'Học kỳ 2', 'CNTT301', 'Lập trình Web', 3, 'mandatory', 'TT101'],
-    [2, 'Học kỳ 2', 'KTPM202', 'Kiểm thử phần mềm', 3, 'elective', 'KTPM101'],
-  ],
-};
-const PLANS = [];
-const addPlans = (m, list, cohort, className, startYear) => list.forEach(([si, sn, code, name, cr, type, pre]) => {
-  PLANS.push({
-    id: PLANS.length + 1, major_code: m.major_code, major_name: m.major_name, cohort, class_name: className,
-    academic_year: `${startYear + Math.floor((si - 1) / m.semesters_per_year)}-${startYear + 1 + Math.floor((si - 1) / m.semesters_per_year)}`,
-    semester_index: si, semester_name: sn, subject_code: code, subject_name: name, credits_structure: `${cr}(${cr - 1},1,${cr * 2})`,
-    credits: cr, subject_type: type, difficulty_base: type === 'elective' ? 1.0 : 1.5, prerequisite: pre, cumulative_credits: 0, created_at: ts(-150),
-  });
+// Khung CTĐT đủ 4 năm của 6 lớp + thời khóa biểu học kỳ hiện tại (năm học 2026-2027, HK1) -> school.js
+const SCHOOL = buildSchool({ MAJORS, refYear: 2026 });
+const PLANS = SCHOOL.plans.map((p, i) => ({ id: i + 1, ...p, created_at: ts(-150) }));
+// trường hợp biên giữ từ bộ cũ: khung CTĐT ghi khóa kiểu chữ "Khóa 2025" và không ghi lớp
+[[1, 'TT101', 'Tin học đại cương', 3, 'mandatory', null], [1, 'KTPM101', 'Nhập môn công nghệ phần mềm', 3, 'mandatory', null],
+  [2, 'CNTT301', 'Lập trình Web', 3, 'mandatory', 'TT101'], [2, 'KTPM202', 'Kiểm thử phần mềm', 3, 'elective', 'KTPM101']].forEach(([si, code, name, cr, type, pre], i, all) => {
+  PLANS.push({ id: PLANS.length + 1, major_code: MAJORS[2].major_code, major_name: MAJORS[2].major_name, cohort: 'Khóa 2025', class_name: null, academic_year: '2025-2026',
+    semester_index: si, semester_name: `Học kỳ ${si}`, subject_code: code, subject_name: name, credits_structure: `${cr}(${cr - 1},1,${cr * 2})`, credits: cr,
+    subject_type: type, difficulty_base: type === 'elective' ? 1.0 : 1.5, prerequisite: pre, cumulative_credits: all.slice(0, i + 1).reduce((s, x) => s + x[3], 0), created_at: ts(-150) });
 });
-addPlans(MAJORS[0], SUBJ.HTTT, 'K23', 'DH23HTTT01', 2023);
-addPlans(MAJORS[0], SUBJ.HTTT.slice(0, 4), 'K24', 'DH24HTTT01', 2024);
-addPlans(MAJORS[1], SUBJ.CNTT, 'K24', 'DH24CNTT01', 2024);
-addPlans(MAJORS[2], SUBJ.KTPM, 'Khóa 2025', null, 2025); // khóa ghi kiểu chữ, không ghi lớp
-let cum = {};
-PLANS.forEach((p) => { const k = p.cohort + p.class_name; cum[k] = (cum[k] || 0) + p.credits; p.cumulative_credits = cum[k]; });
-insert('curriculum_plans', PLANS, 'khung CTĐT 3 ngành, có môn tự chọn, môn tiên quyết, 1 khung không ghi lớp');
-const planOf = (cls, code) => PLANS.find((p) => p.class_name === cls && p.subject_code === code);
+insert('curriculum_plans', PLANS, 'khung CTĐT đủ 4 năm của 6 lớp (4 ngành), có môn tự chọn, môn tiên quyết, 1 khung ghi "Khóa 2025" không ghi lớp');
+const planOfName = (cls, name) => PLANS.find((p) => p.class_name === cls && p.subject_name === name);
 
 // =============== 2. Người dùng ===============
 const U = [];
@@ -120,20 +95,60 @@ const gv1 = user({ email: 'gv.csdl@tuna.test', password_hash: HASH, name: 'ThS. 
 const gv2 = user({ email: 'gv.web@tuna.test', password_hash: HASH, name: 'TS. Lê Thu Hà', role: 'teacher', custom_permissions: ['library', 'community'], student_code: 'gv_ha', assigned_subject: 'Lập trình Web' });
 const gvPending = user({ email: 'gv.moi@tuna.test', password_hash: HASH, name: 'Nguyễn Văn Mới (GV chờ duyệt)', role: 'teacher', custom_permissions: ['library'], student_code: 'gv_moi', is_verified: false, verification_status: 'pending' });
 const sv = (n, o) => user({ zalo_id: `zalo_test_${String(n).padStart(3, '0')}`, email: `sv${String(n).padStart(3, '0')}@student.tuna.test`, student_code: `23${String(n).padStart(8, '0')}`, ...o });
-const S1 = sv(1, { name: 'Phạm Gia Bảo', class_name: 'DH23HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', total_credits: 26, xp_points: 1840, current_streak: 6, longest_streak: 14, avatar_version: 1733300000000 });
-const S2 = sv(2, { name: 'Võ Ngọc Anh', class_name: 'DH23HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', total_credits: 20, xp_points: 960, current_streak: 2, longest_streak: 9 });
-const S3 = sv(3, { name: 'Đặng Hoàng Long', class_name: 'DH23HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', total_credits: 23, xp_points: 420, current_streak: 0, longest_streak: 4, last_active_date: day(-9), warning_count: 1, warning_reason: 'Ngôn từ không phù hợp trong cộng đồng', last_warning_reason: 'Ngôn từ không phù hợp trong cộng đồng' });
-const S4 = sv(4, { name: 'Huỳnh Thị Mai', class_name: 'DH24HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: 'K24', total_credits: 9, xp_points: 300, current_streak: 1, longest_streak: 3 });
-const S5 = sv(5, { name: 'Lý Quốc Thịnh', class_name: 'DH24CNTT01', faculty: 'Công Nghệ Thông Tin', cohort: 'K24', total_credits: 13, xp_points: 2210, current_streak: 21, longest_streak: 21, streak_freeze_count: 0 });
-const S6 = sv(6, { name: 'Trương Bảo Ngọc', class_name: 'DH24CNTT01', faculty: 'Công Nghệ Thông Tin', cohort: 'K24', total_credits: 6, xp_points: 80 });
-const S7 = sv(7, { name: 'Ngô Đức Tài', class_name: null, faculty: 'Kỹ Thuật Phần Mềm', cohort: 'K25', total_credits: 0, xp_points: 40 }); // chưa có lớp
-const S8 = sv(8, { name: 'Bùi Thanh Tâm (chờ duyệt)', class_name: 'DH25KTPM01', faculty: 'Kỹ Thuật Phần Mềm', cohort: 'K25', is_verified: false, verification_status: 'pending' });
-const S9 = sv(9, { name: 'Châu Minh Khang (bị từ chối)', class_name: 'DH23ABC99', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', is_verified: false, verification_status: 'rejected' });
-const S10 = sv(10, { name: 'Tạ Văn Phúc (bị khóa chat)', class_name: 'DH23HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', is_locked: true, lock_until: raw("NOW() + INTERVAL '3 days'"), lock_reason: 'Spam liên tục trong nhóm cộng đồng', warning_count: 3, warning_reason: 'Spam', last_warning_reason: 'Spam liên tục trong nhóm cộng đồng', xp_points: 150 });
-const S11 = sv(11, { name: 'Lâm Thị Hồng (ngừng hoạt động)', class_name: 'DH23HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', is_active: false, last_active_date: day(-60) });
-const S12 = sv(12, { name: 'Đoàn Khánh Vy (hồ sơ cũ, chưa có khóa)', class_name: 'DH23HTTT01', faculty: 'Hệ Thống Thông Tin', cohort: null, xp_points: 610, current_streak: 3, longest_streak: 7 });
-const S13 = sv(13, { name: 'Hồ Tuấn Kiệt (đăng nhập Google)', zalo_id: null, google_id: 'google_test_013', class_name: 'DH24CNTT01', faculty: 'Công Nghệ Thông Tin', cohort: 'K24', otp_code: '482913', otp_expires_at: raw("NOW() + INTERVAL '5 minutes'") });
-insert('users', U, '1 super_admin, 2 GV đã duyệt + 1 GV chờ duyệt, 13 SV với đủ trạng thái (duyệt/chờ/từ chối/khóa chat/ngừng/chưa có khóa/chưa có lớp/Google+OTP)');
+const S1 = sv(1, { student_code: 'HTTT2311001', name: 'Phạm Gia Bảo', class_name: 'HTTT2311', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', total_credits: 26, xp_points: 1840, current_streak: 6, longest_streak: 14, avatar_version: 1733300000000 });
+const S2 = sv(2, { student_code: 'HTTT2311002', name: 'Võ Ngọc Anh', class_name: 'HTTT2311', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', total_credits: 20, xp_points: 960, current_streak: 2, longest_streak: 9 });
+const S3 = sv(3, { student_code: 'HTTT2311003', name: 'Đặng Hoàng Long', class_name: 'HTTT2311', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', total_credits: 23, xp_points: 420, current_streak: 0, longest_streak: 4, last_active_date: day(-9), warning_count: 1, warning_reason: 'Ngôn từ không phù hợp trong cộng đồng', last_warning_reason: 'Ngôn từ không phù hợp trong cộng đồng' });
+const S4 = sv(4, { student_code: 'HTTT2411001', name: 'Huỳnh Thị Mai', class_name: 'HTTT2411', faculty: 'Hệ Thống Thông Tin', cohort: 'K24', total_credits: 9, xp_points: 300, current_streak: 1, longest_streak: 3 });
+const S5 = sv(5, { student_code: 'CNTT2411001', name: 'Lý Quốc Thịnh', class_name: 'CNTT2411', faculty: 'Công Nghệ Thông Tin', cohort: 'K24', total_credits: 13, xp_points: 2210, current_streak: 21, longest_streak: 21, streak_freeze_count: 0 });
+const S6 = sv(6, { student_code: 'CNTT2411002', name: 'Trương Bảo Ngọc', class_name: 'CNTT2411', faculty: 'Công Nghệ Thông Tin', cohort: 'K24', total_credits: 6, xp_points: 80 });
+const S7 = sv(7, { student_code: 'KTPM2511001', name: 'Ngô Đức Tài', class_name: null, faculty: 'Kỹ Thuật Phần Mềm', cohort: 'K25', total_credits: 0, xp_points: 40 }); // chưa có lớp
+const S8 = sv(8, { student_code: 'KTPM2511002', name: 'Bùi Thanh Tâm (chờ duyệt)', class_name: 'KTPM2511', faculty: 'Kỹ Thuật Phần Mềm', cohort: 'K25', is_verified: false, verification_status: 'pending' });
+const S9 = sv(9, { student_code: 'HTTT2399001', name: 'Châu Minh Khang (bị từ chối)', class_name: 'HTTT2399', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', is_verified: false, verification_status: 'rejected' });
+const S10 = sv(10, { student_code: 'HTTT2311004', name: 'Tạ Văn Phúc (bị khóa chat)', class_name: 'HTTT2311', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', is_locked: true, lock_until: raw("NOW() + INTERVAL '3 days'"), lock_reason: 'Spam liên tục trong nhóm cộng đồng', warning_count: 3, warning_reason: 'Spam', last_warning_reason: 'Spam liên tục trong nhóm cộng đồng', xp_points: 150 });
+const S11 = sv(11, { student_code: 'HTTT2311005', name: 'Lâm Thị Hồng (ngừng hoạt động)', class_name: 'HTTT2311', faculty: 'Hệ Thống Thông Tin', cohort: 'K23', is_active: false, last_active_date: day(-60) });
+const S12 = sv(12, { student_code: 'HTTT2311006', name: 'Đoàn Khánh Vy (hồ sơ cũ, chưa có khóa)', class_name: 'HTTT2311', faculty: 'Hệ Thống Thông Tin', cohort: null, xp_points: 610, current_streak: 3, longest_streak: 7 });
+const S13 = sv(13, { student_code: 'CNTT2411003', name: 'Hồ Tuấn Kiệt (đăng nhập Google)', zalo_id: null, google_id: 'google_test_013', class_name: 'CNTT2411', faculty: 'Công Nghệ Thông Tin', cohort: 'K24', otp_code: '482913', otp_expires_at: raw("NOW() + INTERVAL '5 minutes'") });
+// ---- [SEED2] tài khoản thêm (id 18+), không đổi 17 tài khoản mặc định ở trên ----
+const gvTu = user({ email: 'gv.tu@tuna.test', password_hash: HASH, name: 'ThS. Nguyễn Đình Tứ', role: 'teacher', custom_permissions: ['schedules', 'library', 'community'], student_code: 'gv_tu', assigned_subject: 'Hệ thống phân tán', created_at: ts(-100) });
+const gvVinh = user({ email: 'gv.vinh@tuna.test', password_hash: HASH, name: 'ThS. Võ Thanh Vinh', role: 'teacher', custom_permissions: ['library', 'community'], student_code: 'gv_vinh', assigned_subject: 'An toàn mạng', created_at: ts(-100) });
+const gvHanh = user({ email: 'gv.hanh@tuna.test', password_hash: HASH, name: 'ThS. Nguyễn Thị Hồng Hạnh', role: 'teacher', custom_permissions: ['curriculum', 'schedules', 'users'], student_code: 'gv_hanh', assigned_subject: 'Quản trị dự án CNTT', created_at: ts(-100) });
+// số giả ngẫu nhiên riêng cho phần thêm, để không làm lệch dữ liệu cũ (rnd) của tài khoản mặc định
+let seed2 = 20261205;
+const rnd2 = () => ((seed2 = (seed2 * 1103515245 + 12345) % 2147483648) / 2147483648);
+const HO = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đỗ', 'Bùi', 'Đặng', 'Phan', 'Huỳnh', 'Dương', 'Lương', 'Mai', 'Cao'];
+const DEM = ['Văn', 'Thị', 'Minh', 'Thanh', 'Quốc', 'Ngọc', 'Hữu', 'Gia', 'Thu', 'Đức', 'Khánh', 'Hoài'];
+const TEN = ['An', 'Bình', 'Châu', 'Dũng', 'Giang', 'Hiếu', 'Khôi', 'Linh', 'Nam', 'Nhi', 'Phong', 'Quân', 'Sơn', 'Trang', 'Uyên', 'Việt', 'Yến', 'Hải', 'Lan', 'Toàn', 'Thư', 'Kiên', 'Duy', 'Hà', 'Tú'];
+const MAJOR_NAME = { HTTT: 'Hệ Thống Thông Tin', CNTT: 'Công Nghệ Thông Tin', KTPM: 'Kỹ Thuật Phần Mềm', ANM: 'An Ninh Mạng' };
+const NEW_SV = [];
+let svN = 100;
+for (const [cls, firstSeq, count] of [['HTTT2312', 1, 6], ['HTTT2411', 2, 5], ['CNTT2411', 4, 3], ['KTPM2511', 3, 5], ['ANM2611', 1, 6]]) {
+  const c = SCHOOL.CLASSES.find((x) => x.name === cls);
+  for (let i = 0; i < count; i++) {
+    svN += 1;
+    const k = svN - 101;
+    const u = sv(svN, {
+      student_code: `${cls}${String(firstSeq + i).padStart(3, '0')}`, name: `${HO[k % HO.length]} ${DEM[(k * 5) % DEM.length]} ${TEN[k % TEN.length]}`,
+      class_name: cls, faculty: MAJOR_NAME[c.major], cohort: c.cohort, xp_points: 50 + Math.floor(rnd2() * 1500), created_at: ts(-110 + k),
+      current_streak: k % 4, longest_streak: (k % 4) + (k % 7), last_active_date: day(-(k % 3)),
+    });
+    u.skill = 0.45 + rnd2() * 0.5;
+    u.major = c.major;
+    NEW_SV.push(u);
+  }
+}
+// điểm các học kỳ đã qua (tổng tín chỉ đạt = total_credits)
+const LETTERS = [['A', 4, 0.9], ['B+', 3.5, 0.78], ['B', 3, 0.66], ['C+', 2.5, 0.54], ['C', 2, 0.42], ['D+', 1.5, 0.3], ['D', 1, 0.18], ['F', 0, 0]];
+const NEW_GRADES = [];
+for (const u of NEW_SV) {
+  const cur = SCHOOL.curOf[u.class_name];
+  for (const p of PLANS.filter((x) => x.class_name === u.class_name && x.semester_index < cur)) {
+    const score = Math.min(1, Math.max(0, u.skill + (rnd2() - 0.5) * 0.45));
+    const [letter, num] = LETTERS.find(([, , min]) => score >= min);
+    NEW_GRADES.push({ u, code: p.subject_code, name: p.subject_name, cr: p.credits, letter, num, passed: letter !== 'F', sem: p.semester_index, yr: p.academic_year });
+  }
+  u.total_credits = NEW_GRADES.filter((g) => g.u === u && g.passed).reduce((sum, g) => sum + g.cr, 0);
+}
+insert('users', U.map(({ skill, major, ...u }) => u), '1 super_admin, 5 GV đã duyệt + 1 GV chờ duyệt, 13 SV mặc định với đủ trạng thái (duyệt/chờ/từ chối/khóa chat/ngừng/chưa có khóa/chưa có lớp/Google+OTP) + 25 SV thêm cho 6 lớp');
 const ACTIVE = [S1, S2, S3, S4, S5, S6, S12, S13];
 
 // 1x1 PNG xanh
@@ -146,32 +161,25 @@ const sch = (o) => SCH.push({
   title: '', subject_code: null, curriculum_plan_id: null, credits: 3, teacher_name: null, room: null, schedule_type: 'study',
   day_of_week: null, specific_date: null, start_period: null, end_period: null, time_slot: null, note: null, created_at: ts(-30), ...o,
 });
-const classLesson = (cls, major, cohort, code, d, sp, ep, room, teacher, type = 'study') => {
-  const p = planOf(cls, code);
-  sch({ faculty_major: major, class_name: cls, cohort, title: p ? p.subject_name : code, subject_code: code, curriculum_plan_id: p ? p.id : null,
-    credits: p ? p.credits : 3, teacher_name: teacher, room, schedule_type: type, day_of_week: dow(d), specific_date: day(d), start_period: sp, end_period: ep, time_slot: `Tiết ${sp} - ${ep}` });
-};
-for (const d of [-7, -5, -2, 0, 2, 5, 7, 9]) classLesson('DH23HTTT01', 'Hệ Thống Thông Tin', 'K23', d % 2 === 0 ? 'HTTT204' : 'CNTT205', d, 1, 4, 'B2.104', d % 2 === 0 ? gv1.name : 'ThS. Phan Quang Vinh');
-classLesson('DH23HTTT01', 'Hệ Thống Thông Tin', 'K23', 'HTTT204', 3, 7, 9, 'Phòng máy A3', gv1.name, 'practice');
-classLesson('DH23HTTT01', 'Hệ Thống Thông Tin', 'K23', 'HTTT204', 10, 1, 3, 'Hội trường C', gv1.name, 'exam');
-for (const d of [-3, 1, 4, 8]) classLesson('DH24CNTT01', 'Công Nghệ Thông Tin', 'K24', 'CNTT301', d, 7, 10, 'B1.201', gv2.name);
-classLesson('DH24CNTT01', 'Công Nghệ Thông Tin', 'K24', 'CNTT301', 12, 7, 9, 'Hội trường B', gv2.name, 'exam');
-// lịch chung theo ngành + khóa (để trống lớp) và lịch chung ngành không ghi khóa
-sch({ faculty_major: 'Hệ Thống Thông Tin', cohort: 'K23', title: 'Sinh hoạt công dân đầu năm K23', schedule_type: 'custom', day_of_week: dow(6), specific_date: day(6), start_period: 1, end_period: 5, time_slot: 'Tiết 1 - 5', room: 'Hội trường lớn', note: 'Bắt buộc cho toàn khóa' });
-sch({ faculty_major: 'Hệ Thống Thông Tin', cohort: null, title: 'Hội thảo nghề nghiệp ngành HTTT', schedule_type: 'custom', day_of_week: dow(11), specific_date: day(11), start_period: 7, end_period: 10, time_slot: 'Tiết 7 - 10', room: 'Hội trường lớn' });
-sch({ faculty_major: 'Công Nghệ Thông Tin', cohort: '2024', title: 'Kiểm tra giữa kỳ Mạng máy tính (khóa ghi "2024")', subject_code: 'CNTT205', curriculum_plan_id: planOf('DH24CNTT01', 'CNTT205').id, schedule_type: 'exam', day_of_week: dow(5), specific_date: day(5), start_period: 1, end_period: 2, time_slot: 'Tiết 1 - 2', room: 'B1.105' });
-// lịch không có ngày cụ thể (lịch lặp theo thứ)
-sch({ faculty_major: 'Kỹ Thuật Phần Mềm', class_name: 'DH25KTPM01', cohort: 'K25', title: 'Nhập môn công nghệ phần mềm', subject_code: 'KTPM101', day_of_week: 3, start_period: 1, end_period: 3, time_slot: 'Tiết 1 - 3', room: 'A2.301' });
+// Ngày học = thứ Hai của tuần hiện tại + 7*w + (thứ - 2); tuần bắt đầu từ thứ Hai nên lịch luôn đúng thứ
+const weekDay = (w, d) => { const n = 7 * w + (d - 2); return raw(`date_trunc('week', CURRENT_DATE)::date ${n >= 0 ? '+' : '-'} ${Math.abs(n)}`); };
+// lịch lớp của học kỳ hiện tại do school.js xếp (đã kiểm tra không trùng lớp / giảng viên / phòng)
+for (const r of SCHOOL.schedules) {
+  const planId = r.plan ? SCHOOL.plans.indexOf(r.plan) + 1 : null;
+  sch({ faculty_major: r.faculty_major, class_name: r.class_name, cohort: r.cohort, title: r.title, subject_code: r.subject_code, curriculum_plan_id: planId,
+    credits: r.credits, teacher_name: r.teacher_name, room: r.room, schedule_type: r.schedule_type, day_of_week: r.d,
+    specific_date: r.w === null ? null : weekDay(r.w, r.d), start_period: r.sp, end_period: r.ep, time_slot: `Tiết ${r.sp} - ${r.ep}`, note: r.note });
+}
 // lịch cá nhân
 sch({ schedule_scope: 'personal', user_id: S1.id, student_code: S1.student_code, title: 'Học nhóm ôn CSDL', schedule_type: 'custom', day_of_week: dow(1), specific_date: day(1), time_slot: '19:30 - 21:00', note: 'Thư viện tầng 2', credits: null });
 sch({ schedule_scope: 'personal', user_id: S1.id, student_code: S1.student_code, title: 'Tự luyện đề Mạng máy tính', schedule_type: 'practice', day_of_week: dow(3), specific_date: day(3), time_slot: '20:00 - 21:00', credits: null });
-sch({ schedule_scope: 'personal', user_id: S5.id, student_code: S5.student_code, title: 'Làm đồ án Web', schedule_type: 'custom', day_of_week: dow(0), specific_date: day(0), time_slot: '14:00 - 17:00', credits: null });
-insert('schedules', SCH, 'lịch học/thực hành/thi theo lớp (quá khứ + 14 ngày tới), lịch chung ngành-khóa, lịch lặp theo thứ, lịch cá nhân');
+sch({ schedule_scope: 'personal', user_id: S5.id, student_code: S5.student_code, title: 'Làm đồ án Web', schedule_type: 'custom', day_of_week: dow(0), specific_date: day(0), time_slot: '19:00 - 21:30', credits: null });
+insert('schedules', SCH, 'TKB học kỳ 15 tuần của 6 lớp (lý thuyết hằng tuần, thực hành 2 tuần/lần, nghỉ lễ + học bù, sinh hoạt lớp), thi giữa kỳ tuần tới, thi cuối kỳ, lịch chung ngành-khóa, lịch lặp theo thứ, lịch cá nhân buổi tối');
 
 const GRADES = [];
 const grade = (u, code, name, cr, letter, num, passed, sem, yr) => GRADES.push({ id: GRADES.length + 1, user_id: u.id, subject_code: code, subject_name: name, credits: cr, grade_letter: letter, grade_number: num, is_passed: passed, semester_learned: sem, academic_year: yr, created_at: ts(-90) });
 for (const [u, g] of [[S1, ['A', 'B+', 'A', 'B']], [S2, ['B', 'C+', 'B+', 'A']], [S3, ['C', 'D+', 'F', 'B']], [S12, ['B+', 'B', 'C', 'A']]]) {
-  const subs = SUBJ.HTTT.slice(0, 4);
+  const subs = [[1, , 'TT101', 'Tin học đại cương', 3], [1, , 'TT102', 'Toán rời rạc', 3], [2, , 'TT201', 'Cấu trúc dữ liệu và giải thuật', 4], [2, , 'TT202', 'Kỹ năng mềm', 2]];
   subs.forEach(([si, , code, name, cr], i) => {
     const map = { A: 4, 'B+': 3.5, B: 3, 'C+': 2.5, C: 2, 'D+': 1.5, D: 1, F: 0 };
     grade(u, code, name, cr, g[i], map[g[i]], g[i] !== 'F', si, '2023-2024');
@@ -179,7 +187,8 @@ for (const [u, g] of [[S1, ['A', 'B+', 'A', 'B']], [S2, ['B', 'C+', 'B+', 'A']],
 }
 grade(S5, 'TT101', 'Tin học đại cương', 3, 'A', 4, true, 1, '2024-2025');
 grade(S5, 'TT103', 'Giải tích', 3, 'B+', 3.5, true, 1, '2024-2025');
-insert('student_course_grades', GRADES, 'điểm học phần, có 1 môn trượt (F)');
+for (const g of NEW_GRADES) grade(g.u, g.code, g.name, g.cr, g.letter, g.num, g.passed, g.sem, g.yr);
+insert('student_course_grades', GRADES, 'điểm học phần của SV mặc định (có 1 môn F) + điểm mọi học kỳ đã qua của SV thêm (tổng tín chỉ đạt = total_credits)');
 
 const TL = [];
 const SLOTS = ['19:30 - 20:15', '20:30 - 21:15', '08:00 - 08:45', '14:30 - 15:15'];
@@ -310,6 +319,20 @@ for (const u of ACTIVE) {
 }
 ATT.push({ id: ATT.length + 1, user_id: S2.id, question_id: null, subject: 'Cơ sở dữ liệu', is_correct: false, selected_answer: 'C', created_at: ts(-30, 20) });
 ATT.push({ id: ATT.length + 1, user_id: S1.id, question_id: privQ, subject: 'Cơ sở dữ liệu', is_correct: true, selected_answer: 'A', created_at: ts(-1, 21) });
+// SV thêm: làm bài môn có học liệu mà lớp đang học (KTPM K25 học CSDL, HTTT K24/CNTT K24 học Web, HTTT2312 ôn Mạng máy tính)
+const STUDY_SUBJ = { HTTT2312: 'Mạng máy tính', HTTT2411: 'Lập trình Web', CNTT2411: 'Lập trình Web', KTPM2511: 'Cơ sở dữ liệu' };
+for (const u of NEW_SV) {
+  const subj = STUDY_SUBJ[u.class_name];
+  if (!subj) continue; // ANM2611 năm nhất: chưa làm bài
+  const pool = quizOf(subj);
+  const n = 6 + Math.floor(rnd2() * 10);
+  for (let i = 0; i < n; i++) {
+    const q = pool[Math.min(pool.length - 1, Math.floor(i / 2))];
+    const ok = rnd2() < u.skill;
+    const wrong = 'ABCD'.replace(q.answer, '')[Math.floor(rnd2() * 3)];
+    ATT.push({ id: ATT.length + 1, user_id: u.id, question_id: q.id, subject: q.subject, is_correct: ok, selected_answer: ok ? q.answer : wrong, created_at: ts(-Math.floor((n - i) / 2), 21, (i * 11) % 60) });
+  }
+}
 insert('quiz_answer_attempts', ATT, 'lịch sử làm bài theo năng lực từng SV, có lượt trả lời câu đã xóa (question_id NULL)');
 
 // =============== 5. AI ===============
@@ -361,7 +384,7 @@ insert('community_messages', MSG, 'trả lời tin nhắn, tin của AI, tin thu
 
 const AUD = [
   { actor_id: admin.id, actor_name: admin.name, actor_role: 'super_admin', action: 'APPROVE_USER', target: `user:${S1.id}`, details: 'Duyệt hồ sơ sinh viên ' + S1.student_code, created_at: ts(-100) },
-  { actor_id: admin.id, actor_name: admin.name, actor_role: 'super_admin', action: 'REJECT_USER', target: `user:${S9.id}`, details: 'Lớp DH23ABC99 không tồn tại trong dữ liệu đào tạo', created_at: ts(-50) },
+  { actor_id: admin.id, actor_name: admin.name, actor_role: 'super_admin', action: 'REJECT_USER', target: `user:${S9.id}`, details: 'Lớp HTTT2399 không tồn tại trong dữ liệu đào tạo', created_at: ts(-50) },
   { actor_id: gv1.id, actor_name: gv1.name, actor_role: 'teacher', action: 'LOCK_CHAT', target: `user:${S10.id}`, details: 'Khóa chat 3 ngày: spam', created_at: ts(0, 8) },
   { actor_id: gv1.id, actor_name: gv1.name, actor_role: 'teacher', action: 'RECALL_MESSAGE', target: 'message:6', details: 'Thu hồi tin nhắn vi phạm', created_at: ts(-1, 22) },
   { actor_id: gv2.id, actor_name: gv2.name, actor_role: 'teacher', action: 'CREATE_LIBRARY', target: 'library:2', details: 'Đăng học liệu Lập trình Web', created_at: ts(-38) },
@@ -379,7 +402,9 @@ const header = `-- =============================================================
 -- Mọi ngày tháng tính theo CURRENT_DATE nên dữ liệu luôn "mới".
 -- Mật khẩu chung của tài khoản quản trị / giảng viên: ${PASSWORD}
 --   admin@tuna.test (super_admin) · gv.csdl@tuna.test · gv.web@tuna.test · gv.moi@tuna.test (chờ duyệt)
--- Sinh viên đăng nhập bằng Zalo/Google nên không có mật khẩu (zalo_id: zalo_test_001..012).
+--   gv.tu@tuna.test · gv.vinh@tuna.test · gv.hanh@tuna.test (GV thêm ở SEED2)
+-- Sinh viên đăng nhập bằng Zalo/Google nên không có mật khẩu (zalo_id: zalo_test_001..012, zalo_test_101..125).
+-- Lớp theo quy ước <NGÀNH><năm vào><số lớp> (HTTT2311, HTTT2312, HTTT2411, CNTT2411, KTPM2511, ANM2611); MSSV = <lớp><3 số>.
 -- Toàn bộ tên, email, mã SV là dữ liệu giả.
 -- =====================================================================
 BEGIN;
@@ -392,4 +417,4 @@ ${Object.entries(SEQ).map(([t, c]) => `SELECT setval(pg_get_serial_sequence('pub
 COMMIT;
 `;
 fs.writeFileSync(path.join(OUT, '02_du_lieu_mau.sql'), header + '\n' + sections.join('\n') + footer);
-console.log('rows', { users: U.length, plans: PLANS.length, schedules: SCH.length, questions: Q.length, attempts: ATT.length, items: ITEMS.length, chunks: DC.length, texts: CT.length });
+console.log('rows', { users: U.length, grades: GRADES.length, plans: PLANS.length, schedules: SCH.length, questions: Q.length, attempts: ATT.length, items: ITEMS.length, chunks: DC.length, texts: CT.length });

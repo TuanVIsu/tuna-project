@@ -25,3 +25,6 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# File Excel xuất từ CSDL (tuna_python/xuat_excel.py) - có thể chứa dữ liệu thật
+tuna_du_lieu_*.xlsx

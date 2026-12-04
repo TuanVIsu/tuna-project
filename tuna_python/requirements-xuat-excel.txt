@@ -1,0 +1,3 @@
+# Thư viện cho tuna_python/xuat_excel.py (tải toàn bộ CSDL về Excel)
+psycopg2-binary>=2.9
+openpyxl>=3.1

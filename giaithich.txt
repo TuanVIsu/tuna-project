@@ -608,3 +608,35 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       tin nhắn đã thu hồi, nhật ký mà người thao tác đã bị xóa, người dùng sắp chạm hạn mức token.
     - smoke.js chạy router thật trên CSDL vừa nạp để chứng minh dữ liệu dùng được trong app, không chỉ nạp được. Script
       từ chối chạy nếu tên CSDL không có chữ test/seed, để tránh chạy nhầm vào CSDL thật.
+
+80. Thời khóa biểu test được xếp thế nào cho "hợp lý", và vì sao đổi tên lớp?
+    Vấn đề cũ: lịch được rải vào vài ngày lẻ (hôm qua, ngày kia...) nên không giống một học kỳ thật: môn không cố định
+    thứ, không có tuần nghỉ, không có lịch thi, khó dùng để thử màn hình tuần/tháng.
+    - Khung CTĐT (school.js) đủ 4 năm cho từng lớp, lấy đúng danh sách môn của trường. Học kỳ hiện tại của lớp suy ra
+      từ năm vào: K23 đang năm 4, K24 năm 3, K25 năm 2, K26 năm 1. Ngành KTPM chỉ 2 kỳ/năm nên môn kỳ 3 dồn vào kỳ 2.
+    - Mỗi môn được gán một "khung" cố định: thứ, tiết, phòng, giảng viên, lặp đủ 15 tuần. Bộ xếp lịch thử lần lượt
+      từng thứ (ưu tiên Thứ 2-6) và từng ca, chỉ nhận chỗ không trùng lớp, giảng viên hay phòng ở mọi tuần. Tối đa 2
+      buổi/ngày cho một lớp. Môn có thực hành thì thêm buổi phòng máy 2 tuần/lần.
+    - Có tình huống thật để thử app: tuần nghỉ lễ (buổi học chuyển sang Thứ Bảy/Chủ nhật, có ghi chú học bù), sinh hoạt
+      lớp định kỳ, lịch chung toàn khóa, thi giữa kỳ tuần tới (luôn nằm trong 14 ngày tới), thi cuối kỳ sau học kỳ.
+    - Ngày học tính bằng "thứ Hai của tuần hiện tại + 7*tuần + (thứ - 2)" chứ không phải "hôm nay + n". Vì vậy nạp vào
+      ngày nào thì môn Thứ Sáu vẫn rơi đúng Thứ Sáu và day_of_week luôn khớp specific_date.
+    - Sau khi xếp, school.js quét lại toàn bộ và dừng (throw) nếu còn bất kỳ chỗ trùng nào; smoke.js kiểm tra lại
+      lần nữa ngay trên CSDL. Nhờ vậy sinh lại dữ liệu không thể ra lịch trùng mà không ai biết.
+    - Tên lớp theo quy ước của trường <NGÀNH><2 số năm vào><số lớp> (HTTT2311) và MSSV = <lớp><3 số> (HTTT2311001), đúng
+      với ví dụ MSSV trong app; hàm đoán khóa từ MSSV ở app vẫn đọc ra K23. Tên kiểu DH23HTTT01 không khớp quy ước này.
+    - 17 tài khoản mặc định giữ nguyên id, email, zalo_id, mật khẩu, trạng thái và toàn bộ dữ liệu hoạt động, để các
+      kịch bản test đã quen vẫn dùng được; chỉ lớp/MSSV đổi theo quy ước mới. Mật khẩu băm được ghi cố định thay vì băm
+      lại mỗi lần (bcrypt sinh salt ngẫu nhiên nên mỗi lần chạy ra chuỗi khác). Phần dữ liệu thêm dùng bộ số ngẫu nhiên
+      riêng để không làm đổi dữ liệu cũ.
+
+81. Vì sao script xuất Excel kết nối chỉ đọc và ẩn một số cột?
+    - Script chỉ cần đọc. Đặt phiên readonly thì PostgreSQL tự từ chối mọi lệnh ghi, nên dù code có lỗi cũng không
+      thể sửa hay xóa dữ liệu thật.
+    - Chuỗi kết nối (có mật khẩu) lấy từ biến môi trường, không ghi vào code; khi lỗi chỉ in dòng đầu của thông báo,
+      không in chuỗi kết nối.
+    - File Excel dễ bị gửi đi lung tung nên mặc định thay mật khẩu băm, mã OTP bằng *** và ảnh nhị phân bằng kích thước.
+      File xuất ra được .gitignore bỏ qua để không lỡ commit dữ liệu thật.
+    - Đọc bằng cursor phía server theo lô 2.000 dòng nên bảng lớn không làm đầy bộ nhớ; Excel giới hạn 1.048.576 dòng
+      và 32.767 ký tự/ô nên script tự cắt và ghi chú ở sheet "Tổng quan".
+    - In ra console ép UTF-8 vì console Windows mặc định không in được tiếng Việt và sẽ làm script dừng.

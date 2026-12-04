@@ -21,6 +21,15 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Thời khóa biểu hợp lý + mở rộng dữ liệu test (SEED2) và script xuất Excel (XL1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| SEED2 | Khung CTĐT đủ 4 năm của 4 ngành (HTTT, CNTT, KTPM, An Ninh Mạng) theo danh sách môn của trường; 6 lớp đặt tên theo quy ước `<NGÀNH><năm vào><số lớp>` (HTTT2311, HTTT2312, HTTT2411, CNTT2411, KTPM2511, ANM2611), MSSV = `<lớp><3 số>` (vd HTTT2311001). Thời khóa biểu học kỳ 15 tuần: mỗi môn cố định thứ/tiết/phòng/giảng viên, ưu tiên Thứ 2-6, thực hành phòng máy 2 tuần/lần, nghỉ lễ có buổi học bù, sinh hoạt lớp định kỳ, thi giữa kỳ sáng Thứ Bảy tuần tới, thi cuối kỳ 2 tuần sau học kỳ. Bộ sinh tự báo lỗi nếu trùng giờ theo lớp/giảng viên/phòng. Thêm ngành An Ninh Mạng, Khoa Học Máy Tính (chưa có lớp), khóa K26, 3 GV (gv.tu, gv.vinh, gv.hanh) và 25 SV có điểm mọi học kỳ đã qua (tổng tín chỉ khớp điểm). 17 tài khoản mặc định giữ nguyên id, email, zalo_id, mật khẩu, trạng thái và dữ liệu hoạt động; chỉ đổi lớp/MSSV sang quy ước mới | `tuna_server/tests/seed/`: `school.js` (mới: CTĐT + xếp lịch), `gen.js` (dùng school.js, mật khẩu băm cố định), `smoke.js` (+11 kiểm tra), `02_du_lieu_mau.sql` (sinh lại) |
+| XL1 | Script tải toàn bộ CSDL về Excel: mỗi bảng một sheet + sheet "Tổng quan"; kết nối chỉ đọc; chuỗi kết nối lấy từ biến môi trường `TUNA_DB_URL`; mặc định ẩn `password_hash`, `otp_code`, ảnh nhị phân (`--khong-an` để lấy nguyên văn); giờ đổi về giờ Việt Nam | `tuna_python/xuat_excel.py`, `tuna_python/requirements-xuat-excel.txt`; `.gitignore` bỏ qua `tuna_du_lieu_*.xlsx` |
+
+Kiểm thử (PostgreSQL 17 cô lập, cổng 55432): nạp 00 → 01 → 02 không lỗi; truy vấn kiểm tra 0 trùng giờ lớp/GV/phòng, thứ khớp ngày, cả 6 lớp có lịch tuần này và lịch thi trong 14 ngày; so với bộ cũ, 17 tài khoản mặc định giống hệt từng cột (trừ lớp/MSSV) và dữ liệu streak, lộ trình, bài AI, token, tin nhắn, tài liệu, điểm, lượt làm bài của họ không đổi; `smoke.js` 37/37; QA 186/186; xuất Excel 23 bảng / 1.791 dòng khớp số dòng trong CSDL, ẩn dữ liệu nhạy cảm đúng, lệnh ghi bị chặn.
+
 ### [04/12/2026 +07:00] Bộ dữ liệu kiểm thử toàn diện cho Supabase test (SEED1)
 
 | Mã | Thay đổi | Nơi áp dụng |

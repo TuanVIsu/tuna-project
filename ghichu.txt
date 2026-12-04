@@ -455,3 +455,17 @@ migrations.js: ensurePerformanceIndexes(pool) (to_regclass kiểm tra trước, 
 Sửa trong lúc làm: options/result_data phải ép ::jsonb (mảng JS mặc định sinh text[]); daily_date là DATE nên dùng CURRENT_DATE thay TO_CHAR;
   thẻ ghi nhớ lọc theo bậc -> thêm thẻ bậc Căn bản; bỏ giá trị không có trong app (status 'retired', origin 'manual').
 Test: nạp 00->01->02 trên CSDL trống OK; smoke.js 26/26; QA 186/186.
+
+[04/12/2026 +07:00] SEED2: TKB hợp lý + mở rộng dữ liệu test (tuna_server/tests/seed/)
+school.js (mới): PROGRAMS 4 ngành x 4 năm; CLASSES 6 lớp; buildSchool({MAJORS, refYear:2026}) -> plans + schedules (w = tuần so với tuần này, d = thứ 2..8).
+  Xếp tham lam, bảng occ theo "tuần:thứ", kiểm tra trùng lớp/GV/phòng; ưu tiên T2-T6; lab 2 tuần/lần; nghỉ lễ T5 tuần 4 -> học bù T7/CN;
+  thi GK T7 tuần +1; thi CK tuần +7..+8, mỗi lớp 1 môn/ngày. Cuối hàm quét lại toàn bộ, trùng là throw.
+gen.js: HASH cố định (bcrypt của TunaTest@2026 đã commit) thay hashSync (salt đổi mỗi lần); MAJORS có key; +ANM, KHMT, K26;
+  ngày học = date_trunc('week', CURRENT_DATE)::date + 7w + (d-2); đổi lớp DH23HTTT01->HTTT2311, DH24HTTT01->HTTT2411, DH24CNTT01->CNTT2411,
+  DH25KTPM01->KTPM2511, DH23ABC99->HTTT2399; MSSV dạng HTTT2311001; +3 GV (id 18-20), +25 SV (id 21-45) dùng rnd2 riêng để không lệch rnd cũ.
+  Lịch cá nhân S5 14:00-17:00 -> 19:00-21:30 (tránh giờ học).
+smoke.js: total SV 36; thi chung khóa "2024" là An toàn mạng (field category); +11 kiểm tra TKB/tín chỉ/MSSV/GV mới.
+Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ liệu hoạt động giống (ai_tasks chỉ khác created_at NOW()).
+[04/12/2026 +07:00] XL1: tuna_python/xuat_excel.py + requirements-xuat-excel.txt; .gitignore thêm tuna_du_lieu_*.xlsx
+  Sửa: console Windows cp1252 làm print tiếng Việt lỗi UnicodeEncodeError -> sys.stdout/stderr.reconfigure(encoding='utf-8', errors='replace').
+  Test: xuất tunaseed 23 bảng / 1791 dòng = tổng count(*); ẩn/không ẩn đúng; DELETE bị chặn (read-only).
