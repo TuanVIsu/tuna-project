@@ -726,3 +726,11 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
       lớp" thì thêm cột Lớp để phân biệt dòng; lịch không ghi lớp hiện "Chung khóa".
   3. Ô MSSV thay ô Lớp sinh hoạt: lớp đã lọc được qua ô tìm kiếm thông minh; MSSV là thứ admin cần tra nhanh nhất.
     Lọc ngay trên danh sách đã tải nên gõ tới đâu lọc tới đó, không gọi lại API mỗi phím.
+
+[04/12/2026] UI-MJ2 — Cột khóa ở Quản lý ngành khi có nhiều khóa
+  - Trước: mỗi khóa 1 nhãn, khung 220px tự xuống dòng -> cột hẹp thì mỗi dòng 1 nhãn, ngành 6 khóa cao gấp 6 lần.
+  - Thực tế các ngành thường mở liên tục mỗi năm (K22…K26) -> gom thành khoảng "Khóa 2022 – 2026" là đủ nghĩa nhất,
+    kèm số khóa. Khóa rời rạc (ngừng tuyển 1 năm) không gom được thành khoảng, nên hiện 2 khóa đầu + "+N".
+  - "+N" là nút bấm chứ không chỉ tooltip vì điện thoại không rê chuột được. Rê chuột (title) vẫn xem đủ trên máy tính.
+  - Hàm tách riêng compactCohorts (thuần, không phụ thuộc React) để test được bằng node, và bỏ trùng theo nhãn
+    hiển thị nên "K23, Khóa 2023" không thành 2 khóa.

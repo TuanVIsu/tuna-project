@@ -47,3 +47,25 @@ export const currentTermOf = (cohort, admissionYear, semestersPerYear = 3, maxYe
   if (year > maxYear) return { year: maxYear, semester: spy };
   return { year, semester };
 };
+
+// [UI-MJ2] Gọn danh sách khóa cho 1 ô bảng (luôn 1 dòng dù ngành áp dụng nhiều khóa):
+//  - ALL / trống           -> { kind: "all" }
+//  - 1–2 khóa              -> { kind: "list", shown: ["Khóa 2023", "Khóa 2024"] }
+//  - >= 3 khóa liên tiếp    -> { kind: "range", from: "2022", to: "2026", count: 5 }
+//  - >= 3 khóa rời rạc      -> { kind: "more", shown: [2 khóa đầu], rest: số khóa còn lại }
+// Mọi kết quả (trừ all) có `full` = toàn bộ nhãn đã sắp theo năm, bỏ trùng ("K23" và "Khóa 2023" là 1 khóa).
+export const compactCohorts = (raw, maxShown = 2) => {
+  if (isAllCohorts(raw)) return { kind: "all", full: [] };
+  const seen = new Map();
+  splitCohorts(raw).forEach((c) => {
+    const label = cohortLabel(c);
+    if (!seen.has(label)) seen.set(label, Number(label.replace(/\D/g, "")) || null);
+  });
+  const items = [...seen.entries()].sort((a, b) => (a[1] ?? Infinity) - (b[1] ?? Infinity) || a[0].localeCompare(b[0]));
+  const full = items.map(([l]) => l);
+  if (full.length <= maxShown) return { kind: "list", shown: full, full };
+  const nums = items.map(([, n]) => n);
+  const consecutive = nums.every((n, i) => n !== null && (i === 0 || n === nums[i - 1] + 1));
+  if (consecutive) return { kind: "range", from: String(nums[0]), to: String(nums[nums.length - 1]), count: full.length, full };
+  return { kind: "more", shown: full.slice(0, maxShown), rest: full.length - maxShown, full };
+};

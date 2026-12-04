@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
-import { cohortLabel, splitCohorts, isAllCohorts } from "./cohort"; // [KH2] một ngành áp dụng nhiều khóa
+import { cohortLabel, splitCohorts, isAllCohorts, compactCohorts } from "./cohort"; // [KH2] một ngành áp dụng nhiều khóa
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -20,6 +20,7 @@ export const ManageMajors = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingMajor, setEditingMajor] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [openCohortRow, setOpenCohortRow] = useState(null); // [UI-MJ2] ngành đang mở đủ danh sách khóa ("+N")
 
   const [formData, setFormData] = useState({
     major_code: "",
@@ -351,15 +352,53 @@ export const ManageMajors = () => {
                       <td>
                         <span className="fw-bold text-dark">{item.major_name}</span>
                       </td>
-                      {/* [KH2] Mỗi khóa một nhãn "Khóa 2023"; rê chuột xem nguyên văn đã nhập */}
+                      {/* [UI-MJ2] Khóa gọn 1 dòng: 1–2 khóa hiện đủ, nhiều khóa liên tiếp -> "Khóa 2022 – 2026", rời rạc -> 2 khóa đầu + "+N" (bấm để xem đủ) */}
                       <td className="text-center">
-                        <div className="d-inline-flex flex-wrap justify-content-center gap-1" style={{ maxWidth: "220px" }} title={item.applied_cohort || "ALL"}>
-                          {(isAllCohorts(item.applied_cohort) ? ["ALL"] : splitCohorts(item.applied_cohort)).map((c) => (
-                            <span key={c} className="rounded-pill border px-2 py-0.5 fw-bold text-nowrap" style={{ fontSize: "12px", backgroundColor: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" }}>
-                              {cohortLabel(c)}
-                            </span>
-                          ))}
-                        </div>
+                        {(() => {
+                          const cc = compactCohorts(item.applied_cohort);
+                          const chipStyle = { fontSize: "12px", backgroundColor: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" };
+                          const chip = (label) => (
+                            <span key={label} className="rounded-pill border px-2 py-0.5 fw-bold text-nowrap" style={chipStyle}>{label}</span>
+                          );
+                          const isOpen = openCohortRow === item.id;
+                          return (
+                            <>
+                              <div
+                                className="d-inline-flex flex-nowrap align-items-center justify-content-center gap-1"
+                                title={cc.kind === "all" ? "Áp dụng cho mọi khóa đang mở" : cc.full.join(", ")}
+                              >
+                                {cc.kind === "all" && chip("Mọi khóa đang mở")}
+                                {cc.kind === "list" && cc.shown.map(chip)}
+                                {cc.kind === "range" && (
+                                  <>
+                                    {chip(`Khóa ${cc.from} – ${cc.to}`)}
+                                    <small className="text-secondary fw-semibold text-nowrap" style={{ fontSize: "11px" }}>{cc.count} khóa</small>
+                                  </>
+                                )}
+                                {cc.kind === "more" && (
+                                  <>
+                                    {cc.shown.map(chip)}
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenCohortRow(isOpen ? null : item.id)}
+                                      aria-expanded={isOpen}
+                                      aria-label={isOpen ? "Thu gọn danh sách khóa" : `Xem thêm ${cc.rest} khóa`}
+                                      className="btn btn-sm rounded-pill border px-2 py-0 fw-bold text-nowrap shadow-none"
+                                      style={{ ...chipStyle, backgroundColor: isOpen ? "#dbeafe" : "#ffffff" }}
+                                    >
+                                      {isOpen ? "Thu gọn" : `+${cc.rest}`}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                              {cc.kind === "more" && isOpen && (
+                                <div className="d-flex flex-wrap justify-content-center gap-1 mt-1 mx-auto" style={{ maxWidth: "240px" }}>
+                                  {cc.full.slice(cc.shown.length).map(chip)}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="text-center">
                         <span className="badge rounded-pill bg-light text-secondary border px-2.5 py-1 fw-bold">

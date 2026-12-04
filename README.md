@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Trang Quản lý ngành: cột Khóa tuyển sinh gọn 1 dòng khi ngành có nhiều khóa (UI-MJ2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UI-MJ2 | 1–2 khóa hiện đủ nằm ngang; từ 3 khóa liên tiếp hiện "Khóa 2022 – 2026" + "5 khóa"; từ 3 khóa rời rạc hiện 2 khóa đầu + nút "+N" (bấm xem đủ, bấm lại thu gọn); ALL hiện "Mọi khóa đang mở"; rê chuột xem đủ danh sách. Hàm mới `compactCohorts` (bỏ trùng "K23"/"Khóa 2023", sắp theo năm). Giá trị lưu không đổi | `tuna_admin/src/admin/cohort.js`, `tuna_admin/src/admin/ManageMajors.jsx` |
+
 ### [04/12/2026 +07:00] Khung CTĐT quản lý theo ngành + khóa, bỏ ô Lớp (CT4); ô Lớp trang TKB lọc đúng ngành/khóa + cột Lớp (SC6); trang Sinh viên tìm theo MSSV (UI-US1)
 
 | Mã | Thay đổi | Nơi áp dụng |
