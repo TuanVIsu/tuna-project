@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
+import { cohortLabel, currentTermOf } from "./cohort";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -19,6 +20,8 @@ export const ManageSchedules = () => {
   const [majorMap, setMajorMap] = useState({});
   const [majors, setMajors] = useState([]);
   const [classes, setClasses] = useState([]);
+  // [SC5] Năm nhập học của từng khóa ("24" -> 2024) để mở đúng kỳ đang học
+  const [cohortYears, setCohortYears] = useState({});
 
   // Bộ lọc dữ liệu
   const [filterMajor, setFilterMajor] = useState("");
@@ -84,6 +87,16 @@ export const ManageSchedules = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
+  // [SC5] Chọn khóa + tự nhảy tới năm/kỳ khóa đó đang học (vẫn đổi tay được sau đó)
+  const applyCohort = (cohort, majorInfo, cYears) => {
+    setFilterCohort(cohort);
+    if (!cohort) return;
+    const key = String(cohort).replace(/\D/g, "").slice(-2);
+    const t = currentTermOf(cohort, cYears?.[key], majorInfo?.semestersPerYear || 3);
+    setFilterYear(String(t.year));
+    setFilterSemester(String(t.semester));
+  };
+
   // 1. Nạp danh mục Ngành & Khóa chuẩn xác từ faculty_majors
   useEffect(() => {
     let isMounted = true;
@@ -97,12 +110,14 @@ export const ManageSchedules = () => {
           setMajorMap(mMap);
           setMajors(mList);
           setClasses(d.data.classes || []);
+          const cYears = d.data.cohortYears || {};
+          setCohortYears(cYears);
 
           if (mList.length > 0) {
             const firstMajor = mList[0].majorName;
             setFilterMajor(firstMajor);
             const availableCohorts = mMap[firstMajor]?.cohorts || [];
-            setFilterCohort(availableCohorts[0] || "");
+            applyCohort(availableCohorts[0] || "", mMap[firstMajor], cYears);
           }
         }
       } catch (e) {
@@ -122,7 +137,7 @@ export const ManageSchedules = () => {
   const handleMajorChange = (newMajor) => {
     setFilterMajor(newMajor);
     const cohortsOfMajor = majorMap[newMajor]?.cohorts || [];
-    setFilterCohort(cohortsOfMajor[0] || "");
+    applyCohort(cohortsOfMajor[0] || "", majorMap[newMajor], cohortYears);
   };
 
   // 2. Tải thời khóa biểu
@@ -444,15 +459,15 @@ export const ManageSchedules = () => {
             </label>
             <select
               value={filterCohort}
-              onChange={(e) => setFilterCohort(e.target.value)}
-              className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold font-monospace text-primary"
+              onChange={(e) => applyCohort(e.target.value, majorMap[filterMajor], cohortYears)}
+              className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold text-primary"
               style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
               {activeCohorts.length === 0 ? (
                 <option value="">Chưa gán khóa</option>
               ) : (
                 activeCohorts.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{cohortLabel(c)}</option>
                 ))
               )}
             </select>
@@ -509,7 +524,7 @@ export const ManageSchedules = () => {
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div className="d-flex flex-wrap align-items-center gap-2">
             <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 rounded-pill fw-bold" style={{ fontSize: "11px" }}>
-              {filterMajor} • {filterCohort || "Chưa chọn khóa"} • Năm {filterYear} (Kỳ {filterSemester})
+              {filterMajor} • {filterCohort ? cohortLabel(filterCohort) : "Chưa chọn khóa"} • Năm {filterYear} (Kỳ {filterSemester})
             </span>
             {/* [R5] Lọc theo loại lịch (state & API đã có sẵn nhưng trước đây chưa có ô chọn) */}
             <div className="btn-group btn-group-sm" role="group" aria-label="Lọc theo loại lịch">

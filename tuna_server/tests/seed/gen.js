@@ -224,7 +224,16 @@ const LIB = CONTENT.map((c) => ({
 }));
 LIB.push({ ...LIB[0], id: 4, title: 'Video: Chuẩn hóa dữ liệu 1NF - 3NF', resource_type: 'video', file_type: 'MP4', file_size: null, download_url: '#', embed_url: 'https://www.youtube.com/embed/tuna-test', duration: '18:42', sub_category: 'video_lecture', view_count: 12, download_count: 0, created_at: ts(-10) });
 LIB.push({ ...LIB[1], id: 5, title: 'Tài liệu tham khảo: MDN Web Docs (bản nháp, chưa đăng)', is_reference: true, sub_category: 'reference', is_published: false, view_count: 0, download_count: 0, created_at: ts(-2) });
-insert('admin_library_resources', LIB, '3 bài giảng có nội dung, 1 video, 1 tài liệu tham khảo chưa đăng');
+// [SEED3] Học liệu môn của học kỳ đang học (HTTT2311 = Năm 4 Kỳ 1, HTTT2411 = Năm 3 Kỳ 1), mã môn khớp khung CTĐT
+const curLib = (id, code, subject, year, title, o = {}) => LIB.push({ ...LIB[0], id, faculty_majors: ['Hệ Thống Thông Tin'], academic_year: year, semester: 1,
+  subject_name: subject, title, curriculum_subject_code: code, download_url: `https://example.com/tuna-test/${code}.pdf`, file_size: '2.4 MB',
+  author: gv1.name, view_count: 5 * id, download_count: id, created_at: ts(-20 + id), ...o });
+curLib(6, 'HT4103', 'Phát triển ứng dụng IoT', 4, 'Bài giảng Phát triển ứng dụng IoT - Chương 1-3');
+curLib(7, 'HT4101', 'Hệ thống phân tán', 4, 'Slide Hệ thống phân tán - Mô hình client/server và RPC', { author: gv2.name });
+curLib(8, 'HT3101', 'Phát triển ứng dụng Web', 3, 'Giáo trình Phát triển ứng dụng Web (HTML, CSS, JavaScript)', { author: gv2.name });
+curLib(9, 'HT3103', 'Khai phá dữ liệu (Data Mining)', 3, 'Video: Thuật toán phân cụm K-Means', { resource_type: 'video', file_type: 'MP4', file_size: null,
+  download_url: '#', embed_url: 'https://www.youtube.com/embed/tuna-test-kmeans', duration: '22:10', sub_category: 'video_lecture' });
+insert('admin_library_resources', LIB, '3 bài giảng có nội dung, 1 video, 1 tài liệu tham khảo chưa đăng, 4 học liệu môn học kỳ hiện tại của HTTT2311/HTTT2411');
 
 const DOCS = [
   { id: 'doc_test_s1_ghichu', user_id: S1.id, name: 'Ghi chú SQL của Bảo.txt', subject: 'Cơ sở dữ liệu', type: 'TXT',
@@ -287,10 +296,10 @@ insert('questions', Q, `${CONTENT.length * 12} câu trắc nghiệm + ${CONTENT.
 const quizOf = (subject) => Q.filter((q) => q.subject === subject && q.kind === 'quiz' && q.status === 'active' && q.visibility === 'public');
 
 const EX = [
-  { id: 1, title: 'Đề kiểm tra giữa kỳ Cơ sở dữ liệu', subject_name: 'Cơ sở dữ liệu', subject_code: 'HTTT204', faculty_major: 'Hệ Thống Thông Tin', academic_year: 1, semester: 3, duration_minutes: 30, pass_score: 5, is_published: true, exam_type: 'multiple_choice', created_at: ts(-14) },
-  { id: 2, title: 'Luyện tập Lập trình Web - Chương 1-4', subject_name: 'Lập trình Web', subject_code: 'CNTT301', faculty_major: 'Công Nghệ Thông Tin', academic_year: 2, semester: 1, duration_minutes: 20, pass_score: 6, is_published: true, exam_type: 'multiple_choice', created_at: ts(-12) },
+  { id: 1, title: 'Đề kiểm tra giữa kỳ Cơ sở dữ liệu', subject_name: 'Cơ sở dữ liệu', subject_code: 'HTTT204', faculty_major: 'Hệ Thống Thông Tin', academic_year: 2, semester: 1, duration_minutes: 30, pass_score: 5, is_published: true, exam_type: 'multiple_choice', created_at: ts(-14) },
+  { id: 2, title: 'Luyện tập Lập trình Web - Chương 1-4', subject_name: 'Lập trình Web', subject_code: 'CNTT301', faculty_major: 'Công Nghệ Thông Tin', academic_year: 3, semester: 1, duration_minutes: 20, pass_score: 6, is_published: true, exam_type: 'multiple_choice', created_at: ts(-12) },
   { id: 3, title: 'Bộ thẻ ôn tập Mạng máy tính', subject_name: 'Mạng máy tính', subject_code: 'CNTT205', faculty_major: 'Hệ Thống Thông Tin', academic_year: 2, semester: 2, duration_minutes: 15, pass_score: 5, is_published: true, exam_type: 'flashcard', created_at: ts(-11) },
-  { id: 4, title: 'Đề cuối kỳ CSDL (bản nháp, chưa công bố)', subject_name: 'Cơ sở dữ liệu', subject_code: 'HTTT204', faculty_major: 'Hệ Thống Thông Tin', academic_year: 1, semester: 3, duration_minutes: 60, pass_score: 5, is_published: false, exam_type: 'multiple_choice', created_at: ts(-1) },
+  { id: 4, title: 'Đề cuối kỳ CSDL (bản nháp, chưa công bố)', subject_name: 'Cơ sở dữ liệu', subject_code: 'HTTT204', faculty_major: 'Hệ Thống Thông Tin', academic_year: 2, semester: 1, duration_minutes: 60, pass_score: 5, is_published: false, exam_type: 'multiple_choice', created_at: ts(-1) },
 ];
 const ITEMS = [];
 const addItems = (exam, qs) => qs.forEach((q, i) => ITEMS.push({ id: ITEMS.length + 1, exam_id: exam, question_id: q.id, order_index: i + 1 }));

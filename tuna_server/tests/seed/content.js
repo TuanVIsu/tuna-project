@@ -2,7 +2,7 @@
 // q: [câu hỏi, [A, B, C, D], đáp án, giải thích]
 module.exports = [
   {
-    subject: 'Cơ sở dữ liệu', code: 'HTTT204', libId: 1, title: 'Bài giảng Cơ sở dữ liệu - Chương 1-4', semester: 3, year: 1,
+    subject: 'Cơ sở dữ liệu', code: 'HTTT204', libId: 1, title: 'Bài giảng Cơ sở dữ liệu - Chương 1-4', semester: 1, year: 2,
     chunks: [
       {
         text: 'Chương 1. Tổng quan về cơ sở dữ liệu. Cơ sở dữ liệu là tập hợp dữ liệu có cấu trúc, liên quan với nhau, được lưu trữ để nhiều người dùng chia sẻ. Hệ quản trị cơ sở dữ liệu (DBMS) là phần mềm giúp định nghĩa, tạo lập, cập nhật và truy vấn dữ liệu. Ưu điểm chính: giảm dư thừa, đảm bảo nhất quán, chia sẻ dữ liệu và kiểm soát truy cập.',
@@ -43,7 +43,7 @@ module.exports = [
     ],
   },
   {
-    subject: 'Lập trình Web', code: 'CNTT301', libId: 2, title: 'Giáo trình Lập trình Web căn bản', semester: 1, year: 2,
+    subject: 'Lập trình Web', code: 'CNTT301', libId: 2, title: 'Giáo trình Lập trình Web căn bản', semester: 1, year: 3,
     chunks: [
       {
         text: 'Bài 1. HTML là ngôn ngữ đánh dấu mô tả cấu trúc trang web bằng các thẻ như h1, p, a, img. Thẻ a tạo liên kết qua thuộc tính href; thẻ img cần thuộc tính alt để mô tả ảnh cho trình đọc màn hình. HTML ngữ nghĩa (header, nav, main, footer) giúp trang dễ tiếp cận và tốt cho công cụ tìm kiếm.',

@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 04/12/2026 · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 04/12/2026 · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -90,7 +90,7 @@ TUNA/
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
 | utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
 | tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 142 ca | `runQa` | toàn bộ routes |
-| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 23 bảng, chỉ test), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 6 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 37 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
+| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 23 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 6 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 40 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
 
 ### 3.2 tuna_zalo/src
 | File | Vai trò |
@@ -109,7 +109,7 @@ TUNA/
 | components/Header.jsx, BottomBar.jsx, layout.jsx, PageHero.jsx, ScreenBar.jsx | Khung giao diện, thanh tab, chuông thông báo |
 | components/NotificationModal.jsx | Ngăn trượt thông báo (`/student/notifications`) |
 | components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân; export `syncStudentSchedules`, `clearScheduleCache` (lịch lưu `user_custom_schedules` cho Trang chủ/Lộ trình) |
-| components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu |
+| components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu; `matchesMajor`, `priorityOf` (đúng ngành + năm/kỳ hồ sơ lên đầu, không ẩn) |
 | components/AcademicSurveyModal.jsx | Khảo sát hồ sơ học tập (ngành, năm, môn, mục tiêu), lưu `user_academic_profile` |
 | components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ |
@@ -124,8 +124,8 @@ TUNA/
 | AdminLayout.jsx | Khung, menu, chuông thông báo; lưu `admin_token`, `admin_profile` |
 | AdminDashboard.jsx | Thống kê tổng quan |
 | ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`) |
-| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình, ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts` |
-| ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel |
+| ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình, ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts`, `currentTermOf` (năm/kỳ hiện tại của khóa) |
+| ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel; `applyCohort` tự chọn Năm/Kỳ hiện tại theo `cohortYears`; nhãn khóa dùng `cohortLabel` |
 | ManageLibrary.jsx | Học liệu, đề thi Excel |
 | ManageAI.jsx | Cấu hình AI, xóa bộ đệm, thống kê token |
 | ManageCommunity.jsx | Kiểm duyệt tin nhắn (làm mới định kỳ), cảnh cáo, khóa |

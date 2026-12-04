@@ -640,3 +640,37 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     - Đọc bằng cursor phía server theo lô 2.000 dòng nên bảng lớn không làm đầy bộ nhớ; Excel giới hạn 1.048.576 dòng
       và 32.767 ký tự/ô nên script tự cắt và ghi chú ở sheet "Tổng quan".
     - In ra console ép UTF-8 vì console Windows mặc định không in được tiếng Việt và sẽ làm script dừng.
+
+82. Vì sao trang Thời khóa biểu admin "không có lịch" và hiện hai khóa chung một dòng?
+    - Ngành HTTT lưu applied_cohort = "K23, K24" (một ngành nhiều khóa, KH2). API meta-options trước đây coi cả chuỗi
+      là một khóa, nên ô chọn hiện "K23, K24"; khi lọc, server chỉ lấy 2 số cuối của chuỗi ("24"), nên lịch K23 không
+      bao giờ hiện. Ngành CNTT lưu "ALL" thì bị bỏ qua hoàn toàn -> "Chưa gán khóa".
+    - Sửa ở server: tách chuỗi bằng splitCohorts (dùng chung với KH2), "ALL" = mọi khóa đang mở trong academic_cohorts
+      (không đoán), và lọc lịch bằng 2 số cuối của chính khóa được chọn so với 2 số cuối của cột schedules.cohort.
+    - Lý do thứ hai: bộ lọc luôn mở ở "Năm 1 Kỳ 1", trong khi các lớp đang học Năm 3–4. Lịch có thật nhưng nằm ở kỳ khác.
+      Nay trang tự nhảy tới kỳ hiện tại của khóa: năm thứ = năm nay − năm nhập học (+1 nếu đã qua tháng 9);
+      ngành 3 kỳ/năm: T9–T12 kỳ 1, T1–T5 kỳ 2, T6–T8 kỳ 3; ngành 2 kỳ/năm: T9–T1 kỳ 1, T2–T8 kỳ 2. Năm nhập học lấy từ
+      academic_cohorts (server trả cohortYears); thiếu thì suy từ mã khóa. Người dùng vẫn đổi tay Năm/Kỳ được.
+    - Chọn tính ở client (hàm thuần currentTermOf) thay vì thêm API mới: dữ liệu cần đã có trong meta-options, hàm dễ
+      kiểm thử với ngày giả lập, và không đổi hợp đồng API cũ.
+
+83. Vì sao màn hình vẫn hiện "K24" chứ không phải "Khóa 2024"?
+    - Giá trị lưu trong CSDL vẫn là "K24" (users.cohort, schedules.cohort...), đổi giá trị lưu sẽ làm hỏng mọi phép so
+      khớp cũ. Chỉ đổi phần HIỂN THỊ bằng cohortLabel (có từ KH2). Trang Quản lý ngành đã dùng nhãn này; trang TKB và
+      Khung CTĐT còn hiện mã thô, nay đã sửa.
+    - Ảnh chụp người dùng gửi là bản admin đã deploy trước KH2; cần build/deploy lại tuna_admin mới thấy nhãn mới.
+
+84. Sinh viên lớp HTTT2411 có xem được Kho học liệu & Ngân hàng đề không, có ưu tiên không?
+    - Có: thư viện không giới hạn theo lớp/khóa; mọi SV đăng nhập thấy mọi học liệu và đề đã công bố (bản nháp bị ẩn).
+    - Trước đây không có ưu tiên: danh sách xếp theo ngày tạo. Nay LibraryModal xếp học liệu đúng ngành + đúng năm/kỳ
+      đang học (lấy từ hồ sơ khảo sát user_academic_profile) lên đầu, rồi đúng ngành, rồi phần còn lại. Chỉ sắp xếp,
+      không ẩn, để SV vẫn tự học môn khác hoặc ôn môn cũ. Khi chưa làm khảo sát (không biết năm/kỳ thật) chỉ ưu tiên ngành,
+      tránh đoán sai "Năm 4" mặc định.
+    - Dữ liệu mẫu cũ ghi năm/kỳ của học liệu không khớp khung CTĐT (CSDL ghi Năm 1 Kỳ 3 nhưng CTĐT là Năm 2 Kỳ 1), nên
+      lọc "Của tôi" ra sai. Đã sửa và thêm học liệu cho môn đang học của HTTT2311 (Năm 4 Kỳ 1) và HTTT2411 (Năm 3 Kỳ 1).
+
+85. Vì sao có thêm file 00_lam_trong_du_lieu.sql bên cạnh 00_xoa_bang_test.sql?
+    - Lỗi "duplicate key ... faculty_majors_pkey (id)=(1)" trên Supabase xảy ra vì bảng đã có dữ liệu, không phải vì dữ
+      liệu mẫu sai schema (đã kiểm tra trên đúng 24 bảng của bạn).
+    - 00_xoa_bang_test.sql DROP bảng nên phải chạy lại 01. File mới chỉ TRUNCATE ... RESTART IDENTITY CASCADE: giữ
+      nguyên cấu trúc, chỉ số, quyền của bảng đang có, id đếm lại từ 1, rồi chạy thẳng 02. Đã thử chạy 2 lần liên tiếp.

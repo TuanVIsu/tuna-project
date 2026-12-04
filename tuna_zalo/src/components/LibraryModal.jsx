@@ -80,7 +80,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const [flippedCardIdx, setFlippedCardIdx] = useState(null);
   const [selectedAnswers, setSelectedAnswers] = useState({});
 
-  const [profile, setProfile] = useState({ year: 4, semester: 1, major: userMajor });
+  // known: đã có hồ sơ học tập thật (khảo sát) -> mới dùng năm/kỳ để ưu tiên
+  const [profile, setProfile] = useState({ year: 4, semester: 1, major: userMajor, known: false });
 
   const [toastMessage, setToastMessage] = useState(null);
   const showToast = (message, type = "success") => {
@@ -109,6 +110,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           year: Number(parsed.year) || 4,
           semester: Number(parsed.semester) || 1,
           major: parsed.major || userMajor,
+          known: Boolean(Number(parsed.year)),
         });
       }
     } catch (e) {
@@ -180,8 +182,37 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
     setOpenDropdown(null);
   };
 
+  // Học liệu dùng cho ngành majorName? (học liệu chung / không gắn ngành luôn khớp)
+  const matchesMajor = (item, majorName) => {
+    const rawMajors = item.facultyMajors || item.faculty_majors || item.major || item.faculty || [];
+    const itemMajors = Array.isArray(rawMajors) ? rawMajors : typeof rawMajors === "string" ? [rawMajors] : [];
+    const isCommon = itemMajors.length === 0 || itemMajors.some((m) => {
+      const normM = normalizeText(m);
+      return normM === "all" || normM === "tat ca" || normM === "chung";
+    });
+    if (isCommon) return true;
+    const matchTarget = normalizeText(majorName);
+    if (!matchTarget) return false;
+    const hasMatchedMajor = itemMajors.some((m) => {
+      if (!m) return false;
+      const normM = normalizeText(m);
+      return normM.includes(matchTarget) || matchTarget.includes(normM);
+    });
+    return hasMatchedMajor || normalizeText(item.subject).includes(matchTarget);
+  };
+
+  // [LIB-PRIO] Điểm ưu tiên theo hồ sơ SV: 2 = đúng ngành + đúng năm/kỳ đang học, 1 = đúng ngành, 0 = còn lại.
+  // Chỉ dùng để SẮP XẾP (đưa học liệu của mình lên đầu), không ẩn học liệu nào.
+  const priorityOf = (item) => {
+    const major = profile.major || userMajor;
+    if (!major || !matchesMajor(item, major)) return 0;
+    const y = String(item.year || item.academic_year || "");
+    const sem = String(item.semester || "");
+    return profile.known && y === String(profile.year) && sem === String(profile.semester) ? 2 : 1;
+  };
+
   const filterResources = (items) => {
-    return items.filter((item) => {
+    const filtered = items.filter((item) => {
       if (filterType === "main" && item.isReference) return false;
       if (filterType === "ref" && !item.isReference) return false;
 
@@ -189,33 +220,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         return false;
       }
 
-      if (selectedMajor !== "all" && selectedMajor !== "Tất cả ngành") {
-        const rawMajors = item.facultyMajors || item.faculty_majors || item.major || item.faculty || [];
-        const itemMajors = Array.isArray(rawMajors) 
-          ? rawMajors 
-          : typeof rawMajors === "string" 
-          ? [rawMajors] 
-          : [];
-
-        const isCommon = itemMajors.length === 0 || itemMajors.some((m) => {
-          const normM = normalizeText(m);
-          return normM === "all" || normM === "tat ca" || normM === "chung";
-        });
-
-        if (!isCommon) {
-          const matchTarget = normalizeText(selectedMajor);
-          const hasMatchedMajor = itemMajors.some((m) => {
-            if (!m) return false;
-            const normM = normalizeText(m);
-            return normM.includes(matchTarget) || matchTarget.includes(normM);
-          });
-
-          const matchSubjectName = normalizeText(item.subject).includes(matchTarget);
-
-          if (!hasMatchedMajor && !matchSubjectName) {
-            return false;
-          }
-        }
+      if (selectedMajor !== "all" && selectedMajor !== "Tất cả ngành" && !matchesMajor(item, selectedMajor)) {
+        return false;
       }
 
       if (selectedYear !== "all") {
@@ -250,11 +256,16 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
       const combinedData = `${normTitle} ${normSubject} ${normCode} ${normAuthor} ${normType} ${isRefText} ${yearText} ${semText}`;
       return keywords.every((kw) => combinedData.includes(kw));
     });
+    // Sắp xếp ổn định: cùng mức ưu tiên giữ thứ tự gốc (mới nhất trước)
+    return filtered
+      .map((item, i) => ({ item, i, p: priorityOf(item) }))
+      .sort((a, b) => b.p - a.p || a.i - b.i)
+      .map((x) => x.item);
   };
 
-  const currentDocs = useMemo(() => filterResources(resources.docs), [resources.docs, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester]);
-  const currentVideos = useMemo(() => filterResources(resources.videos), [resources.videos, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester]);
-  const currentQuizzes = useMemo(() => filterResources(resources.quizzes), [resources.quizzes, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester]);
+  const currentDocs = useMemo(() => filterResources(resources.docs), [resources.docs, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, profile, userMajor]);
+  const currentVideos = useMemo(() => filterResources(resources.videos), [resources.videos, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, profile, userMajor]);
+  const currentQuizzes = useMemo(() => filterResources(resources.quizzes), [resources.quizzes, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, profile, userMajor]);
 
   const paginatedDocs = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;

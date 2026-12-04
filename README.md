@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [04/12/2026 +07:00] Trang TKB admin tách khóa + mở đúng kỳ đang học (SC5), nhãn "Khóa 2024" (E), dữ liệu học liệu khớp CTĐT (SEED3), ưu tiên học liệu của SV (LIB-PRIO)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| SC5 | `meta-options` tách ngành nhiều khóa ("K23, K24" -> K23, K24), ngành "ALL" nhận mọi khóa đang mở trong `academic_cohorts`, trả thêm `cohortYears` (năm nhập học). `admin/list` lọc khóa khớp đúng 2 số cuối (trước đây K23 không ra lịch khi khóa lưu dạng gộp). Trang TKB tự chọn Năm/Kỳ hiện tại của khóa đang chọn (năm học bắt đầu tháng 9; ngành 2 kỳ/năm tính riêng), vẫn đổi tay được | `tuna_server/routes/schedules.routes.js`; `tuna_admin/src/admin/ManageSchedules.jsx`, `cohort.js` (`currentTermOf`) |
+| E | Ô chọn khóa và dòng tóm tắt ở trang TKB + Khung CTĐT hiện "Khóa 2024" thay cho "K24" (giá trị lưu vẫn là "K24") | `ManageSchedules.jsx`, `ManageCurriculum.jsx` |
+| SEED3 | Năm/kỳ của học liệu và đề thi mẫu khớp khung CTĐT (CSDL: Năm 2 Kỳ 1, Lập trình Web: Năm 3 Kỳ 1); thêm 4 học liệu môn đang học của HTTT2311 (IoT, Hệ thống phân tán) và HTTT2411 (Phát triển ứng dụng Web, video Khai phá dữ liệu). File mới `00_lam_trong_du_lieu.sql`: TRUNCATE 23 bảng + đếm lại id, dùng khi bảng đã có dữ liệu (lỗi duplicate key) | `tuna_server/tests/seed/`: `gen.js`, `content.js`, `02_du_lieu_mau.sql` (sinh lại), `00_lam_trong_du_lieu.sql` (mới), `smoke.js` (40 kiểm tra) |
+| LIB-PRIO | Kho học liệu của SV: học liệu đúng ngành + đúng năm/kỳ đang học (theo hồ sơ khảo sát) xếp đầu, rồi đến đúng ngành, rồi còn lại. Chỉ sắp xếp, không ẩn; mọi SV vẫn xem được toàn bộ học liệu đã đăng | `tuna_zalo/src/components/LibraryModal.jsx` |
+
+Kiểm thử: hàm `currentTermOf` 12/12 ca; nạp 00->01->02 và (TRUNCATE->02, chạy 2 lần) trên schema giống Supabase của bạn: smoke 40/40 cả hai; QA 186/186; build tuna_admin và tuna_zalo thành công.
+
 ### [04/12/2026 +07:00] Thời khóa biểu hợp lý + mở rộng dữ liệu test (SEED2) và script xuất Excel (XL1)
 
 | Mã | Thay đổi | Nơi áp dụng |

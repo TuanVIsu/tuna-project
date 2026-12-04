@@ -58,7 +58,7 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
     r = await call('GET', '/api/timelines', { token: S1 }); check('Lộ trình học (hôm nay + 4 ngày tới)', r.status === 200 && arr(r.data).length === 5, arr(r.data).length);
     r = await call('GET', '/api/tasks', { token: S1 }); check('Bài AI của SV (ẩn bài hidden)', r.status === 200, arr(r.data).map((t) => t.id || t.taskId));
     r = await call('GET', '/api/documents', { token: S1 }); check('Tài liệu của SV', r.status === 200 && arr(r.data).length >= 1, arr(r.data).length);
-    r = await call('GET', '/api/library', { token: S1 }); { const docs = r.data.all.filter((x) => !String(x.id).startsWith('exam_')); check('Thư viện: 4 học liệu đã đăng (ẩn bản nháp) + 3 đề đã công bố (ẩn đề nháp)', r.status === 200 && docs.length === 4 && r.data.all.length === 7, r.data.all.map((x) => x.id).join(' ')); }
+    r = await call('GET', '/api/library', { token: S1 }); { const docs = r.data.all.filter((x) => !String(x.id).startsWith('exam_')); check('Thư viện: 8 học liệu đã đăng (ẩn bản nháp) + 3 đề đã công bố (ẩn đề nháp)', r.status === 200 && docs.length === 8 && r.data.all.length === 11, r.data.all.map((x) => x.id).join(' ')); }
     r = await call('GET', '/api/exams/1', { token: S1 }); check('Mở đề giữa kỳ CSDL', r.status === 200, r.data?.data?.questions?.length ?? r.data);
     r = await call('POST', '/api/questions/from-document', { token: S1, body: { kind: 'quiz', difficulty: 'auto', mode: 'path', goal: 'HocBong', count: 5, libraryId: 1 } });
     check('Bài hằng ngày theo lộ trình từ ngân hàng (không gọi AI)', r.status === 200 && (r.data?.questions || r.data?.data || []).length > 0, { status: r.status, level: r.data?.level, n: (r.data?.questions || r.data?.data || []).length, path: r.data?.stats?.path });
@@ -88,6 +88,14 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
     { const { n } = await q1(`SELECT count(*)::int AS n FROM users WHERE role = 'student' AND student_code !~ '^[A-Z]{3,4}[0-9]{7}$'`); check('MSSV đúng dạng <lớp><3 số> (vd HTTT2311001)', n === 0, n); }
     r = await call('GET', '/api/schedules/student-schedule', { token: tok(21) }); check('TKB của SV lớp mới HTTT2312 (id 21)', r.status === 200 && arr(r.data).length > 50, arr(r.data).length);
     r = await call('POST', '/api/auth/admin-password-login', { body: { account: 'gv.tu@tuna.test', password: 'TunaTest@2026' } }); check('Đăng nhập GV thêm (gv.tu)', r.status === 200, r.status);
+    // [SC5] Trang TKB admin: tách khóa, ALL = mọi khóa đang mở, lọc đúng khóa
+    r = await call('GET', '/api/schedules/admin/meta-options', { token: ADM });
+    { const mm = r.data?.data?.majorMap || {}; const h = mm['Hệ Thống Thông Tin']?.cohorts || []; const c = mm['Công Nghệ Thông Tin']?.cohorts || [];
+      check('Meta TKB: HTTT tách K23/K24, CNTT (ALL) có mọi khóa đang mở, có năm nhập học', r.status === 200 && h.includes('K23') && h.includes('K24') && !h.some((x) => x.includes(',')) && c.includes('K24') && c.includes('K26') && !c.includes('K22') && r.data.data.cohortYears?.['24'] === 2024, { h, c }); }
+    r = await call('GET', `/api/schedules/admin/list?${new URLSearchParams({ major: 'Hệ Thống Thông Tin', cohort: 'K23', className: 'all', year: '4', semester: '1', type: 'all' })}`, { token: ADM });
+    { const rows = arr(r.data); check('TKB admin: HTTT K23 Năm 4 Kỳ 1 có lịch, chỉ của K23', r.status === 200 && rows.length > 0 && rows.every((x) => /23/.test(x.cohort || '')), rows.length); }
+    r = await call('GET', `/api/schedules/admin/list?${new URLSearchParams({ major: 'Hệ Thống Thông Tin', cohort: 'K24', className: 'all', year: '3', semester: '1', type: 'all' })}`, { token: ADM });
+    { const rows = arr(r.data); check('TKB admin: HTTT K24 Năm 3 Kỳ 1 có lịch, chỉ của K24', r.status === 200 && rows.length > 0 && rows.every((x) => /24/.test(x.cohort || '')), rows.length); }
   } catch (e) { console.error(e); fail++; }
   console.log(`\n${pass} PASS / ${fail} FAIL`);
   srv.close(); await pool.end(); process.exit(fail ? 1 : 0);

@@ -290,7 +290,7 @@ router.post('/bulk-import', requireUser, async (req, res) => {
 // =============================================================================
 router.get('/admin/meta-options', requireAdmin, async (req, res) => {
   try {
-    const [majorsRes, classesRes] = await Promise.all([
+    const [majorsRes, classesRes, cohortsRes] = await Promise.all([
       pool.query(`
         SELECT major_code AS "majorCode", major_name AS "majorName", 
                applied_cohort AS "appliedCohort", COALESCE(semesters_per_year, 3) AS "semestersPerYear"
@@ -303,8 +303,14 @@ router.get('/admin/meta-options', requireAdmin, async (req, res) => {
         FROM curriculum_plans 
         WHERE class_name IS NOT NULL AND class_name <> ''
         ORDER BY "className" ASC
-      `)
+      `),
+      pool.query(`SELECT cohort_code AS "code", admission_year AS "year" FROM academic_cohorts WHERE is_active = TRUE ORDER BY admission_year ASC`)
     ]);
+
+    // [SC5] Năm nhập học theo khóa (K23 -> 2023) để trang Admin tự mở đúng năm/kỳ đang học
+    const cohortYears = {};
+    cohortsRes.rows.forEach((c) => { if (cohortKey(c.code)) cohortYears[cohortKey(c.code)] = Number(c.year) || null; });
+    const activeCohortCodes = cohortsRes.rows.map((c) => c.code);
 
     const majorMap = {};
     const allCohorts = new Set();
@@ -318,10 +324,12 @@ router.get('/admin/meta-options', requireAdmin, async (req, res) => {
           cohorts: []
         };
       }
-      if (r.appliedCohort && r.appliedCohort.toUpperCase() !== 'ALL') {
-        majorMap[mName].cohorts.push(r.appliedCohort);
-        allCohorts.add(r.appliedCohort);
-      }
+      // [SC5] "K23, K24" là 2 khóa (tách như KH2); ALL = mọi khóa đang mở trong Quản lý khóa
+      const list = isAllCohorts(r.appliedCohort) ? activeCohortCodes : splitCohorts(r.appliedCohort);
+      list.forEach((c) => {
+        if (!majorMap[mName].cohorts.includes(c)) majorMap[mName].cohorts.push(c);
+        allCohorts.add(c);
+      });
     });
 
     res.json({
@@ -329,6 +337,7 @@ router.get('/admin/meta-options', requireAdmin, async (req, res) => {
       data: {
         majors: majorsRes.rows,
         majorMap,
+        cohortYears,
         cohorts: Array.from(allCohorts),
         classes: classesRes.rows.map(r => r.className).filter(Boolean)
       }
@@ -579,9 +588,9 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
       query += ` AND sch.faculty_major ILIKE $${params.length}`;
     }
     if (cohort && cohort !== 'all') {
-      const shortCohort = cohort.replace(/[^0-9]/g, '').slice(-2);
-      params.push(`%${shortCohort}%`);
-      query += ` AND sch.cohort ILIKE $${params.length}`;
+      // [SC5] So đúng khóa theo 2 số cuối ("K23" = "2023" = "Khóa 2023"), không dùng ILIKE '%23%'
+      params.push(cohortKey(cohort));
+      query += ` AND RIGHT(REGEXP_REPLACE(COALESCE(sch.cohort, ''), '[^0-9]', '', 'g'), 2) = $${params.length}`;
     }
     if (className && className !== 'all') {
       params.push(className.trim());

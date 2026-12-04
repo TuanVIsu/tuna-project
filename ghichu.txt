@@ -469,3 +469,12 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
 [04/12/2026 +07:00] XL1: tuna_python/xuat_excel.py + requirements-xuat-excel.txt; .gitignore thêm tuna_du_lieu_*.xlsx
   Sửa: console Windows cp1252 làm print tiếng Việt lỗi UnicodeEncodeError -> sys.stdout/stderr.reconfigure(encoding='utf-8', errors='replace').
   Test: xuất tunaseed 23 bảng / 1791 dòng = tổng count(*); ẩn/không ẩn đúng; DELETE bị chặn (read-only).
+[04/12/2026 +07:00] SC5: routes/schedules.routes.js — meta-options thêm truy vấn academic_cohorts (is_active), tách applied_cohort bằng splitCohorts, ALL -> mọi khóa đang mở, trả cohortYears {"24":2024}; admin/list lọc RIGHT(REGEXP_REPLACE(cohort,'[^0-9]','','g'),2) = cohortKey(cohort).
+  tuna_admin/src/admin/cohort.js: + currentTermOf(cohort, admissionYear, spy, maxYear, today).
+  ManageSchedules.jsx: state cohortYears; applyCohort() đặt khóa + Năm/Kỳ hiện tại (lúc nạp, đổi ngành, đổi khóa); option/badge dùng cohortLabel; bỏ font-monospace ô khóa.
+[04/12/2026 +07:00] E: ManageCurriculum.jsx — option khóa + câu "Chưa có học phần ... của <khóa>" dùng cohortLabel.
+[04/12/2026 +07:00] SEED3: content.js lib1 năm1/kỳ3 -> năm2/kỳ1, lib2 năm2/kỳ1 -> năm3/kỳ1; gen.js exam 1,4 -> 2/1, exam 2 -> 3/1; + curLib id 6-9 (HT4103, HT4101, HT3101, HT3103 video); 02 sinh lại.
+  Mới: tests/seed/00_lam_trong_du_lieu.sql (TRUNCATE 23 bảng RESTART IDENTITY CASCADE).
+  smoke.js: thư viện 8 học liệu + 3 đề = 11; +3 kiểm tra SC5 (meta tách khóa/ALL/cohortYears, admin/list K23 Năm4 Kỳ1 = 172 dòng, K24 Năm3 Kỳ1 = 79 dòng).
+[04/12/2026 +07:00] LIB-PRIO: tuna_zalo LibraryModal.jsx — tách matchesMajor(); priorityOf() 2/1/0; filterResources sắp xếp ổn định theo ưu tiên; profile.known (chỉ dùng năm/kỳ khi có hồ sơ khảo sát).
+  Test: currentTermOf 12/12; smoke 40/40 (tunaseed + schema người dùng, TRUNCATE chạy lại 2 lần); QA 186/186; vite build admin + zalo OK.

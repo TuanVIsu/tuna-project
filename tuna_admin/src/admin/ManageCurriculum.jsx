@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
+import { cohortLabel } from "./cohort";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -336,7 +337,7 @@ export const ManageCurriculum = () => {
               ) : (
                 activeCohorts.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {cohortLabel(c)}
                   </option>
                 ))
               )}
@@ -483,7 +484,7 @@ export const ManageCurriculum = () => {
                 <tr>
                   <td colSpan={8} className="text-center py-5 text-muted">
                     <i className="bi bi-inbox fs-2 d-block text-secondary opacity-50 mb-1"></i>
-                    Chưa có học phần nào cho <b>Học kỳ {selectedSemester}</b> của <b>{selectedCohort}</b>.<br />
+                    Chưa có học phần nào cho <b>Học kỳ {selectedSemester}</b> của <b>{cohortLabel(selectedCohort)}</b>.<br />
                     Bấm nút <b>"Nhập Excel (.xlsx)"</b> ở phía trên để nạp danh sách môn học.
                   </td>
                 </tr>
