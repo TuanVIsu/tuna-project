@@ -6,6 +6,7 @@ import { saveDocumentToDB } from "../services/aiService";
 import { API_BASE, getAuthToken } from "../config";
 import { useBackLayer } from "../services/backStack";
 import { friendlyError } from "../services/friendlyError";
+import { extractTextFromFile } from "../services/extractText";
 const ITEMS_PER_PAGE = 10;
 
 // KẾT NỐI VÀ LƯU BLOB VÀO INDEXEDDB ĐỒNG BỘ VỚI DOCSSECTION
@@ -333,12 +334,14 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
       const downloadUrl = getFullFileUrl(doc.downloadUrl || doc.fileUrl);
       const newDocId = `lib_doc_${doc.id}_${Date.now()}`;
 
+      let fileBlob = null;
       if (downloadUrl && downloadUrl !== "#") {
         try {
           const res = await fetch(downloadUrl);
           if (res.ok) {
             const blob = await res.blob();
             await saveBlobToIDB(newDocId, blob);
+            fileBlob = blob;
           }
         } catch (fetchErr) {
           console.warn("Không thể lưu cache Blob vào IndexedDB:", fetchErr);
@@ -351,6 +354,16 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         properName = `${properName}.${ext}`;
       }
 
+      // [DOC-TXT1] Lấy chữ thật của học liệu cho AI; không đọc được thì giữ mô tả ngắn như trước
+      let content = `Tài liệu môn học: ${doc.subject}\nTên bài giảng: ${doc.title}\nGiảng viên: ${doc.author}`;
+      if (fileBlob) {
+        try {
+          content = await extractTextFromFile(new File([fileBlob], properName));
+        } catch {
+          /* giữ mô tả ngắn */
+        }
+      }
+
       const newDoc = {
         id: newDocId,
         name: properName,
@@ -359,7 +372,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         subject: doc.subject,
         fileUrl: downloadUrl !== "#" ? downloadUrl : "",
         downloadUrl: downloadUrl !== "#" ? downloadUrl : "",
-        content: `Tài liệu môn học: ${doc.subject}\nTên bài giảng: ${doc.title}\nGiảng viên: ${doc.author}`,
+        content,
         date: "Vừa tải từ Thư viện",
       };
 

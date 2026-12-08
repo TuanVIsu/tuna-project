@@ -21,6 +21,13 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [08/12/2026 +07:00] AI đọc đúng nội dung tệp Word/PDF; tự thử lại khi Gemini quá tải (DOC-TXT1, AI-RETRY1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| DOC-TXT1 | Lấy chữ thật lúc tải tệp: .docx bằng mammoth `extractRawText`, PDF bằng pdf.js `getTextContent`, .txt giữ nguyên. Trước đây .docx bị đọc như file chữ (ra ký tự rác) hoặc chỉ lưu "Tài liệu: tên file" nên AI tạo câu hỏi vô nghĩa. .doc/.pptx/.xlsx và PDF scan báo cần lưu lại thành .docx/PDF có chữ. Tài liệu cũ nội dung rác bị chặn khi tạo câu hỏi, kèm nhắc tải lại. Nút tải hiện "Đang đọc tệp…" và khóa khi đang đọc. Học liệu lưu từ Thư viện cũng lấy chữ thật | `tuna_zalo/src/services/extractText.js` (mới), `tuna_zalo/src/pages/index/AIHubSection.jsx`, `tuna_zalo/src/pages/index/DocsSection.jsx`, `tuna_zalo/src/components/LibraryModal.jsx` |
+| AI-RETRY1 | Gemini báo quá tải (503/UNAVAILABLE), 429 hoặc lỗi mạng ngắn: chờ ~1,5 s rồi ~4 s, thử lại cùng model tối đa 2 lần rồi mới chuyển model dự phòng; lỗi cố định (sai key, chặn vị trí) chuyển ngay. Danh sách model đổi được qua biến `GEMINI_MODELS` trên Render | `tuna_server/utils/gemini.js` |
+
 ### [08/12/2026 +07:00] Server không còn sập khi database ngắt kết nối (DB-ERR1)
 
 | Mã | Thay đổi | Nơi áp dụng |

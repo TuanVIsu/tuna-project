@@ -12,6 +12,7 @@ import {
 
 import { API_BASE } from "../../config";
 import DOMPurify from "dompurify";
+import { extractTextFromFile, ExtractError } from "../../services/extractText";
 import { AppToast, useToast } from "../../components/AppToast";
 import { useBackLayer } from "../../services/backStack";
 import { setDaily } from "../../services/dailyProgress";
@@ -303,6 +304,15 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
     setUploading(true);
     const newDocId = `doc_${Date.now()}`;
 
+    // [DOC-TXT1] Lấy chữ thật để AI dùng được (trước đây chỉ lưu "Tài liệu: tên file").
+    // Không đọc được chữ (.doc, .pptx, .xlsx, PDF scan) vẫn lưu tệp để xem/tải, kèm nhắc khi dùng AI.
+    let text = "";
+    try {
+      text = await extractTextFromFile(file);
+    } catch (err) {
+      if (err instanceof ExtractError) showToast(`${err.message} Tệp vẫn được lưu để xem.`, "error");
+    }
+
     // Lưu tệp nhị phân gốc vào IndexedDB
     await saveBlobToIDB(newDocId, file);
 
@@ -312,7 +322,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
       name: file.name,
       subject: rawName.replace(/[-_]/g, " ").trim(),
       size: `${(file.size / 1024).toFixed(1)} KB`,
-      content: fileNameLower.endsWith(".txt") ? await file.text() : `Tài liệu: ${file.name}`,
+      content: text || `Tài liệu: ${file.name}`,
       type: file.name.split(".").pop().toUpperCase(),
       date: "Vừa cập nhật",
     };
@@ -580,7 +590,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
           ) : (
             <i className="bi bi-cloud-arrow-up-fill text-sm" aria-hidden="true"></i>
           )}
-          <span>{uploading ? "Đang tải…" : "Tải lên"}</span>
+          <span>{uploading ? "Đang đọc tệp…" : "Tải lên"}</span>
           <input
             type="file"
             accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.doc,.docx,.txt"

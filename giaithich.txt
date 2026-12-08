@@ -773,3 +773,20 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     ra ngoài -> tắt cả process; trên Render nghĩa là ~30–60 giây mọi người dùng đều lỗi tới khi khởi động lại.
   - Có listener thì pool tự loại kết nối hỏng và lần truy vấn sau mở kết nối mới; không cần tự kết nối lại bằng tay.
   - Log chỉ in code + message, không in đối tượng lỗi đầy đủ (trong đó có cấu hình kết nối).
+
+[08/12/2026] DOC-TXT1 — AI tạo câu hỏi "tào lao" từ tệp Word
+  - Có 2 đường riêng: XEM tệp dùng tệp gốc trong IndexedDB + mammoth/pdf.js (nên xem được đúng), còn AI dùng trường
+    content tạo 1 lần lúc tải lên. Ở AI Hub content = FileReader.readAsText(tệp): .docx là file ZIP nên ra ký tự rác;
+    PDF chỉ lọc cụm chữ từ dữ liệu thô (luồng nén -> rác). Ở tab Tài liệu content chỉ là "Tài liệu: tên file".
+    AI nhận rác -> hỏi về "đoạn d1 là chuỗi ký tự vỡ mã".
+  - Sửa: lấy chữ bằng chính 2 thư viện trình xem đang dùng (không thêm gói npm, không tăng bundle; nạp từ cdnjs khi
+    cần, mammoth có SRI). Hàm dùng chung cho 3 chỗ tải lên (AI Hub, Tài liệu, lưu từ Thư viện).
+  - .doc (Word cũ), .pptx, .xlsx không có bộ đọc chữ gọn trong trình duyệt -> nhắc lưu thành .docx/PDF thay vì gửi rác.
+  - Tài liệu cũ vẫn mang content rác: không sửa dữ liệu hàng loạt; isUnreadableContent chặn khi bấm tạo và nhắc xóa
+    rồi tải lại (tệp gốc nằm trong máy người dùng nên server không tự đọc lại được).
+
+[08/12/2026] AI-RETRY1 — Gemini 503 "high demand"
+  - Sau khi chuyển Render sang Oregon, lỗi vị trí hết nhưng Google quá tải tạm thời. Code cũ thử mỗi model đúng 1 lần
+    nên bỏ cuộc trong ~2 s. Thêm thử lại có lùi thời gian (backoff + jitter) chỉ cho lỗi tạm thời; lỗi cố định chuyển
+    model ngay để không bắt người dùng chờ vô ích. Tối đa ~11 s/model, dưới mức chờ 90 s của app.
+  - GEMINI_MODELS cho phép thay model qua biến môi trường khi một model quá tải lâu hoặc bị Google ngừng.

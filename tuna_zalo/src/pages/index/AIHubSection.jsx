@@ -5,6 +5,7 @@ import { ScreenBar } from "../../components/ScreenBar";
 import { PageHero, EmptyPath } from "../../components/PageHero";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
+import { extractTextFromFile, isUnreadableContent, ExtractError } from "../../services/extractText";
 import {
   computeContentHash,
   summarizeFromDoc,
@@ -71,6 +72,7 @@ export const AIHubSection = () => {
   const [documents, setDocuments] = useState([]);
   const [allSavedDocs, setAllSavedDocs] = useState([]);
   const [selectedDocId, setSelectedDocId] = useState(null);
+  const [readingFile, setReadingFile] = useState(false); // [DOC-TXT1] đang đọc chữ trong tệp -> khóa nút tải
 
   const [configModal, setConfigModal] = useState(null);
   const [questionCount, setQuestionCount] = useState(3);
@@ -131,7 +133,7 @@ export const AIHubSection = () => {
 
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    if (!file || readingFile) return;
 
     const validExtensions = ['.pdf', '.doc', '.docx', '.txt', '.pptx', '.xlsx'];
     const fileNameLower = file.name.toLowerCase();
@@ -143,19 +145,15 @@ export const AIHubSection = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      let rawContent = event.target.result;
-      if (fileNameLower.endsWith(".pdf")) {
-        const matches = rawContent.match(/[a-zA-Z0-9\sàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ.,:;!?()/-]{4,}/g);
-        rawContent = matches ? matches.join(" ") : rawContent.slice(0, 10000);
-      }
-
+    // [DOC-TXT1] Lấy chữ thật (mammoth cho .docx, pdf.js cho PDF) thay vì readAsText ra ký tự rác
+    setReadingFile(true);
+    try {
+      const text = await extractTextFromFile(file);
       const newDoc = {
         id: `doc_${Date.now()}`,
         name: file.name,
         size: `${(file.size / 1024).toFixed(1)} KB`,
-        content: rawContent || `Tài liệu: ${file.name}`,
+        content: text,
         date: "Vừa cập nhật",
       };
 
@@ -164,8 +162,12 @@ export const AIHubSection = () => {
       setSelectedDocId(newDoc.id);
       await saveDocumentToDB(newDoc);
       showToast(`Đã tải lên tài liệu "${file.name}"!`);
-    };
-    reader.readAsText(file);
+    } catch (err) {
+      showToast(err instanceof ExtractError ? err.message : "Không đọc được tệp này. Thử lại hoặc chọn tệp khác.", "error");
+    } finally {
+      setReadingFile(false);
+      e.target.value = "";
+    }
   };
 
   const handleDeleteDoc = async (e, docId) => {
@@ -268,6 +270,11 @@ export const AIHubSection = () => {
     const activeDoc = documents.find((d) => d.id === selectedDocId);
     if (!activeDoc) {
       showToast("Vui lòng chọn hoặc tải lên một tài liệu trước!", "error");
+      return;
+    }
+    // [DOC-TXT1] Tài liệu tải bằng bản cũ chỉ có ký tự rác / "Tài liệu: tên file" -> không gửi cho AI (sẽ ra câu hỏi vô nghĩa)
+    if (isUnreadableContent(activeDoc.content)) {
+      showToast("Tài liệu này cần tải lại để AI đọc được nội dung. Hãy xóa và tải tệp lên lần nữa.", "error");
       return;
     }
 
@@ -1005,15 +1012,21 @@ export const AIHubSection = () => {
 
           <label 
             aria-label="Tải tệp lên"
-            className="press btn-tuna shrink-0 m-0 cursor-pointer !text-[13px]"
+            aria-busy={readingFile}
+            className={`press btn-tuna shrink-0 m-0 cursor-pointer !text-[13px] ${readingFile ? "opacity-60 pointer-events-none" : ""}`}
           >
-            <i className="bi bi-plus-lg text-[11px]"></i>
-            <span>Tải tệp</span>
+            {readingFile ? (
+              <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            ) : (
+              <i className="bi bi-plus-lg text-[11px]"></i>
+            )}
+            <span>{readingFile ? "Đang đọc tệp…" : "Tải tệp"}</span>
             <input 
               type="file" 
-              accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.doc,.docx,.txt"
+              accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.pdf,.docx,.txt"
               onClick={(e) => { e.target.value = null; }}
               onChange={handleFileUpload} 
+              disabled={readingFile}
               className="d-none" 
             />
           </label>
