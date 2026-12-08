@@ -766,3 +766,10 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - AI-ERR3: bộ lọc bảo mật production đổi mọi 5xx thành "Lỗi máy chủ nội bộ", đè luôn 503 mà route cố ý trả kèm câu
     tiếng Việt viết sẵn -> người dùng/admin không biết là do AI. Chỉ có 2 chỗ trả 503 và đều là câu viết tay, nên
     cho 503 đi qua; lỗi bất ngờ (500) vẫn che để không lộ SQL/stack. Quy ước: status(503) chỉ đi với câu viết tay.
+
+[08/12/2026] DB-ERR1 — Server sập khi database cắt kết nối
+  - pg.Pool giữ sẵn vài kết nối rảnh. Khi DB/mạng cắt một kết nối rảnh (Supabase bảo trì/khởi động lại, pooler đóng
+    kết nối lâu, mã 57P01), pool phát sự kiện 'error'. EventEmitter của Node không có listener cho 'error' thì ném lỗi
+    ra ngoài -> tắt cả process; trên Render nghĩa là ~30–60 giây mọi người dùng đều lỗi tới khi khởi động lại.
+  - Có listener thì pool tự loại kết nối hỏng và lần truy vấn sau mở kết nối mới; không cần tự kết nối lại bằng tay.
+  - Log chỉ in code + message, không in đối tượng lỗi đầy đủ (trong đó có cấu hình kết nối).

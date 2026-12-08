@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [08/12/2026 +07:00] Server không còn sập khi database ngắt kết nối (DB-ERR1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| DB-ERR1 | Thêm `pool.on('error')`: kết nối rảnh bị Supabase/mạng cắt (57P01…) chỉ ghi log, pool tự mở kết nối mới; trước đây lỗi này làm tắt cả server và Render phải khởi động lại | `tuna_server/config/db.js` |
+
 ### [08/12/2026 +07:00] Server: ưu tiên IPv4 khi gọi ra ngoài, giữ nguyên lý do lỗi 503 ở production (AI-GEO1, AI-ERR3)
 
 | Mã | Thay đổi | Nơi áp dụng |

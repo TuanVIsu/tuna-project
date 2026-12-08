@@ -506,3 +506,5 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
 [08/12/2026 +07:00] AI-ERR3: server.js bộ lọc production: điều kiện đổi thành statusCode >= 500 && statusCode !== 503.
   Test (chạy server.js thật, NODE_ENV=production, cwd khác để không nạp .env, DB thử 55432): admin-google-login 503 giữ câu gốc; /questions/from-document không có AI -> 503 "AI chưa tạo được câu hỏi..."; đổi tên bảng faculty_majors tạm -> /api/majors 500 vẫn bị che "Lỗi máy chủ nội bộ"; smoke 53/53 x2 DB; QA 186/186.
   Phát hiện thêm (chưa sửa, chờ duyệt): config/db.js thiếu pool.on('error') -> DB ngắt kết nối rảnh (57P01) làm sập cả server.
+[08/12/2026 +07:00] DB-ERR1: config/db.js thêm pool.on('error') ghi "[PostgreSQL] Kết nối rảnh bị ngắt (code): message".
+  Test (server.js production, DB thử): DB chạy -> 200; tắt DB -> server vẫn sống, trả 500 đã che; bật lại DB -> 200 (tự nối lại). Trước khi sửa: tắt DB làm sập process (Unhandled 'error' event 57P01). Smoke 53/53 x2; QA 186/186.
