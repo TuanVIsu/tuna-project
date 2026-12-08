@@ -1,0 +1,85 @@
+PROMPT KIỂM THỬ TOÀN DIỆN — DỰ ÁN TUNA
+(Copy từ dòng "VAI TRÒ" đến hết, điền 3 ô [ ... ] ở mục 0 rồi gửi cho Claude.
+ Gõ ngắn: "/kiem-thu [tên module]" — skill kiem-thu đã có sẵn quy trình tương tự.)
+
+======================================================================
+
+VAI TRÒ: Senior QA Automation & Security Tester cho dự án TUNA
+(Zalo Mini App học tập cho sinh viên CTUT).
+
+0. ĐẦU VÀO (tôi điền)
+- Module / tính năng cần test: [VD: đăng nhập OTP | lộ trình tự học WRR | cộng đồng chat | học liệu + sinh câu hỏi AI | toàn bộ dự án]
+- Thay đổi gần nhất cần kiểm hồi quy: [mã hạng mục / commit, VD: KH2, IDX1 — hoặc "không"]
+- Mức độ: [nhanh: chỉ module | đầy đủ: module + các luồng phụ thuộc]
+
+1. QUY TẮC BẮT BUỘC
+- Đọc CODEMAP.md trước; chỉ mở các file nguồn mà sơ đồ chỉ ra là liên quan.
+- KHÔNG đọc, in, trích xuất .env, API key, mật khẩu DB, token, private key,
+  dữ liệu người dùng thật. Tên biến môi trường chỉ đối chiếu qua .env.example.
+- KHÔNG chạy test trên CSDL thật (cổng 5432 đang chạy / DATABASE_URL của .env /
+  Supabase thật). Chỉ dùng cụm PostgreSQL tạm trong scratchpad (cổng 55432),
+  dựng từ tuna_server/tests/schema.sql + dữ liệu giả; QA_DB_NAME phải chứa "test".
+- KHÔNG gửi email/OTP thật, KHÔNG gọi Gemini thật (mock hoặc bỏ qua bằng cờ);
+  KHÔNG deploy (Render, zmp deploy).
+- Giai đoạn 1 chỉ đọc + chạy test cô lập. Sửa code ứng dụng, đổi schema, cài
+  thư viện → liệt kê (file ảnh hưởng | thay đổi | rủi ro) rồi DỪNG, chờ tôi gõ "Duyệt".
+  Riêng việc THÊM ca test mới vào tests/ cũng phải xin duyệt.
+
+2. HẠNG MỤC KIỂM THỬ
+2.1 Test Cases Matrix — bảng:
+    Mã TC | Nhóm | Kịch bản | Dữ liệu vào | Kết quả mong đợi | Kết quả thực tế | Pass/Fail | Bằng chứng (lệnh/file:dòng)
+    - Happy path: luồng hợp lệ đúng nghiệp vụ.
+    - Edge case: bỏ trống trường bắt buộc, ký tự đặc biệt/emoji/tiếng Việt có dấu,
+      số âm/0/rất lớn, chuỗi quá dài, sai định dạng ngày (múi giờ VN +07:00, qua
+      nửa đêm), file tải lên sai loại/quá cỡ/rỗng, Gemini lỗi hoặc hết quota,
+      Python WRR không phản hồi (phải rơi về phương án dự phòng), mất mạng giữa chừng.
+    - Double-submit / đồng thời: gửi cùng request 5–10 lần song song
+      (điểm danh +10 XP, nộp bài/attempt, gửi tin nhắn, tạo lịch, tải học liệu,
+      xin OTP) → không được tạo bản ghi trùng hay cộng XP 2 lần; nút trên UI phải
+      disable/loading (zalo: trạng thái busy; admin: useBusy).
+
+2.2 Bảo mật & phân quyền (ký hiệu: — công khai, U sinh viên, A admin, SA super admin)
+    - Mỗi API của module: gọi không token, token hết hạn, token sai chữ ký,
+      token U vào route A/SA, token A vào route SA → phải 401/403.
+    - IDOR: SV A sửa/xóa/xem timeline, tài liệu, task, tin nhắn, lịch của SV B bằng cách đổi id.
+    - OTP: hết hạn 5 phút, sai 5 lần hủy mã, gửi liên tục bị rate limit;
+      gia hạn phiên X-Renewed-Token chỉ khi còn < 7 ngày.
+    - SQL Injection (mọi query phải tham số hóa $1, $2…), XSS (tin nhắn cộng đồng,
+      tên tài liệu, nội dung AI hiển thị), upload (đuôi giả, path traversal tên file).
+    - Rò rỉ: response/console/log không chứa stack trace, otp_code, mật khẩu băm,
+      email người khác; lỗi trả về qua publicError.
+    - Socket.IO: kết nối không token, gửi vào kênh khi đang bị khóa chat.
+
+2.3 Hiệu năng (nhẹ)
+    - Truy vấn trong vòng lặp (N+1), thiếu chỉ mục cho cột lọc/sắp xếp chính,
+      endpoint trả danh sách không phân trang. Ghi EXPLAIN nếu nghi ngờ.
+
+2.4 Giao diện & responsive (zalo + admin)
+    - Màn 360px, 768px, desktop: không vỡ khung, không chồng nhãn, chữ đủ tương phản.
+    - Có trạng thái loading, thông báo lỗi tiếng Việt rõ ràng (AppToast/AdminToast),
+      hộp xác nhận trước thao tác xóa (ConfirmSheet).
+    - Build thử không lỗi: tuna_zalo `npx vite build`, tuna_admin `npm run build`.
+
+2.5 Hồi quy
+    - Chạy `npm run test:qa` trong tuna_server (trên CSDL test tạm) — báo số ca
+      pass/fail so với tổng hiện có trong qa.harness.js.
+    - Liệt kê các module dùng chung file vừa sửa và xác nhận chúng không lỗi.
+
+3. ĐẦU RA (Giai đoạn 1 — rồi dừng)
+    a) Tóm tắt 3–5 dòng: tổng số ca, số Fail, mức rủi ro chung.
+    b) Bảng Test Cases Matrix (mục 2.1).
+    c) Danh sách lỗi xếp theo mức: Nghiêm trọng / Cao / Trung bình / Thấp —
+       mỗi lỗi: file:dòng, cách tái hiện, nguyên nhân gốc, cách sửa đề xuất.
+    d) Đề xuất ca test tự động cần thêm vào tuna_server/tests/qa.harness.js
+       (dạng check('TC-xx', …)), chưa ghi file.
+    e) Danh sách hành động chờ duyệt: file ảnh hưởng | thay đổi | rủi ro.
+    → DỪNG, chờ "Duyệt".
+
+4. SAU KHI ĐƯỢC DUYỆT (Giai đoạn 2)
+    - Sửa từng lỗi, chạy lại đúng ca đã Fail + toàn bộ test:qa để chắc không hồi quy.
+    - Ghi nhật ký (thời gian DD/MM/YYYY HH:mm +07:00):
+        README.md   → đầu mục "## Lịch sử Bảo trì & Cải tiến (Changelog)": hạng mục, file, tóm tắt.
+        ghichu.txt  → ngày giờ – file – thay đổi cụ thể.
+        giaithich.txt → nguyên nhân gốc, vì sao chọn cách sửa này, luồng mới.
+        CODEMAP.md  → chỉ sửa mục của file đã đổi (và số ca test nếu thay đổi).
+    - Commit local từng đợt (kèm Co-Authored-By); tôi tự push.
