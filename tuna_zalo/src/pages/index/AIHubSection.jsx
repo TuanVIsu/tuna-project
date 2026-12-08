@@ -16,6 +16,7 @@ import {
   saveDocumentToDB,
   deleteDocumentFromDB,
   fetchTasksFromDB,
+  readCachedTasks,
   saveTaskToDB,
   deleteTaskFromDB,
   recordQuizAttempt,
@@ -101,15 +102,9 @@ export const AIHubSection = () => {
     let isMounted = true;
 
     // Đọc ngay lập tức từ bộ nhớ đệm
-    try {
-      const cachedTasks = localStorage.getItem("tuna_cached_tasks_master");
-      if (cachedTasks && isMounted) {
-        const parsed = JSON.parse(cachedTasks);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setTasks(parsed);
-        }
-      }
-    } catch (e) {}
+    // [PRIV1] Chỉ cache của tài khoản đang đăng nhập (trước đây đọc bản chung -> thấy bài của người dùng trước)
+    const cachedTasks = readCachedTasks();
+    if (cachedTasks.length > 0) setTasks(cachedTasks);
 
     const loadData = async () => {
       const docs = await fetchDocumentsFromDB();

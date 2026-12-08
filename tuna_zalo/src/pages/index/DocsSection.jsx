@@ -8,6 +8,8 @@ import {
   saveDocumentToDB,
   deleteDocumentFromDB,
   saveTaskToDB,
+  readCachedDocs,
+  readCachedTasks,
 } from "../../services/aiService";
 
 import { API_BASE } from "../../config";
@@ -77,14 +79,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
     window.dispatchEvent(new Event("tuna_docs_opened"));
   }, []);
   const { toast, showToast, hideToast } = useToast();
-  const [documents, setDocuments] = useState(() => {
-    try {
-      const cached = localStorage.getItem("tuna_cached_docs");
-      return cached ? JSON.parse(cached) : [];
-    } catch {
-      return [];
-    }
-  });
+  // [PRIV1] Hiện ngay tài liệu đã lưu trong máy của ĐÚNG tài khoản (khóa cũ "tuna_cached_docs" dùng chung mọi người)
+  const [documents, setDocuments] = useState(() => readCachedDocs());
 
   const [adminVideos, setAdminVideos] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -348,21 +344,14 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         targetDoc.name?.startsWith("[Bản dịch]"))
     ) {
       try {
-        const rawCachedTasks = localStorage.getItem("tuna_cached_tasks");
-        if (rawCachedTasks) {
-          const cachedTasks = JSON.parse(rawCachedTasks);
-          const updatedTasks = cachedTasks.map((t) => {
-            const isMatch =
-              targetDoc.name.includes(t.docName) || t.docName?.includes(targetDoc.subject);
-            if (isMatch && (t.featureId === "summary" || t.featureId === "translate")) {
-              const resetTask = { ...t, isDocSaved: false, isSaved: false };
-              saveTaskToDB(resetTask).catch(() => {});
-              return resetTask;
-            }
-            return t;
-          });
-          localStorage.setItem("tuna_cached_tasks", JSON.stringify(updatedTasks));
-        }
+        // [PRIV1] Đọc tác vụ của đúng tài khoản; saveTaskToDB tự cập nhật cache riêng + server
+        readCachedTasks().forEach((t) => {
+          const isMatch =
+            targetDoc.name.includes(t.docName) || t.docName?.includes(targetDoc.subject);
+          if (isMatch && (t.featureId === "summary" || t.featureId === "translate")) {
+            saveTaskToDB({ ...t, isDocSaved: false, isSaved: false }).catch(() => {});
+          }
+        });
       } catch (err) {
         console.error("Lỗi đồng bộ cờ task khi xóa tài liệu:", err);
       }

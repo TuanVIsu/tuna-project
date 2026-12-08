@@ -51,16 +51,44 @@ export const getAuthHeaders = () => {
 
 const getCommonHeaders = () => getAuthHeaders();
 
-// Khóa cache LocalStorage độc lập theo từng Email / định danh người dùng
+// Khóa cache LocalStorage độc lập theo từng Email / định danh người dùng.
+// [PRIV1] Chưa xác định được người dùng -> null (không đọc/ghi cache nào), tránh dùng chung khóa "guest_user".
 const getDocCacheKey = () => {
   const userId = getCurrentUserId();
-  return `tuna_cached_docs_${userId}`;
+  return userId === "guest_user" ? null : `tuna_cached_docs_${userId}`;
 };
 
 const getTaskCacheKey = () => {
   const userId = getCurrentUserId();
-  return `tuna_cached_tasks_${userId}`;
+  return userId === "guest_user" ? null : `tuna_cached_tasks_${userId}`;
 };
+
+// [PRIV1] Bản cache tác vụ dùng chung mọi tài khoản (bản cũ) làm người đăng nhập sau trên cùng máy thấy bài của
+// người trước. Bỏ hẳn và xóa khóa cũ còn sót lại khi app khởi động.
+export const LEGACY_SHARED_TASK_KEY = "tuna_cached_tasks_master";
+try {
+  [LEGACY_SHARED_TASK_KEY, "tuna_cached_tasks", "tuna_cached_docs"].forEach((k) => localStorage.removeItem(k));
+} catch (e) {}
+
+const readJsonList = (key) => {
+  if (!key) return [];
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch (e) {
+    return [];
+  }
+};
+const writeJsonList = (key, list) => {
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch (e) {}
+};
+
+// Tác vụ đã lưu trong máy của ĐÚNG tài khoản đang đăng nhập (để AI Hub hiện ngay khi mở)
+export const readCachedTasks = () => readJsonList(getTaskCacheKey());
+export const readCachedDocs = () => readJsonList(getDocCacheKey());
 
 // 2. HELPER FETCH & PARSE JSON AN TOÀN
 const fetchWithTimeout = async (url, options = {}, timeoutMs = 60000) => {
@@ -112,25 +140,19 @@ export const fetchDocumentsFromDB = async () => {
     if (res.ok) {
       const json = await parseJsonResponse(res);
       if (json.success && Array.isArray(json.data)) {
-        localStorage.setItem(cacheKey, JSON.stringify(json.data));
+        writeJsonList(cacheKey, json.data);
         return json.data;
       }
     }
   } catch (e) {
     console.warn("Dùng cache tài liệu theo user:", e.message);
   }
-  const local = localStorage.getItem(cacheKey);
-  return local ? JSON.parse(local) : [];
+  return readJsonList(cacheKey);
 };
 
 export const saveDocumentToDB = async (doc) => {
   const cacheKey = getDocCacheKey();
-  try {
-    const local = localStorage.getItem(cacheKey);
-    const list = local ? JSON.parse(local) : [];
-    const updated = [doc, ...list.filter((d) => d.id !== doc.id)];
-    localStorage.setItem(cacheKey, JSON.stringify(updated));
-  } catch (e) {}
+  writeJsonList(cacheKey, [doc, ...readJsonList(cacheKey).filter((d) => d.id !== doc.id)]);
 
   try {
     await fetchWithTimeout(
@@ -147,13 +169,7 @@ export const saveDocumentToDB = async (doc) => {
 
 export const deleteDocumentFromDB = async (id) => {
   const cacheKey = getDocCacheKey();
-  try {
-    const local = localStorage.getItem(cacheKey);
-    if (local) {
-      const list = JSON.parse(local).filter((d) => d.id !== id);
-      localStorage.setItem(cacheKey, JSON.stringify(list));
-    }
-  } catch (e) {}
+  if (cacheKey) writeJsonList(cacheKey, readJsonList(cacheKey).filter((d) => d.id !== id));
 
   try {
     await fetchWithTimeout(
@@ -170,11 +186,7 @@ export const deleteDocumentFromDB = async (id) => {
 // ==================== QUẢN LÝ LỊCH SỬ TÁC VỤ (MERGE KHÔNG MẤT DỮ LIỆU) ====================
 export const fetchTasksFromDB = async () => {
   const cacheKey = getTaskCacheKey();
-  let localList = [];
-  try {
-    const local = localStorage.getItem(cacheKey) || localStorage.getItem("tuna_cached_tasks_master");
-    if (local) localList = JSON.parse(local);
-  } catch (e) {}
+  const localList = readJsonList(cacheKey); // [PRIV1] chỉ cache của đúng tài khoản
 
   try {
     const res = await fetchWithTimeout(
@@ -198,8 +210,7 @@ export const fetchTasksFromDB = async () => {
         });
         const merged = Array.from(taskMap.values());
 
-        localStorage.setItem(cacheKey, JSON.stringify(merged));
-        localStorage.setItem("tuna_cached_tasks_master", JSON.stringify(merged));
+        writeJsonList(cacheKey, merged);
         return merged;
       }
     }
@@ -213,15 +224,7 @@ export const fetchTasksFromDB = async () => {
 export const saveTaskToDB = async (task) => {
   if (!task || !task.id) return;
   const cacheKey = getTaskCacheKey();
-  try {
-    let localList = [];
-    const local = localStorage.getItem(cacheKey) || localStorage.getItem("tuna_cached_tasks_master");
-    if (local) localList = JSON.parse(local);
-
-    const updated = [task, ...localList.filter((t) => String(t.id) !== String(task.id))];
-    localStorage.setItem(cacheKey, JSON.stringify(updated));
-    localStorage.setItem("tuna_cached_tasks_master", JSON.stringify(updated));
-  } catch (e) {}
+  writeJsonList(cacheKey, [task, ...readJsonList(cacheKey).filter((t) => String(t.id) !== String(task.id))]);
 
   try {
     await fetchWithTimeout(
@@ -238,17 +241,7 @@ export const saveTaskToDB = async (task) => {
 
 export const deleteTaskFromDB = async (id) => {
   const cacheKey = getTaskCacheKey();
-  try {
-    const filterOut = (key) => {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const list = JSON.parse(raw).filter((d) => String(d.id) !== String(id));
-        localStorage.setItem(key, JSON.stringify(list));
-      }
-    };
-    filterOut(cacheKey);
-    filterOut("tuna_cached_tasks_master");
-  } catch (e) {}
+  if (cacheKey) writeJsonList(cacheKey, readJsonList(cacheKey).filter((d) => String(d.id) !== String(id)));
 
   try {
     await fetchWithTimeout(

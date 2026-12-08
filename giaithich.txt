@@ -790,3 +790,13 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     nên bỏ cuộc trong ~2 s. Thêm thử lại có lùi thời gian (backoff + jitter) chỉ cho lỗi tạm thời; lỗi cố định chuyển
     model ngay để không bắt người dùng chờ vô ích. Tối đa ~11 s/model, dưới mức chờ 90 s của app.
   - GEMINI_MODELS cho phép thay model qua biến môi trường khi một model quá tải lâu hoặc bị Google ngừng.
+
+[08/12/2026] PRIV1 — Dữ liệu tác vụ lẫn giữa các tài khoản trên cùng điện thoại
+  - Server không lộ: /documents và /tasks lấy user_id từ JWT, không tin x-user-id. Câu hỏi sinh từ tài liệu riêng lưu
+    visibility 'private'. Lỗi nằm ở bộ nhớ tạm trong máy.
+  - Bản cũ ghi thêm mọi tác vụ vào khóa chung "tuna_cached_tasks_master" (không theo tài khoản, không xóa khi đăng
+    xuất). AI Hub nạp khóa này để hiện nhanh, và khi cache riêng của người mới còn trống thì cũng lấy khóa chung ->
+    tk2 thấy bài của tk1; thao tác lưu/dọn lịch sử còn POST các bài đó lên tài khoản tk2.
+  - Sửa ở gốc: bỏ hẳn khóa chung (không chỉ xóa lúc đăng xuất), vì người dùng có thể không bấm Đăng xuất mà đổi
+    tài khoản theo cách khác. Xóa khóa cũ khi app khởi động để dọn máy đã cài bản cũ. "guest_user" cũng là một
+    khóa dùng chung nên khi chưa xác định người dùng thì không dùng cache.

@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [08/12/2026 +07:00] App Zalo: người đăng nhập sau trên cùng máy không còn thấy bài của người trước (PRIV1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| PRIV1 | Bỏ bộ nhớ tạm dùng chung mọi tài khoản (`tuna_cached_tasks_master`, `tuna_cached_tasks`, `tuna_cached_docs`): chỉ đọc/ghi cache theo tài khoản; chưa xác định được người dùng thì không dùng cache. Xóa các khóa chung cũ khi app khởi động và khi đăng xuất/hết phiên. Trước đây tk2 đăng nhập sau tk1 trên cùng máy thấy (và có thể đẩy lên tài khoản mình) bài trắc nghiệm/tóm tắt của tk1. Server vốn đã chặn theo token nên không đổi | `tuna_zalo/src/services/aiService.js`, `tuna_zalo/src/services/session.js`, `tuna_zalo/src/pages/index/AIHubSection.jsx`, `tuna_zalo/src/pages/index/DocsSection.jsx` |
+
 ### [08/12/2026 +07:00] AI đọc đúng nội dung tệp Word/PDF; tự thử lại khi Gemini quá tải (DOC-TXT1, AI-RETRY1)
 
 | Mã | Thay đổi | Nơi áp dụng |
