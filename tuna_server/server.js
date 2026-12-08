@@ -1,5 +1,9 @@
 // tuna_server/server.js
 require('dotenv').config();
+// [AI-GEO1] Ưu tiên IPv4 cho mọi kết nối ra ngoài (Gemini, DB, email). Node 18+ giữ thứ tự DNS trả về nên có thể
+// đi IPv6 trước; Gemini hay nhận nhầm vị trí dải IPv6 của nhà cung cấp máy chủ -> "User location is not supported".
+// Không có IPv4 thì Node vẫn thử IPv6 nên không chặn kết nối nào.
+require('dns').setDefaultResultOrder('ipv4first');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -132,7 +136,10 @@ if (isProduction) {
   app.use((req, res, next) => {
     const originalJson = res.json.bind(res);
     res.json = (body) => {
-      if (res.statusCode >= 500 && body && typeof body === 'object') {
+      // [AI-ERR3] 503 = route cố ý báo "tạm thời chưa phục vụ được" kèm câu tiếng Việt viết sẵn (hết lượt AI, AI tạm dừng,
+      // AI không tạo được câu, Google đăng nhập chưa cấu hình) -> giữ nguyên câu. Lỗi bất ngờ (500…) vẫn bị che.
+      // Lưu ý: chỉ dùng status(503) với câu viết tay, KHÔNG kèm err.message kỹ thuật.
+      if (res.statusCode >= 500 && res.statusCode !== 503 && body && typeof body === 'object') {
         const safeBody = { ...body };
         if ('error' in safeBody) safeBody.error = 'Lỗi máy chủ nội bộ';
         if (typeof safeBody.message === 'string') safeBody.message = 'Lỗi máy chủ nội bộ, vui lòng thử lại sau!';

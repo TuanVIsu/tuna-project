@@ -21,6 +21,13 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [08/12/2026 +07:00] Server: ưu tiên IPv4 khi gọi ra ngoài, giữ nguyên lý do lỗi 503 ở production (AI-GEO1, AI-ERR3)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| AI-GEO1 | `dns.setDefaultResultOrder('ipv4first')` đầu server: thử khắc phục Gemini báo "User location is not supported" khi máy chủ Render đi ra bằng IPv6 bị nhận nhầm vị trí. Không có IPv4 thì vẫn dùng IPv6 | `tuna_server/server.js` |
+| AI-ERR3 | Bộ lọc lỗi production không đè câu của mã 503 (câu viết sẵn: AI chưa tạo được câu hỏi, hết lượt AI, AI tạm dừng, Google đăng nhập chưa cấu hình); lỗi 500 vẫn bị che "Lỗi máy chủ nội bộ" | `tuna_server/server.js` |
+
 ### [08/12/2026 +07:00] App Zalo: hiện đúng lý do khi AI không tạo được bài, bài lỗi không còn nằm trong "Bài tập đã lưu" (AI-ERR1, AI-ERR2)
 
 | Mã | Thay đổi | Nơi áp dụng |

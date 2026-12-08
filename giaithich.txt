@@ -755,3 +755,14 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Sửa ở cả 2 đầu: bỏ cờ khi lỗi (dữ liệu mới đúng), và danh sách lọc theo status (ẩn luôn bài lỗi cũ đã lưu trong
     máy người dùng, không cần chạy dọn dữ liệu). Bài hằng ngày từ server không có trường status nên lọc theo
     "khác loading/error" thay vì "bằng done" để không làm mất chúng.
+
+[08/12/2026] AI-GEO1, AI-ERR3 — Gemini "User location is not supported" trên Render Singapore
+  - Log Render: mọi model Gemini trả 400 FAILED_PRECONDITION "User location is not supported". Google chặn theo IP gửi
+    đi của máy chủ (không theo API key); diễn đàn Google có nhiều báo cáo IP Render/VPS Singapore bị nhận nhầm vùng.
+    Gemini chỉ được gọi từ backend (utils/gemini.js), app Zalo/admin không gọi thẳng Google.
+  - AI-GEO1: Node 18+ giữ nguyên thứ tự DNS nên có thể kết nối IPv6 trước; dải IPv6 của nhà cung cấp máy chủ hay bị
+    định vị sai. Ưu tiên IPv4 là phép thử rẻ, không chặn kết nối nào. Nếu vẫn lỗi -> IP IPv4 cũng bị chặn, phải
+    tạo lại service ở vùng khác (Oregon) hoặc gọi Gemini qua Vertex AI (không qua bộ lọc IP của AI Studio).
+  - AI-ERR3: bộ lọc bảo mật production đổi mọi 5xx thành "Lỗi máy chủ nội bộ", đè luôn 503 mà route cố ý trả kèm câu
+    tiếng Việt viết sẵn -> người dùng/admin không biết là do AI. Chỉ có 2 chỗ trả 503 và đều là câu viết tay, nên
+    cho 503 đi qua; lỗi bất ngờ (500) vẫn che để không lộ SQL/stack. Quy ước: status(503) chỉ đi với câu viết tay.
