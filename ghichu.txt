@@ -498,3 +498,7 @@ Test: nạp 00->01->02 OK; smoke 37/37; QA 186/186; so bộ cũ: 17 TK + dữ li
   Test: compactCohorts 11/11 ca (rỗng, ALL, 1, 2, trùng K23/Khóa 2023, 5 liên tiếp, lẫn "Khóa 2025", rời rạc, K46-48, dấu ; |); vite build OK; eslint không lỗi mới.
 [04/12/2026 +07:00] GR1: mới tuna_zalo/src/services/greeting.js greetingFor(hour). layout.jsx: bỏ getGreeting, state greeting + setInterval 60s (React bỏ qua setState cùng giá trị nên chỉ vẽ lại khi đổi khung), Header nhận greeting={greeting}.
   Test: greetingFor 12 mốc biên + đủ 24 giờ; vite build tuna_zalo OK; Header dùng truncate nên câu dài không vỡ dòng.
+
+[08/12/2026 +07:00] AI-ERR1: friendlyError.js thêm isServerVietnamese(raw) (<=160 ký tự, có dấu tiếng Việt, không chứa "JSON hợp lệ"); 502/503/504 + câu server tiếng Việt -> trả nguyên câu, trước nhánh "waking". Nhánh giữ nguyên câu tiếng Việt cuối hàm dùng chung hàm này.
+[08/12/2026 +07:00] AI-ERR2: AIHubSection.jsx failedTask thêm isSaved:false, isDocSaved:false; helper isKeptTask(t) = status!=="error" && (isSaved||isDocSaved) dùng cho xóa 1 tác vụ + dọn lịch sử. TasksSection.jsx allSavedTasks bỏ status "loading"/"error".
+  Test: friendlyError 12/12 ca (503 VN, 503 HTML, 502 rỗng, 503 tiếng Anh, 500 HTML, 401, 413, timeout, mất mạng, 400 VN, offline); bộ lọc đã lưu + isKeptTask 7/7 ca (bài xong, bài lỗi cũ còn isSaved, bài lỗi mới, đang tạo, bài hằng ngày từ server không có status, chưa lưu, tóm tắt); vite build tuna_zalo OK.

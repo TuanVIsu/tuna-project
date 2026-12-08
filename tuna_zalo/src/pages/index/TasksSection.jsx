@@ -393,6 +393,8 @@ export const TasksSection = ({ onNavigate }) => {
     return tasks.filter((t) => {
       if (t.featureId === "summary" || t.featureId === "translate") return false;
       if (!t.isSaved && !t.is_saved) return false;
+      // [AI-ERR2] Chỉ hiện bài đã tạo xong: bỏ bài đang tạo / bị lỗi (không có câu hỏi để luyện)
+      if (t.status === "loading" || t.status === "error") return false;
       if (activeTab === "quiz" && t.featureId !== "quiz") return false;
       if (activeTab === "flashcard" && t.featureId !== "flashcard") return false;
       if (selectedSubject !== "all" && t.docName && !t.docName.includes(selectedSubject)) return false;

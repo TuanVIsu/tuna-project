@@ -741,3 +741,17 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Trước đây lời chào tính lúc vẽ màn hình: mở app 17h50 để tới 18h10 vẫn "buổi chiều". Nay kiểm tra mỗi phút;
     setState cùng chuỗi thì React không vẽ lại, nên gần như không tốn gì.
   - Tách greetingFor ra services/greeting.js (hàm thuần) để test bằng node mà không cần dựng React.
+
+[08/12/2026] AI-ERR1, AI-ERR2 — Tạo trắc nghiệm báo "Máy chủ đang khởi động" và bài lỗi hiện trong "Bài tập đã lưu"
+  - AI-ERR1, nguyên nhân: /questions/from-document trả 503 kèm lý do thật (hết lượt AI, AI tạm dừng, AI không tạo
+    được câu). friendlyError xét mã 503 trước khi xét câu tiếng Việt nên đổi mọi 503 thành "Máy chủ đang khởi động",
+    che lý do thật; người dùng thử lại mãi vô ích.
+  - Cách phân biệt: Render lúc ngủ/khởi động trả trang HTML -> client không đọc được JSON, err không có status mà chỉ
+    có câu "Server không trả về JSON hợp lệ (503)". Còn server của mình đã chạy thì trả JSON có message tiếng Việt và
+    err.status = 503. Nên: có status 5xx + câu tiếng Việt của server -> hiện câu đó; còn lại vẫn báo đang khởi động.
+    Không sửa server (mã 503 vẫn đúng nghĩa "tạm thời chưa phục vụ được").
+  - AI-ERR2, nguyên nhân: tác vụ được đặt isSaved=true ngay lúc bấm tạo (để chuyển trang không mất); khi lỗi, code
+    chỉ đổi status mà giữ cờ, và danh sách "Bài tập đã lưu" chỉ xét cờ -> hiện bài rỗng không luyện được.
+  - Sửa ở cả 2 đầu: bỏ cờ khi lỗi (dữ liệu mới đúng), và danh sách lọc theo status (ẩn luôn bài lỗi cũ đã lưu trong
+    máy người dùng, không cần chạy dọn dữ liệu). Bài hằng ngày từ server không có trường status nên lọc theo
+    "khác loading/error" thay vì "bằng done" để không làm mất chúng.

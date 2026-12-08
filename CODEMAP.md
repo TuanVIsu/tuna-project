@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 04/12/2026 · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 08/12/2026 · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -99,8 +99,8 @@ TUNA/
 | app.jsx | Gốc ứng dụng ZMP, cài auth fetch |
 | pages/index/index.jsx | Màn đăng nhập OTP; sau đăng nhập: điều hướng tab (`home`, `aihub`, `docs`, `community`, `profile`, cùng `timeline`, `tasks`, `streak`) và modal (`schedule`, `library`) |
 | pages/index/HomeSection.jsx | Trang chủ: 3 nhiệm vụ/ngày từ `/student/recommendations`, dòng "Vì sao", trọng tâm lưu theo ngày |
-| pages/index/AIHubSection.jsx | Chọn tài liệu nguồn, tạo trắc nghiệm / thẻ ghi nhớ / tóm tắt, lịch sử tác vụ |
-| pages/index/TasksSection.jsx | Làm bài trắc nghiệm, lật thẻ; gửi lượt trả lời kèm `questionId` |
+| pages/index/AIHubSection.jsx | Chọn tài liệu nguồn, tạo trắc nghiệm / thẻ ghi nhớ / tóm tắt, lịch sử tác vụ (tác vụ lỗi bỏ cờ lưu; `isKeptTask` khi xóa/dọn lịch sử) |
+| pages/index/TasksSection.jsx | Làm bài trắc nghiệm, lật thẻ; gửi lượt trả lời kèm `questionId`; "Bài tập đã lưu" bỏ bài đang tạo/lỗi |
 | pages/index/DocsSection.jsx | Kho tài liệu cá nhân; mở mục này đánh dấu nhiệm vụ 3 |
 | pages/index/ChatSection.jsx | Kênh cộng đồng qua Socket.IO: gửi, trả lời, thu hồi, gõ phím, bị cảnh cáo/khóa, tin bị admin xóa |
 | pages/index/TimelinePage.jsx | Lộ trình tự học, tạo lịch WRR, CRUD ca tự học |
@@ -115,7 +115,7 @@ TUNA/
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ |
 | services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; đọc người dùng đã lưu (`getInitialUser`, `getCurrentUser`). Luồng đăng nhập Zalo cũ đã bỏ |
 | services/dailyProgress.js | `getDaily` / `setDaily` theo ngày; `resetTodayFocus` (bỏ môn trọng tâm đã khóa khi hồ sơ đổi) |
-| services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của Zalo, tải trang lười, câu lỗi dễ hiểu |
+| services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của Zalo, tải trang lười, câu lỗi dễ hiểu (5xx có câu tiếng Việt của server thì giữ nguyên) |
 
 ### 3.3 tuna_admin/src/admin
 | File | Vai trò |

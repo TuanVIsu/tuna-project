@@ -25,16 +25,28 @@ export const friendlyError = (err, fallback = "Có lỗi xảy ra. Thử lại s
   if (status === 401 || status === 403 || /\b(401|403)\b|jwt|token/i.test(raw)) return MESSAGES.auth;
   if (status === 413 || /\b413\b|too large|quá lớn/i.test(raw)) return MESSAGES.tooLarge;
   if (status === 404 || /\b404\b/.test(raw)) return MESSAGES.notFound;
+  // [AI-ERR1] 503 kèm câu tiếng Việt đọc được từ JSON = server nói rõ lý do (hết lượt AI, AI tạm dừng…) -> giữ nguyên.
+  // Chỉ trang HTML lúc Render đang khởi động (không đọc được JSON) mới báo "đang khởi động".
+  if ([502, 503, 504].includes(status) && isServerVietnamese(raw)) return raw;
   if ([502, 503, 504].includes(status) || /\b50[234]\b|bad gateway|service unavailable|unexpected token\s*</i.test(raw))
     return MESSAGES.waking;
   if (err?.name === "AbortError" || /timeout|timed out|aborted/i.test(raw)) return MESSAGES.timeout;
   if (/failed to fetch|networkerror|network request failed|load failed|err_connection/i.test(raw)) return MESSAGES.network;
 
   // Câu tiếng Việt do server trả về (đã thân thiện) thì giữ nguyên
-  if (raw && /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(raw) && raw.length <= 160)
-    return raw;
+  if (isServerVietnamese(raw)) return raw;
 
   return fallback;
 };
+
+// Câu tiếng Việt ngắn do server gửi; loại câu kỹ thuật "Server không trả về JSON hợp lệ (503)…" của client
+function isServerVietnamese(raw) {
+  return (
+    !!raw &&
+    raw.length <= 160 &&
+    !/JSON hợp lệ/i.test(raw) &&
+    /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(raw)
+  );
+}
 
 export default friendlyError;

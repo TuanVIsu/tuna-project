@@ -21,6 +21,13 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [08/12/2026 +07:00] App Zalo: hiện đúng lý do khi AI không tạo được bài, bài lỗi không còn nằm trong "Bài tập đã lưu" (AI-ERR1, AI-ERR2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| AI-ERR1 | Lỗi 502/503/504 có kèm câu tiếng Việt từ server (hết lượt AI, AI tạm dừng, AI chưa tạo được câu hỏi…) thì hiện đúng câu đó; chỉ khi Render trả trang HTML lúc khởi động mới báo "Máy chủ đang khởi động". Câu kỹ thuật "Server không trả về JSON hợp lệ" không còn lọt ra người dùng | `tuna_zalo/src/services/friendlyError.js` |
+| AI-ERR2 | Tạo trắc nghiệm/thẻ nhớ thất bại thì bỏ cờ tự lưu; "Bài tập đã lưu" chỉ hiện bài đã tạo xong (ẩn cả bài lỗi cũ còn cờ lưu); xóa/dọn lịch sử thì xóa hẳn tác vụ lỗi | `tuna_zalo/src/pages/index/AIHubSection.jsx`, `tuna_zalo/src/pages/index/TasksSection.jsx` |
+
 ### [04/12/2026 +07:00] App Zalo: lời chào theo khung giờ đúng hơn, tự đổi khi sang khung mới (GR1)
 
 | Mã | Thay đổi | Nơi áp dụng |

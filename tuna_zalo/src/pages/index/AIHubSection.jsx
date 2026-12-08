@@ -64,6 +64,9 @@ const shuffleQuizCompletely = (questions) => {
 const isDailyTask = (t) =>
   Boolean(t && (t.isDaily || t.is_daily || /^\[(Hôm nay|Thuật ngữ)\]/.test(t.docName || "")));
 
+// [AI-ERR2] Tác vụ được giữ lại khi xóa khỏi lịch sử: đã lưu và không phải tác vụ lỗi (bài lỗi cũ còn cờ isSaved)
+const isKeptTask = (t) => Boolean(t && t.status !== "error" && (t.isSaved || t.isDocSaved));
+
 export const AIHubSection = () => {
   const [documents, setDocuments] = useState([]);
   const [allSavedDocs, setAllSavedDocs] = useState([]);
@@ -229,7 +232,7 @@ export const AIHubSection = () => {
     const target = tasks.find((t) => t.id === taskId);
     if (!target) return;
 
-    if (target.isSaved || target.isDocSaved) {
+    if (isKeptTask(target)) {
       const updated = { ...target, hiddenInHistory: true };
       setTasks((prev) => prev.map((t) => (t.id === taskId ? updated : t)));
       await saveTaskToDB(updated);
@@ -246,7 +249,7 @@ export const AIHubSection = () => {
     // [H2] Chỉ dọn tác vụ của AI Hub; bài thử thách hằng ngày thuộc trang Bài tập, không được xóa ở đây
     for (const task of tasks) {
       if (isDailyTask(task)) continue;
-      if (task.isSaved || task.isDocSaved) {
+      if (isKeptTask(task)) {
         await saveTaskToDB({ ...task, hiddenInHistory: true });
       } else {
         await deleteTaskFromDB(task.id);
@@ -254,7 +257,7 @@ export const AIHubSection = () => {
     }
     setTasks((prev) =>
       prev
-        .filter((t) => isDailyTask(t) || t.isSaved || t.isDocSaved)
+        .filter((t) => isDailyTask(t) || isKeptTask(t))
         .map((t) => (isDailyTask(t) ? t : { ...t, hiddenInHistory: true }))
     );
     showToast("Đã dọn dẹp lịch sử tác vụ!");
@@ -369,6 +372,9 @@ export const AIHubSection = () => {
         ...newTask,
         status: "error",
         errorMessage: friendlyError(err, "AI chưa xử lý được tài liệu này. Thử lại sau."),
+        // [AI-ERR2] Tạo thất bại thì không còn là "đã lưu" (trước đây giữ cờ tự lưu -> bài rỗng hiện ở Trang chủ)
+        isSaved: false,
+        isDocSaved: false,
       };
       setTasks((prev) => [failedTask, ...prev.filter((t) => t.id !== taskId)]);
       await saveTaskToDB(failedTask);
