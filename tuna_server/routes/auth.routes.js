@@ -21,6 +21,13 @@ const otpFailures = new Map();
 
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
+// [LOGIN1] Hồ sơ đã được giảng viên duyệt thì "khóa" MSSV/họ tên: đăng nhập lại không cần khai,
+// và màn OTP không được ghi đè (muốn đổi phải sửa ở trang Hồ sơ -> về Chờ duyệt).
+// Cùng điều kiện "Đã duyệt" với ProfileSection.jsx (isApproved).
+const isProfileLocked = (u) =>
+  !!u && (u.verification_status === 'approved' ||
+    (u.is_verified === true && !['pending', 'rejected'].includes(u.verification_status)));
+
 // Giới hạn tần suất các cổng xác thực
 const sendOtpIpLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Bạn đã yêu cầu quá nhiều mã OTP, vui lòng thử lại sau ít phút.' });
 const sendOtpEmailLimiter = createRateLimiter({
@@ -61,7 +68,10 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
     const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    const existing = await pool.query(`SELECT id, role FROM users WHERE LOWER(email) = $1 LIMIT 1`, [targetEmail]);
+    const existing = await pool.query(
+      `SELECT id, role, is_verified, verification_status FROM users WHERE LOWER(email) = $1 LIMIT 1`,
+      [targetEmail]
+    );
     if (existing.rows.length > 0 && existing.rows[0].role !== 'student') {
       return res.status(400).json({ success: false, message: 'Email này thuộc tài khoản quản trị, vui lòng đăng nhập tại trang Admin!' });
     }
@@ -117,6 +127,8 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
       success: true,
       message: `Đã gửi mã OTP đến ${targetEmail}`,
       targetEmail,
+      // [LOGIN1] Chỉ là cờ true/false (không trả tên/MSSV cho người chưa xác thực)
+      needsProfile: !isProfileLocked(existing.rows[0]),
     });
   } catch (error) {
     console.error('❌ Lỗi send-otp:', error);
@@ -168,6 +180,17 @@ router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Mã OTP không đúng hoặc đã hết hạn!' });
     }
     otpFailures.delete(cleanEmail);
+
+    // [LOGIN1] Hồ sơ đã duyệt: chỉ xác thực, bỏ qua MSSV/họ tên gửi kèm (chặn đổi danh tính lách bước duyệt)
+    if (isProfileLocked(otpCheck.rows[0])) {
+      const lockedRes = await pool.query(
+        `UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = $1 RETURNING *`,
+        [otpCheck.rows[0].id]
+      );
+      const lockedUser = lockedRes.rows[0];
+      const { otp_code: _o, otp_expires_at: _e, password_hash: _p, ...safeLocked } = lockedUser;
+      return res.json({ success: true, message: 'Xác thực thành công!', user: safeLocked, token: signStudentToken(lockedUser) });
+    }
 
     const codeConflict = await pool.query(
       `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND id != $2 LIMIT 1`,

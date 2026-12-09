@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [09/12/2026 +07:00] Đăng nhập lại không phải khai MSSV/họ tên; chặn đổi danh tính lách bước duyệt (LOGIN1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| LOGIN1 | Màn đăng nhập Zalo chỉ hỏi email, rồi OTP. `send-otp` trả cờ `needsProfile` (true/false, không trả tên/MSSV): tài khoản mới hoặc hồ sơ chưa duyệt mới hiện ô MSSV + họ tên ở bước OTP; tài khoản đã duyệt chỉ cần email + OTP. `verify-otp` không ghi đè MSSV/họ tên của hồ sơ đã duyệt. `POST /api/student/link` đổi họ tên/MSSV/ngành/lớp thì đưa hồ sơ về Chờ duyệt (giống `/users/sync`). Thêm 6 ca kiểm thử TC-LG01–06 | `tuna_server/routes/auth.routes.js`, `tuna_server/routes/student.routes.js`, `tuna_server/tests/qa.harness.js`, `tuna_zalo/src/pages/index/index.jsx` |
+
 ### [08/12/2026 +07:00] App Zalo: người đăng nhập sau trên cùng máy không còn thấy bài của người trước (PRIV1)
 
 | Mã | Thay đổi | Nơi áp dụng |

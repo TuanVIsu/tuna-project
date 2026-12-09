@@ -33,11 +33,20 @@ router.post('/link', requireUser, async (req, res) => {
 
     const updateRes = await pool.query(
       `UPDATE users
-       SET name = $1,
-           faculty = $2,
-           class_name = COALESCE($3, class_name),
+       SET name = $1::TEXT,
+           faculty = $2::TEXT,
+           class_name = COALESCE($3::TEXT, class_name),
            total_credits = COALESCE($4, total_credits),
-           student_code = $5
+           student_code = $5::TEXT,
+           -- [LOGIN1] Đổi họ tên/MSSV/ngành/lớp thì về Chờ duyệt (giống /users/sync); vế phải dùng giá trị cũ của dòng
+           is_verified = CASE WHEN name IS DISTINCT FROM $1::TEXT OR faculty IS DISTINCT FROM $2::TEXT
+                                OR student_code IS DISTINCT FROM $5::TEXT
+                                OR ($3::TEXT IS NOT NULL AND class_name IS DISTINCT FROM $3::TEXT)
+                              THEN FALSE ELSE is_verified END,
+           verification_status = CASE WHEN name IS DISTINCT FROM $1::TEXT OR faculty IS DISTINCT FROM $2::TEXT
+                                        OR student_code IS DISTINCT FROM $5::TEXT
+                                        OR ($3::TEXT IS NOT NULL AND class_name IS DISTINCT FROM $3::TEXT)
+                                      THEN 'pending' ELSE verification_status END
        WHERE id = $6 AND role = 'student'
        RETURNING id, name, student_code, class_name, faculty, is_verified, verification_status`,
       [cleanName, cleanFaculty, className?.trim() || null, Number(totalCredits) || 0, cleanStudentCode, authId]

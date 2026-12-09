@@ -54,6 +54,8 @@ function IndexPage() {
   const otpInputRef = useRef(null);
   const [otpValue, setOtpValue] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  // [LOGIN1] Server báo tài khoản cần khai MSSV/họ tên (lần đầu hoặc hồ sơ chưa duyệt); đã duyệt thì chỉ cần email + OTP
+  const [needsProfile, setNeedsProfile] = useState(true);
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState(() => {
     // [S-2] Vừa tải lại vì phiên hết hạn -> nhắc người dùng xác minh lại (chỉ hiện một lần)
@@ -105,13 +107,10 @@ function IndexPage() {
     if (e) e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
 
-    const errors = {
-      email: validateEmail(cleanEmail),
-      userCode: userCode.trim() ? "" : "Nhập MSSV hoặc mã cán bộ",
-      fullName: fullName.trim() ? "" : "Nhập họ và tên",
-    };
+    // [LOGIN1] Bước 1 chỉ cần email; MSSV/họ tên hỏi ở bước OTP khi server báo cần
+    const errors = { email: validateEmail(cleanEmail) };
     setFieldErrors(errors);
-    if (errors.email || errors.userCode || errors.fullName) {
+    if (errors.email) {
       setStatusMsg({ text: "", type: "" });
       return;
     }
@@ -133,6 +132,7 @@ function IndexPage() {
           LOGIN_PREFILL_KEY,
           JSON.stringify({ email: cleanEmail, userCode: userCode.trim().toUpperCase(), fullName: fullName.trim() })
         );
+        setNeedsProfile(data.needsProfile !== false);
         setOtpSent(true);
         setOtpValue("");
         setCountdown(60);
@@ -158,6 +158,16 @@ function IndexPage() {
       return;
     }
     if (loading) return;
+    if (needsProfile) {
+      const profileErrors = {
+        userCode: userCode.trim() ? "" : "Nhập MSSV",
+        fullName: fullName.trim() ? "" : "Nhập họ và tên",
+      };
+      if (profileErrors.userCode || profileErrors.fullName) {
+        setFieldErrors((prev) => ({ ...prev, ...profileErrors }));
+        return;
+      }
+    }
     setFieldErrors((prev) => ({ ...prev, otp: "" }));
 
     setLoading(true);
@@ -172,9 +182,9 @@ function IndexPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: cleanEmail,
-          userCode: cleanCode,
+          userCode: needsProfile ? cleanCode : undefined,
           otp: code,
-          name: fullName.trim(),
+          name: needsProfile ? fullName.trim() : undefined,
         }),
       });
       const data = await res.json();
@@ -183,11 +193,16 @@ function IndexPage() {
         // Lưu JWT để backend xác định danh tính (không còn dựa vào x-user-id do client tự khai)
         localStorage.setItem("token", data.token);
 
+        // [LOGIN1] Lấy MSSV/họ tên theo server (tài khoản đã duyệt không bị ghi đè bởi ô nhập)
         const finalUser = {
           ...data.user,
-          student_code: cleanCode,
-          name: fullName.trim(),
+          student_code: data.user.student_code || cleanCode,
+          name: data.user.name || fullName.trim(),
         };
+        localStorage.setItem(
+          LOGIN_PREFILL_KEY,
+          JSON.stringify({ email: cleanEmail, userCode: finalUser.student_code || "", fullName: finalUser.name || "" })
+        );
 
         // Lưu đồng bộ bộ nhớ cục bộ
         localStorage.setItem("user", JSON.stringify(finalUser));
@@ -292,44 +307,51 @@ function IndexPage() {
               <FieldError id="err-email" text={fieldErrors.email} />
             </div>
 
-            <div>
-              <label htmlFor="login-code" className="text-xs font-bold text-slate-700 block mb-1">MSSV / Mã cán bộ</label>
-              <input
-                id="login-code"
-                type="text"
-                autoComplete="username"
-                autoCapitalize="characters"
-                disabled={otpSent}
-                value={userCode}
-                aria-invalid={!!fieldErrors.userCode}
-                aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
-                onChange={(e) => {
-                  setUserCode(e.target.value.toUpperCase());
-                  if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
-                }}
-                className={`${inputCls(fieldErrors.userCode)} uppercase`}
-              />
-              <FieldError id="err-code" text={fieldErrors.userCode} />
-            </div>
+            {otpSent && needsProfile && (
+              <>
+                <p className="text-xs text-slate-600 m-0 leading-snug">
+                  Lần đầu đăng nhập: khai MSSV và họ tên. Hồ sơ sẽ được giảng viên duyệt.
+                </p>
+                <div>
+                  <label htmlFor="login-code" className="text-xs font-bold text-slate-700 block mb-1">MSSV</label>
+                  <input
+                    id="login-code"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="characters"
+                    disabled={loading}
+                    value={userCode}
+                    aria-invalid={!!fieldErrors.userCode}
+                    aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
+                    onChange={(e) => {
+                      setUserCode(e.target.value.toUpperCase());
+                      if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
+                    }}
+                    className={`${inputCls(fieldErrors.userCode)} uppercase`}
+                  />
+                  <FieldError id="err-code" text={fieldErrors.userCode} />
+                </div>
 
-            <div>
-              <label htmlFor="login-name" className="text-xs font-bold text-slate-700 block mb-1">Họ và tên</label>
-              <input
-                id="login-name"
-                type="text"
-                autoComplete="name"
-                disabled={otpSent}
-                value={fullName}
-                aria-invalid={!!fieldErrors.fullName}
-                aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
-                }}
-                className={inputCls(fieldErrors.fullName)}
-              />
-              <FieldError id="err-name" text={fieldErrors.fullName} />
-            </div>
+                <div>
+                  <label htmlFor="login-name" className="text-xs font-bold text-slate-700 block mb-1">Họ và tên</label>
+                  <input
+                    id="login-name"
+                    type="text"
+                    autoComplete="name"
+                    disabled={loading}
+                    value={fullName}
+                    aria-invalid={!!fieldErrors.fullName}
+                    aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
+                    }}
+                    className={inputCls(fieldErrors.fullName)}
+                  />
+                  <FieldError id="err-name" text={fieldErrors.fullName} />
+                </div>
+              </>
+            )}
 
             {otpSent && (
               <div className="pt-1 animate-in slide-in-from-top">
@@ -400,13 +422,14 @@ function IndexPage() {
                     type="button"
                     onClick={() => {
                       setOtpSent(false);
+                      setNeedsProfile(true);
                       setOtpValue("");
                       setFieldErrors({});
                       setStatusMsg({ text: "", type: "" });
                     }}
                     className="h-11 px-1 text-slate-600 font-bold border-0 bg-transparent"
                   >
-                    Sửa thông tin
+                    Đổi email
                   </button>
 
                   <button

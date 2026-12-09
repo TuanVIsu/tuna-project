@@ -138,6 +138,38 @@ async function run() {
   r = await call('POST', '/api/auth/zalo-login', { body: {} });
   check('TC-A09', 'Bảo mật', 'Cổng zalo-login cũ', '{}', '410 (đã khóa)', r.status === 410, r.status);
 
+  // ---------------- 1b. [LOGIN1] ĐĂNG NHẬP LẠI & KHÓA HỒ SƠ ĐÃ DUYỆT ----------------
+  // Giả lập máy chủ email: chặn mọi lệnh gọi Brevo (không gửi ra ngoài), các lệnh gọi khác đi qua bình thường
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => (String(url).startsWith('https://api.brevo.com')
+    ? Promise.resolve(new Response('{}', { status: 201 })) : realFetch(url, opts));
+  process.env.SMTP_USER = 'qa@ctuet.edu.vn'; process.env.BREVO_API_KEY = 'qa-fake-key';
+  try {
+    const lgD = (await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,student_code,class_name,faculty)
+      VALUES ('lgd@student.ctuet.edu.vn','QA Đã Duyệt','student',true,true,'approved','QALG001','QALG2311','QA Ngành LG') RETURNING id`))[0].id;
+    r = await call('POST', '/api/auth/send-otp', { body: { email: 'lgnew@student.ctuet.edu.vn' } });
+    check('TC-LG01', 'Đúng', 'Gửi OTP cho email mới', 'lgnew@…', '200 + needsProfile=true (phải khai MSSV, họ tên)', r.status === 200 && r.data.needsProfile === true, short(r.data));
+    r = await call('POST', '/api/auth/send-otp', { body: { email: 'lgd@student.ctuet.edu.vn' } });
+    check('TC-LG02', 'Đúng', 'Gửi OTP cho tài khoản đã duyệt', 'lgd@…', '200 + needsProfile=false, không trả tên/MSSV', r.status === 200 && r.data.needsProfile === false && !JSON.stringify(r.data).includes('QALG001') && !JSON.stringify(r.data).includes('QA Đã Duyệt'), short(r.data));
+    const otpD = (await q(`SELECT otp_code FROM users WHERE id=$1`, [lgD]))[0].otp_code;
+    r = await call('POST', '/api/auth/verify-otp', { body: { email: 'lgd@student.ctuet.edu.vn', otp: otpD, userCode: 'HACK999', name: 'Tên Giả' } });
+    const afterD = (await q(`SELECT name, student_code, verification_status FROM users WHERE id=$1`, [lgD]))[0];
+    check('TC-LG03', 'Bảo mật', 'Tài khoản đã duyệt gửi MSSV/họ tên khác khi đăng nhập', 'userCode=HACK999, name=Tên Giả', '200 + token, MSSV/họ tên giữ nguyên, vẫn Đã duyệt', r.status === 200 && !!r.data.token && afterD.student_code === 'QALG001' && afterD.name === 'QA Đã Duyệt' && afterD.verification_status === 'approved' && r.data.user.student_code === 'QALG001', short(afterD));
+    r = await call('POST', '/api/auth/verify-otp', { body: { email: 'lgd@student.ctuet.edu.vn', otp: otpD } });
+    check('TC-LG04', 'Bấm trùng', 'Dùng lại OTP vừa đăng nhập (tài khoản đã duyệt)', 'cùng mã', '400 (OTP chỉ dùng 1 lần)', r.status === 400, r.status);
+    const LGD = tok(lgD);
+    r = await call('POST', '/api/student/link', { token: LGD, body: { name: 'QA Đã Duyệt', studentCode: 'QALG001', faculty: 'QA Ngành LG' } });
+    const keepD = (await q(`SELECT verification_status, is_verified FROM users WHERE id=$1`, [lgD]))[0];
+    check('TC-LG05', 'Đúng', '/student/link gửi lại đúng thông tin cũ', 'không đổi gì', '200, vẫn Đã duyệt', r.status === 200 && keepD.verification_status === 'approved' && keepD.is_verified === true, r.status + ' ' + short(r.data) + ' ' + short(keepD));
+    r = await call('POST', '/api/student/link', { token: LGD, body: { name: 'QA Đổi Tên', studentCode: 'QALG001', faculty: 'QA Ngành LG' } });
+    const chgD = (await q(`SELECT name, verification_status, is_verified FROM users WHERE id=$1`, [lgD]))[0];
+    check('TC-LG06', 'Bảo mật', '/student/link đổi họ tên tài khoản đã duyệt', 'name=QA Đổi Tên', '200, hồ sơ về Chờ duyệt', r.status === 200 && chgD.verification_status === 'pending' && chgD.is_verified === false, short(chgD));
+    await q(`DELETE FROM users WHERE id=$1 OR email='lgnew@student.ctuet.edu.vn'`, [lgD]);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SMTP_USER; delete process.env.BREVO_API_KEY;
+  }
+
   // ---------------- 2. PHÂN QUYỀN ----------------
   r = await call('GET', '/api/documents');
   check('TC-Z01', 'Phân quyền', 'Gọi API tài liệu không token', 'không Authorization', '401', r.status === 401, r.status);

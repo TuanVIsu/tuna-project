@@ -800,3 +800,19 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Sửa ở gốc: bỏ hẳn khóa chung (không chỉ xóa lúc đăng xuất), vì người dùng có thể không bấm Đăng xuất mà đổi
     tài khoản theo cách khác. Xóa khóa cũ khi app khởi động để dọn máy đã cài bản cũ. "guest_user" cũng là một
     khóa dùng chung nên khi chưa xác định người dùng thì không dùng cache.
+
+[09/12/2026] LOGIN1 — Đăng nhập lại phải khai MSSV/họ tên, và lỗ hổng đổi danh tính
+  - Màn đăng nhập cũ luôn bắt nhập email + MSSV + họ tên. Bấm "Đăng xuất" thì app xóa thông tin ghi nhớ, nên lần sau
+    sinh viên phải gõ lại những gì máy chủ đã biết.
+  - Nguy hiểm hơn: verify-otp ghi đè MSSV/họ tên theo ô nhập ở MỌI lần đăng nhập, không đổi trạng thái duyệt. Sinh viên
+    đã được giảng viên duyệt có thể đăng xuất, đăng nhập với MSSV/tên khác mà vẫn "Đã duyệt" -> lách bước phê duyệt.
+    API cũ POST /api/student/link (app không còn gọi nhưng vẫn mở) cũng đổi được MSSV/tên mà giữ "Đã duyệt".
+  - Giải pháp: hồ sơ đã duyệt coi như "khóa" danh tính. Muốn đổi thì sửa ở trang Hồ sơ (/users/sync) và chờ duyệt lại,
+    đúng quy tắc sẵn có. Màn OTP chỉ dùng MSSV/họ tên cho lần đăng ký đầu hoặc khi hồ sơ còn chờ duyệt/bị từ chối.
+  - Vì sao hỏi MSSV/họ tên ở bước OTP chứ không phải bước email: máy chủ chỉ biết tài khoản có cần khai hay không sau
+    khi nhận email. send-otp chỉ trả cờ true/false, không trả tên hay MSSV, để người chưa xác thực không dò được thông
+    tin cá nhân. Cờ này có tiết lộ email đã có hồ sơ duyệt hay chưa; rủi ro nhỏ vì email trường vốn công khai và
+    send-otp vốn đã báo riêng cho email quản trị.
+  - /student/link dùng CASE trong cùng câu UPDATE (vế phải đọc giá trị cũ của dòng) để chỉ về Chờ duyệt khi thực sự
+    có thay đổi; gửi lại đúng thông tin cũ thì giữ nguyên "Đã duyệt". Tham số phải ép ::TEXT vì PostgreSQL không tự
+    suy ra kiểu khi một tham số vừa được gán vào cột varchar vừa được so sánh.
