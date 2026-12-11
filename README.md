@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [11/12/2026 +07:00] Lộ trình tự học dùng đúng số tín chỉ của từng môn (TC1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| TC1 | Thành phần `0,7·C` trong trọng số WRR dùng số tín chỉ thật của môn (2/3/4…), không còn cố định 3 cho mọi môn. Thứ tự lấy: số tín chỉ client gửi kèm môn (số nguyên 1–10) → khung CTĐT (ưu tiên đúng lớp, rồi đúng ngành + khóa, rồi bất kỳ) → mặc định 3. Ví dụ môn trung bình, chưa làm bài, không sắp thi: 2 TC = 4,72; 3 TC = 5,42; 4 TC = 6,12 (trước đây đều 5,42). Chỉ lộ trình tạo mới bị ảnh hưởng | `tuna_server/routes/schedules.routes.js` |
+
 ### [09/12/2026 +07:00] Đăng nhập lại không phải khai MSSV/họ tên; chặn đổi danh tính lách bước duyệt (LOGIN1)
 
 | Mã | Thay đổi | Nơi áp dụng |

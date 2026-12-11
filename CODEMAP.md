@@ -65,7 +65,7 @@ TUNA/
 | middlewares/rateLimit.js | Giới hạn tần suất trong bộ nhớ | `createRateLimiter`, `byUserOrIp` | — |
 | routes/auth.routes.js | OTP email SV (5 phút, sai 5 lần hủy mã; send-otp trả `needsProfile`, verify-otp không ghi đè MSSV/họ tên hồ sơ đã duyệt – `isProfileLocked`), đăng nhập admin bằng mật khẩu/Google, xin quyền, xin đặt lại mật khẩu | — | nodemailer/Brevo, auth |
 | routes/student.routes.js | Liên kết MSSV (`/link` đổi họ tên/MSSV/ngành/lớp -> Chờ duyệt), hồ sơ, thông báo chuông, gợi ý theo luật | — | rules/*, streak |
-| routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch, lập lộ trình WRR (gọi Python, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
+| routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch, lập lộ trình WRR (gọi Python với số tín chỉ thật từ khung CTĐT, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
 | routes/timelines.routes.js | CRUD ca tự học của SV | — | auth |
 | routes/documents.routes.js | Tài liệu cá nhân của SV | — | db |
 | routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`); GET trả `dailyDate` dạng `YYYY-MM-DD` | — | db |
@@ -135,7 +135,7 @@ TUNA/
 
 ### 3.4 tuna_python/wrr_service.py
 - **Đường dẫn:** `POST /api/schedule/wrr`, cùng `/` và `/health`.
-- **Trọng số môn:** `0.7·tín chỉ + 2.2·tự đánh giá·khuếch đại + 2.5·(1 − tỉ lệ đúng) + 1.5·sắp thi`.
+- **Trọng số môn:** `0.7·tín chỉ + 2.2·tự đánh giá·khuếch đại + 2.5·(1 − tỉ lệ đúng) + 1.5·sắp thi`. Số tín chỉ do server gửi: `resolveSubjectCredits` trong `schedules.routes.js` tra khung CTĐT (lớp > ngành+khóa > ngành), mặc định 3.
 - **Chia ca:** hàm `smooth_weighted_round_robin` (Smooth Weighted Round-Robin).
 
 ## 4. Luồng xử lý chính

@@ -1016,6 +1016,53 @@ router.delete('/admin/:id', requireAdmin, async (req, res) => {
 // =============================================================================
 // routes/schedules.routes.js - Mục 7: TỐI ƯU HÓA LỊCH WRR VÀ NÉ TRÙNG LỊCH CHÍNH KHÓA
 
+// [TC1] Trả về hàm (tên môn) -> số tín chỉ. Hợp lệ: số nguyên 1..10, ngoài khoảng đó coi như không có.
+const DEFAULT_CREDITS = 3;
+const validCredits = (v) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
+};
+async function resolveSubjectCredits(rawSubjects, subjectNames, user) {
+  // 1. Client gửi kèm số tín chỉ trong object môn học
+  const fromClient = [];
+  if (Array.isArray(rawSubjects)) {
+    for (const s of rawSubjects) {
+      if (!s || typeof s !== 'object') continue;
+      const name = s.subject_name || s.name || s.subject;
+      const c = validCredits(s.credits);
+      if (name && c) fromClient.push({ name, credits: c });
+    }
+  }
+  // 2. Khung CTĐT: lọc sơ bộ theo tên (không phân biệt hoa thường), xếp hạng theo độ khớp với lớp/ngành/khóa của SV
+  let rows = [];
+  const keys = [...new Set(subjectNames.map((n) => String(n).trim().toLowerCase()).filter(Boolean))];
+  if (keys.length > 0) {
+    rows = (await pool.query(
+      `SELECT subject_name, credits, class_name, major_name, cohort FROM curriculum_plans
+       WHERE LOWER(TRIM(subject_name)) = ANY($1::text[])`,
+      [keys]
+    ).catch(() => ({ rows: [] }))).rows;
+  }
+  const cls = String(user?.class_name || '').trim().toLowerCase();
+  const major = String(user?.faculty || '').trim().toLowerCase();
+  const ck = cohortKey(user?.cohort);
+  const rank = (r) => {
+    if (cls && String(r.class_name || '').trim().toLowerCase() === cls) return 0;
+    const sameMajor = major && String(r.major_name || '').trim().toLowerCase() === major;
+    if (sameMajor && ck && cohortKey(r.cohort) === ck) return 1;
+    if (sameMajor) return 2;
+    return 3;
+  };
+  return (sub) => {
+    const c = fromClient.find((x) => sameSubject(x.name, sub));
+    if (c) return c.credits;
+    const best = rows
+      .filter((r) => sameSubject(r.subject_name, sub) && validCredits(r.credits))
+      .sort((a, b) => rank(a) - rank(b))[0];
+    return best ? Number(best.credits) : DEFAULT_CREDITS;
+  };
+}
+
 router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser, async (req, res) => {
   const userId = await resolveUserId(req);
   if (!userId) {
@@ -1025,7 +1072,7 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
   try {
     // 1. LẤY HỒ SƠ SINH VIÊN
     const userRes = await pool.query(
-      `SELECT id, student_code, faculty, class_name FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT id, student_code, faculty, class_name, cohort FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     );
 
@@ -1085,11 +1132,15 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
     }
     const factOf = (sub) => ruleFacts?.subjects.find((x) => sameSubject(x.name, sub)) || null;
     const weightOf = (sub) => ruleResult?.weights.find((w) => sameSubject(w.subject, sub))?.weight || 1;
+    // [TC1] Số tín chỉ thật của từng môn (2/3/4…) cho thành phần 0,7·C của trọng số WRR.
+    // Trước đây gửi cố định credits = 3 cho mọi môn. Thứ tự lấy: số tín chỉ client gửi kèm môn (nếu hợp lệ)
+    // -> khung CTĐT (ưu tiên đúng lớp, rồi đúng ngành + khóa, rồi bất kỳ) -> mặc định 3.
+    const creditsOf = await resolveSubjectCredits(req.body.subjects, targetSubjects, userRes.rows[0]);
     const payloadSubjects = targetSubjects.map(sub => {
       const f = factOf(sub);
       return {
         subject_name: sub,
-        credits: 3,
+        credits: creditsOf(sub),
         quiz_total: f ? f.attempts14 : 0,
         quiz_correct: f ? f.correct14 : 0,
         is_near_exam: Boolean(f && f.daysToExam !== null && f.daysToExam <= 7),

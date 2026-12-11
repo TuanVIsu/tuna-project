@@ -816,3 +816,16 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - /student/link dùng CASE trong cùng câu UPDATE (vế phải đọc giá trị cũ của dòng) để chỉ về Chờ duyệt khi thực sự
     có thay đổi; gửi lại đúng thông tin cũ thì giữ nguyên "Đã duyệt". Tham số phải ép ::TEXT vì PostgreSQL không tự
     suy ra kiểu khi một tham số vừa được gán vào cột varchar vừa được so sánh.
+
+[11/12/2026] TC1 — Trọng số lộ trình tự học coi mọi môn là 3 tín chỉ
+  - Công thức WRR có thành phần 0,7·C (C = số tín chỉ) để môn nặng được nhiều ca hơn. Dịch vụ Python đã đọc đúng
+    trường credits, nhưng server Node khi lập payload ghi cố định credits: 3. App Zalo chỉ gửi tên môn, server lại
+    chỉ giữ tên, nên số tín chỉ thật trong khung CTĐT không bao giờ tới được công thức. Môn 2 TC bị ưu tiên hơn thực
+    tế (~15%), môn 4 TC bị thiệt; báo cáo ghi "C là số tín chỉ" nhưng hệ thống không làm vậy.
+  - Sửa ở server, không sửa app: server đã có bảng curriculum_plans nên tự tra được, app cũ đang cài không cần cập
+    nhật. Vẫn nhận credits nếu client gửi kèm (để sau này app gửi luôn), nhưng chỉ chấp nhận số nguyên 1..10, tránh
+    client đẩy giá trị lớn để chiếm hết ca.
+  - Một môn có thể nằm trong khung của nhiều lớp/ngành với số tín chỉ khác nhau, nên xếp hạng: đúng lớp của SV >
+    đúng ngành + khóa > đúng ngành > bất kỳ. Không tìm thấy thì giữ 3 như cũ để lộ trình không bị lỗi.
+  - Lọc sơ bộ bằng SQL tham số hóa (= ANY($1)) rồi so khớp lại bằng sameSubject cho thống nhất với luật cố vấn;
+    không ghép chuỗi tên môn vào câu SQL.
