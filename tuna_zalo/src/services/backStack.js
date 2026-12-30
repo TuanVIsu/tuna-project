@@ -1,5 +1,5 @@
 // src/services/backStack.js
-// [L1][L7] Nút Back của điện thoại / Zalo và phím Esc đóng lớp đang mở trên cùng
+// [L1][L7] Nút Back của điện thoại / trình duyệt và phím Esc đóng lớp đang mở trên cùng
 // (modal, màn xem chi tiết, tab phụ) thay vì thoát hẳn Mini App.
 //
 // Cách làm: mỗi lớp khi mở sẽ đẩy 1 mục vào history. Khi người dùng bấm Back,

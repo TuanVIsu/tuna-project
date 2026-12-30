@@ -1,4 +1,4 @@
-// src/main.web.jsx — điểm vào của bản web (bản Zalo dùng app.jsx). Chỉ khác ở chỗ không nạp gì của Zalo.
+// src/main.jsx — điểm vào của TUNA web.
 import { createRoot } from "react-dom/client";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./css/tailwind.scss";

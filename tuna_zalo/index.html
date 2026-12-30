@@ -1,48 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi" class="tuna-web">
   <head>
     <meta charset="utf-8" />
-
-    <!-- CỨU HỘ CHO IPHONE X / IOS 16 TRÁNH LỖI ITERATOR SẬP APP -->
-    <script>
-      (function () {
-        if (typeof window.Iterator === "undefined") {
-          window.Iterator = function () {};
-          window.Iterator.prototype = Object.getPrototypeOf([][Symbol.iterator]());
-        }
-        if (typeof Promise.withResolvers === "undefined") {
-          Promise.withResolvers = function () {
-            var resolve, reject;
-            var promise = new Promise(function (res, rej) {
-              resolve = res;
-              reject = rej;
-            });
-            return { promise: promise, resolve: resolve, reject: reject };
-          };
-        }
-      })();
-    </script>
-
-    <!-- [OLD-1] Đã bỏ stylesheet bootstrap-icons tải từ cdn.jsdelivr.net: icon đã được đóng gói sẵn
-         (src/app.jsx import "bootstrap-icons/font/bootstrap-icons.css"). File CDN chặn hiển thị trang
-         cho tới khi tải xong; mạng yếu / CDN chậm thì máy cũ đứng ở màn hình trắng. -->
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src * 'self' 'unsafe-inline' 'unsafe-eval' data: gap: content:"
-    />
+    <!-- Bổ sung hàm thiếu trên iOS cũ, phải chạy trước mã của app -->
+    <script src="/polyfill.js"></script>
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-
-    <meta name="theme-color" content="#007aff" />
+    <title>TUNA – Trợ lý học tập</title>
+    <meta name="description" content="Thời khóa biểu, tài liệu, trắc nghiệm và lộ trình tự học cho sinh viên." />
+    <meta name="theme-color" content="#0b2466" />
     <meta name="format-detection" content="telephone=no" />
-    <meta name="msapplication-tap-highlight" content="no" />
-    <title>Zalo Mini App</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="TUNA" />
   </head>
   <body>
     <div id="app"></div>
-    <!-- built script files will be auto injected -->
-    <script type="module" src="/src/app.jsx"></script>
+    <noscript>Trình duyệt cần bật JavaScript để dùng TUNA.</noscript>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

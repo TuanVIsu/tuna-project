@@ -168,7 +168,7 @@ async function run() {
   r = await call('POST', '/api/auth/admin-password-login', { body: { email: "admin@ctuet.edu.vn' --", password: 'x' } });
   check('TC-S02', 'Bảo mật', 'SQL Injection ở đăng nhập admin', "email=…' --", '401/400, không token', !r.data?.token && r.status >= 400, r.status);
   r = await call('POST', '/api/auth/zalo-login', { body: {} });
-  check('TC-A09', 'Bảo mật', 'Cổng zalo-login cũ', '{}', '410 (đã khóa)', r.status === 410, r.status);
+  check('TC-A09', 'Bảo mật', 'Cổng zalo-login cũ', '{}', '404 (đã gỡ ở ZALO-RM1)', r.status === 404, r.status);
 
   // ---------------- 1b. [LOGIN1] ĐĂNG NHẬP LẠI & KHÓA HỒ SƠ ĐÃ DUYỆT (qua Google) ----------------
   process.env.GOOGLE_CLIENT_ID = 'qa-web-client.apps.googleusercontent.com';

@@ -441,16 +441,4 @@ router.post('/admin-request-reset-password', requestLimiter, async (req, res) =>
   }
 });
 
-// =============================================================================
-// 3. ĐĂNG NHẬP QUA ZALO CŨ (ĐÃ VÔ HIỆU HÓA)
-// Lý do: endpoint cũ tin hoàn toàn zaloId do client gửi lên -> ai cũng có thể đăng nhập thành người khác.
-// Sinh viên hiện đăng nhập bằng Google (student-google-login).
-// =============================================================================
-router.post('/zalo-login', (req, res) => {
-  res.status(410).json({
-    success: false,
-    message: 'Phương thức đăng nhập này đã ngừng hỗ trợ. Vui lòng đăng nhập bằng tài khoản Google email trường!',
-  });
-});
-
 module.exports = router;

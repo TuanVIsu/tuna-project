@@ -21,6 +21,12 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Gỡ bỏ Zalo Mini App, chỉ còn bản web (ZALO-RM1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| ZALO-RM1 | Web sinh viên thành bản duy nhất: `index.web.html` → `index.html`, `vite.config.web.js` → `vite.config.js`, `main.web.jsx` → `main.jsx`; `npm run dev` / `npm run build` (giữ tên cũ `dev:web`, `build:web`, vẫn ra `dist-web/`). Xóa `app.jsx`, `clock.jsx`, `app-config.json`, `zmp-cli.json`, cấu hình Vite của Zalo; gỡ gói `zmp-sdk`, `zmp-ui`, `zmp-vite-plugin`; bỏ `autoZaloLogin`. Server: bỏ CORS cho `zdn.vn`, `zalo.me`, `zaloapp.com`, `zbrowser://`; bỏ thẻ và trang xác thực Zalo Developers, `POST /api/webhook/zalo`, `POST /api/auth/zalo-login`. Giữ cột `zalo_id` trong CSDL (dữ liệu cũ) | `tuna_zalo/` (package.json, package-lock.json, index.html, vite.config.js, src/main.jsx, src/pages/index/index.jsx, src/services/authService.js, README.md, chú thích ở Header/ScreenBar/AppToast/ConfirmSheet/backStack/app.scss); `tuna_server/server.js`, `routes/auth.routes.js`, `routes/users.routes.js`, `tests/qa.harness.js`; `.gitignore` |
+
 ### [30/12/2026 +07:00] Sinh viên đăng nhập bằng Google, bỏ email + OTP (GG-LOGIN1)
 
 | Mã | Thay đổi | Nơi áp dụng |

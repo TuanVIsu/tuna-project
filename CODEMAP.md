@@ -1,10 +1,10 @@
-# CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
+# CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập cho sinh viên, bản web)
 
-> Cập nhật lần cuối: 30/12/2026 · GG-LOGIN1 (SV đăng nhập Google, bỏ OTP: /auth/student-google-login, utils/googleAuth.js) · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 30/12/2026 · ZALO-RM1 (gỡ Zalo Mini App: tuna_zalo chỉ còn bản web, vite.config.js/index.html/src/main.jsx; server bỏ CORS, xác thực, webhook, /zalo-login của Zalo) · GG-LOGIN1 (SV đăng nhập Google, bỏ OTP: /auth/student-google-login, utils/googleAuth.js) · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
-- TUNA là ứng dụng học tập cho sinh viên (nhiều trường), chạy trên web và hướng tới Google Play/App Store (bỏ Zalo Mini App):
+- TUNA là ứng dụng học tập cho sinh viên (nhiều trường), chạy trên web và hướng tới Google Play/App Store (Zalo Mini App đã gỡ ở ZALO-RM1):
   - đăng nhập bằng tài khoản Google email trường (trường nhận ra theo đuôi email);
   - thời khóa biểu, lịch thi, lộ trình tự học;
   - kho tài liệu, tạo trắc nghiệm và thẻ ghi nhớ bằng Gemini;
@@ -14,15 +14,14 @@
 - Trang quản trị phục vụ cán bộ: người dùng, chương trình đào tạo, lịch, học liệu, đề thi, AI, kiểm duyệt cộng đồng, nhân sự.
 - Stack:
   - **tuna_server:** Node.js, Express 5, pg (PostgreSQL), JWT, Multer, Socket.IO 4, Nodemailer, `@google/genai`, pdf-parse, mammoth.
-  - **tuna_zalo:** React 18, ZMP SDK, zmp-ui, Tailwind 3 cùng Bootstrap 5, Vite 5.
+  - **tuna_zalo (web sinh viên, tên thư mục giữ từ thời Zalo):** React 18, Tailwind 3 cùng Bootstrap 5, Vite 5.
   - **tuna_admin:** React 19, Bootstrap 5, Vite.
   - **tuna_python:** Flask và gunicorn, dịch vụ chia ca tự học theo Smooth Weighted Round-Robin.
   - Triển khai trên Render.
 - Lệnh:
   - **Server:** cài bằng `cd tuna_server && npm install`; chạy dev bằng `npm run dev`; chạy thật bằng `npm start`.
   - **Kiểm thử:** `npm run test:qa`. Lệnh cần các biến `QA_DB_USER`, `QA_DB_NAME` (tên phải chứa "test"), `QA_DB_PORT`, và chỉ chạy trên CSDL kiểm thử riêng.
-  - **Mini App:** `cd tuna_zalo && npm run dev`, triển khai bằng `npm run deploy`. Build thử: `npx vite build`.
-  - **Bản web:** `cd tuna_zalo && npm run dev:web` (cổng 3001), build bằng `npm run build:web` ra `dist-web/`.
+  - **Web sinh viên:** `cd tuna_zalo && npm run dev` (cổng 3001), build bằng `npm run build` ra `dist-web/` (tên cũ `dev:web`, `build:web` vẫn chạy).
   - **Admin:** `cd tuna_admin && npm run dev`, build bằng `npm run build`.
   - **Python:** `pip install -r tuna_python/requirements.txt`, rồi `python tuna_python/wrr_service.py`.
 
@@ -38,9 +37,9 @@ TUNA/
 │   ├── sockets/           # chat.socket.js (kênh cộng đồng thời gian thực)
 │   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError, googleAuth
 │   └── tests/             # qa.harness.js (244 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
-├── tuna_zalo/              # bản web: vite.config.web.js, index.web.html, src/main.web.jsx, public-web/ (manifest, icon); CSS riêng dưới .tuna-web
+├── tuna_zalo/              # web sinh viên: vite.config.js, index.html (class tuna-web), src/main.jsx, public-web/ (manifest, icon); CSS riêng dưới .tuna-web
 ├── tuna_zalo/src/
-│   ├── app.jsx, config.js # API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
+│   ├── main.jsx, config.js # main: điểm vào; config: API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
 │   ├── pages/index/       # index.jsx (đăng nhập + điều hướng tab) và các Section
 │   ├── components/        # Header, BottomBar, các Modal, ConfirmSheet, AppToast
 │   └── services/          # aiService, authService, session, dailyProgress, avatar, backStack, lazyPage
@@ -99,7 +98,7 @@ TUNA/
 | File | Vai trò |
 |---|---|
 | config.js | `API_BASE` (`VITE_API_BASE`), `installAuthFetch`: gắn `Authorization` cho mọi fetch tới backend, lưu `X-Renewed-Token`, phát sự kiện hết phiên |
-| app.jsx | Gốc ứng dụng ZMP, cài auth fetch |
+| main.jsx | Điểm vào web: nạp CSS, cài auth fetch, render IndexPage |
 | pages/index/index.jsx | Màn đăng nhập Google (`loadGsi`, `submitGoogle`, `VITE_GOOGLE_CLIENT_ID`; lần đầu bước "Hoàn tất hồ sơ" MSSV + họ tên, giữ credential gửi lại); sau đăng nhập: điều hướng tab (`home`, `aihub`, `docs`, `community`, `profile`, cùng `timeline`, `tasks`, `streak`) và modal (`schedule`, `library`) |
 | pages/index/HomeSection.jsx | Trang chủ: 3 nhiệm vụ/ngày từ `/student/recommendations`, mục gập "Vì sao học môn này?", trọng tâm lưu theo ngày; chưa làm khảo sát thì hiện thẻ nhắc (cờ `tuna_survey_asked`) |
 | pages/index/AIHubSection.jsx | Chọn tài liệu nguồn, tạo trắc nghiệm / thẻ ghi nhớ / tóm tắt, lịch sử tác vụ (tác vụ lỗi bỏ cờ lưu; `isKeptTask` khi xóa/dọn lịch sử) |
@@ -116,10 +115,10 @@ TUNA/
 | components/AcademicSurveyModal.jsx | Khảo sát 3 bước (ngành và học kỳ → môn → mục tiêu), lưu `user_academic_profile` |
 | components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ; cache chỉ theo tài khoản (`readCachedTasks`, `readCachedDocs`) |
-| services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; đọc người dùng đã lưu (`getInitialUser`, `getCurrentUser`). Luồng đăng nhập Zalo cũ đã bỏ |
+| services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; đọc người dùng đã lưu (`getInitialUser`, `getCurrentUser`). `autoZaloLogin` đã bỏ (ZALO-RM1) |
 | services/dailyProgress.js | `getDaily` / `setDaily` theo ngày; `resetTodayFocus` (bỏ môn trọng tâm đã khóa khi hồ sơ đổi) |
 | services/extractText.js | Lấy chữ từ tệp tải lên cho AI (mammoth .docx, pdf.js PDF, .txt); `isUnreadableContent` chặn nội dung rác cũ |
-| services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của Zalo, tải trang lười, câu lỗi dễ hiểu (5xx có câu tiếng Việt của server thì giữ nguyên) |
+| services/avatar.js, backStack.js, lazyPage.jsx, friendlyError.js | Ảnh đại diện, nút Back của điện thoại/trình duyệt, tải trang lười, câu lỗi dễ hiểu (5xx có câu tiếng Việt của server thì giữ nguyên) |
 
 ### 3.3 tuna_admin/src/admin
 | File | Vai trò |
@@ -192,7 +191,7 @@ Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng
 
 | Tiền tố | Route (method path [quyền]) | File |
 |---|---|---|
-| /api/auth | POST student-google-login, admin-password-login, admin-google-login, admin-request-access, admin-request-reset-password, zalo-login (cổng cũ) [—] | auth.routes |
+| /api/auth | POST student-google-login, admin-password-login, admin-google-login, admin-request-access, admin-request-reset-password [—] | auth.routes |
 | /api/student | POST /link, GET /profile/:userId, GET /notifications, POST /recommendations [U] | student.routes |
 | /api/documents | GET /, POST /, DELETE /:id [U] | documents.routes |
 | /api/tasks | GET /, POST /, DELETE /:id, DELETE / [U] | tasks.routes |
@@ -262,7 +261,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 - **Bảo mật:**
   - không đọc `.env`;
   - chỉ kiểm thử trên CSDL riêng (tên có chữ "test"), không chạm CSDL thật.
-- **Giao diện Mini App:**
+- **Giao diện web sinh viên:**
   - nạp đồng thời Tailwind và Bootstrap, nên các class như `px-5` của Bootstrap đè lên Tailwind;
   - muốn chắc chắn thì dùng giá trị cụ thể như `px-[20px]`;
   - không trộn class `badge` của Bootstrap với màu chữ Tailwind (badge ép chữ trắng, cấm xuống dòng);
@@ -288,7 +287,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
   - file học liệu lưu trên ổ đĩa Render và có thể mất khi máy khởi động lại (chữ và câu hỏi vẫn còn trong CSDL);
   - `ChatSection` kết nối lại socket mỗi khi `previewMsgContext` đổi, vì biến này nằm trong danh sách phụ thuộc của effect;
   - `ManageSchedules.jsx`: state `activeMenuData` và `menuDropdownRef` của một menu thả xuống mà ref không gắn vào phần tử nào (code chết, giữ lại sau đợt DC vì còn 5 chỗ gọi);
-  - thư viện khai báo nhưng không dùng, chờ duyệt gỡ: `nodemailer`, `socket.io-client` (server); `pdfjs-dist`, `dotenv`, `cross-env`, `postcss-cli`, `postcss-preset-env` (Mini App); `multer`, `xlsx` (Admin).
+  - thư viện khai báo nhưng không dùng, chờ duyệt gỡ: `nodemailer`, `socket.io-client` (server); `pdfjs-dist`, `dotenv`, `cross-env`, `postcss-cli`, `postcss-preset-env` (web sinh viên); `multer`, `xlsx` (Admin).
 - **Kiểm tra sau khi xóa code:** chạy ESLint `no-undef` để bắt biến chưa định nghĩa (build Vite không bắt lỗi này).
 
 ## 9. Tra cứu nhanh: "muốn sửa X thì mở file nào"

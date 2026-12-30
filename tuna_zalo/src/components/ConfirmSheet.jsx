@@ -1,6 +1,6 @@
 // src/components/ConfirmSheet.jsx
 // [IOS-1] Hộp xác nhận / thông báo theo phong cách app, thay cho window.confirm / alert.
-// Trong Zalo trên iOS, hộp mặc định của trình duyệt hiện tên miền làm tiêu đề (trông như lỗi)
+// Trên iOS (WebView), hộp mặc định của trình duyệt hiện tên miền làm tiêu đề (trông như lỗi)
 // và không theo giao diện app.
 //
 // Cách dùng:  if (!(await confirmAction({ title, message, confirmText, danger: true }))) return;

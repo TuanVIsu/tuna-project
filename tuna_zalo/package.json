@@ -1,8 +1,8 @@
 {
-  "name": "luma_zalo",
+  "name": "tuna_web",
   "private": true,
   "version": "1.0.0",
-  "description": "zmp-blank-templates",
+  "description": "TUNA web – trợ lý học tập cho sinh viên",
   "repository": "",
   "license": "UNLICENSED",
   "browserslist": [
@@ -15,11 +15,11 @@
     "Samsung >= 5"
   ],
   "scripts": {
-    "start": "npx zmp start",
-    "dev": "npx zmp dev",
-    "deploy": "npx zmp deploy",
-    "dev:web": "vite --config vite.config.web.js",
-    "build:web": "vite build --config vite.config.web.js"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "dev:web": "vite",
+    "build:web": "vite build"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
@@ -29,9 +29,7 @@
     "pdfjs-dist": "^6.3.289",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "socket.io-client": "^4.8.3",
-    "zmp-sdk": "^2.53.0",
-    "zmp-ui": "latest"
+    "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
@@ -42,7 +40,6 @@
     "postcss-preset-env": "^11.5.1",
     "sass": "^1.76.0",
     "tailwindcss": "^3.4.3",
-    "vite": "^5.2.13",
-    "zmp-vite-plugin": "latest"
+    "vite": "^5.2.13"
   }
 }

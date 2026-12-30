@@ -907,3 +907,12 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     và bộ test thay được hàm này bằng hàm giả, không gọi Google thật.
   - MSSV kiểm trên chuỗi gốc: nếu làm sạch trước thì "<script>" thành rỗng và bị hiểu là "chưa nhập", lỗi không hiện cho người dùng.
   - Cột otp_code còn giữ vì "Quên mật khẩu" của admin dùng nó làm dấu RESET_REQ.
+
+[30/12/2026] ZALO-RM1 — Vì sao gỡ Zalo nhưng giữ tên thư mục tuna_zalo, cột zalo_id và lớp .tuna-web?
+  - App đã chuyển sang web và lên Google Play/App Store; để code Zalo lại thì mỗi lần sửa phải giữ hai bản chạy, và CORS mở cho tên miền Zalo không còn cần.
+  - Đổi bản web thành tên mặc định (index.html, vite.config.js, npm run build) để người mới không chạy nhầm bản Zalo. Tên cũ dev:web/build:web
+    và thư mục ra dist-web giữ nguyên nên lệnh build đang đặt trên Render không phải sửa.
+  - Tên thư mục tuna_zalo giữ lại: đổi tên thì Root Directory của Render và mọi đường dẫn trong tài liệu phải đổi theo; nên làm riêng khi sẵn sàng sửa Render.
+  - Cột zalo_id còn dữ liệu cũ, có ràng buộc UNIQUE và vài truy vấn tra người dùng theo nó; xóa cột là đổi cấu trúc CSDL nên không làm cùng đợt dọn code.
+  - Lớp .tuna-web đang bù khoảng chừa cho cụm nút "… ✕" của Zalo; gộp vào CSS gốc sẽ đổi khoảng đệm mọi màn hình, dễ lệch giao diện, nên giữ.
+  - Cổng /zalo-login xóa hẳn (trước trả 410): không client nào còn gọi, giữ lại chỉ thêm một đường vào phải bảo trì.

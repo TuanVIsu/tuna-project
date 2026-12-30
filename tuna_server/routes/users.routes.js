@@ -297,7 +297,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 6. ĐỒNG BỘ HỒ SƠ TỪ ZALO MINI APP
+// 6. ĐỒNG BỘ HỒ SƠ TỪ APP SINH VIÊN
 router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   try {
     const { name, studentCode, className, faculty, cohort } = req.body;

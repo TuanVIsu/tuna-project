@@ -422,7 +422,7 @@ select[class*="border "] {
   pointer-events: none;
 }
 
-/* ===== [WEB1] Chỉ áp cho bản web (index.web.html đặt class tuna-web); bản Zalo không bị ảnh hưởng ===== */
+/* ===== [WEB1] index.html đặt class tuna-web: bỏ các khoảng chừa cũ cho cụm nút Zalo (Mini App đã gỡ ở ZALO-RM1) ===== */
 .tuna-web {
   --top-inset: max(var(--sat), 8px); /* không có cụm nút "… ✕" của Zalo */
 }

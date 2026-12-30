@@ -1,47 +1,19 @@
-# Zalo Mini App
+# TUNA web (sinh viên)
 
-## Development
+Ứng dụng web cho sinh viên: React 18 + Vite 5, Tailwind 3 + Bootstrap 5. Bản Zalo Mini App đã gỡ (ZALO-RM1).
 
-### Using Zalo Mini App Extension
+## Chạy và build
 
-1. Install [Visual Studio Code](https://code.visualstudio.com/download) and [Zalo Mini App Extension](https://mini.zalo.me/docs/dev-tools).
-1. In the **Home** tab, process **Config App ID** and **Install Dependencies**.
-1. Navigate to the **Run** tab, select the suitable launcher, and click **Start**.
+```bash
+npm install
+cp .env.example .env     # điền VITE_API_BASE (bỏ trống = server Render) và VITE_GOOGLE_CLIENT_ID
+npm run dev              # http://localhost:3001
+npm run build            # ra thư mục dist-web/ (đưa lên Render Static Site)
+```
 
-### Using Zalo Mini App CLI
+`npm run dev:web` và `npm run build:web` vẫn dùng được (tên cũ, chạy y như trên).
 
-1. [Install Node JS](https://nodejs.org/en/download/).
-1. [Install Zalo Mini App CLI](https://mini.zalo.me/docs/dev-tools/cli/intro/).
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-1. **Start** the dev server:
-   ```bash
-   zmp start
-   ```
-1. **Open** `localhost:3000` in your browser.
+## Đăng nhập
 
-## Deployment
-
-1. **Create** a mini program. For instructions on how to create a mini program, please refer to the [Coffee Shop Tutorial](https://mini.zalo.me/tutorial/coffee-shop/step-1/)
-
-1. **Deploy** your mini program to Zalo using the mini app ID created.
-
-   - **Using Zalo Mini App Extension**: navigate to the **Deploy** panel > **Login** > **Deploy**.
-   - **Using Zalo Mini App CLI**:
-     ```bash
-     zmp login
-     zmp deploy
-     ```
-
-1. Open the mini app in Zalo by scanning the QR code.
-
-## Resources
-
-- [Zalo Mini App Official Website](https://mini.zalo.me/)
-- [ZaUI Documentation](https://mini.zalo.me/documents/zaui/)
-- [ZMP SDK Documentation](https://mini.zalo.me/documents/api/)
-- [DevTools Documentation](https://mini.zalo.me/docs/dev-tools/)
-- [Ready-made Mini App Templates](https://mini.zalo.me/zaui-templates)
-- [Community Support](https://mini.zalo.me/community)
+Sinh viên đăng nhập bằng tài khoản Google email trường. Địa chỉ web phải có trong
+*Authorized JavaScript origins* của OAuth Client (Google Cloud Console).

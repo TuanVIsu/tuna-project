@@ -89,8 +89,6 @@ const isOriginAllowed = (origin) => {
   if (!origin) return true; // request không qua trình duyệt (app native, server-to-server)
   if (EXTRA_ORIGINS.includes(origin)) return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  if (/^https:\/\/([a-z0-9-]+\.)*(zdn\.vn|zalo\.me|zaloapp\.com)$/i.test(origin)) return true;
-  if (origin.startsWith('zbrowser://')) return true;
   if (ALLOW_ONRENDER && /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin)) return true;
   return false;
 };
@@ -156,14 +154,13 @@ if (isProduction) {
   });
 }
 
-// Trang chủ xác thực Zalo Developers
+// Trang chủ: báo server đang chạy
 app.get('/', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="zalo-platform-site-verification" content="P-IV4eNt3abC-gXHi-qJRsJ-jbY8Y6m1E34s" />
   <title>TUNA Platform Backend</title>
 </head>
 <body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f8fafc;">
@@ -182,17 +179,6 @@ app.get('/health', (req, res) => {
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
-});
-
-app.get('/zalo_verifierP-IV4eNt3abC-gXHi-qJRsJ-jbY8Y6m1E34s.html', (req, res) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send('zalo-platform-site-verification: P-IV4eNt3abC-gXHi-qJRsJ-jbY8Y6m1E34s.html');
-});
-
-app.post('/api/webhook/zalo', (req, res) => {
-  const eventData = req.body;
-  console.log('📬 Nhận sự kiện Webhook từ Zalo:', JSON.stringify(eventData, null, 2));
-  res.status(200).json({ success: true, message: 'Webhook received' });
 });
 
 const uploadDir = path.join(__dirname, 'uploads');

@@ -1,11 +1,11 @@
-// tuna_zalo/src/pages/index/index.jsx
+// src/pages/index/index.jsx
 import { useState, useEffect, useRef, Suspense } from "react";
 import Layout from "../../components/layout";
 import { HomeSection } from "./HomeSection";
 import { lazyPage, prefetchPages, PageFallback, PageErrorBoundary } from "../../services/lazyPage";
 import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
-import { autoZaloLogin, getInitialUser } from "../../services/authService";
+import { getInitialUser } from "../../services/authService";
 
 import { API_BASE } from "../../config";
 import { useBackLayer } from "../../services/backStack";
@@ -105,19 +105,6 @@ function IndexPage() {
     }
     return { text: "", type: "" };
   });
-
-  useEffect(() => {
-    const init = async () => {
-      const user = await autoZaloLogin();
-      if (user) {
-        setCurrentUser(user);
-        if (user.name) {
-          localStorage.setItem("tuna_user_name", user.name);
-        }
-      }
-    };
-    init();
-  }, []);
 
   // [S-2] Phiên hết hạn (server trả 401 cho token đang dùng): dọn phiên rồi tải lại trang như khi Đăng xuất
   // (tải lại để ngăn xếp nút Back được làm mới; gỡ giao diện tại chỗ làm history lùi quá trang đầu).
