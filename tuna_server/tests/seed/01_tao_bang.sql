@@ -759,7 +759,7 @@ CREATE TABLE public.users (
     longest_streak integer DEFAULT 0,
     streak_freeze_count integer DEFAULT 1,
     last_active_date date DEFAULT CURRENT_DATE,
-    otp_code character varying(6),
+    otp_code character varying(20),
     otp_expires_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     last_warning_reason text,

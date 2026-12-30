@@ -916,3 +916,13 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Cột zalo_id còn dữ liệu cũ, có ràng buộc UNIQUE và vài truy vấn tra người dùng theo nó; xóa cột là đổi cấu trúc CSDL nên không làm cùng đợt dọn code.
   - Lớp .tuna-web đang bù khoảng chừa cho cụm nút "… ✕" của Zalo; gộp vào CSS gốc sẽ đổi khoảng đệm mọi màn hình, dễ lệch giao diện, nên giữ.
   - Cổng /zalo-login xóa hẳn (trước trả 410): không client nào còn gọi, giữ lại chỉ thêm một đường vào phải bảo trì.
+
+[30/12/2026] RST1 — Vì sao nới cột thay vì đổi dấu RESET_REQ cho vừa 6 ký tự?
+  - Đổi dấu thì các yêu cầu đang chờ duyệt (đã ghi RESET_REQ) không còn hiện ở trang Nhân sự; nới cột giữ được dữ liệu cũ.
+  - Nới varchar trong PostgreSQL chỉ đổi khai báo, không chép lại bảng, nên chạy lúc server khởi động không làm chậm hay khóa lâu.
+    Khối DO chỉ chạy khi cột còn ngắn, khởi động lại bao nhiêu lần cũng không đổi gì thêm.
+[30/12/2026] DEP1 — Gỡ thư viện khai báo mà không dùng: cài nhanh hơn, bớt cảnh báo lỗ hổng không liên quan. socket.io-client để ở devDependencies
+  vì bộ test dùng để giả lập người chat; server thật không cần.
+[30/12/2026] QA-CLEAN1 — Có 2 trường thì app_default_school() trả NULL (cố ý, để không ghi nhầm vào trường 1), nên dữ liệu sót của lượt test hỏng
+  làm mọi lượt sau lỗi ngay ở bước seed. Dọn ở đầu lượt thay vì chỉ ở cuối, vì cuối lượt không chạy tới khi lượt đó dừng giữa chừng.
+[30/12/2026] UI-LOGIN3 — Nút Google là iframe Google vẽ với bề rộng cố định (số px), CSS không co giãn được; phải đo khung và gọi renderButton lại.

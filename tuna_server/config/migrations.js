@@ -7,6 +7,14 @@ const ensureAvatarSchema = (pool) =>
     ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_version BIGINT;
     -- [KH1] Khóa tuyển sinh do SV tự chọn (dạng K23), Admin duyệt xác nhận
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cohort VARCHAR(20);
+    -- [RST1] otp_code giữ dấu "admin xin đặt lại mật khẩu" RESET_REQ (9 ký tự); cột cũ VARCHAR(6) làm lỗi 500.
+    -- Nới độ dài varchar không ghi lại bảng; chỉ chạy khi cột còn ngắn hơn 20.
+    DO $$ BEGIN
+      IF (SELECT character_maximum_length FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'otp_code') < 20 THEN
+        ALTER TABLE users ALTER COLUMN otp_code TYPE VARCHAR(20);
+      END IF;
+    END $$;
     CREATE TABLE IF NOT EXISTS user_avatars (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       mime VARCHAR(20) NOT NULL,

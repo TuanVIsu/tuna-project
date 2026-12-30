@@ -190,6 +190,8 @@ function IndexPage() {
   useEffect(() => {
     if (!showGoogleStep || !GOOGLE_CLIENT_ID) return undefined;
     let cancelled = false;
+    let resizeTimer = 0;
+    let removeResize = () => {};
     loadGsi()
       .then((google) => {
         if (cancelled || !googleBtnRef.current) return;
@@ -200,26 +202,43 @@ function IndexPage() {
           cancel_on_tap_outside: true,
           ux_mode: "popup",
         });
-        // Google chỉ nhận số px: lấy theo khung để không tràn trên điện thoại nhỏ
-        const width = Math.max(200, Math.min(400, Math.floor(googleBtnRef.current.offsetWidth || 320)));
-        googleBtnRef.current.innerHTML = "";
-        google.accounts.id.renderButton(googleBtnRef.current, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          shape: "pill",
-          text: "signin_with",
-          logo_alignment: "center",
-          locale: "vi",
-          width,
-        });
+        // Google chỉ nhận số px: lấy theo khung để không tràn trên điện thoại nhỏ.
+        // Vẽ lại khi khung đổi bề rộng (xoay màn hình, kéo cửa sổ) để nút luôn vừa khung.
+        let lastWidth = 0;
+        const draw = () => {
+          const el = googleBtnRef.current;
+          if (cancelled || !el) return;
+          const width = Math.max(200, Math.min(400, Math.floor(el.parentElement?.offsetWidth || el.offsetWidth || 320)));
+          if (width === lastWidth) return;
+          lastWidth = width;
+          el.innerHTML = "";
+          google.accounts.id.renderButton(el, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            shape: "pill",
+            text: "signin_with",
+            logo_alignment: "center",
+            locale: "vi",
+            width,
+          });
+        };
+        draw();
         setGsiState("ready");
+        const onResize = () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(draw, 200);
+        };
+        window.addEventListener("resize", onResize);
+        removeResize = () => window.removeEventListener("resize", onResize);
       })
       .catch(() => {
         if (!cancelled) setGsiState("error");
       });
     return () => {
       cancelled = true;
+      clearTimeout(resizeTimer);
+      removeResize();
     };
   }, [showGoogleStep]);
 
@@ -375,7 +394,7 @@ function IndexPage() {
                   <span>{loading ? "Đang xác nhận…" : "Vào ứng dụng"}</span>
                 </button>
 
-                <div className="login-links">
+                <div className="login-links is-center">
                   <button type="button" disabled={loading} onClick={() => resetToGoogleStep()}>
                     Dùng tài khoản Google khác
                   </button>

@@ -95,7 +95,23 @@ const check = (id, group, name, input, expected, pass, actual) => {
 const q = (sql, p) => pool.query(sql, p).then((r) => r.rows);
 const short = (x) => String(JSON.stringify(x)).slice(0, 160);
 
+// [QA-CLEAN1] Lượt trước dừng giữa chừng có thể để lại trường thứ 2 (ca TC-IS*). Khi đó app_default_school() = NULL
+// (có 2 trường) nên mọi INSERT không nêu school_id báo lỗi "school_id NOT NULL" rất khó hiểu. Dọn sạch trước khi seed.
+async function purgeExtraSchools() {
+  if (!(await q(`SELECT to_regclass('public.schools') AS t`))[0].t) return;
+  const extra = (await q(`SELECT id FROM schools WHERE id <> 1`)).map((x) => x.id);
+  if (!extra.length) return;
+  await q(`DELETE FROM quiz_answer_attempts WHERE user_id IN (SELECT id FROM users WHERE school_id = ANY($1))`, [extra]);
+  for (const tb of ['admin_audit_logs', 'community_messages', 'ai_tasks', 'schedules', 'exam_tests', 'doc_index', 'chunk_texts', 'questions', 'admin_library_resources', 'curriculum_plans', 'academic_cohorts', 'faculty_majors', 'system_ai_settings', 'users']) {
+    await q(`DELETE FROM ${tb} WHERE school_id = ANY($1)`, [extra]);
+  }
+  await q(`DELETE FROM school_email_domains WHERE school_id = ANY($1)`, [extra]);
+  await q(`DELETE FROM campuses WHERE school_id = ANY($1)`, [extra]).catch(() => {});
+  await q(`DELETE FROM schools WHERE id = ANY($1)`, [extra]);
+}
+
 async function seed() {
+  await purgeExtraSchools();
   await q(`TRUNCATE users, streak_logs, user_documents, schedules, ai_tasks, community_messages, learning_timelines RESTART IDENTITY CASCADE`);
   await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,password_hash) VALUES
     ('admin@ctuet.edu.vn','QA Super','super_admin',true,true,'approved','$2a$10$abcdefghijklmnopqrstuuJ8m0yq1sQ9rWQbqF1u3kq3v5x6y7z8a'),
@@ -169,6 +185,15 @@ async function run() {
   check('TC-S02', 'Bảo mật', 'SQL Injection ở đăng nhập admin', "email=…' --", '401/400, không token', !r.data?.token && r.status >= 400, r.status);
   r = await call('POST', '/api/auth/zalo-login', { body: {} });
   check('TC-A09', 'Bảo mật', 'Cổng zalo-login cũ', '{}', '404 (đã gỡ ở ZALO-RM1)', r.status === 404, r.status);
+  // [RST1] Cột otp_code cũ VARCHAR(6) làm "Quên mật khẩu" của admin lỗi 500 khi ghi RESET_REQ (9 ký tự)
+  await q(`UPDATE users SET otp_code = NULL WHERE otp_code IS NOT NULL`);
+  await q(`ALTER TABLE users ALTER COLUMN otp_code TYPE VARCHAR(6)`);
+  await require(path.join(SERVER, 'config', 'migrations')).ensureAvatarSchema(pool);
+  const otpLen = (await q(`SELECT character_maximum_length AS n FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'otp_code'`))[0].n;
+  r = await call('POST', '/api/auth/admin-request-reset-password', { body: { email: 'gv@ctuet.edu.vn' } });
+  const rst = (await q(`SELECT otp_code FROM users WHERE id = 2`))[0].otp_code;
+  check('TC-A15', 'Biên', 'Admin bấm Quên mật khẩu trên CSDL cột otp_code cũ (6 ký tự)', 'migration + POST /admin-request-reset-password', 'Cột nới thành 20, 200, ghi dấu RESET_REQ', otpLen === 20 && r.status === 200 && rst === 'RESET_REQ', `len ${otpLen}, ${r.status}, ${rst}`);
+  await q(`UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = 2`);
 
   // ---------------- 1b. [LOGIN1] ĐĂNG NHẬP LẠI & KHÓA HỒ SƠ ĐÃ DUYỆT (qua Google) ----------------
   process.env.GOOGLE_CLIENT_ID = 'qa-web-client.apps.googleusercontent.com';

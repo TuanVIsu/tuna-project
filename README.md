@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Sửa "Quên mật khẩu" admin lỗi 500, gỡ thư viện thừa, bộ test tự dọn, nút Google co giãn (RST1, DEP1, QA-CLEAN1, UI-LOGIN3)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| RST1 | Cột `users.otp_code` VARCHAR(6) không chứa được dấu `RESET_REQ` (9 ký tự) nên admin bấm "Quên mật khẩu" bị lỗi 500. Server tự nới cột lên VARCHAR(20) khi khởi động (chỉ chạy khi cột còn ngắn, không ghi lại bảng). Thêm ca TC-A15 | `tuna_server/config/migrations.js` (`ensureAvatarSchema`), `tests/schema.sql`, `tests/seed/01_tao_bang.sql`, `tests/qa.harness.js` |
+| DEP1 | Gỡ thư viện không dùng: `nodemailer` (server); `pdfjs-dist`, `dotenv`, `cross-env`, `postcss-cli`, `postcss-preset-env` (web); `multer`, `xlsx` (admin). `socket.io-client` của server chuyển sang devDependencies (chỉ bộ test dùng) | `package.json`, `package-lock.json` của `tuna_server`, `tuna_zalo`, `tuna_admin` |
+| QA-CLEAN1 | Bộ test tự xóa trường thứ 2 còn sót khi lượt trước dừng giữa chừng (trước đây lượt sau lỗi "school_id NOT NULL") | `tuna_server/tests/qa.harness.js` (`purgeExtraSchools`) |
+| UI-LOGIN3 | Nút Google vẽ lại theo bề rộng mới khi xoay màn hình/kéo cửa sổ; nút "Dùng tài khoản Google khác" căn giữa | `tuna_zalo/src/pages/index/index.jsx`, `src/css/app.scss` |
+
+Có thể xóa biến `BREVO_API_KEY`, `SMTP_USER` trên Render (không còn dùng từ GG-LOGIN1).
+
 ### [30/12/2026 +07:00] Gỡ bỏ Zalo Mini App, chỉ còn bản web (ZALO-RM1)
 
 | Mã | Thay đổi | Nơi áp dụng |

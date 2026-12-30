@@ -169,7 +169,7 @@ CREATE TABLE public.users (
 
 	last_active_date DATE DEFAULT CURRENT_DATE, 
 
-	otp_code VARCHAR(6), 
+	otp_code VARCHAR(20), 
 
 	otp_expires_at TIMESTAMP WITH TIME ZONE, 
 

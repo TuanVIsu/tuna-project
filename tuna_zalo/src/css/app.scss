@@ -779,6 +779,7 @@ select[class*="border "] {
   background: transparent;
 }
 .login-links button:disabled { color: #64748b; opacity: 1; }
+.login-links.is-center { justify-content: center; }
 
 /* Màn thấp (hoặc đang mở bàn phím): nhường chỗ cho form */
 @media (max-height: 600px) {
