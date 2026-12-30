@@ -22,14 +22,28 @@ const TimelinePage = lazyPage(() => import("./TimelinePage"));
 const ProfileSection = lazyPage(() => import("./ProfileSection"));
 const StreakLeaderboardSection = lazyPage(() => import("./StreakLeaderboardSection"));
 
-const LOGIN_PREFILL_KEY = "tuna_login_prefill";
-
-const validateEmail = (value) => {
-  const v = value.trim().toLowerCase();
-  if (!v) return "Nhập email trường";
-  // [MT-A2] Email thuộc trường nào do server nhận ra, app không ghi cứng đuôi của một trường
-  if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(v)) return "Email chưa đúng định dạng";
-  return "";
+// [GG-LOGIN1] Sinh viên đăng nhập bằng Google. Trường do server nhận ra từ đuôi email (school_email_domains).
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const GSI_SRC = "https://accounts.google.com/gsi/client";
+let gsiPromise = null;
+const loadGsi = () => {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google);
+  if (!gsiPromise) {
+    gsiPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = GSI_SRC;
+      s.async = true;
+      s.defer = true;
+      s.onload = () => (window.google?.accounts?.id ? resolve(window.google) : reject(new Error("gsi")));
+      s.onerror = () => {
+        gsiPromise = null; // lần sau thử tải lại
+        s.remove();
+        reject(new Error("gsi"));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return gsiPromise;
 };
 
 // [UI-LOGIN2] Đường lộ trình học (nét nối và chấm cam lấy từ logo). Đoạn sáng dài thêm khi sang bước nhập mã.
@@ -72,34 +86,25 @@ function IndexPage() {
   const [showSchedule, setShowSchedule] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
 
-  // [L3] Ghi nhớ thông tin đăng nhập lần trước (xóa khi người dùng chủ động đăng xuất)
-  const prefill = (() => {
-    try {
-      return JSON.parse(localStorage.getItem(LOGIN_PREFILL_KEY) || "{}") || {};
-    } catch {
-      return {};
-    }
-  })();
-  const [email, setEmail] = useState(prefill.email || "");
-  const [userCode, setUserCode] = useState(prefill.userCode || "");
-  const [fullName, setFullName] = useState(prefill.fullName || "");
+  // [GG-LOGIN1] Lần đầu đăng nhập: server trả needsProfile -> giữ credential Google để gửi lại kèm MSSV
+  const [pendingCredential, setPendingCredential] = useState(null);
+  const [profileInfo, setProfileInfo] = useState(null); // { email, name, schoolName }
+  const [userCode, setUserCode] = useState("");
+  const [fullName, setFullName] = useState("");
   // [L5] Lỗi hiển thị ngay dưới từng ô
   const [fieldErrors, setFieldErrors] = useState({});
-  const otpInputRef = useRef(null);
-  const [otpValue, setOtpValue] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  // [LOGIN1] Server báo tài khoản cần khai MSSV/họ tên (lần đầu hoặc hồ sơ chưa duyệt); đã duyệt thì chỉ cần email + OTP
-  const [needsProfile, setNeedsProfile] = useState(true);
   const [loading, setLoading] = useState(false);
+  const loadingRef = useRef(false);
+  const [gsiState, setGsiState] = useState(GOOGLE_CLIENT_ID ? "loading" : "missing"); // loading | ready | error | missing
+  const googleBtnRef = useRef(null);
   const [statusMsg, setStatusMsg] = useState(() => {
-    // [S-2] Vừa tải lại vì phiên hết hạn -> nhắc người dùng xác minh lại (chỉ hiện một lần)
+    // [S-2] Vừa tải lại vì phiên hết hạn -> nhắc người dùng đăng nhập lại (chỉ hiện một lần)
     if (sessionStorage.getItem(SESSION_NOTICE_KEY)) {
       sessionStorage.removeItem(SESSION_NOTICE_KEY);
-      return { text: "Phiên đăng nhập đã hết hạn. Bấm “Nhận mã OTP” để xác minh lại.", type: "warning" };
+      return { text: "Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng Google để tiếp tục.", type: "warning" };
     }
     return { text: "", type: "" };
   });
-  const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
     const init = async () => {
@@ -116,7 +121,7 @@ function IndexPage() {
 
   // [S-2] Phiên hết hạn (server trả 401 cho token đang dùng): dọn phiên rồi tải lại trang như khi Đăng xuất
   // (tải lại để ngăn xếp nút Back được làm mới; gỡ giao diện tại chỗ làm history lùi quá trang đầu).
-  // Email/MSSV đã ghi nhớ được giữ để điền sẵn; lời nhắc hiện ở màn đăng nhập sau khi tải lại.
+  // Lời nhắc hiện ở màn đăng nhập sau khi tải lại.
   useEffect(() => {
     let handled = false;
     const onSessionExpired = () => {
@@ -130,138 +135,121 @@ function IndexPage() {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
   }, []);
 
-  useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [countdown]);
+  const finishLogin = (data) => {
+    // Lưu JWT để backend xác định danh tính (không dựa vào x-user-id do client tự khai)
+    localStorage.setItem("token", data.token);
+    const finalUser = data.user;
+    localStorage.setItem("user", JSON.stringify(finalUser));
+    localStorage.setItem("user_info", JSON.stringify(finalUser));
+    localStorage.setItem("tuna_current_user", JSON.stringify(finalUser));
+    localStorage.setItem("tuna_user_id", finalUser.student_code || "");
+    localStorage.setItem("tuna_user_name", finalUser.name || "");
+    setPendingCredential(null);
+    setProfileInfo(null);
+    setCurrentUser(finalUser);
+  };
 
-  const handleSendOtp = async (e) => {
-    if (e) e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
+  const resetToGoogleStep = (msg) => {
+    setPendingCredential(null);
+    setProfileInfo(null);
+    setFieldErrors({});
+    setStatusMsg(msg || { text: "", type: "" });
+  };
 
-    // [LOGIN1] Bước 1 chỉ cần email; MSSV/họ tên hỏi ở bước OTP khi server báo cần
-    const errors = { email: validateEmail(cleanEmail) };
-    setFieldErrors(errors);
-    if (errors.email) {
-      setStatusMsg({ text: "", type: "" });
-      return;
-    }
-    if (loading) return;
-
+  // Gửi credential Google lên server; profile = { userCode, name } ở bước khai MSSV lần đầu
+  const submitGoogle = async (credential, profile) => {
+    if (!credential || loadingRef.current) return; // chống bấm trùng
+    loadingRef.current = true;
     setLoading(true);
     setStatusMsg({ text: "", type: "" });
-
     try {
-      const res = await fetch(`${API_BASE}/auth/send-otp`, {
+      const res = await fetch(`${API_BASE}/auth/student-google-login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: cleanEmail }),
+        body: JSON.stringify({ credential, ...(profile || {}) }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
-      if (data.success) {
-        localStorage.setItem(
-          LOGIN_PREFILL_KEY,
-          JSON.stringify({ email: cleanEmail, userCode: userCode.trim().toUpperCase(), fullName: fullName.trim() })
-        );
-        setNeedsProfile(data.needsProfile !== false);
-        setOtpSent(true);
-        setOtpValue("");
-        setCountdown(60);
-        setStatusMsg({
-          text: `Đã gửi mã tới ${data.targetEmail || cleanEmail}`,
-          type: "success",
-        });
+      if (data.success && data.token && data.user) {
+        finishLogin(data);
+      } else if (data.success && data.needsProfile) {
+        setPendingCredential(credential);
+        setProfileInfo(data.profile || {});
+        setFullName((prev) => prev || data.profile?.name || "");
+        setFieldErrors({});
+      } else if (res.status === 401) {
+        // Mã Google hết hạn (sau ~1 giờ) hoặc không hợp lệ -> bấm lại nút Google
+        resetToGoogleStep({ text: data.message || "Phiên Google đã hết hạn, vui lòng đăng nhập lại.", type: "error" });
+      } else if (profile && data.field) {
+        setFieldErrors((prev) => ({ ...prev, [data.field]: data.message }));
+        setTimeout(() => document.getElementById(data.field === "fullName" ? "login-name" : "login-code")?.focus(), 0);
       } else {
-        // Lỗi do email -> báo ngay dưới ô email và đưa con trỏ về đó
-        if (res.status === 400 && !otpSent) {
-          setFieldErrors({ email: data.message });
-          setTimeout(() => document.getElementById("login-email")?.focus(), 0);
-        } else {
-          setStatusMsg({ text: data.message || "Không thể gửi OTP!", type: "error" });
-        }
+        setStatusMsg({ text: data.message || "Không đăng nhập được, vui lòng thử lại!", type: "error" });
       }
     } catch (err) {
       setStatusMsg({ text: friendlyError(err), type: "error" });
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e, codeOverride) => {
-    if (e) e.preventDefault();
-    const code = String(codeOverride ?? otpValue).trim();
-    if (code.length < 6) {
-      setFieldErrors((prev) => ({ ...prev, otp: "Nhập đủ 6 chữ số" }));
-      return;
-    }
-    if (loading) return;
-    if (needsProfile) {
-      const profileErrors = {
-        userCode: userCode.trim() ? "" : "Nhập MSSV",
-        fullName: fullName.trim() ? "" : "Nhập họ và tên",
-      };
-      if (profileErrors.userCode || profileErrors.fullName) {
-        setFieldErrors((prev) => ({ ...prev, ...profileErrors }));
-        return;
-      }
-    }
-    setFieldErrors((prev) => ({ ...prev, otp: "" }));
+  // Google gọi lại hàm này; dùng ref để luôn gọi bản submitGoogle mới nhất
+  const onCredentialRef = useRef(null);
+  onCredentialRef.current = (response) => submitGoogle(response?.credential);
 
-    setLoading(true);
-    setStatusMsg({ text: "", type: "" });
-
-    try {
-      const cleanEmail = email.trim().toLowerCase();
-      const cleanCode = userCode.trim().toUpperCase();
-
-      const res = await fetch(`${API_BASE}/auth/verify-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: cleanEmail,
-          userCode: needsProfile ? cleanCode : undefined,
-          otp: code,
-          name: needsProfile ? fullName.trim() : undefined,
-        }),
+  // Vẽ nút Google ở bước đầu (chưa đăng nhập và chưa ở bước khai MSSV)
+  const showGoogleStep = !currentUser && !pendingCredential;
+  useEffect(() => {
+    if (!showGoogleStep || !GOOGLE_CLIENT_ID) return undefined;
+    let cancelled = false;
+    loadGsi()
+      .then((google) => {
+        if (cancelled || !googleBtnRef.current) return;
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (r) => onCredentialRef.current?.(r),
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          ux_mode: "popup",
+        });
+        // Google chỉ nhận số px: lấy theo khung để không tràn trên điện thoại nhỏ
+        const width = Math.max(200, Math.min(400, Math.floor(googleBtnRef.current.offsetWidth || 320)));
+        googleBtnRef.current.innerHTML = "";
+        google.accounts.id.renderButton(googleBtnRef.current, {
+          type: "standard",
+          theme: "outline",
+          size: "large",
+          shape: "pill",
+          text: "signin_with",
+          logo_alignment: "center",
+          locale: "vi",
+          width,
+        });
+        setGsiState("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setGsiState("error");
       });
-      const data = await res.json();
+    return () => {
+      cancelled = true;
+    };
+  }, [showGoogleStep]);
 
-      if (data.success && data.user && data.token) {
-        // Lưu JWT để backend xác định danh tính (không còn dựa vào x-user-id do client tự khai)
-        localStorage.setItem("token", data.token);
-
-        // [LOGIN1] Lấy MSSV/họ tên theo server (tài khoản đã duyệt không bị ghi đè bởi ô nhập)
-        const finalUser = {
-          ...data.user,
-          student_code: data.user.student_code || cleanCode,
-          name: data.user.name || fullName.trim(),
-        };
-        localStorage.setItem(
-          LOGIN_PREFILL_KEY,
-          JSON.stringify({ email: cleanEmail, userCode: finalUser.student_code || "", fullName: finalUser.name || "" })
-        );
-
-        // Lưu đồng bộ bộ nhớ cục bộ
-        localStorage.setItem("user", JSON.stringify(finalUser));
-        localStorage.setItem("user_info", JSON.stringify(finalUser));
-        localStorage.setItem("tuna_current_user", JSON.stringify(finalUser));
-        localStorage.setItem("tuna_user_id", finalUser.student_code);
-        localStorage.setItem("tuna_user_name", finalUser.name);
-
-        setCurrentUser(finalUser);
-      } else {
-        setFieldErrors((prev) => ({ ...prev, otp: data.message || "Mã không đúng hoặc đã hết hạn" }));
-        setOtpValue("");
-        setTimeout(() => otpInputRef.current?.focus(), 0);
-      }
-    } catch (err) {
-      setStatusMsg({ text: friendlyError(err), type: "error" });
-    } finally {
-      setLoading(false);
-    }
+  const handleProfileSubmit = (e) => {
+    if (e) e.preventDefault();
+    const cleanCode = userCode.trim().toUpperCase();
+    const errors = {
+      userCode: !cleanCode
+        ? "Nhập MSSV"
+        : /^[A-Z0-9._-]{2,30}$/.test(cleanCode)
+          ? ""
+          : "MSSV chỉ gồm chữ, số và dấu . _ -",
+      fullName: fullName.trim() ? "" : "Nhập họ và tên",
+    };
+    setFieldErrors(errors);
+    if (errors.userCode || errors.fullName) return;
+    submitGoogle(pendingCredential, { userCode: cleanCode, name: fullName.trim() });
   };
 
   const handleNavigate = (target) => {
@@ -285,177 +273,129 @@ function IndexPage() {
   useBackLayer(!!currentUser && activeTab !== "home", () => setActiveTab("home"));
 
   if (!currentUser) {
-    const showSent = otpSent && statusMsg.type === "success";
+    const atProfile = !!pendingCredential;
 
     return (
-      <div className="login-page" data-profile={otpSent && needsProfile}>
+      <div className="login-page" data-profile={atProfile}>
         <div className="login-top">
           <div className="login-brand">
             <img src={logoUrl} alt="" width="48" height="48" />
             <span>TUNA</span>
           </div>
           <p className="login-headline">Hôm nay học gì, TUNA xếp sẵn cho bạn.</p>
-          <LoginRoute step={otpSent ? 2 : 1} />
+          <LoginRoute step={atProfile ? 2 : 1} />
         </div>
 
         <div className="login-sheet">
-          <form noValidate onSubmit={otpSent ? handleVerifyOtp : handleSendOtp}>
-            {/* key: đổi bước thì khối mới trượt vào */}
-            <div key={otpSent ? "otp" : "email"} className={`login-step ${otpSent ? "is-next" : ""}`}>
-              <h1>{otpSent ? "Nhập mã OTP" : "Đăng nhập"}</h1>
-              <p className="login-sub" role={showSent ? "status" : undefined}>
-                {showSent ? statusMsg.text : otpSent ? `Mã gửi tới ${email}` : "Dùng email sinh viên do trường cấp"}
-              </p>
+          {/* key: đổi bước thì khối mới trượt vào */}
+          <div key={atProfile ? "profile" : "google"} className={`login-step ${atProfile ? "is-next" : ""}`}>
+            <h1>{atProfile ? "Hoàn tất hồ sơ" : "Đăng nhập"}</h1>
+            <p className="login-sub">
+              {atProfile
+                ? `${profileInfo?.email || ""}${profileInfo?.schoolName ? ` · ${profileInfo.schoolName}` : ""}`
+                : "Dùng tài khoản Google email sinh viên do trường cấp"}
+            </p>
 
-              {statusMsg.text && !showSent && (
-                <div role={statusMsg.type === "error" ? "alert" : "status"} className={`login-msg is-${statusMsg.type}`}>
-                  {statusMsg.text}
-                </div>
-              )}
+            {statusMsg.text && (
+              <div role={statusMsg.type === "error" ? "alert" : "status"} className={`login-msg is-${statusMsg.type}`}>
+                {statusMsg.text}
+              </div>
+            )}
 
-              {!otpSent && (
-                <div className="login-field">
-                  <label htmlFor="login-email">Email trường</label>
-                  <div className={`login-input ${fieldErrors.email ? "has-error" : ""}`}>
-                    <i className="bi bi-envelope" aria-hidden="true"></i>
-                    <input
-                      id="login-email"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      placeholder="ten@truong.edu.vn"
-                      value={email}
-                      aria-invalid={!!fieldErrors.email}
-                      aria-describedby={fieldErrors.email ? "err-email" : undefined}
-                      onChange={(e) => {
-                        setEmail(e.target.value.trim().toLowerCase());
-                        if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
-                      }}
-                      onBlur={(e) => {
-                        if (e.target.value) setFieldErrors((p) => ({ ...p, email: validateEmail(e.target.value) }));
-                      }}
-                    />
-                  </div>
-                  <LoginError id="err-email" text={fieldErrors.email} />
-                </div>
-              )}
-
-              {otpSent && needsProfile && (
-                <>
-                  <p className="login-note">Lần đầu đăng nhập: khai MSSV và họ tên để giảng viên duyệt.</p>
-                  <div className="login-field">
-                    <label htmlFor="login-code">MSSV</label>
-                    <div className={`login-input ${fieldErrors.userCode ? "has-error" : ""}`}>
-                      <i className="bi bi-person-vcard" aria-hidden="true"></i>
-                      <input
-                        id="login-code"
-                        type="text"
-                        autoComplete="username"
-                        autoCapitalize="characters"
-                        disabled={loading}
-                        value={userCode}
-                        aria-invalid={!!fieldErrors.userCode}
-                        aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
-                        onChange={(e) => {
-                          setUserCode(e.target.value.toUpperCase());
-                          if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
-                        }}
-                      />
+            {!atProfile && (
+              <>
+                <div className="login-google" aria-busy={loading || gsiState === "loading"}>
+                  {/* Google tự vẽ nút vào khung này */}
+                  <div ref={googleBtnRef} className="login-google-btn" hidden={gsiState !== "ready" && gsiState !== "loading"}></div>
+                  {(loading || gsiState === "loading") && (
+                    <div className="login-google-wait" role="status">
+                      <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                      <span>{loading ? "Đang đăng nhập…" : "Đang tải đăng nhập Google…"}</span>
                     </div>
-                    <LoginError id="err-code" text={fieldErrors.userCode} />
+                  )}
+                </div>
+                {gsiState === "error" && (
+                  <div role="alert" className="login-msg is-error">
+                    Không tải được đăng nhập Google. Kiểm tra mạng rồi{" "}
+                    <button type="button" className="login-inline-link" onClick={() => window.location.reload()}>
+                      tải lại trang
+                    </button>
+                    .
                   </div>
-
-                  <div className="login-field">
-                    <label htmlFor="login-name">Họ và tên</label>
-                    <div className={`login-input ${fieldErrors.fullName ? "has-error" : ""}`}>
-                      <i className="bi bi-person" aria-hidden="true"></i>
-                      <input
-                        id="login-name"
-                        type="text"
-                        autoComplete="name"
-                        disabled={loading}
-                        value={fullName}
-                        aria-invalid={!!fieldErrors.fullName}
-                        aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
-                        onChange={(e) => {
-                          setFullName(e.target.value);
-                          if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
-                        }}
-                      />
-                    </div>
-                    <LoginError id="err-name" text={fieldErrors.fullName} />
+                )}
+                {gsiState === "missing" && (
+                  <div role="alert" className="login-msg is-error">
+                    Đăng nhập Google chưa được cấu hình (thiếu VITE_GOOGLE_CLIENT_ID).
                   </div>
-                </>
-              )}
+                )}
+                <p className="login-note login-note-center">
+                  TUNA tự nhận ra trường của bạn theo email, rồi hiện đúng lịch học của lớp sau khi giảng viên duyệt hồ sơ.
+                </p>
+              </>
+            )}
 
-              {otpSent && (
+            {atProfile && (
+              <form noValidate onSubmit={handleProfileSubmit}>
+                <p className="login-note">Lần đầu đăng nhập: khai MSSV và họ tên để giảng viên duyệt.</p>
                 <div className="login-field">
-                  <label htmlFor="login-otp">Mã 6 số trong email</label>
-                  {/* Một ô nhập thật (trong suốt) nằm trên 6 ô vẽ, nên dán mã và tự điền từ bàn phím vẫn chạy */}
-                  <div className={`login-otp ${fieldErrors.otp ? "has-error" : ""}`}>
+                  <label htmlFor="login-code">MSSV</label>
+                  <div className={`login-input ${fieldErrors.userCode ? "has-error" : ""}`}>
+                    <i className="bi bi-person-vcard" aria-hidden="true"></i>
                     <input
-                      id="login-otp"
-                      ref={otpInputRef}
+                      id="login-code"
                       type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]*"
-                      maxLength={6}
+                      autoComplete="username"
+                      autoCapitalize="characters"
                       autoFocus
-                      value={otpValue}
+                      maxLength={30}
                       disabled={loading}
-                      aria-invalid={!!fieldErrors.otp}
-                      aria-describedby={fieldErrors.otp ? "err-otp" : undefined}
+                      value={userCode}
+                      aria-invalid={!!fieldErrors.userCode}
+                      aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
                       onChange={(e) => {
-                        const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
-                        setOtpValue(digits);
-                        if (fieldErrors.otp) setFieldErrors((p) => ({ ...p, otp: "" }));
-                        // Đủ 6 số thì tự xác nhận, không cần bấm nút
-                        if (digits.length === 6) handleVerifyOtp(null, digits);
+                        setUserCode(e.target.value.toUpperCase());
+                        if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
                       }}
                     />
-                    {[0, 1, 2, 3, 4, 5].map((i) => (
-                      <span
-                        key={i}
-                        aria-hidden="true"
-                        className={`${otpValue[i] ? "is-filled" : ""} ${i === Math.min(otpValue.length, 5) ? "is-current" : ""}`}
-                      >
-                        {otpValue[i] || ""}
-                      </span>
-                    ))}
                   </div>
-                  <LoginError id="err-otp" text={fieldErrors.otp} />
+                  <LoginError id="err-code" text={fieldErrors.userCode} />
                 </div>
-              )}
 
-              <button type="submit" disabled={loading} className="login-cta press">
-                {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
-                <span>
-                  {otpSent ? (loading ? "Đang xác nhận…" : "Vào ứng dụng") : loading ? "Đang gửi…" : "Nhận mã OTP"}
-                </span>
-              </button>
+                <div className="login-field">
+                  <label htmlFor="login-name">Họ và tên</label>
+                  <div className={`login-input ${fieldErrors.fullName ? "has-error" : ""}`}>
+                    <i className="bi bi-person" aria-hidden="true"></i>
+                    <input
+                      id="login-name"
+                      type="text"
+                      autoComplete="name"
+                      maxLength={100}
+                      disabled={loading}
+                      value={fullName}
+                      aria-invalid={!!fieldErrors.fullName}
+                      aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
+                      }}
+                    />
+                  </div>
+                  <LoginError id="err-name" text={fieldErrors.fullName} />
+                </div>
 
-              {otpSent && (
+                <button type="submit" disabled={loading} className="login-cta press">
+                  {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+                  <span>{loading ? "Đang xác nhận…" : "Vào ứng dụng"}</span>
+                </button>
+
                 <div className="login-links">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setNeedsProfile(true);
-                      setOtpValue("");
-                      setFieldErrors({});
-                      setStatusMsg({ text: "", type: "" });
-                    }}
-                  >
-                    Đổi email
-                  </button>
-                  <button type="button" disabled={countdown > 0 || loading} onClick={handleSendOtp}>
-                    {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã"}
+                  <button type="button" disabled={loading} onClick={() => resetToGoogleStep()}>
+                    Dùng tài khoản Google khác
                   </button>
                 </div>
-              )}
-            </div>
-          </form>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     );

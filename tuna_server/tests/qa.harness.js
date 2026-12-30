@@ -33,6 +33,10 @@ const { optionalAuth } = require(path.join(SERVER, 'middlewares', 'auth'));
 const db = require(path.join(SERVER, 'config', 'db'));
 const pool = db.platform; // bộ test chuẩn bị/đối chiếu dữ liệu trên mọi trường; API vẫn chạy qua lớp chặn theo trường
 const R = (n) => require(path.join(SERVER, 'routes', n));
+// [GG-LOGIN1] Hàm xác thực Google thay được bằng hàm giả trong từng ca (không gọi Google thật)
+const googleAuth = require(path.join(SERVER, 'utils', 'googleAuth'));
+const realVerify = googleAuth.verify;
+const gtok = (email, extra = {}) => 'fake:' + JSON.stringify({ email, email_verified: true, sub: 'sub-' + email, name: 'QA Google', ...extra });
 
 // Bắt mọi lỗi "chưa gắn với trường" kể cả khi route tự nuốt lỗi
 const scopeErrors = [];
@@ -110,40 +114,55 @@ async function run() {
   const ADM = tok(1, 'super_admin'), GV = tok(2, 'teacher'), A = tok(3), B = tok(4), GVP = tok(5, 'teacher');
 
   // ---------------- 1. AUTH ----------------
-  let r = await call('POST', '/api/auth/send-otp', { body: { email: 'x@gmail.com' } });
-  check('TC-A01', 'Biên', 'Gửi OTP email ngoài trường', 'x@gmail.com', '400', r.status === 400, r.status);
-  r = await call('POST', '/api/auth/send-otp', { body: {} });
-  check('TC-A02', 'Biên', 'Gửi OTP bỏ trống email', '{}', '400', r.status === 400, r.status);
-  const before = (await q(`SELECT count(*)::int n FROM users`))[0].n;
-  r = await call('POST', '/api/auth/send-otp', { body: { email: 'new1@student.ctuet.edu.vn' } });
-  const after = (await q(`SELECT count(*)::int n FROM users`))[0].n;
-  check('TC-A03', 'Biên', 'Gửi OTP khi máy chủ email chưa cấu hình', 'new1@student.ctuet.edu.vn', '500 và KHÔNG tạo tài khoản rác', r.status === 500 && after === before, `${r.status}, users ${before}→${after}`);
-  r = await call('POST', '/api/auth/send-otp', { body: { email: 'new1@student.ctuet.edu.vn' } });
-  check('TC-C01', 'Bấm trùng', 'Gửi OTP lần 2 trong 60 giây', 'cùng email', '429', r.status === 429, r.status);
-  r = await call('POST', '/api/auth/send-otp', { body: { email: 'admin@ctuet.edu.vn' } });
-  check('TC-A04', 'Bảo mật', 'Gửi OTP cho email admin', 'admin@ctuet.edu.vn', '400 (admin không dùng OTP)', r.status === 400, r.status);
-
-  // verify-otp
-  await q(`UPDATE users SET otp_code='123456', otp_expires_at=NOW()+interval '5 min' WHERE id=3`);
-  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'a@student.ctuet.edu.vn', otp: 'RESET_REQ', userCode: 'SVA001' } });
-  check('TC-A05', 'Bảo mật', 'Xác thực bằng mã nội bộ RESET_REQ', 'otp=RESET_REQ', '400', r.status === 400, r.status);
-  r = await call('POST', '/api/auth/verify-otp', { body: { email: "a@student.ctuet.edu.vn' OR '1'='1", otp: '123456' } });
-  check('TC-S01', 'Bảo mật', 'SQL Injection ở email khi xác thực', "email=…' OR '1'='1", 'Không đăng nhập được', r.status !== 200 || !r.data.token, r.status);
-  const both = await Promise.all([1, 2, 3].map(() => call('POST', '/api/auth/verify-otp', { body: { email: 'a@student.ctuet.edu.vn', otp: '123456', userCode: 'SVA001', name: 'QA Student A' } })));
-  const okCount = both.filter((x) => x.data?.token).length;
-  check('TC-C02', 'Bấm trùng', 'Xác thực cùng 1 OTP 3 lần đồng thời', '3 request song song', 'Chỉ 1 token được cấp (OTP dùng 1 lần)', okCount === 1, `${okCount} token`);
-  const okResp = both.find((x) => x.data?.token);
-  check('TC-A06', 'Chuẩn', 'Xác thực OTP đúng', 'OTP 123456', '200 + token, không trả otp_code/password_hash', !!okResp && !('otp_code' in okResp.data.user) && !('password_hash' in okResp.data.user), okResp ? Object.keys(okResp.data.user).length + ' trường' : 'none');
-  await q(`UPDATE users SET otp_code='654321', otp_expires_at=NOW()+interval '5 min' WHERE id=4`);
-  for (let i = 0; i < 5; i++) await call('POST', '/api/auth/verify-otp', { body: { email: 'b@student.ctuet.edu.vn', otp: '000000' } });
-  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'b@student.ctuet.edu.vn', otp: '654321' } });
-  const otpLeft = (await q(`SELECT otp_code FROM users WHERE id=4`))[0].otp_code;
-  check('TC-A07', 'Bảo mật', 'Dò OTP: sai 5 lần rồi nhập đúng', '5 × 000000, rồi mã đúng', '429 và OTP bị huỷ', r.status === 429 && otpLeft === null, `${r.status}, otp=${otpLeft}`);
-  await q(`UPDATE users SET otp_code='111111', otp_expires_at=NOW()+interval '5 min' WHERE id=6`);
-  const longName = '<img src=x onerror=alert(1)>' + 'A'.repeat(5000);
-  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'c@student.ctuet.edu.vn', otp: '111111', userCode: 'SVC003', name: longName } });
-  const storedName = (await q(`SELECT length(name) l FROM users WHERE id=6`))[0].l;
-  check('TC-E01', 'Biên', 'Họ tên 5.000+ ký tự kèm thẻ HTML khi đăng nhập', 'name dài 5028 ký tự', '200, tên được cắt ≤ 100 ký tự, bỏ thẻ HTML', r.status === 200 && storedName <= 100 && !(await q(`SELECT name FROM users WHERE id=6`))[0].name.includes('<'), `${r.status}, lưu ${storedName} ký tự`);
+  // [GG-LOGIN1] Đăng nhập Google: thay verify bằng hàm giả (không gọi Google thật).
+  // Token giả "fake:<json payload>"; chuỗi khác -> lỗi như token sai/hết hạn.
+  const glogin = (body) => call('POST', '/api/auth/student-google-login', { body });
+  let r = await glogin({});
+  check('TC-A01', 'Biên', 'Đăng nhập Google thiếu credential', '{}', '400', r.status === 400, r.status);
+  r = await glogin({ credential: gtok('a@student.ctuet.edu.vn') });
+  check('TC-A02', 'Bảo mật', 'Đăng nhập SV khi thiếu GOOGLE_CLIENT_ID', 'credential giả', '503 (không chạy chế độ bỏ kiểm audience)', r.status === 503, r.status);
+  process.env.GOOGLE_CLIENT_ID = 'qa-web-client.apps.googleusercontent.com';
+  googleAuth.verify = async (t) => { if (!String(t).startsWith('fake:')) throw new Error('Invalid token'); return JSON.parse(String(t).slice(5)); };
+  try {
+    r = await glogin({ credential: 'het-han-hoac-gia' });
+    check('TC-A03', 'Bảo mật', 'Token Google sai/hết hạn', 'credential lạ', '401, không token', r.status === 401 && !r.data.token, r.status);
+    r = await glogin({ credential: gtok('a@student.ctuet.edu.vn', { email_verified: false }) });
+    check('TC-A04', 'Bảo mật', 'Google chưa xác minh email', 'email_verified=false', '401', r.status === 401 && !r.data.token, r.status);
+    const before = (await q(`SELECT count(*)::int n FROM users`))[0].n;
+    r = await glogin({ credential: gtok('x@gmail.com'), userCode: 'GM001', name: 'Gmail' });
+    const after = (await q(`SELECT count(*)::int n FROM users`))[0].n;
+    check('TC-A05', 'Phân quyền', 'Google email ngoài trường', 'x@gmail.com', '400 và không tạo tài khoản', r.status === 400 && after === before, `${r.status}, users ${before}→${after}`);
+    r = await glogin({ credential: gtok('admin@ctuet.edu.vn') });
+    check('TC-A06', 'Bảo mật', 'Email admin đăng nhập cổng sinh viên', 'admin@ctuet.edu.vn', '400, không token', r.status === 400 && !r.data.token, r.status);
+    r = await glogin({ credential: gtok("a@student.ctuet.edu.vn' OR '1'='1") });
+    check('TC-S01', 'Bảo mật', 'SQL Injection ở email Google', "email=…' OR '1'='1", 'Không đăng nhập được', r.status !== 200 || !r.data.token, r.status);
+    r = await glogin({ credential: gtok('a@student.ctuet.edu.vn'), userCode: 'HACK1', name: 'Tên Giả' });
+    const aRow = (await q(`SELECT student_code, name, google_id FROM users WHERE id=3`))[0];
+    check('TC-A07', 'Chuẩn', 'SV đã có MSSV đăng nhập Google', 'a@… (kèm MSSV giả)', '200 + token, không trả otp_code/password_hash, MSSV/họ tên giữ nguyên, lưu google_id',
+      r.status === 200 && !!r.data.token && !('otp_code' in r.data.user) && !('password_hash' in r.data.user) && aRow.student_code === 'SVA001' && aRow.name === 'QA Student A' && aRow.google_id === 'sub-a@student.ctuet.edu.vn', short(aRow));
+    r = await glogin({ credential: gtok('a@student.ctuet.edu.vn', { sub: 'sub-nguoi-khac' }) });
+    check('TC-A10', 'Bảo mật', 'Email đã gắn Google khác (sub khác)', 'sub-nguoi-khac', '403, không token', r.status === 403 && !r.data.token, r.status);
+    r = await glogin({ credential: gtok('g1@student.ctuet.edu.vn', { name: 'Nguyễn Văn G' }) });
+    const g1 = await q(`SELECT 1 FROM users WHERE email='g1@student.ctuet.edu.vn'`);
+    check('TC-A11', 'Chuẩn', 'Lần đầu đăng nhập, chưa gửi MSSV', 'g1@…', '200 needsProfile, gợi ý họ tên Google + tên trường, chưa tạo tài khoản, không token',
+      r.status === 200 && r.data.needsProfile === true && !r.data.token && r.data.profile?.name === 'Nguyễn Văn G' && !!r.data.profile?.schoolName && g1.length === 0, short(r.data));
+    r = await glogin({ credential: gtok('g1@student.ctuet.edu.vn'), userCode: 'SVA001', name: 'G1' });
+    check('TC-A12', 'Biên', 'Lần đầu khai MSSV trùng SV cùng trường', 'SVA001', '409', r.status === 409 && r.data.field === 'userCode', r.status);
+    r = await glogin({ credential: gtok('g1@student.ctuet.edu.vn'), userCode: '<script>', name: 'G1' });
+    check('TC-A13', 'Bảo mật', 'MSSV chứa ký tự lạ', '<script>', '400', r.status === 400 && r.data.field === 'userCode', r.status);
+    const longName = '<img src=x onerror=alert(1)>' + 'A'.repeat(5000);
+    const many = await Promise.all([1, 2, 3].map(() => glogin({ credential: gtok('g1@student.ctuet.edu.vn'), userCode: 'SVG001', name: longName })));
+    const g1Rows = await q(`SELECT name, student_code, school_id, verification_status FROM users WHERE email='g1@student.ctuet.edu.vn'`);
+    check('TC-C02', 'Bấm trùng', 'Lần đầu bấm "Vào ứng dụng" 3 lần đồng thời', '3 request song song', 'Chỉ 1 tài khoản, đúng trường 1, Chờ duyệt', g1Rows.length === 1 && g1Rows[0].student_code === 'SVG001' && g1Rows[0].school_id === 1 && g1Rows[0].verification_status === 'pending' && many.some((x) => x.data?.token), short(many.map((x) => x.status)));
+    check('TC-E01', 'Biên', 'Họ tên 5.000+ ký tự kèm thẻ HTML khi đăng ký', 'name dài 5028 ký tự', 'Tên được cắt ≤ 100 ký tự, bỏ thẻ HTML', !!g1Rows[0] && g1Rows[0].name.length <= 100 && !g1Rows[0].name.includes('<'), g1Rows[0] ? `${g1Rows[0].name.length} ký tự` : 'none');
+    await q(`UPDATE users SET is_active=false WHERE email='g1@student.ctuet.edu.vn'`);
+    r = await glogin({ credential: gtok('g1@student.ctuet.edu.vn') });
+    check('TC-A14', 'Phân quyền', 'Tài khoản SV bị vô hiệu hóa', 'is_active=false', '403, không token', r.status === 403 && !r.data.token, r.status);
+    await q(`DELETE FROM users WHERE email='g1@student.ctuet.edu.vn'`);
+  } finally {
+    googleAuth.verify = realVerify;
+    delete process.env.GOOGLE_CLIENT_ID;
+  }
   r = await call('POST', '/api/auth/admin-google-login', { body: { credential: 'x' } });
   check('TC-A08', 'Bảo mật', 'Đăng nhập Google khi thiếu GOOGLE_CLIENT_ID', 'credential giả', '503', r.status === 503, r.status);
   r = await call('POST', '/api/auth/admin-password-login', { body: { email: "admin@ctuet.edu.vn' --", password: 'x' } });
@@ -151,25 +170,17 @@ async function run() {
   r = await call('POST', '/api/auth/zalo-login', { body: {} });
   check('TC-A09', 'Bảo mật', 'Cổng zalo-login cũ', '{}', '410 (đã khóa)', r.status === 410, r.status);
 
-  // ---------------- 1b. [LOGIN1] ĐĂNG NHẬP LẠI & KHÓA HỒ SƠ ĐÃ DUYỆT ----------------
-  // Giả lập máy chủ email: chặn mọi lệnh gọi Brevo (không gửi ra ngoài), các lệnh gọi khác đi qua bình thường
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (url, opts) => (String(url).startsWith('https://api.brevo.com')
-    ? Promise.resolve(new Response('{}', { status: 201 })) : realFetch(url, opts));
-  process.env.SMTP_USER = 'qa@ctuet.edu.vn'; process.env.BREVO_API_KEY = 'qa-fake-key';
+  // ---------------- 1b. [LOGIN1] ĐĂNG NHẬP LẠI & KHÓA HỒ SƠ ĐÃ DUYỆT (qua Google) ----------------
+  process.env.GOOGLE_CLIENT_ID = 'qa-web-client.apps.googleusercontent.com';
+  googleAuth.verify = async (t) => JSON.parse(String(t).slice(5));
   try {
     const lgD = (await q(`INSERT INTO users (email,name,role,is_active,is_verified,verification_status,student_code,class_name,faculty)
       VALUES ('lgd@student.ctuet.edu.vn','QA Đã Duyệt','student',true,true,'approved','QALG001','QALG2311','QA Ngành LG') RETURNING id`))[0].id;
-    r = await call('POST', '/api/auth/send-otp', { body: { email: 'lgnew@student.ctuet.edu.vn' } });
-    check('TC-LG01', 'Đúng', 'Gửi OTP cho email mới', 'lgnew@…', '200 + needsProfile=true (phải khai MSSV, họ tên)', r.status === 200 && r.data.needsProfile === true, short(r.data));
-    r = await call('POST', '/api/auth/send-otp', { body: { email: 'lgd@student.ctuet.edu.vn' } });
-    check('TC-LG02', 'Đúng', 'Gửi OTP cho tài khoản đã duyệt', 'lgd@…', '200 + needsProfile=false, không trả tên/MSSV', r.status === 200 && r.data.needsProfile === false && !JSON.stringify(r.data).includes('QALG001') && !JSON.stringify(r.data).includes('QA Đã Duyệt'), short(r.data));
-    const otpD = (await q(`SELECT otp_code FROM users WHERE id=$1`, [lgD]))[0].otp_code;
-    r = await call('POST', '/api/auth/verify-otp', { body: { email: 'lgd@student.ctuet.edu.vn', otp: otpD, userCode: 'HACK999', name: 'Tên Giả' } });
+    r = await glogin({ credential: gtok('lgd@student.ctuet.edu.vn'), userCode: 'HACK999', name: 'Tên Giả' });
     const afterD = (await q(`SELECT name, student_code, verification_status FROM users WHERE id=$1`, [lgD]))[0];
     check('TC-LG03', 'Bảo mật', 'Tài khoản đã duyệt gửi MSSV/họ tên khác khi đăng nhập', 'userCode=HACK999, name=Tên Giả', '200 + token, MSSV/họ tên giữ nguyên, vẫn Đã duyệt', r.status === 200 && !!r.data.token && afterD.student_code === 'QALG001' && afterD.name === 'QA Đã Duyệt' && afterD.verification_status === 'approved' && r.data.user.student_code === 'QALG001', short(afterD));
-    r = await call('POST', '/api/auth/verify-otp', { body: { email: 'lgd@student.ctuet.edu.vn', otp: otpD } });
-    check('TC-LG04', 'Bấm trùng', 'Dùng lại OTP vừa đăng nhập (tài khoản đã duyệt)', 'cùng mã', '400 (OTP chỉ dùng 1 lần)', r.status === 400, r.status);
+    r = await glogin({ credential: gtok('lgd@student.ctuet.edu.vn') });
+    check('TC-LG04', 'Chuẩn', 'Đăng nhập lại lần 2 (đã duyệt)', 'cùng tài khoản Google', '200 + token, không hỏi lại MSSV', r.status === 200 && !!r.data.token && !r.data.needsProfile, r.status);
     const LGD = tok(lgD);
     r = await call('POST', '/api/student/link', { token: LGD, body: { name: 'QA Đã Duyệt', studentCode: 'QALG001', faculty: 'QA Ngành LG' } });
     const keepD = (await q(`SELECT verification_status, is_verified FROM users WHERE id=$1`, [lgD]))[0];
@@ -177,10 +188,10 @@ async function run() {
     r = await call('POST', '/api/student/link', { token: LGD, body: { name: 'QA Đổi Tên', studentCode: 'QALG001', faculty: 'QA Ngành LG' } });
     const chgD = (await q(`SELECT name, verification_status, is_verified FROM users WHERE id=$1`, [lgD]))[0];
     check('TC-LG06', 'Bảo mật', '/student/link đổi họ tên tài khoản đã duyệt', 'name=QA Đổi Tên', '200, hồ sơ về Chờ duyệt', r.status === 200 && chgD.verification_status === 'pending' && chgD.is_verified === false, short(chgD));
-    await q(`DELETE FROM users WHERE id=$1 OR email='lgnew@student.ctuet.edu.vn'`, [lgD]);
+    await q(`DELETE FROM users WHERE id=$1`, [lgD]);
   } finally {
-    globalThis.fetch = realFetch;
-    delete process.env.SMTP_USER; delete process.env.BREVO_API_KEY;
+    googleAuth.verify = realVerify;
+    delete process.env.GOOGLE_CLIENT_ID;
   }
 
   // ---------------- 2. PHÂN QUYỀN ----------------
@@ -1237,20 +1248,19 @@ async function runSchoolIsolation({ ADM, A, B }) {
   r = await call('GET', '/api/majors');
   const guestRows = JSON.stringify(r.data).includes('Ngành trùng tên');
   check('TC-IS14', 'Biên', 'Khách khi có 2 trường', 'GET /majors không token', 'Không đoán trường, danh sách rỗng', r.status === 200 && !guestRows, short(r.data));
-  const mail = async (email) => {
-    process.env.SMTP_USER = 'x@x.test'; process.env.BREVO_API_KEY = 'x';
-    const realFetch = global.fetch; const sent = [];
-    global.fetch = (url, o) => (String(url).includes('brevo.com') ? (sent.push(JSON.parse(o.body)), Promise.resolve({ ok: true })) : realFetch(url, o));
-    try { const x = await call('POST', '/api/auth/send-otp', { body: { email } }); return { ...x, html: sent[0]?.htmlContent || '' }; }
-    finally { global.fetch = realFetch; delete process.env.SMTP_USER; delete process.env.BREVO_API_KEY; }
+  const g2 = async (email, body = {}) => {
+    process.env.GOOGLE_CLIENT_ID = 'qa-web-client.apps.googleusercontent.com';
+    googleAuth.verify = async (t) => JSON.parse(String(t).slice(5));
+    try { return await call('POST', '/api/auth/student-google-login', { body: { credential: gtok(email), ...body } }); }
+    finally { googleAuth.verify = realVerify; delete process.env.GOOGLE_CLIENT_ID; }
   };
-  const m2 = await mail('mt-moi@sv.truong2.edu.vn');
-  const [u2] = await q(`SELECT school_id, zalo_id, otp_code FROM users WHERE email = 'mt-moi@sv.truong2.edu.vn'`);
-  check('TC-IS15', 'Chuẩn', 'SV mới của trường 2 xin OTP', 'POST /send-otp', 'Tài khoản thuộc trường 2, thư ghi tên trường 2', m2.status === 200 && u2?.school_id === s && m2.html.includes(MARK), short({ st: m2.status, u: { ...u2, otp_code: undefined } }));
-  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'mt-moi@sv.truong2.edu.vn', otp: u2?.otp_code, userCode: 'SVB002', name: 'MT' } });
-  check('TC-IS16', 'Biên', 'SV trường 2 có MSSV trùng SV trường 1', 'POST /verify-otp', '200 (MSSV chỉ cần không trùng trong trường)', r.status === 200 && r.data.user.student_code === 'SVB002', short(r.data.message));
+  const m2 = await g2('mt-moi@sv.truong2.edu.vn');
+  check('TC-IS15', 'Chuẩn', 'SV mới của trường 2 đăng nhập Google lần đầu', 'POST /student-google-login', 'needsProfile, nhận ra đúng trường 2 (tên trường 2)', m2.status === 200 && m2.data.needsProfile === true && String(m2.data.profile?.schoolName).includes(MARK), short(m2.data));
+  r = await g2('mt-moi@sv.truong2.edu.vn', { userCode: 'SVB002', name: 'MT' });
+  const [u2] = await q(`SELECT school_id FROM users WHERE email = 'mt-moi@sv.truong2.edu.vn'`);
+  check('TC-IS16', 'Biên', 'SV trường 2 có MSSV trùng SV trường 1', 'userCode=SVB002', '200, tài khoản thuộc trường 2 (MSSV chỉ cần không trùng trong trường)', r.status === 200 && r.data.user?.student_code === 'SVB002' && u2?.school_id === s, short({ st: r.status, u2 }));
   const bad = [];
-  for (const e of ['mt-x@la.edu.vn', 'mt-x@ctuet.edu.vn', 'mt-x@fakectuet.edu.vn', 'mt-x@ctuet.edu.vn.evil.com']) bad.push((await mail(e)).status);
+  for (const e of ['mt-x@la.edu.vn', 'mt-x@ctuet.edu.vn', 'mt-x@fakectuet.edu.vn', 'mt-x@ctuet.edu.vn.evil.com']) bad.push((await g2(e, { userCode: 'MTX1', name: 'X' })).status);
   check('TC-IS17', 'Phân quyền', 'Email lạ hoặc giả đuôi trường', '4 email', 'Đều 400 hoặc 429 (giới hạn), không tạo tài khoản', bad[0] === 400 && bad.every((x) => x === 400 || x === 429) && !(await q(`SELECT 1 FROM users WHERE email LIKE 'mt-x@%'`)).length, short(bad));
   await q(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await require('bcryptjs').hash('matkhau-t2', 4), ad]);
   await q(`UPDATE users SET student_code = 'MTAD' WHERE id = 2`); // cùng tên tài khoản ở trường 1

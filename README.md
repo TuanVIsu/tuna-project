@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Sinh viên đăng nhập bằng Google, bỏ email + OTP (GG-LOGIN1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| GG-LOGIN1 | Web sinh viên chỉ còn nút "Đăng nhập với Google". Server kiểm tra token Google (email đã xác minh), nhận ra trường theo đuôi email trong `school_email_domains`; lần đầu hỏi MSSV (họ tên điền sẵn theo Google), tạo tài khoản thuộc đúng trường, Chờ duyệt; lịch học/thi hiện theo lớp sau khi giảng viên duyệt như trước. Bỏ cổng `send-otp`, `verify-otp` và gửi thư Brevo. `GOOGLE_CLIENT_ID` nhận nhiều Client ID cách nhau dấu phẩy (dùng chung với đăng nhập admin, chuẩn bị cho app Android/iOS). Chặn: email ngoài trường, email admin, tài khoản bị vô hiệu hóa, email đã gắn Google khác, MSSV trùng trong trường, bấm trùng | `tuna_server/routes/auth.routes.js`, mới `tuna_server/utils/googleAuth.js`, `tests/qa.harness.js`; `tuna_zalo/src/pages/index/index.jsx`, `src/css/app.scss`, `.env.example` (`VITE_GOOGLE_CLIENT_ID`) |
+
+Cần làm khi triển khai: đặt `VITE_GOOGLE_CLIENT_ID` khi build web sinh viên; thêm địa chỉ web sinh viên vào *Authorized JavaScript origins* của OAuth Client trên Google Cloud Console.
+
 ### [30/12/2026 +07:00] Làm mới trang đăng nhập admin và sinh viên (UI-LOGIN2)
 
 | Mã | Thay đổi | Nơi áp dụng |

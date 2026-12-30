@@ -894,3 +894,16 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Nét nối và chấm cam có sẵn trong logo và Trang chủ, nên trang đăng nhập nhận ra ngay là TUNA mà không cần ảnh ngoài.
   - Đường sáng dài thêm khi sang bước nhập mã: hiệu ứng báo tiến độ, không chỉ trang trí.
   - Chuyển động viết bằng CSS nên không thêm thư viện. Logo gốc 666 KB quá nặng cho trang mở đầu tiên nên dùng bản 144px (5 KB).
+
+[30/12/2026] GG-LOGIN1 — Vì sao bỏ OTP, đăng nhập bằng Google?
+  - App chuyển sang web và lên Google Play/App Store, không còn chạy trong Zalo nên đăng nhập Google dùng được.
+  - Google đã xác minh chủ hộp thư, nên không cần tự gửi mã: bớt dịch vụ gửi thư (Brevo), bớt lỗi thư chậm/vào spam, bớt chỗ phải chống dò mã.
+  - Trường vẫn xác định ở server theo đuôi email (school_email_domains), không theo lựa chọn của người dùng, nên không tự khai sang trường khác được.
+    Bảng này chỉ người quản trị hệ thống sửa: admin một trường khai nhầm "gmail.com" sẽ kéo người ngoài vào trường mình.
+  - Lần đầu chưa tạo tài khoản ngay mà hỏi MSSV trước: tránh tài khoản rác, và chỉ cấp phiên khi đã có MSSV để giảng viên duyệt vào lớp.
+    Token Google sống khoảng 1 giờ nên giữ ở máy để gửi lại kèm MSSV, không phải bấm Google lần 2; hết hạn thì quay lại bước đầu.
+  - Lưu google_id (sub) lần đầu; email sau này bị trường cấp lại cho người khác (sub khác) thì không vào được tài khoản cũ.
+  - Hàm kiểm token tách ra utils/googleAuth.js: GOOGLE_CLIENT_ID thành danh sách để sau này app Android/iOS (Client ID riêng) dùng chung cổng,
+    và bộ test thay được hàm này bằng hàm giả, không gọi Google thật.
+  - MSSV kiểm trên chuỗi gốc: nếu làm sạch trước thì "<script>" thành rỗng và bị hiểu là "chưa nhập", lỗi không hiện cho người dùng.
+  - Cột otp_code còn giữ vì "Quên mật khẩu" của admin dùng nó làm dấu RESET_REQ.

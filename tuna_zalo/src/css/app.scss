@@ -697,56 +697,47 @@ select[class*="border "] {
   70% { transform: translateX(-3px); }
 }
 
-.login-otp {
+/* [GG-LOGIN1] Nút Google (Google tự vẽ trong iframe) + lớp chờ khi đang đăng nhập */
+.login-google {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 52px;
+  margin: 4px 0 16px;
 }
-.login-otp input {
+.login-google-btn {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 400px;
+  min-height: 44px;
+}
+.login-google-wait {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.92);
+}
+.login-note-center {
+  margin: 0;
+  text-align: center;
+}
+.login-inline-link {
+  padding: 0;
   border: 0;
-  outline: 0;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  caret-color: transparent;
-  background: transparent;
-}
-.login-otp input::selection {
-  background: transparent;
-}
-.login-otp span {
-  display: grid;
-  place-items: center;
-  height: 54px;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 14px;
-  font-size: 22px;
+  font: inherit;
   font-weight: 700;
-  color: var(--tuna-blue);
-  transition: border-color 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
-}
-.login-otp span.is-filled {
-  border-color: #93b4f5;
-  background: #eff4ff;
-  animation: loginDigit 180ms var(--ease-out);
-}
-@keyframes loginDigit {
-  from { transform: scale(0.88); }
-}
-.login-otp input:focus ~ span.is-current {
-  border-color: var(--tuna-blue);
-  box-shadow: 0 0 0 4px rgba(0, 69, 206, 0.14);
-}
-.login-otp.has-error {
-  animation: loginShake 320ms ease-out;
-}
-.login-otp.has-error span {
-  border-color: #e11d48;
+  color: inherit;
+  text-decoration: underline;
+  background: transparent;
 }
 
 .login-cta {

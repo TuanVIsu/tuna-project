@@ -1,23 +1,23 @@
 // routes/auth.routes.js
 const express = require('express');
 const router = express.Router();
-const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { OAuth2Client } = require('google-auth-library');
 const pool = require('../config/db');
 const { JWT_SECRET, signStudentToken } = require('../middlewares/auth');
 const { createRateLimiter } = require('../middlewares/rateLimit');
 const { cleanText } = require('../utils/validate');
+const googleAuth = require('../utils/googleAuth');
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || '');
-
+// Cột otp_code chỉ còn dùng làm dấu "admin xin đặt lại mật khẩu" (đăng nhập OTP đã bỏ ở GG-LOGIN1)
 const RESET_MARKER = 'RESET_REQ';
-const OTP_REGEX = /^\d{6}$/;
-const MAX_OTP_ATTEMPTS = 5;
+// [GG-LOGIN1] MSSV: chữ, số và . _ - (mỗi trường một quy ước, không ép độ dài cố định)
+const STUDENT_CODE_REGEX = /^[A-Z0-9._-]{2,30}$/;
 
-// Đếm số lần nhập sai OTP theo email (trong bộ nhớ, tự hết hạn cùng OTP)
-const otpFailures = new Map();
+const GOOGLE_NOT_CONFIGURED = {
+  success: false,
+  message: 'Đăng nhập Google tạm thời chưa được cấu hình. Vui lòng liên hệ quản trị hệ thống.',
+};
 
 // [MT-A2] Lúc đăng nhập chưa biết người dùng thuộc trường nào nên phải tra trên mọi trường.
 // Các câu ghi trong file này vì vậy phải tự nêu school_id.
@@ -42,212 +42,146 @@ const onlySchool = async () => {
 
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
-// [LOGIN1] Hồ sơ đã được giảng viên duyệt thì "khóa" MSSV/họ tên: đăng nhập lại không cần khai,
-// và màn OTP không được ghi đè (muốn đổi phải sửa ở trang Hồ sơ -> về Chờ duyệt).
-// Cùng điều kiện "Đã duyệt" với ProfileSection.jsx (isApproved).
+// [LOGIN1] Hồ sơ đã được giảng viên duyệt thì "khóa" MSSV/họ tên: đăng nhập không được ghi đè
+// (muốn đổi phải sửa ở trang Hồ sơ -> về Chờ duyệt). Cùng điều kiện "Đã duyệt" với ProfileSection.jsx (isApproved).
 const isProfileLocked = (u) =>
   !!u && (u.verification_status === 'approved' ||
     (u.is_verified === true && !['pending', 'rejected'].includes(u.verification_status)));
 
 // Giới hạn tần suất các cổng xác thực
-const sendOtpIpLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Bạn đã yêu cầu quá nhiều mã OTP, vui lòng thử lại sau ít phút.' });
-const sendOtpEmailLimiter = createRateLimiter({
-  windowMs: 60 * 1000,
-  max: 1,
-  keyFn: (req) => `otp:${normalizeEmail(req.body?.email)}`,
-  message: 'Vui lòng đợi 60 giây trước khi yêu cầu mã OTP mới.',
-});
-const verifyOtpLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+const studentLoginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30, message: 'Bạn đăng nhập quá nhiều lần, vui lòng thử lại sau ít phút.' });
 const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Đăng nhập sai quá nhiều lần, vui lòng thử lại sau 15 phút.' });
 const requestLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 });
 
+const publicStudent = (u) => {
+  const { otp_code: _o, otp_expires_at: _e, password_hash: _p, ...safe } = u;
+  return safe;
+};
+
 // =============================================================================
-// 1. CỔNG XÁC THỰC EMAIL SINH VIÊN (đuôi email khai báo theo trường)
+// 1. [GG-LOGIN1] ĐĂNG NHẬP SINH VIÊN BẰNG GOOGLE (thay cho email + OTP)
+// Trường của sinh viên = trường khai đuôi email trong school_email_domains (do quản trị hệ thống khai).
+// Lần đầu (chưa có tài khoản hoặc chưa có MSSV): trả needsProfile, chưa tạo gì; client gửi lại cùng
+// credential kèm userCode (+ name) thì mới tạo tài khoản thuộc đúng trường, trạng thái Chờ duyệt.
 // =============================================================================
-router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res) => {
+router.post('/student-google-login', studentLoginLimiter, async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ email của bạn!' });
+    const { credential, userCode, name } = req.body || {};
+    if (!credential || typeof credential !== 'string') {
+      return res.status(400).json({ success: false, message: 'Thiếu mã xác thực Google!' });
+    }
+    if (!googleAuth.isConfigured()) {
+      console.error('[SECURITY] Thiếu biến môi trường GOOGLE_CLIENT_ID — đã chặn đăng nhập Google.');
+      return res.status(503).json(GOOGLE_NOT_CONFIGURED);
     }
 
-    const targetEmail = normalizeEmail(email);
+    let payload;
+    try {
+      payload = await googleAuth.verify(credential);
+    } catch (err) {
+      console.warn('[student-google-login] Token Google không hợp lệ:', err.message);
+      return res.status(401).json({ success: false, message: 'Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn, vui lòng thử lại!' });
+    }
 
-    const school = /^[^\s@]+@([a-z0-9-]+\.)+[a-z]{2,}$/.test(targetEmail) ? await schoolOfEmail(targetEmail) : null;
+    const email = normalizeEmail(payload.email);
+    if (!email || payload.email_verified !== true) {
+      return res.status(401).json({ success: false, message: 'Tài khoản Google này chưa xác minh email!' });
+    }
+    const googleSub = String(payload.sub || '');
+    const googleName = cleanText(payload.name, 100) || null;
+
+    const school = await schoolOfEmail(email);
     if (!school) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng dùng email sinh viên do trường cấp. Email này chưa thuộc trường nào đang dùng TUNA!',
+        message: 'Vui lòng dùng tài khoản Google email sinh viên do trường cấp. Email này chưa thuộc trường nào đang dùng TUNA!',
       });
     }
 
-    // [P1] Kiểm tra cấu hình email TRƯỚC khi ghi user/OTP, tránh tạo tài khoản rác khi không gửi được mail
-    if (!process.env.SMTP_USER || !process.env.BREVO_API_KEY) {
-      console.error('❌ [Brevo API] Thiếu cấu hình SMTP_USER hoặc BREVO_API_KEY.');
-      return res.status(500).json({ success: false, message: 'Hệ thống gửi email chưa được cấu hình!' });
-    }
+    const found = await pool.query(`SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1`, [email]);
+    let user = found.rows[0] || null;
 
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-    const existing = await pool.query(
-      `SELECT id, role, is_verified, verification_status FROM users WHERE LOWER(email) = $1 LIMIT 1`,
-      [targetEmail]
-    );
-    if (existing.rows.length > 0 && existing.rows[0].role !== 'student') {
+    if (user && user.role !== 'student') {
       return res.status(400).json({ success: false, message: 'Email này thuộc tài khoản quản trị, vui lòng đăng nhập tại trang Admin!' });
     }
-    otpFailures.delete(targetEmail);
-    if (existing.rows.length > 0) {
-      await pool.query(
-        `UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3`,
-        [otp, expiresAt, existing.rows[0].id]
+    if (user && user.is_active === false) {
+      return res.status(403).json({ success: false, message: 'Tài khoản này đã bị vô hiệu hóa, vui lòng liên hệ nhà trường!' });
+    }
+    // Email đã gắn với một tài khoản Google khác (vd. trường cấp lại email cho người khác) -> không cho vào thay
+    if (user && user.google_id && googleSub && user.google_id !== googleSub) {
+      return res.status(403).json({ success: false, message: 'Email này đã gắn với một tài khoản Google khác, vui lòng liên hệ nhà trường!' });
+    }
+
+    // Đã có MSSV (hồ sơ đã khai hoặc đã duyệt): vào thẳng, không đổi MSSV/họ tên tại đây
+    if (user && user.student_code) {
+      const upd = await pool.query(
+        `UPDATE users SET google_id = COALESCE(google_id, $1) WHERE id = $2 RETURNING *`,
+        [googleSub || null, user.id]
       );
-    } else {
-      const cleanCode = targetEmail.split('@')[0].toUpperCase();
-      const generatedZaloId = `${school.code.toLowerCase()}_${cleanCode.toLowerCase()}`;
-      await pool.query(
-        `INSERT INTO users (zalo_id, student_code, email, name, role, otp_code, otp_expires_at, is_verified, verification_status, school_id)
-         VALUES ($1, $2, $3, $4, 'student', $5, $6, FALSE, 'pending', $7)`,
-        [generatedZaloId, cleanCode, targetEmail, `Sinh viên ${cleanCode}`, otp, expiresAt, school.id]
-      );
+      user = upd.rows[0];
+      return res.json({ success: true, message: 'Đăng nhập thành công!', user: publicStudent(user), token: signStudentToken(user) });
     }
 
-    const emailPayload = {
-      sender: { 
-        name: "TUNA - Trợ Lý Học Tập", 
-        email: process.env.SMTP_USER
-      },
-      to: [{ email: targetEmail }],
-      subject: `[TUNA] Mã xác thực tài khoản: ${otp}`,
-      htmlContent: `
-        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px;">
-          <h2 style="color: #0045ce; text-align: center; margin-bottom: 8px;">Xác Thực Tài Khoản TUNA</h2>
-          <p style="color: #475569; font-size: 14px;">Xin chào bạn,</p>
-          <p style="color: #475569; font-size: 14px;">Mã xác thực đăng nhập của bạn là:</p>
-          <div style="text-align: center; margin: 24px 0;">
-            <span style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #0045ce; background: #eff6ff; padding: 12px 24px; border-radius: 12px; border: 1px dashed #3b82f6;">${otp}</span>
-          </div>
-          <p style="color: #64748b; font-size: 12px; line-height: 1.5;">Mã này có hiệu lực trong vòng <b>5 phút</b>. Vui lòng không chia sẻ mã này cho người khác.</p>
-          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-          <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">Trợ lý học tập TUNA • ${school.name}</p>
-        </div>
-      `,
-    };
-
-    fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'accept': 'application/json',
-        'api-key': process.env.BREVO_API_KEY,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(emailPayload),
-    }).catch((err) => console.error(`❌ [Brevo API] Lỗi mạng:`, err.message));
-
-    return res.json({
-      success: true,
-      message: `Đã gửi mã OTP đến ${targetEmail}`,
-      targetEmail,
-      // [LOGIN1] Chỉ là cờ true/false (không trả tên/MSSV cho người chưa xác thực)
-      needsProfile: !isProfileLocked(existing.rows[0]),
-    });
-  } catch (error) {
-    console.error('❌ Lỗi send-otp:', error);
-    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi tạo mã OTP!' });
-  }
-});
-
-router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
-  try {
-    const { email, userCode, otp, name } = req.body;
-    if (!email || !otp) {
-      return res.status(400).json({ success: false, message: 'Thiếu thông tin xác thực!' });
+    // Lần đầu: cần MSSV. Chưa gửi -> báo client hiện ô MSSV (họ tên gợi ý lấy theo Google)
+    // Kiểm tra trên chuỗi gốc: "<script>" phải bị từ chối, không được làm sạch thành rỗng rồi coi như chưa nhập
+    const cleanCode = typeof userCode === 'string' ? userCode.trim().toUpperCase() : '';
+    if (!cleanCode) {
+      return res.json({
+        success: true,
+        needsProfile: true,
+        profile: { email, name: (user && user.name) || googleName || '', schoolName: school.name },
+      });
+    }
+    if (!STUDENT_CODE_REGEX.test(cleanCode)) {
+      return res.status(400).json({ success: false, field: 'userCode', message: 'MSSV chỉ gồm chữ, số và dấu . _ - (2–30 ký tự)!' });
+    }
+    const cleanName = cleanText(name, 100) || googleName;
+    if (!cleanName) {
+      return res.status(400).json({ success: false, field: 'fullName', message: 'Vui lòng nhập họ và tên!' });
     }
 
-    const cleanEmail = normalizeEmail(email);
-    const cleanCode = cleanText(userCode || cleanEmail.split('@')[0], 30).toUpperCase();
-    const cleanOtp = String(otp).trim();
-    // [P2] Họ tên: bỏ thẻ HTML, cắt ≤ 100 ký tự (trước đây tên quá dài làm lỗi 500 do vượt varchar(255))
-    const cleanName = cleanText(name, 100) || null;
-
-    // Chỉ chấp nhận OTP đúng 6 chữ số (chặn dùng mã đánh dấu nội bộ như RESET_REQ)
-    if (!OTP_REGEX.test(cleanOtp)) {
-      return res.status(400).json({ success: false, message: 'Mã OTP không đúng hoặc đã hết hạn!' });
-    }
-
-    const failCount = otpFailures.get(cleanEmail) || 0;
-    if (failCount >= MAX_OTP_ATTEMPTS) {
-      return res.status(429).json({ success: false, message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng yêu cầu mã OTP mới!' });
-    }
-
-    // Chỉ tài khoản sinh viên mới đăng nhập qua OTP
-    const otpCheck = await pool.query(
-      `SELECT * FROM users 
-       WHERE LOWER(email) = $1 AND otp_code = $2 AND otp_expires_at > NOW() AND role = 'student'
-       LIMIT 1`,
-      [cleanEmail, cleanOtp]
+    const conflict = await pool.query(
+      `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND school_id = $2 AND ($3::int IS NULL OR id <> $3) LIMIT 1`,
+      [cleanCode, school.id, user ? user.id : null]
     );
+    if (conflict.rows.length > 0) {
+      return res.status(409).json({ success: false, field: 'userCode', message: `MSSV ${cleanCode} đã được đăng ký bởi tài khoản khác!` });
+    }
 
-    if (otpCheck.rows.length === 0) {
-      const nextFail = failCount + 1;
-      otpFailures.set(cleanEmail, nextFail);
-      if (nextFail >= MAX_OTP_ATTEMPTS) {
-        // Vô hiệu hóa OTP hiện tại để chống dò mã
+    try {
+      if (!user) {
+        // ON CONFLICT: bấm 2 lần cùng lúc chỉ tạo 1 tài khoản
         await pool.query(
-          `UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE LOWER(email) = $1 AND role = 'student'`,
-          [cleanEmail]
-        ).catch(() => {});
+          `INSERT INTO users (email, name, role, student_code, google_id, is_active, is_verified, verification_status, school_id)
+           VALUES ($1, $2, 'student', $3, $4, TRUE, FALSE, 'pending', $5)
+           ON CONFLICT (email) DO NOTHING`,
+          [email, cleanName, cleanCode, googleSub || null, school.id]
+        );
       }
-      return res.status(400).json({ success: false, message: 'Mã OTP không đúng hoặc đã hết hạn!' });
-    }
-    otpFailures.delete(cleanEmail);
-
-    // [LOGIN1] Hồ sơ đã duyệt: chỉ xác thực, bỏ qua MSSV/họ tên gửi kèm (chặn đổi danh tính lách bước duyệt)
-    if (isProfileLocked(otpCheck.rows[0])) {
-      const lockedRes = await pool.query(
-        `UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = $1 RETURNING *`,
-        [otpCheck.rows[0].id]
+      const saved = await pool.query(
+        `UPDATE users SET
+           student_code = COALESCE(student_code, $1),
+           name = CASE WHEN student_code IS NULL THEN $2 ELSE name END,
+           google_id = COALESCE(google_id, $3)
+         WHERE LOWER(email) = $4 AND role = 'student'
+         RETURNING *`,
+        [cleanCode, cleanName, googleSub || null, email]
       );
-      const lockedUser = lockedRes.rows[0];
-      const { otp_code: _o, otp_expires_at: _e, password_hash: _p, ...safeLocked } = lockedUser;
-      return res.json({ success: true, message: 'Xác thực thành công!', user: safeLocked, token: signStudentToken(lockedUser) });
+      user = saved.rows[0];
+    } catch (err) {
+      if (err.code === '23505') {
+        return res.status(409).json({ success: false, field: 'userCode', message: `MSSV ${cleanCode} đã được đăng ký bởi tài khoản khác!` });
+      }
+      throw err;
+    }
+    if (!user) {
+      return res.status(500).json({ success: false, message: 'Không tạo được tài khoản, vui lòng thử lại!' });
     }
 
-    const codeConflict = await pool.query(
-      `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND id != $2 AND school_id = $3 LIMIT 1`,
-      [cleanCode, otpCheck.rows[0].id, otpCheck.rows[0].school_id]
-    );
-    if (codeConflict.rows.length > 0) {
-      return res.status(409).json({ success: false, message: `MSSV ${cleanCode} đã được đăng ký bởi tài khoản khác!` });
-    }
-
-    const updateRes = await pool.query(
-      `UPDATE users 
-       SET otp_code = NULL, 
-           otp_expires_at = NULL,
-           name = COALESCE($1, name), 
-           student_code = $2 
-       WHERE id = $3 
-       RETURNING *`,
-      [cleanName, cleanCode, otpCheck.rows[0].id]
-    );
-
-    const finalUser = updateRes.rows[0];
-
-    const token = signStudentToken(finalUser); // [S-1] cùng định dạng với token gia hạn
-
-    const { otp_code, otp_expires_at, password_hash, ...safeUser } = finalUser;
-
-    return res.json({
-      success: true,
-      message: 'Xác thực thành công!',
-      user: safeUser,
-      token,
-    });
+    return res.json({ success: true, message: 'Đăng nhập thành công!', user: publicStudent(user), token: signStudentToken(user) });
   } catch (error) {
-    console.error('Lỗi xác thực OTP:', error);
-    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi xác thực!' });
+    console.error('❌ Lỗi student-google-login:', error.message);
+    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng nhập, vui lòng thử lại!' });
   }
 });
 
@@ -264,17 +198,12 @@ router.post('/admin-google-login', async (req, res) => {
 
     // [J1] Thiếu GOOGLE_CLIENT_ID thì verifyIdToken bỏ qua kiểm tra audience -> chấp nhận token Google
     // cấp cho BẤT KỲ ứng dụng nào. Từ chối đăng nhập thay vì chạy ở chế độ không an toàn.
-    if (!process.env.GOOGLE_CLIENT_ID) {
+    if (!googleAuth.isConfigured()) {
       console.error('[SECURITY] Thiếu biến môi trường GOOGLE_CLIENT_ID — đã chặn đăng nhập Google.');
-      return res.status(503).json({ success: false, message: 'Đăng nhập Google tạm thời chưa được cấu hình. Vui lòng liên hệ quản trị hệ thống.' });
+      return res.status(503).json(GOOGLE_NOT_CONFIGURED);
     }
 
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
-
-    const payload = ticket.getPayload();
+    const payload = await googleAuth.verify(credential);
     const googleEmail = (payload.email || '').toLowerCase();
     const googleName = payload.name || 'Người dùng Google';
     const googleAvatar = payload.picture || '';
@@ -493,7 +422,7 @@ router.post('/admin-request-reset-password', requestLimiter, async (req, res) =>
       [cleanEmail]
     );
 
-    // Đánh dấu cần reset bằng mã nội bộ (mã này KHÔNG thể dùng để đăng nhập qua /verify-otp)
+    // Đánh dấu cần reset bằng mã nội bộ (không có cổng nào đăng nhập bằng otp_code)
     if (checkUser.rows.length > 0) {
       await pool.query(
         `UPDATE users SET otp_code = $2, otp_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $1`,
@@ -515,12 +444,12 @@ router.post('/admin-request-reset-password', requestLimiter, async (req, res) =>
 // =============================================================================
 // 3. ĐĂNG NHẬP QUA ZALO CŨ (ĐÃ VÔ HIỆU HÓA)
 // Lý do: endpoint cũ tin hoàn toàn zaloId do client gửi lên -> ai cũng có thể đăng nhập thành người khác.
-// Mini App hiện dùng xác thực OTP email. Muốn bật lại phải xác minh access token Zalo phía server.
+// Sinh viên hiện đăng nhập bằng Google (student-google-login).
 // =============================================================================
 router.post('/zalo-login', (req, res) => {
   res.status(410).json({
     success: false,
-    message: 'Phương thức đăng nhập này đã ngừng hỗ trợ. Vui lòng xác thực bằng email do trường cấp!',
+    message: 'Phương thức đăng nhập này đã ngừng hỗ trợ. Vui lòng đăng nhập bằng tài khoản Google email trường!',
   });
 });
 

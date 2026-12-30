@@ -1,11 +1,11 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 29/12/2026 · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 30/12/2026 · GG-LOGIN1 (SV đăng nhập Google, bỏ OTP: /auth/student-google-login, utils/googleAuth.js) · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
-- TUNA là ứng dụng học tập cho sinh viên CTUT, chạy trong Zalo:
-  - đăng nhập bằng email trường và mã OTP;
+- TUNA là ứng dụng học tập cho sinh viên (nhiều trường), chạy trên web và hướng tới Google Play/App Store (bỏ Zalo Mini App):
+  - đăng nhập bằng tài khoản Google email trường (trường nhận ra theo đuôi email);
   - thời khóa biểu, lịch thi, lộ trình tự học;
   - kho tài liệu, tạo trắc nghiệm và thẻ ghi nhớ bằng Gemini;
   - chuỗi ngày học, XP, bảng xếp hạng;
@@ -36,8 +36,8 @@ TUNA/
 │   ├── routes/            # 17 file *.routes.js — xem mục 5
 │   ├── rules/             # hệ dựa trên luật: facts.js, studyRules.js, engine.js
 │   ├── sockets/           # chat.socket.js (kênh cộng đồng thời gian thực)
-│   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError
-│   └── tests/             # qa.harness.js (243 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
+│   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError, googleAuth
+│   └── tests/             # qa.harness.js (244 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
 ├── tuna_zalo/              # bản web: vite.config.web.js, index.web.html, src/main.web.jsx, public-web/ (manifest, icon); CSS riêng dưới .tuna-web
 ├── tuna_zalo/src/
 │   ├── app.jsx, config.js # API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
@@ -65,7 +65,7 @@ TUNA/
 | config/streak.js | Hằng số XP điểm danh, biểu thức "hôm nay" giờ VN | `DAILY_CHECKIN_XP` (10), `TODAY_VN` | — |
 | middlewares/auth.js | Ký/kiểm JWT; SV 30 ngày, còn < 7 ngày thì trả `X-Renewed-Token`; 401 `SESSION_EXPIRED` | `signStudentToken`, `verifyToken`, `optionalAuth`, `requireUser`, `requireAdmin`, `requireSuperAdmin`, `requireRole`, `getAuthUserId`, `isAdminToken` | jsonwebtoken, db |
 | middlewares/rateLimit.js | Giới hạn tần suất trong bộ nhớ | `createRateLimiter`, `byUserOrIp` | — |
-| routes/auth.routes.js | OTP email SV (5 phút, sai 5 lần hủy mã; send-otp trả `needsProfile`, verify-otp không ghi đè MSSV/họ tên hồ sơ đã duyệt – `isProfileLocked`), đăng nhập admin bằng mật khẩu/Google, xin quyền, xin đặt lại mật khẩu | — | nodemailer/Brevo, auth |
+| routes/auth.routes.js | [GG-LOGIN1] `POST /student-google-login`: token Google -> `schoolOfEmail` (đuôi email) -> có MSSV thì cấp JWT (không ghi đè MSSV/họ tên), chưa có thì trả `needsProfile` + `profile`, gửi lại kèm `userCode` thì tạo SV Chờ duyệt đúng trường; chặn admin, `is_active=false`, `google_id` khác `sub`, MSSV trùng trong trường. Đăng nhập admin bằng mật khẩu/Google, xin quyền, xin đặt lại mật khẩu (`otp_code`=RESET_REQ). OTP email đã bỏ | — | utils/googleAuth, auth |
 | routes/student.routes.js | Liên kết MSSV (`/link` đổi họ tên/MSSV/ngành/lớp -> Chờ duyệt), hồ sơ, thông báo chuông, gợi ý theo luật | — | rules/*, streak |
 | routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch, lập lộ trình WRR (gọi Python với số tín chỉ thật từ khung CTĐT, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
 | routes/timelines.routes.js | CRUD ca tự học của SV | — | auth |
@@ -90,8 +90,9 @@ TUNA/
 | utils/gemini.js | Gọi Gemini theo danh sách `GEMINI_MODELS` (mặc định `gemini-3.6-flash`, `gemini-3.5-flash-lite`); lỗi tạm thời (503/429) thử lại 2 lần có backoff rồi mới đổi model | `generateContentWithFallback` | @google/genai |
 | utils/aiQuota.js | Cấu hình AI, hạn mức token/ngày, ghi `ai_token_logs` | `getOrCreateAiSettings`, `checkUserTokenLimit`, `normalizeOptions`, `logAiTokens` | db |
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
+| utils/googleAuth.js | Kiểm ID token Google; `GOOGLE_CLIENT_ID` một hoặc nhiều ID cách dấu phẩy (web, Android, iOS); test thay `verify` bằng hàm giả | `isConfigured`, `verify`, `clientIds` | google-auth-library |
 | utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
-| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 243 ca | `runQa` | toàn bộ routes |
+| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 244 ca (đăng nhập Google qua hàm verify giả) | `runQa` | toàn bộ routes |
 | tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 26 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 53 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
 
 ### 3.2 tuna_zalo/src
@@ -99,7 +100,7 @@ TUNA/
 |---|---|
 | config.js | `API_BASE` (`VITE_API_BASE`), `installAuthFetch`: gắn `Authorization` cho mọi fetch tới backend, lưu `X-Renewed-Token`, phát sự kiện hết phiên |
 | app.jsx | Gốc ứng dụng ZMP, cài auth fetch |
-| pages/index/index.jsx | Màn đăng nhập OTP (bước 1 chỉ email; ô MSSV + họ tên chỉ hiện ở bước OTP khi `needsProfile`); sau đăng nhập: điều hướng tab (`home`, `aihub`, `docs`, `community`, `profile`, cùng `timeline`, `tasks`, `streak`) và modal (`schedule`, `library`) |
+| pages/index/index.jsx | Màn đăng nhập Google (`loadGsi`, `submitGoogle`, `VITE_GOOGLE_CLIENT_ID`; lần đầu bước "Hoàn tất hồ sơ" MSSV + họ tên, giữ credential gửi lại); sau đăng nhập: điều hướng tab (`home`, `aihub`, `docs`, `community`, `profile`, cùng `timeline`, `tasks`, `streak`) và modal (`schedule`, `library`) |
 | pages/index/HomeSection.jsx | Trang chủ: 3 nhiệm vụ/ngày từ `/student/recommendations`, mục gập "Vì sao học môn này?", trọng tâm lưu theo ngày; chưa làm khảo sát thì hiện thẻ nhắc (cờ `tuna_survey_asked`) |
 | pages/index/AIHubSection.jsx | Chọn tài liệu nguồn, tạo trắc nghiệm / thẻ ghi nhớ / tóm tắt, lịch sử tác vụ (tác vụ lỗi bỏ cờ lưu; `isKeptTask` khi xóa/dọn lịch sử) |
 | pages/index/TasksSection.jsx | Làm bài trắc nghiệm, lật thẻ; gửi lượt trả lời kèm `questionId`; "Bài tập đã lưu" bỏ bài đang tạo/lỗi |
@@ -146,8 +147,9 @@ TUNA/
 **Đăng nhập và giữ phiên**
 ```mermaid
 flowchart LR
-  A[index.jsx nhập email] --> B[POST /api/auth/send-otp] --> M[Email OTP 5 phút]
-  A2[nhập OTP] --> C[POST /api/auth/verify-otp] --> T[JWT 30 ngày -> localStorage token]
+  A[index.jsx nút Google] --> B[POST /api/auth/student-google-login] --> S[đuôi email -> school_email_domains -> trường]
+  S -->|chưa có MSSV| P[needsProfile: nhập MSSV, gửi lại cùng credential] --> B
+  S -->|có MSSV| T[JWT 30 ngày -> localStorage token]
   T --> F[config.js gắn Bearer mọi fetch] --> G[middlewares/auth: còn <7 ngày -> X-Renewed-Token; hết hạn -> 401 SESSION_EXPIRED]
 ```
 
@@ -190,7 +192,7 @@ Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng
 
 | Tiền tố | Route (method path [quyền]) | File |
 |---|---|---|
-| /api/auth | POST send-otp, verify-otp, admin-password-login, admin-google-login, admin-request-access, admin-request-reset-password, zalo-login (cổng cũ) [—] | auth.routes |
+| /api/auth | POST student-google-login, admin-password-login, admin-google-login, admin-request-access, admin-request-reset-password, zalo-login (cổng cũ) [—] | auth.routes |
 | /api/student | POST /link, GET /profile/:userId, GET /notifications, POST /recommendations [U] | student.routes |
 | /api/documents | GET /, POST /, DELETE /:id [U] | documents.routes |
 | /api/tasks | GET /, POST /, DELETE /:id, DELETE / [U] | tasks.routes |
@@ -242,12 +244,12 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 ## 7. Biến môi trường (chỉ tên)
 - **tuna_server:**
   - CSDL: `DATABASE_URL` hoặc `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, kèm `PGSSLMODE`;
-  - xác thực: `JWT_SECRET`, `GOOGLE_CLIENT_ID`;
-  - dịch vụ ngoài: `GEMINI_API_KEY`, `BREVO_API_KEY`, `SMTP_USER`, `WRR_SERVICE_URL`;
+  - xác thực: `JWT_SECRET`, `GOOGLE_CLIENT_ID` (nhiều ID cách dấu phẩy);
+  - dịch vụ ngoài: `GEMINI_API_KEY`, `WRR_SERVICE_URL` (`BREVO_API_KEY`, `SMTP_USER` không còn dùng từ GG-LOGIN1);
   - CORS: `ALLOWED_ORIGINS`, `ALLOW_ONRENDER_ORIGINS`;
   - chạy: `PORT`, `NODE_ENV`, `DEBUG_AUTH`;
   - chỉ dùng khi kiểm thử: `QA_DB_HOST`, `QA_DB_PORT`, `QA_DB_NAME`, `QA_DB_USER`, `QA_DB_PASSWORD`, `QA_PORT`.
-- **tuna_zalo:** `VITE_API_BASE`.
+- **tuna_zalo:** `VITE_API_BASE`, `VITE_GOOGLE_CLIENT_ID`.
 - **tuna_admin:** `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID`.
 - **tuna_python:** `PORT`, `WRR_ALLOWED_ORIGINS`.
 
@@ -290,7 +292,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 - **Kiểm tra sau khi xóa code:** chạy ESLint `no-undef` để bắt biến chưa định nghĩa (build Vite không bắt lỗi này).
 
 ## 9. Tra cứu nhanh: "muốn sửa X thì mở file nào"
-- **Đăng nhập OTP, email gửi mã** → `tuna_server/routes/auth.routes.js`, `tuna_zalo/src/pages/index/index.jsx`
+- **Đăng nhập Google của sinh viên, nhận trường theo email** → `tuna_server/routes/auth.routes.js` (`student-google-login`), `utils/googleAuth.js`, `tuna_zalo/src/pages/index/index.jsx`; đuôi email của trường ở bảng `school_email_domains` (thêm bằng SQL)
 - **Tách dữ liệu theo trường, thêm bảng mới** → `config/db.js`, `scripts/a2_tach_du_lieu.sql`: bảng mới phải bật RLS + cấp quyền `tuna_app` (TC-IS04 bắt nếu quên); việc chạy nền ngoài request phải bọc `runAsSchool`/`runAsUser`
 - **Hết phiên / gia hạn token** → `tuna_server/middlewares/auth.js`, `tuna_zalo/src/config.js`, `services/session.js`
 - **Nhiệm vụ Trang chủ, dòng "Vì sao"** → `HomeSection.jsx`, `tuna_server/routes/student.routes.js` (recommendations)
