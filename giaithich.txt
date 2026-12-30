@@ -926,3 +926,14 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 [30/12/2026] QA-CLEAN1 — Có 2 trường thì app_default_school() trả NULL (cố ý, để không ghi nhầm vào trường 1), nên dữ liệu sót của lượt test hỏng
   làm mọi lượt sau lỗi ngay ở bước seed. Dọn ở đầu lượt thay vì chỉ ở cuối, vì cuối lượt không chạy tới khi lượt đó dừng giữa chừng.
 [30/12/2026] UI-LOGIN3 — Nút Google là iframe Google vẽ với bề rộng cố định (số px), CSS không co giãn được; phải đo khung và gọi renderButton lại.
+
+[30/12/2026] DEP2 — Vì sao nâng Vite web lên 8 mà vẫn ghi target cũ?
+  - Lỗ hổng "nghiêm trọng" của vite/esbuild bản 5 chỉ sửa ở bản lớn mới; admin đã chạy Vite 8 ổn nên web theo cùng bản, bớt một bộ công cụ phải theo dõi.
+  - Vite 8 mặc định build cho trình duyệt đời mới (Safari 16+), sẽ làm trắng trang trên iPhone iOS 14–15 mà dự án đang hỗ trợ (có polyfill.js, đợt OLD-2).
+    Ghi rõ target bằng đúng mức cũ của Vite 5 nên mã ra vẫn chạy trên máy đó.
+  - vite.config.mjs: gói web là CommonJS (postcss/tailwind config dùng require), nên đổi đuôi file cấu hình Vite thay vì đặt "type": "module" cho cả gói.
+[30/12/2026] CHAT-SOCK1 — Vì sao dùng ref thay vì để tên/biệt danh trong danh sách phụ thuộc?
+  - Mỗi giá trị trong danh sách đổi là React chạy lại effect: đóng socket cũ, mở socket mới, vào lại phòng. Gõ biệt danh từng chữ hay mở ảnh xem là
+    ngắt kết nối; tin gửi tới đúng lúc đó bị lỡ. Các giá trị này chỉ cần đọc lúc có sự kiện, nên đọc từ ref luôn mới nhất mà không phải nối lại.
+  - message_recalled trước đọc previewMsgContext trực tiếp (giá trị cũ khi đã bỏ khỏi danh sách phụ thuộc), nên đổi sang dạng setState(prev => …) như message_deleted.
+[30/12/2026] OTP-RM1 — Vẫn xóa khóa tuna_login_prefill: máy đã dùng màn OTP cũ còn lưu email/MSSV trong máy; không xóa thì nằm đó mãi.

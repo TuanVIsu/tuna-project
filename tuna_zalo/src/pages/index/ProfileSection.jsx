@@ -300,9 +300,9 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     };
   }, [fetchFaculties, fetchProfileAndStats]);
 
-  const onLogoutClick = useCallback((opts) => {
-    // [J3][L3] dọn phiên + số liệu tạm; chủ động đăng xuất thì quên luôn email/MSSV đã ghi nhớ
-    clearSession({ forgetLogin: !!opts?.forgetLogin });
+  const onLogoutClick = useCallback(() => {
+    // [J3] dọn phiên + số liệu tạm của tài khoản
+    clearSession();
     setUser(null);
     window.location.reload();
   }, []);
@@ -655,7 +655,7 @@ const handleSaveProfile = async (e) => {
       </button>
 
       {user && (
-        <button type="button" onClick={() => onLogoutClick({ forgetLogin: true })} className="w-full py-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-black rounded-2xl border border-rose-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer text-xs shadow-2xs mt-2">
+        <button type="button" onClick={() => onLogoutClick()} className="w-full py-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-black rounded-2xl border border-rose-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer text-xs shadow-2xs mt-2">
           <i className="bi bi-box-arrow-right"></i> Đăng xuất
         </button>
       )}

@@ -114,7 +114,7 @@ function IndexPage() {
     const onSessionExpired = () => {
       if (handled) return;
       handled = true;
-      clearSession({ forgetLogin: false });
+      clearSession();
       sessionStorage.setItem(SESSION_NOTICE_KEY, "1");
       window.location.reload();
     };

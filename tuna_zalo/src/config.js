@@ -6,7 +6,7 @@ const DEFAULT_SERVER = "https://tuna-project.onrender.com";
 export const API_BASE = (import.meta.env?.VITE_API_BASE || `${DEFAULT_SERVER}/api`).replace(/\/$/, "");
 export const SERVER_URL = API_BASE.replace(/\/api$/, "");
 
-// Token đăng nhập (JWT) do backend cấp sau khi xác thực OTP
+// Token đăng nhập (JWT) do backend cấp sau khi đăng nhập Google
 export const getAuthToken = () => {
   const token = localStorage.getItem("token") || localStorage.getItem("user_token");
   return token && token !== "null" && token !== "undefined" ? token : null;
@@ -26,7 +26,7 @@ export const installAuthFetch = () => {
         const headers = new Headers(init.headers || (typeof input !== "string" ? input.headers : undefined) || {});
         if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
         return originalFetch(input, { ...init, headers }).then((res) => {
-          // [S-1] Server gia hạn phiên (còn < 7 ngày) -> lưu token mới, người dùng không phải nhập lại OTP
+          // [S-1] Server gia hạn phiên (còn < 7 ngày) -> lưu token mới, người dùng không phải đăng nhập lại
           const renewed = res.headers.get("X-Renewed-Token");
           if (renewed && getAuthToken() === token) {
             localStorage.setItem("token", renewed);

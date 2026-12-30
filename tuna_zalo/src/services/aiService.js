@@ -3,7 +3,7 @@
 // Kết nối trực tiếp đến backend Render
 import { API_BASE } from "../config";
 
-// 1. HELPER ĐỊNH DANH NGƯỜI DÙNG ĐỘNG THEO EMAIL XÁC THỰC OTP
+// 1. HELPER ĐỊNH DANH NGƯỜI DÙNG THEO EMAIL ĐĂNG NHẬP
 export const getCurrentUserId = () => {
   try {
     const rawUser =

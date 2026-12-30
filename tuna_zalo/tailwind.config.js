@@ -1,9 +1,7 @@
 module.exports = {
-  darkMode: ["selector", '[zaui-theme="dark"]'],
-  content: {
-    enabled: true,
-    content: ['./src/**/*.{js,jsx,ts,tsx,vue}'],
-  },
+  // [DEP2] Khai báo content kiểu Tailwind 3 (kiểu { enabled, content } cũ làm Tailwind cảnh báo mỗi lần build).
+  // Bỏ darkMode theo thuộc tính zaui-theme của Zalo: app không có class dark: nào.
+  content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       fontFamily: {

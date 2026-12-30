@@ -21,6 +21,15 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Vá lỗ hổng thư viện, web lên Vite 8, chat không còn nối lại liên tục, dọn code OTP cũ (DEP2, CHAT-SOCK1, OTP-RM1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| DEP2 | `npm audit` còn 0 lỗ hổng ở server, admin, web (trước: 8, 11, 7). Server/admin: `npm audit fix` (cùng bản lớn: multer, ws, engine.io, body-parser, vite, cross-spawn…). Web: Vite 5 → 8, `@vitejs/plugin-react` 4 → 6 (cùng bản admin đang dùng); `build.target` giữ mức của Vite 5 (es2020, Safari 14, Chrome 87) để máy cũ vẫn chạy; `vite.config.js` → `vite.config.mjs` (hết cảnh báo cấu hình); `tailwind.config.js` khai báo `content` kiểu mới, bỏ `darkMode` theo `zaui-theme` của Zalo (CSS ra giống hệt) | `package.json`, `package-lock.json` cả 3 dự án; `tuna_zalo/vite.config.mjs`, `tailwind.config.js` |
+| CHAT-SOCK1 | Kênh chat không còn ngắt rồi nối lại socket mỗi khi mở xem ảnh, gõ biệt danh hay bật ẩn danh (trước có thể lỡ tin trong lúc nối lại); chỉ nối lại khi đổi tài khoản | `tuna_zalo/src/pages/index/ChatSection.jsx` |
+| OTP-RM1 | Bỏ tham số `forgetLogin` (ghi nhớ email/MSSV của màn OTP cũ, không còn tác dụng); vẫn dọn khóa cũ `tuna_login_prefill` khi đăng xuất. Sửa chú thích còn nhắc OTP; `tests/README.md` đúng số ca (245) và ví dụ đăng nhập Google | `src/services/session.js`, `index.jsx`, `ProfileSection.jsx`, `config.js`, `aiService.js`; `tuna_server/tests/README.md` |
+| DC2 | Xóa state menu thả xuống không dùng (`activeMenuData`, `menuDropdownRef`, bắt click ra ngoài) | `tuna_admin/src/admin/ManageSchedules.jsx` |
+
 ### [30/12/2026 +07:00] Sửa "Quên mật khẩu" admin lỗi 500, gỡ thư viện thừa, bộ test tự dọn, nút Google co giãn (RST1, DEP1, QA-CLEAN1, UI-LOGIN3)
 
 | Mã | Thay đổi | Nơi áp dụng |

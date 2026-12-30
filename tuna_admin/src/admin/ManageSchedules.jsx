@@ -34,8 +34,6 @@ export const ManageSchedules = () => {
   const [filterSemester, setFilterSemester] = useState("1");
   const [filterType, setFilterType] = useState("all");
 
-  const [activeMenuData, setActiveMenuData] = useState(null);
-  const menuDropdownRef = useRef(null);
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -79,16 +77,6 @@ export const ManageSchedules = () => {
     "Content-Type": "application/json",
     Authorization: `Bearer ${localStorage.getItem("admin_token") || localStorage.getItem("token") || ""}`,
   }), []);
-
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (menuDropdownRef.current && !menuDropdownRef.current.contains(e.target)) {
-        setActiveMenuData(null);
-      }
-    };
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, []);
 
   // [SC5] Chọn khóa + tự nhảy tới năm/kỳ khóa đó đang học (vẫn đổi tay được sau đó)
   const applyCohort = (cohort, majorInfo, cYears) => {
@@ -172,7 +160,6 @@ export const ManageSchedules = () => {
   useEffect(() => {
     fetchSchedules();
     setCurrentPage(1);
-    setActiveMenuData(null);
   }, [fetchSchedules]);
 
   // 3. Nạp môn từ Khung CTĐT theo kỳ để xếp lịch
@@ -209,7 +196,6 @@ export const ManageSchedules = () => {
   };
 
   const handleOpenScheduleModal = () => {
-    setActiveMenuData(null);
     setEditingItem(null);
 
     const semIndex = getCalculatedSemesterIndex(filterYear, filterSemester);
@@ -241,7 +227,6 @@ export const ManageSchedules = () => {
 
   // [S1] Mở hộp thoại ở chế độ SỬA với dữ liệu của dòng đang chọn (môn học giữ nguyên theo Khung CTĐT)
   const handleOpenEditModal = (item) => {
-    setActiveMenuData(null);
     setEditingItem(item);
     setFormData((prev) => ({
       ...prev,
@@ -369,7 +354,6 @@ export const ManageSchedules = () => {
 
 
   const handleDeleteImpl = async (item) => {
-    setActiveMenuData(null);
     if (!window.confirm(`Xác nhận xóa tiết học môn "${item.subjectName}"?`)) return;
     try {
       const res = await fetch(`${API_BASE}/schedules/admin/${item.id}`, { method: "DELETE", headers: getHeaders() });

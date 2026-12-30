@@ -95,6 +95,10 @@ export const ChatSection = ({ currentUser }) => {
     return currentUser?.name || localStorage.getItem("tuna_user_name") || "Sinh viên TUNA";
   }, [isAnonymous, nickname, currentUser]);
 
+  // [CHAT-SOCK1] Socket đọc tên/biệt danh qua ref: đổi biệt danh, mở xem ảnh không còn làm ngắt rồi nối lại socket
+  const socketCtxRef = useRef({});
+  socketCtxRef.current = { myDisplayName, nickname, userName: currentUser?.name };
+
   const scrollToBottom = useCallback((behavior = "smooth") => {
     messagesEndRef.current?.scrollIntoView({ behavior });
   }, []);
@@ -172,7 +176,7 @@ export const ChatSection = ({ currentUser }) => {
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      socket.emit("join_room", { category: "all", userId: myUserId, userName: myDisplayName });
+      socket.emit("join_room", { category: "all", userId: myUserId, userName: socketCtxRef.current.myDisplayName });
     });
 
 
@@ -181,8 +185,8 @@ export const ChatSection = ({ currentUser }) => {
       const targetId = String(data.userId || "").trim().toLowerCase();
       const targetName = String(data.userName || "").trim().toLowerCase();
       const currentId = String(myUserId || "").trim().toLowerCase();
-      const currentName = String(currentUser?.name || localStorage.getItem("tuna_user_name") || "").trim().toLowerCase();
-      const currentNick = String(nickname || "").trim().toLowerCase();
+      const currentName = String(socketCtxRef.current.userName || localStorage.getItem("tuna_user_name") || "").trim().toLowerCase();
+      const currentNick = String(socketCtxRef.current.nickname || "").trim().toLowerCase();
 
       const isMatchId = targetId && (targetId === currentId || targetId === "all");
       const isMatchName = targetName && (targetName === currentName || targetName === currentNick);
@@ -268,10 +272,13 @@ export const ChatSection = ({ currentUser }) => {
         )
       );
       setActiveActionMsg((prev) => (prev && String(prev.id) === String(messageId) ? null : prev));
-      if (previewMsgContext && String(previewMsgContext.id) === String(messageId)) {
-        setPreviewModalImg(null);
-        setPreviewMsgContext(null);
-      }
+      setPreviewMsgContext((prev) => {
+        if (prev && String(prev.id) === String(messageId)) {
+          setPreviewModalImg(null);
+          return null;
+        }
+        return prev;
+      });
     });
 
     // [CM1] Admin xóa tin: bỏ khỏi danh sách ngay, không chờ tải lại
@@ -303,7 +310,8 @@ export const ChatSection = ({ currentUser }) => {
       socket.emit("leave_room", { category: "all" });
       socket.disconnect();
     };
-  }, [myUserId, myDisplayName, previewMsgContext, currentUser, nickname]);
+    // Chỉ nối lại khi đổi tài khoản; tên/biệt danh đọc qua socketCtxRef
+  }, [myUserId]);
 
   useEffect(() => {
     const fetchHistory = async () => {
