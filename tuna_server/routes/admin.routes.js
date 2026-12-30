@@ -3,7 +3,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
-const { requireAdmin } = require('../middlewares/auth');
+const { requireAdmin, requireSuperAdmin } = require('../middlewares/auth');
 
 // [Bảo mật] Toàn bộ API tại đây chỉ dành cho quản trị viên
 router.use(requireAdmin);
@@ -173,6 +173,57 @@ router.post('/toggle-ai', async (req, res) => {
     res.json({ success: true, enabled });
   } catch (error) {
     console.error('Lỗi admin.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
+  }
+});
+
+// [AUD1] Nhật ký quản trị của trường (super admin). RLS tự giới hạn trong trường của người xem.
+// Lọc: q (người làm / đối tượng / chi tiết), action, from, to (YYYY-MM-DD, giờ VN); 30 dòng mỗi trang.
+const AUDIT_PAGE_SIZE = 30;
+const { isValidDate } = require('../utils/validate');
+router.get('/audit-logs', requireSuperAdmin, async (req, res) => {
+  try {
+    const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
+    const q = String(req.query.q || '').trim().slice(0, 100);
+    const action = String(req.query.action || '').trim().slice(0, 100);
+    const from = isValidDate(req.query.from) ? req.query.from : null;
+    const to = isValidDate(req.query.to) ? req.query.to : null;
+
+    const params = [];
+    const conds = [];
+    if (q) {
+      params.push(`%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+      conds.push(`(actor_name ILIKE $${params.length} OR target ILIKE $${params.length} OR details ILIKE $${params.length})`);
+    }
+    if (action) {
+      params.push(action);
+      conds.push(`action = $${params.length}`);
+    }
+    if (from) {
+      params.push(from);
+      conds.push(`created_at >= ($${params.length}::date)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'`);
+    }
+    if (to) {
+      params.push(to);
+      conds.push(`created_at < ($${params.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'`);
+    }
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+
+    const [list, total, actions] = await Promise.all([
+      pool.query(
+        `SELECT id, actor_name AS "actorName", actor_role AS "actorRole", action, target, details,
+                TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') AS "createdAt"
+         FROM admin_audit_logs ${where}
+         ORDER BY created_at DESC, id DESC
+         LIMIT ${AUDIT_PAGE_SIZE} OFFSET $${params.length + 1}`,
+        [...params, (page - 1) * AUDIT_PAGE_SIZE]
+      ),
+      pool.query(`SELECT COUNT(*)::int AS n FROM admin_audit_logs ${where}`, params),
+      pool.query(`SELECT action, COUNT(*)::int AS n FROM admin_audit_logs GROUP BY action ORDER BY action`),
+    ]);
+    res.json({ success: true, data: list.rows, total: total.rows[0].n, page, pageSize: AUDIT_PAGE_SIZE, actions: actions.rows });
+  } catch (error) {
+    console.error('Lỗi audit-logs:', error.message);
     res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   }
 });

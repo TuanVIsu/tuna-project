@@ -23,7 +23,7 @@ $env:QA_DB_USER="tester"; $env:QA_DB_NAME="tunatest"; $env:QA_DB_PORT="55432"; n
 
 Biến tùy chọn: `QA_DB_HOST` (mặc định 127.0.0.1), `QA_DB_PASSWORD`, `QA_PORT` (cổng HTTP tạm, mặc định 5997).
 
-## Phạm vi (245 test case)
+## Phạm vi (269 test case)
 
 | Nhóm | Ví dụ |
 |---|---|

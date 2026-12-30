@@ -6,6 +6,7 @@ const { notifyProfile } = require('../sockets/chat.socket'); // [CHAT-PRIV3] bá
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
+const { logAdmin } = require('../utils/audit'); // [AUD1]
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 const { resolveClassInfo, normalizeCohort, cohortKey, splitCohorts } = require('../rules/facts'); // [CL1][KH1][KH2]
 
@@ -210,6 +211,9 @@ router.post('/verify', requireAdmin, async (req, res) => {
 
     const io = req.app.get('io');
     if (io) await notifyProfile(io, userId, { status: newStatus, isVerified: isApprove });
+    const s = result.rows[0];
+    await logAdmin(req, isApprove ? 'DUYỆT SINH VIÊN' : 'TỪ CHỐI SINH VIÊN', `${s.name || 'Sinh viên'} (#${s.id})`,
+      `MSSV: ${s.studentCode || '—'} | Lớp: ${s.className || '—'}`);
 
     res.json({
       success: true,
@@ -268,6 +272,8 @@ router.put('/:id', requireAdmin, async (req, res) => {
 
     const io = req.app.get('io');
     if (io) await notifyProfile(io, id, { status: 'pending', isVerified: false, studentCode: cleanCode });
+    await logAdmin(req, 'SỬA HỒ SƠ SINH VIÊN', `${result.rows[0].name || 'Sinh viên'} (#${result.rows[0].id})`,
+      `MSSV: ${cleanCode || '—'} | Lớp: ${cleanClass || '—'} | Về Chờ duyệt`);
 
     res.json({ 
       success: true, 
@@ -284,12 +290,13 @@ router.put('/:id', requireAdmin, async (req, res) => {
 router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   try {
-    const check = await pool.query(`SELECT id, role FROM users WHERE id = $1`, [id]);
+    const check = await pool.query(`SELECT id, role, name, student_code FROM users WHERE id = $1`, [id]);
     if (check.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy sinh viên này!' });
     if (check.rows[0].role !== 'student') {
       return res.status(400).json({ success: false, message: 'Chỉ được xóa tài khoản sinh viên tại đây!' });
     }
     await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
+    await logAdmin(req, 'XÓA SINH VIÊN', `${check.rows[0].name || 'Sinh viên'} (#${check.rows[0].id})`, `MSSV: ${check.rows[0].student_code || '—'}`);
     res.json({ success: true, message: 'Đã xóa sinh viên và toàn bộ dữ liệu liên quan khỏi hệ thống!' });
   } catch (error) {
     console.error('Lỗi users.routes:', error);

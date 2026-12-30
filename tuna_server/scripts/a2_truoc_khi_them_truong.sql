@@ -28,5 +28,7 @@ SELECT COUNT(*) AS con_sot
 FROM pg_index i
 WHERE i.indisunique
   AND i.indrelid IN ('public.users'::regclass, 'public.faculty_majors'::regclass, 'public.academic_cohorts'::regclass, 'public.curriculum_plans'::regclass, 'public.questions'::regclass, 'public.chunk_texts'::regclass)
-  AND pg_get_indexdef(i.indexrelid) ~ '(student_code|major_code|major_name|cohort_code|subject_code|question|chunk_hash)'
-  AND pg_get_indexdef(i.indexrelid) !~ 'school_id';
+  -- [PF1] xét tên cột của chỉ mục (dò chữ trong câu định nghĩa khớp nhầm "public.questions" của khóa chính)
+  AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+              AND a.attname IN ('student_code', 'major_code', 'major_name', 'cohort_code', 'subject_code', 'question', 'chunk_hash'))
+  AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey) AND a.attname = 'school_id');

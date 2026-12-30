@@ -223,6 +223,8 @@ app.use('/api/admin/users', usersRoutes);
 app.use('/api/users', usersRoutes);
 
 app.use('/api/admin/staff', require('./routes/staff.routes'));
+app.use('/api/admin/questions', require('./routes/questionReview.routes')); // [QR1] duyệt câu bị nghi sai
+app.use('/api/platform', require('./routes/platform.routes')); // [PF1] quản lý trường (quản trị hệ thống)
 app.use('/api/curriculum', require('./routes/curriculum.routes'));
 app.use('/api/majors', require('./routes/major.routes'));
 // [D2] Lịch tự học cá nhân — phải khai báo TRƯỚC các router gắn ở '/api' (streak '/:userId' sẽ bắt mất request)

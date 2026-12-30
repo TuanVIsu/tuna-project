@@ -64,6 +64,8 @@ app.use('/api/admin/community', R('community.routes'));
 app.use('/api/admin/users', usersRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/admin/staff', R('staff.routes'));
+app.use('/api/admin/questions', R('questionReview.routes'));
+app.use('/api/platform', R('platform.routes'));
 app.use('/api/curriculum', R('curriculum.routes'));
 app.use('/api/majors', R('major.routes'));
 app.use('/api/timelines', R('timelines.routes'));
@@ -73,7 +75,7 @@ app.use('/api/admin/ai', aiRouter); app.use('/api/ai', aiRouter); app.use('/api'
 const API = [['/api/admin', R('admin.routes')], ['/api/student', R('student.routes')], ['/api/documents', R('documents.routes')], ['/api/tasks', R('tasks.routes')],
   ['/api/library', R('library.routes')], ['/api/exams', R('exams.routes')], ['/api/questions', R('questions.routes')], ['/api/community', R('community.routes')], ['/api/admin/users', usersRoutes],
   ['/api/admin/staff', R('staff.routes')], ['/api/curriculum', R('curriculum.routes')], ['/api/majors', R('major.routes')], ['/api/timelines', R('timelines.routes')], ['/api/streak', streakRouter],
-  ['/api/schedules', schedulesRouter], ['/api/ai', aiRouter]];
+  ['/api/schedules', schedulesRouter], ['/api/ai', aiRouter], ['/api/admin/questions', R('questionReview.routes')], ['/api/platform', R('platform.routes')]];
 app.use((err, _req, res, _next) => res.status(err.status || 500).json({ success: false, message: 'Lỗi hệ thống', _handler: true }));
 
 const tok = (id, role = 'student', secret = process.env.JWT_SECRET) => jwt.sign({ id, role }, secret, { expiresIn: '10m' });
@@ -994,7 +996,174 @@ async function run() {
   await q(`DELETE FROM academic_cohorts WHERE cohort_code IN ('K17', 'K18', 'Khóa 2016')`);
   await runChatPrivacy({ ADM, A, B });
   await runSchoolIsolation({ ADM, A, B });
+  await runPlatformAdmin({ ADM, GV, A });
+  await runQuestionReview({ ADM, GV, A });
+  await runAuditLogs({ ADM, GV, A });
   await runSchoolSchema();
+}
+
+// [PF1] Quản lý trường: chỉ super_admin có email trong PLATFORM_ADMIN_EMAILS; thêm trường trọn gói hoặc không gì cả
+async function runPlatformAdmin({ ADM, GV, A }) {
+  const created = [];
+  const oldEnv = process.env.PLATFORM_ADMIN_EMAILS;
+  delete process.env.PLATFORM_ADMIN_EMAILS;
+  try {
+    let r = await call('GET', '/api/platform/schools', { token: ADM });
+    let me = await call('GET', '/api/platform/me', { token: ADM });
+    check('TC-PF01', 'Phân quyền', 'Super admin khi chưa khai PLATFORM_ADMIN_EMAILS', 'GET /platform/schools, /me', '403; /me: không phải quản trị hệ thống, trường CTUT', r.status === 403 && me.status === 200 && me.data.isPlatformAdmin === false && me.data.school?.code === 'CTUT', short({ st: r.status, me: me.data }));
+
+    process.env.PLATFORM_ADMIN_EMAILS = ' Admin@CTUET.edu.vn , gv@ctuet.edu.vn';
+    const deny = [];
+    for (const [token, m, p, body] of [[GV, 'GET', '/api/platform/schools'], [A, 'GET', '/api/platform/schools'], [undefined, 'GET', '/api/platform/schools'],
+      [GV, 'POST', '/api/platform/schools', { code: 'QAX', name: 'QA X', domains: [{ domain: 'qax.edu.vn' }], adminEmail: 'x@qax.edu.vn', adminName: 'X' }],
+      [tok(1, 'super_admin', 'khoa-gia-mao-0123456789abcdef0123456789'), 'GET', '/api/platform/schools']]) deny.push((await call(m, p, { token, body })).status);
+    check('TC-PF02', 'Phân quyền', 'Giảng viên có email trong danh sách / SV / khách / token giả', '5 lượt', 'Đều 401/403, không tạo trường', deny.every((x) => x === 401 || x === 403) && !(await q(`SELECT 1 FROM schools WHERE code = 'QAX'`)).length, short(deny));
+
+    me = await call('GET', '/api/platform/me', { token: ADM });
+    r = await call('GET', '/api/platform/schools', { token: ADM });
+    const ct = (r.data.data || []).find((x) => x.code === 'CTUT');
+    check('TC-PF03', 'Chuẩn', 'Quản trị hệ thống xem danh sách trường', 'GET /platform/schools', 'Có CTUT + đuôi ctuet.edu.vn, isMine, CSDL sẵn sàng nhiều trường', me.data.isPlatformAdmin === true && r.status === 200 && ct?.isMine === true && ct.domains.some((d) => d.domain === 'ctuet.edu.vn') && r.data.multiSchoolReady === true, short({ me: me.data.isPlatformAdmin, ct }));
+
+    const base = { code: 'QAPF', name: 'Trường QA Platform', shortName: 'QAPF', domains: [{ domain: 'qapf.edu.vn', includeSubdomains: true }], adminEmail: 'qapf-admin@qapf.edu.vn', adminName: 'QA PF Admin' };
+    const bad = [];
+    for (const b of [{ ...base, code: "x'; DROP TABLE users;--" }, { ...base, name: 'Q' }, { ...base, domains: [] }, { ...base, domains: [{ domain: 'gmail.com' }] },
+      { ...base, domains: [{ domain: 'khong hop le' }] }, { ...base, adminEmail: 'abc' }, { ...base, logoUrl: 'javascript:alert(1)' }, { ...base, primaryColor: 'red;}' }]) {
+      bad.push((await call('POST', '/api/platform/schools', { token: ADM, body: b })).status);
+    }
+    check('TC-PF04', 'Biên', 'Thêm trường với dữ liệu sai / SQLi / đuôi Gmail / logo javascript:', '8 lượt', 'Đều 400, không tạo trường', bad.every((x) => x === 400) && !(await q(`SELECT 1 FROM schools WHERE code <> 'CTUT'`)).length, short(bad));
+
+    const dupDomain = await call('POST', '/api/platform/schools', { token: ADM, body: { ...base, code: 'QADUP', domains: [{ domain: 'qadup.edu.vn' }, { domain: 'ctuet.edu.vn' }] } });
+    const dupEmail = await call('POST', '/api/platform/schools', { token: ADM, body: { ...base, code: 'QADUP', domains: [{ domain: 'qadup.edu.vn' }], adminEmail: 'admin@ctuet.edu.vn' } });
+    const left = await q(`SELECT (SELECT COUNT(*)::int FROM schools WHERE code = 'QADUP') AS s, (SELECT COUNT(*)::int FROM school_email_domains WHERE domain = 'qadup.edu.vn') AS d`);
+    check('TC-PF05', 'Biên', 'Thêm trường lỗi giữa chừng (đuôi email của CTUT / email admin đã có)', 'POST x2', '409 có câu rõ ràng, không để lại trường/đuôi dở dang', dupDomain.status === 409 && /đuôi email/i.test(dupDomain.data.message) && dupEmail.status === 409 && /Email/.test(dupEmail.data.message) && left[0].s === 0 && left[0].d === 0, short({ a: dupDomain.data.message, b: dupEmail.data.message, left }));
+
+    const script = [].concat(await runSqlFile('a2_truoc_khi_them_truong.sql')).pop();
+    check('TC-PF14', 'Biên', 'Câu kiểm tra cuối a2_truoc_khi_them_truong.sql trên CSDL đã chạy script', 'con_sot', '0 (trước đây khớp nhầm khóa chính questions_pkey, luôn ra 1)', Number(script?.rows?.[0]?.con_sot) === 0, short(script?.rows));
+    // Chưa chạy a2_truoc_khi_them_truong.sql: còn ràng buộc trùng toàn hệ thống -> từ chối
+    await q(`CREATE UNIQUE INDEX qa_pf_leftover ON public.users (student_code) WHERE student_code = '__qa_none__'`);
+    const notReady = await call('POST', '/api/platform/schools', { token: ADM, body: base });
+    await q(`DROP INDEX qa_pf_leftover`);
+    check('TC-PF06', 'Biên', 'CSDL chưa chạy a2_truoc_khi_them_truong.sql', 'POST /platform/schools', '409, hướng dẫn chạy script, không tạo trường', notReady.status === 409 && /a2_truoc_khi_them_truong/.test(notReady.data.message) && !(await q(`SELECT 1 FROM schools WHERE code = 'QAPF'`)).length, short(notReady.data));
+
+    const burst = await Promise.all([1, 2, 3].map(() => call('POST', '/api/platform/schools', { token: ADM, body: base })));
+    const okOne = burst.filter((x) => x.status === 200);
+    const [pf] = await q(`SELECT id FROM schools WHERE code = 'QAPF'`);
+    if (pf) created.push(pf.id);
+    const [pfAdmin] = pf ? await q(`SELECT id, role, school_id, verification_status FROM users WHERE email = 'qapf-admin@qapf.edu.vn'`) : [];
+    check('TC-PF07', 'Bấm trùng', 'Bấm "Thêm trường" 3 lần cùng lúc', 'POST x3', 'Đúng 1 lần 200 (kèm mật khẩu tạm), còn lại 409; 1 trường + 1 super admin đã duyệt thuộc trường mới', okOne.length === 1 && burst.filter((x) => x.status === 409).length === 2 && !!okOne[0].data.tempPassword && pfAdmin?.role === 'super_admin' && pfAdmin.school_id === pf?.id && pfAdmin.verification_status === 'approved', short({ st: burst.map((x) => x.status), pfAdmin }));
+
+    const PF = tok(pfAdmin?.id || 0, 'super_admin');
+    me = await call('GET', '/api/platform/me', { token: PF });
+    const pfUsers = await call('GET', '/api/admin/users?limit=200', { token: PF });
+    const pfPlat = await call('GET', '/api/platform/schools', { token: PF });
+    check('TC-PF08', 'Phân quyền', 'Super admin của trường mới', '/me, /admin/users, /platform/schools', 'Thuộc QAPF, không thấy SV CTUT, không vào được quản lý trường', me.data.school?.code === 'QAPF' && me.data.isPlatformAdmin === false && pfUsers.status === 200 && !/ctuet\.edu\.vn/.test(JSON.stringify(pfUsers.data)) && pfPlat.status === 403, short({ me: me.data, u: pfUsers.status, p: pfPlat.status }));
+
+    const domList = async () => (await call('GET', '/api/platform/schools', { token: ADM })).data.data?.find((x) => x.code === 'QAPF')?.domains || [];
+    const onlyDom = (await domList())[0] || {};
+    const delLast = await call('DELETE', `/api/platform/domains/${onlyDom.id}`, { token: ADM });
+    const addDom = await call('POST', `/api/platform/schools/${pf?.id}/domains`, { token: ADM, body: { domain: '@QAPF2.edu.vn', includeSubdomains: false } });
+    const addDup = await call('POST', `/api/platform/schools/${pf?.id}/domains`, { token: ADM, body: { domain: 'student.ctuet.edu.vn' } });
+    const addCtuet = await call('POST', `/api/platform/schools/${pf?.id}/domains`, { token: ADM, body: { domain: 'ctuet.edu.vn' } });
+    const delOk = await call('DELETE', `/api/platform/domains/${onlyDom.id}`, { token: ADM });
+    const doms = (await domList()).map((d) => d.domain);
+    const addParent = await call('POST', `/api/platform/schools/${pf?.id}/domains`, { token: ADM, body: { domain: 'edu.vn', includeSubdomains: true } });
+    check('TC-PF09', 'Bảo mật', 'Đuôi email: xóa đuôi cuối / thêm (chuẩn hóa) / trùng hoặc chồng lấn tên miền trường khác', '6 lượt', 'Xóa đuôi cuối 400; thêm qapf2.edu.vn 200; ctuet.edu.vn, student.ctuet.edu.vn (tên miền con của CTUT), edu.vn (bao lấy CTUT) đều 409; còn lại đúng qapf2.edu.vn', delLast.status === 400 && addDom.status === 200 && addDom.data.data?.domain === 'qapf2.edu.vn' && addCtuet.status === 409 && addDup.status === 409 && addParent.status === 409 && delOk.status === 200 && doms.join() === 'qapf2.edu.vn', short({ delLast: delLast.status, addDom: addDom.status, addDup: addDup.status, addCtuet: addCtuet.status, addParent: addParent.status, delOk: delOk.status, doms }));
+    await q(`DELETE FROM school_email_domains WHERE domain IN ('student.ctuet.edu.vn', 'edu.vn')`);
+
+    const own = await call('PATCH', '/api/platform/schools/1/active', { token: ADM, body: { active: false, confirmCode: 'CTUT' } });
+    const wrong = await call('PATCH', `/api/platform/schools/${pf?.id}/active`, { token: ADM, body: { active: false, confirmCode: 'SAI' } });
+    const off = await call('PATCH', `/api/platform/schools/${pf?.id}/active`, { token: ADM, body: { active: false, confirmCode: 'qapf' } });
+    const pfOff = await call('GET', '/api/admin/stats', { token: PF });
+    const ctOn = await call('GET', '/api/admin/stats', { token: ADM });
+    const on = await call('PATCH', `/api/platform/schools/${pf?.id}/active`, { token: ADM, body: { active: true } });
+    const pfOn = await call('GET', '/api/admin/stats', { token: PF });
+    check('TC-PF10', 'Phân quyền', 'Tạm ngưng trường của mình / gõ sai mã / tạm ngưng rồi mở lại QAPF', 'PATCH /active', 'CTUT 400; sai mã 400; QAPF tắt: admin QAPF bị chặn ngay, CTUT bình thường; mở lại: dùng được', own.status === 400 && wrong.status === 400 && off.status === 200 && [401, 403].includes(pfOff.status) && ctOn.status === 200 && on.status === 200 && pfOn.status === 200 && (await q(`SELECT is_active FROM schools WHERE id = 1`))[0].is_active === true, short({ own: own.status, wrong: wrong.status, off: off.status, pfOff: pfOff.status, on: on.status, pfOn: pfOn.status }));
+
+    const c1 = await call('POST', `/api/platform/schools/${pf?.id}/campuses`, { token: ADM, body: { code: 'cs1', name: 'Cơ sở chính', address: '<img src=x onerror=alert(1)>' } });
+    const c2 = await call('POST', `/api/platform/schools/${pf?.id}/campuses`, { token: ADM, body: { code: 'CS1', name: 'Trùng mã' } });
+    const c3 = await call('PUT', `/api/platform/campuses/${c1.data.data?.id}`, { token: ADM, body: { name: 'Cơ sở chính', isActive: false } });
+    const edit = await call('PUT', `/api/platform/schools/${pf?.id}`, { token: ADM, body: { name: 'Trường QA đã sửa', shortName: 'QA', primaryColor: '#1E40AF', logoUrl: 'https://example.com/logo.png' } });
+    const [after] = await q(`SELECT name, primary_color FROM schools WHERE id = $1`, [pf?.id]);
+    check('TC-PF11', 'Chuẩn', 'Cơ sở: thêm / trùng mã / ẩn; sửa tên, màu trường', '4 lượt', '200, 409, 200 (ẩn), 200; địa chỉ lưu nguyên dạng chữ', c1.status === 200 && c1.data.data?.code === 'CS1' && c2.status === 409 && c3.status === 200 && c3.data.data?.isActive === false && edit.status === 200 && after?.name === 'Trường QA đã sửa' && after.primary_color === '#1e40af', short({ c1: c1.status, c2: c2.status, c3: c3.status, edit: edit.status, after }));
+
+    const logs = await q(`SELECT action, school_id FROM admin_audit_logs WHERE school_id = $1 ORDER BY id`, [pf?.id]);
+    const acts = logs.map((x) => x.action);
+    check('TC-PF12', 'Chuẩn', 'Mọi thao tác quản lý trường được ghi nhật ký vào đúng trường', 'admin_audit_logs', 'Có TẠO TRƯỜNG, TẠM NGƯNG, MỞ LẠI, THÊM ĐUÔI, XÓA ĐUÔI, THÊM CƠ SỞ, SỬA TRƯỜNG', ['TẠO TRƯỜNG', 'TẠM NGƯNG TRƯỜNG', 'MỞ LẠI TRƯỜNG', 'THÊM ĐUÔI EMAIL', 'XÓA ĐUÔI EMAIL', 'THÊM CƠ SỞ', 'SỬA TRƯỜNG'].every((a) => acts.includes(a)), short(acts));
+    const ctLogs = await call('GET', '/api/admin/audit-logs?q=QAPF', { token: ADM });
+    const pfLogs = await call('GET', '/api/admin/audit-logs', { token: PF });
+    check('TC-PF13', 'Rò rỉ', 'Nhật ký của trường mới không lộ sang CTUT và ngược lại', 'GET /admin/audit-logs', 'CTUT: 0 dòng QAPF; QAPF: chỉ dòng của mình', ctLogs.status === 200 && ctLogs.data.total === 0 && pfLogs.status === 200 && pfLogs.data.total === logs.length, short({ ct: ctLogs.data.total, pf: pfLogs.data.total, n: logs.length }));
+  } finally {
+    if (oldEnv === undefined) delete process.env.PLATFORM_ADMIN_EMAILS; else process.env.PLATFORM_ADMIN_EMAILS = oldEnv;
+    for (const id of created) {
+      for (const t of ['admin_audit_logs', 'users']) await q(`DELETE FROM ${t} WHERE school_id = $1`, [id]);
+      await q(`DELETE FROM campuses WHERE school_id = $1`, [id]);
+      await q(`DELETE FROM school_email_domains WHERE school_id = $1`, [id]);
+      await q(`DELETE FROM schools WHERE id = $1`, [id]);
+    }
+    db.clearSchoolCache();
+  }
+}
+
+// [QR1] Duyệt câu bị nghi sai: chỉ câu công khai của trường; sửa/giữ thì không bị đánh dấu lại; ẩn thì không phát
+async function runQuestionReview({ ADM, GV, A }) {
+  const opts = JSON.stringify(['A. Mot', 'B. Hai', 'C. Ba', 'D. Bon']);
+  const [pub] = await q(`INSERT INTO questions (subject, question, options, answer, status, origin, visibility, kind, school_id) VALUES ('QA Review', 'QR câu công khai bị nghi sai?', $1, 'A', 'suspect', 'ai', 'public', 'quiz', 1) RETURNING id`, [opts]);
+  const [priv] = await q(`INSERT INTO questions (subject, question, options, answer, status, origin, visibility, kind, chunk_hash, school_id) VALUES ('QA Review', 'QR câu riêng của SV?', $1, 'A', 'suspect', 'ai', 'private', 'quiz', $2, 1) RETURNING id`, [opts, 'f'.repeat(64)]);
+  await q(`INSERT INTO quiz_answer_attempts (user_id, question_id, subject, is_correct, selected_answer) SELECT 3, $1, 'QA Review', g = 1, CASE WHEN g = 1 THEN 'A' ELSE 'B' END FROM generate_series(1, 22) g`, [pub.id]);
+  try {
+    let r = await call('GET', '/api/admin/questions?status=suspect', { token: GV });
+    const row = (r.data.data || []).find((x) => x.id === pub.id);
+    const privShown = JSON.stringify(r.data).includes('QR câu riêng');
+    check('TC-QR01', 'Chuẩn', 'Giảng viên xem câu bị nghi sai', 'GET /admin/questions', 'Có câu công khai kèm 22 lượt, 5% đúng, phân bố A/B; không lộ câu từ tài liệu riêng', r.status === 200 && row?.attempts === 22 && row.correctRate === 5 && row.picks?.B === 21 && row.options.length === 4 && !privShown && r.data.counts?.suspect >= 1, short({ row, privShown }));
+    const sv = await call('GET', '/api/admin/questions', { token: A });
+    const guest = await call('GET', '/api/admin/questions');
+    const privPut = await call('PATCH', `/api/admin/questions/${priv.id}/status`, { token: ADM, body: { status: 'active' } });
+    check('TC-QR02', 'Phân quyền', 'SV / khách xem; admin sửa câu từ tài liệu riêng', '3 lượt', '401/403; 404; câu riêng vẫn suspect', [401, 403].includes(sv.status) && [401, 403].includes(guest.status) && privPut.status === 404 && (await q(`SELECT status FROM questions WHERE id = $1`, [priv.id]))[0].status === 'suspect', short({ sv: sv.status, guest: guest.status, privPut: privPut.status }));
+
+    const bad = [];
+    for (const b of [{ question: 'ngắn', options: ['A. 1', 'B. 2', 'C. 3', 'D. 4'], answer: 'A' }, { question: 'Câu hỏi đủ dài?', options: ['A. Mot', 'B. Hai', 'C. Ba'], answer: 'A' },
+      { question: 'Câu hỏi đủ dài?', options: ['A. Mot', 'B. Mot', 'C. Ba', 'D. Bon'], answer: 'A' }, { question: 'Câu hỏi đủ dài?', options: ['A. Mot', 'B. Hai', 'C. Ba', 'D. Bon'], answer: 'E' }]) {
+      bad.push((await call('PUT', `/api/admin/questions/${pub.id}`, { token: GV, body: b })).status);
+    }
+    check('TC-QR03', 'Biên', 'Sửa câu: quá ngắn / thiếu phương án / trùng phương án / đáp án E', '4 lượt', 'Đều 400', bad.every((x) => x === 400), short(bad));
+
+    const xss = '<img src=x onerror=alert(1)> Đáp án đúng là gì?';
+    r = await call('PUT', `/api/admin/questions/${pub.id}`, { token: GV, body: { question: xss, options: ['Mot', 'Hai', 'Ba', 'Bon'], answer: 'b', explain: 'Vì hai' } });
+    const [fixed] = await q(`SELECT question, answer, status, is_verified, options FROM questions WHERE id = $1`, [pub.id]);
+    // Lượt làm mới vẫn sai nhiều: câu đã được admin xác nhận không được tự đánh dấu lại
+    await call('POST', '/api/exams/attempt', { token: A, body: { answers: [{ subject: 'QA Review', isCorrect: false, questionId: pub.id, selected: 'A' }] } });
+    await new Promise((ok) => setTimeout(ok, 300));
+    const [still] = await q(`SELECT status FROM questions WHERE id = $1`, [pub.id]);
+    check('TC-QR04', 'Chuẩn', 'Sửa câu + đáp án rồi phát lại', 'PUT /admin/questions/:id', '200; đáp án B, phương án chuẩn hóa "A. ", active + đã kiểm tra; lượt sai sau đó không đánh dấu lại; chữ HTML lưu nguyên dạng chữ', r.status === 200 && fixed.answer === 'B' && fixed.status === 'active' && fixed.is_verified === true && fixed.options[0] === 'A. Mot' && fixed.question === xss && still.status === 'active', short({ st: r.status, fixed, still }));
+
+    const hide = await call('PATCH', `/api/admin/questions/${pub.id}/status`, { token: GV, body: { status: 'hidden' } });
+    const hiddenList = await call('GET', '/api/admin/questions?status=hidden', { token: GV });
+    const badSt = await call('PATCH', `/api/admin/questions/${pub.id}/status`, { token: GV, body: { status: 'deleted' } });
+    const keep = await call('PATCH', `/api/admin/questions/${pub.id}/status`, { token: GV, body: { status: 'active' } });
+    check('TC-QR05', 'Chuẩn', 'Ẩn câu / trạng thái lạ / phát lại', 'PATCH /status', 'Ẩn 200 và có trong danh sách ẩn; "deleted" 400; phát lại 200', hide.status === 200 && (hiddenList.data.data || []).some((x) => x.id === pub.id) && badSt.status === 400 && keep.status === 200, short({ hide: hide.status, badSt: badSt.status, keep: keep.status }));
+    const acts = (await q(`SELECT action FROM admin_audit_logs WHERE target LIKE $1`, [`Câu #${pub.id} %`])).map((x) => x.action);
+    check('TC-QR06', 'Chuẩn', 'Thao tác duyệt câu được ghi nhật ký', 'admin_audit_logs', 'SỬA, ẨN, GIỮ CÂU HỎI', ['SỬA CÂU HỎI', 'ẨN CÂU HỎI', 'GIỮ CÂU HỎI'].every((a) => acts.includes(a)), short(acts));
+  } finally {
+    await q(`DELETE FROM quiz_answer_attempts WHERE question_id = ANY($1)`, [[pub.id, priv.id]]);
+    await q(`DELETE FROM questions WHERE id = ANY($1)`, [[pub.id, priv.id]]);
+  }
+}
+
+// [AUD1] Nhật ký quản trị: chỉ super admin; lọc, tìm (ký tự đặc biệt), theo ngày; thao tác SV/nhân sự đã được ghi
+async function runAuditLogs({ ADM, GV, A }) {
+  await call('POST', '/api/admin/users/verify', { token: ADM, body: { userId: 4, action: 'approve' } });
+  const deny = [(await call('GET', '/api/admin/audit-logs', { token: GV })).status, (await call('GET', '/api/admin/audit-logs', { token: A })).status];
+  check('TC-AU01', 'Phân quyền', 'Giảng viên / SV xem nhật ký', 'GET /admin/audit-logs', '403/401', deny.every((x) => x === 401 || x === 403), short(deny));
+  const r = await call('GET', '/api/admin/audit-logs', { token: ADM });
+  const acts = (r.data.actions || []).map((x) => x.action);
+  check('TC-AU02', 'Chuẩn', 'Thao tác duyệt SV, quản lý nhân sự đã có trong nhật ký', 'GET /admin/audit-logs', '200, 30 dòng/trang, có DUYỆT SINH VIÊN', r.status === 200 && r.data.pageSize === 30 && r.data.data.length <= 30 && acts.includes('DUYỆT SINH VIÊN') && r.data.data.every((x) => x.createdAt && x.action), short(acts));
+  const byAct = await call('GET', `/api/admin/audit-logs?action=${encodeURIComponent('DUYỆT SINH VIÊN')}`, { token: ADM });
+  const pct = await call('GET', `/api/admin/audit-logs?q=${encodeURIComponent("%' OR 1=1 --")}`, { token: ADM });
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const day = await call('GET', `/api/admin/audit-logs?from=${today}&to=${today}`, { token: ADM });
+  const old = await call('GET', '/api/admin/audit-logs?from=2000-01-01&to=2000-01-02&page=-5', { token: ADM });
+  const junk = await call('GET', '/api/admin/audit-logs?from=2026-13-45&page=abc', { token: ADM });
+  check('TC-AU03', 'Biên', 'Lọc theo loại / tìm "%\' OR 1=1" / theo ngày / ngày sai', '5 lượt', 'Đúng loại; 0 dòng (không bị chèn SQL); hôm nay có dòng; năm 2000 trống; ngày sai bị bỏ qua, không lỗi', byAct.data.data.every((x) => x.action === 'DUYỆT SINH VIÊN') && byAct.data.total > 0 && pct.status === 200 && pct.data.total === 0 && day.data.total > 0 && old.status === 200 && old.data.total === 0 && old.data.page === 1 && junk.status === 200, short({ a: byAct.data.total, p: pct.data.total, d: day.data.total, o: old.data.total, j: junk.status }));
 }
 
 // [CHAT-PRIV1] Tin ẩn danh + bắt đăng nhập, chạy với Socket.IO thật (chat.socket.js)

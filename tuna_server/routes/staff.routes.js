@@ -6,6 +6,7 @@ const { publicError, errorStatus } = require('../utils/publicError'); // [P8] kh
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { requireSuperAdmin } = require('../middlewares/auth');
+const { logAdmin } = require('../utils/audit'); // [AUD1]
 
 // [Bảo mật] Toàn bộ API quản lý nhân sự chỉ dành cho Super Admin
 router.use(requireSuperAdmin);
@@ -66,6 +67,7 @@ router.post('/', async (req, res) => {
       [baseUsername, cleanEmail, fullName.trim(), targetRole, hashedPassword, assignedSubject || null, permissions]
     );
 
+    await logAdmin(req, 'TẠO TÀI KHOẢN QUẢN TRỊ', `${fullName.trim()} (#${insertRes.rows[0].id})`, `${cleanEmail} | Vai trò: ${targetRole}`);
     res.json({
       success: true,
       message: providedPassword
@@ -127,6 +129,8 @@ router.put('/:id', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản!' });
     }
 
+    await logAdmin(req, 'SỬA TÀI KHOẢN QUẢN TRỊ', `${fullName.trim()} (#${id})`,
+      `${cleanEmail} | Vai trò: ${targetRole}${passwordClause ? ' | Đổi mật khẩu' : ''}`);
     res.json({ success: true, message: 'Cập nhật tài khoản thành công!', data: updateRes.rows[0] });
   } catch (err) {
     // [MT-A2] Email có thể thuộc tài khoản ở trường khác (câu kiểm tra phía trên không thấy)
@@ -140,7 +144,7 @@ router.put('/:id', async (req, res) => {
 router.patch('/:id/toggle', async (req, res) => {
   const { id } = req.params;
   try {
-    const check = await pool.query(`SELECT id, role, is_active FROM users WHERE id = $1`, [id]);
+    const check = await pool.query(`SELECT id, role, is_active, name, email FROM users WHERE id = $1`, [id]);
     if (check.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Tài khoản không tồn tại!' });
     }
@@ -151,6 +155,7 @@ router.patch('/:id/toggle', async (req, res) => {
 
     const newStatus = !check.rows[0].is_active;
     await pool.query(`UPDATE users SET is_active = $1 WHERE id = $2`, [newStatus, id]);
+    await logAdmin(req, newStatus ? 'MỞ KHÓA TÀI KHOẢN QUẢN TRỊ' : 'KHÓA TÀI KHOẢN QUẢN TRỊ', `${check.rows[0].name || ''} (#${id})`, check.rows[0].email);
 
     res.json({ 
       success: true, 
@@ -167,7 +172,7 @@ router.patch('/:id/toggle', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
   try {
-    const check = await pool.query(`SELECT role FROM users WHERE id = $1`, [id]);
+    const check = await pool.query(`SELECT role, name, email FROM users WHERE id = $1`, [id]);
     if (check.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản!' });
     }
@@ -176,6 +181,7 @@ router.delete('/:id', async (req, res) => {
     }
 
     await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
+    await logAdmin(req, 'XÓA TÀI KHOẢN QUẢN TRỊ', `${check.rows[0].name || ''} (#${id})`, check.rows[0].email);
     res.json({ success: true, message: 'Đã xóa tài khoản khỏi hệ thống!' });
   } catch (err) {
     console.error('Lỗi staff.routes:', err);
@@ -231,6 +237,7 @@ router.post('/approve-access', async (req, res) => {
          WHERE (id = $1 OR LOWER(email) = LOWER($2)) AND role = 'teacher' AND verification_status = 'pending'`,
         [requestId || null, email || null]
       );
+      await logAdmin(req, 'TỪ CHỐI CẤP QUYỀN', email || `#${requestId}`, null);
       return res.json({ success: true, message: `Đã từ chối cấp quyền` });
     }
 
@@ -241,6 +248,7 @@ router.post('/approve-access', async (req, res) => {
       [requestId || null, email || null]
     );
 
+    await logAdmin(req, 'DUYỆT CẤP QUYỀN', email || `#${requestId}`, 'Giảng viên');
     res.json({ success: true, message: `Đã duyệt và kích hoạt tài khoản thành công!` });
   } catch (err) {
     console.error('Lỗi staff.routes:', err);
@@ -273,6 +281,7 @@ router.post('/approve-reset-password', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản quản trị!' });
     }
 
+    await logAdmin(req, 'ĐẶT LẠI MẬT KHẨU', cleanEmail, null);
     res.json({
       success: true,
       message: providedPassword

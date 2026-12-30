@@ -10,10 +10,20 @@ import { ManageAI } from "./ManageAI";
 import { AdminDashboard } from "./AdminDashboard";
 import { ManageStaff } from "./ManageStaff";
 import { ManageMajors } from "./ManageMajors";
+import { ManageSchools } from "./ManageSchools";
+import { ManageAuditLogs } from "./ManageAuditLogs";
+import { ManageQuestionReview } from "./ManageQuestionReview";
 import logoImg from "../assets/logo.png";
 import "bootstrap-icons/font/bootstrap-icons.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
+
+// [UI-NAV1] Trang con thuộc nhóm menu nào (để tự mở nhóm khi chuyển tới trang đó, kể cả từ chuông/thẻ Tổng quan)
+const GROUP_OF = {
+  majors: "g-training", curriculum: "g-training", schedules: "g-training",
+  library: "g-content", questions: "g-content",
+  staff: "g-system", audit: "g-system", ai: "g-system", schools: "g-system",
+};
 
 export const AdminLayout = ({ onExitAdmin }) => {
   const [currentAdmin, setCurrentAdmin] = useState(null);
@@ -38,6 +48,13 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
   const [showNotiDropdown, setShowNotiDropdown] = useState(false);
   const notiRef = useRef(null);
+
+  // [PF1] Trường đang quản lý + quyền quản trị hệ thống (server quyết định, không đọc từ token)
+  const [platformInfo, setPlatformInfo] = useState({ isPlatformAdmin: false, school: null });
+  // [QR1] Số câu hỏi bị nghi sai đang chờ duyệt
+  const [suspectCount, setSuspectCount] = useState(0);
+  // [UI-NAV1] Nhóm menu đang mở
+  const [openGroups, setOpenGroups] = useState([]);
 
   useEffect(() => {
     try {
@@ -116,6 +133,24 @@ export const AdminLayout = ({ onExitAdmin }) => {
   }, [currentAdmin, dismissedNotiIds]);
 
   useEffect(() => {
+    if (!currentAdmin) return undefined;
+    let alive = true;
+    const headers = { Authorization: `Bearer ${localStorage.getItem("admin_token")}` };
+    fetch(`${API_BASE}/platform/me`, { headers })
+      .then((r) => r.json())
+      .then((d) => { if (alive && d.success) setPlatformInfo({ isPlatformAdmin: !!d.isPlatformAdmin, school: d.school || null }); })
+      .catch(() => {});
+    const loadSuspect = () =>
+      fetch(`${API_BASE}/admin/questions?status=suspect`, { headers })
+        .then((r) => r.json())
+        .then((d) => { if (alive && d.success) setSuspectCount(d.counts?.suspect || 0); })
+        .catch(() => {});
+    loadSuspect();
+    const t = setInterval(loadSuspect, 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, [currentAdmin]);
+
+  useEffect(() => {
     const handleClickOutside = (e) => {
       if (notiRef.current && !notiRef.current.contains(e.target)) {
         setShowNotiDropdown(false);
@@ -145,25 +180,28 @@ export const AdminLayout = ({ onExitAdmin }) => {
   const handleLogout = () => {
     localStorage.removeItem("admin_token");
     localStorage.removeItem("admin_profile");
+    setPlatformInfo({ isPlatformAdmin: false, school: null });
     setCurrentAdmin(null);
   };
 
-  // Hàm chuyển tab có chặn quyền trực tiếp
+  // Hàm chuyển tab có chặn quyền trực tiếp (server vẫn kiểm quyền ở mọi API)
+  const SUPER_ONLY = { staff: "Tài khoản quản trị", ai: "Cài đặt AI", audit: "Nhật ký quản trị" };
   const handleTabChange = (tabId) => {
     const isSuperAdmin = currentAdmin?.role === "super_admin";
 
-    // Danh sách các tab chỉ dành riêng cho Super Admin
-    if ((tabId === "staff" || tabId === "ai") && !isSuperAdmin) {
-      setAccessDeniedMessage(
-        tabId === "staff"
-          ? "Chỉ quản trị viên chính mới mở được mục Tài khoản quản trị."
-          : "Chỉ quản trị viên chính mới mở được mục Cài đặt AI."
-      );
+    if (SUPER_ONLY[tabId] && !isSuperAdmin) {
+      setAccessDeniedMessage(`Chỉ quản trị viên chính mới mở được mục ${SUPER_ONLY[tabId]}.`);
+      return;
+    }
+    if (tabId === "schools" && !platformInfo.isPlatformAdmin) {
+      setAccessDeniedMessage("Chỉ quản trị hệ thống mới mở được mục Trường & tên miền.");
       return;
     }
 
     setAccessDeniedMessage("");
     setActiveTab(tabId);
+    const group = GROUP_OF[tabId];
+    if (group) setOpenGroups((prev) => (prev.includes(group) ? prev : [...prev, group]));
     setSidebarOpen(false);
   };
 
@@ -181,27 +219,68 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
   const totalNotiCount = notifications.length;
 
-  // Danh mục menu phân quyền: Chỉ còn super_admin và teacher
-  const allMenuItems = [
-    { id: "dashboard", label: "Tổng quan", icon: "bi-grid-1x2-fill", roles: ["super_admin", "teacher"] },
-    { id: "majors", label: "Ngành đào tạo", icon: "bi-diagram-3-fill", roles: ["super_admin", "teacher"] },
-    { id: "curriculum", label: "Khung chương trình", icon: "bi-journal-bookmark-fill", roles: ["super_admin", "teacher"] },
-    { id: "schedules", label: "Thời khóa biểu", icon: "bi-calendar3", roles: ["super_admin", "teacher"] },
-    { id: "users", label: "Sinh viên", icon: "bi-people-fill", roles: ["super_admin", "teacher"], badge: studentPendingCount },
-    { id: "library", label: "Học liệu & đề thi", icon: "bi-collection-play-fill", roles: ["super_admin", "teacher"] },
-    { id: "community", label: "Thảo luận", icon: "bi-chat-square-text-fill", roles: ["super_admin", "teacher"] },
-    { id: "staff", label: "Tài khoản quản trị", icon: "bi-person-badge-fill", roles: ["super_admin"], badge: staffPendingCount },
-    { id: "ai", label: "Cài đặt AI", icon: "bi-cpu-fill", roles: ["super_admin"] },
+  // [UI-NAV1] Menu có nhóm. roles: vai trò được thấy; platform: chỉ quản trị hệ thống.
+  const BOTH = ["super_admin", "teacher"];
+  const SUPER = ["super_admin"];
+  const menuTree = [
+    { id: "dashboard", label: "Tổng quan", icon: "bi-grid", roles: BOTH },
+    {
+      id: "g-training", label: "Đào tạo", icon: "bi-mortarboard", roles: BOTH,
+      children: [
+        { id: "majors", label: "Ngành đào tạo", roles: BOTH },
+        { id: "curriculum", label: "Khung chương trình", roles: BOTH },
+        { id: "schedules", label: "Thời khóa biểu", roles: BOTH },
+      ],
+    },
+    { id: "users", label: "Sinh viên", icon: "bi-people", roles: BOTH, badge: studentPendingCount },
+    {
+      id: "g-content", label: "Học liệu & câu hỏi", icon: "bi-journal-text", roles: BOTH,
+      children: [
+        { id: "library", label: "Học liệu & đề thi", roles: BOTH },
+        { id: "questions", label: "Câu hỏi cần duyệt", roles: BOTH, badge: suspectCount },
+      ],
+    },
+    { id: "community", label: "Thảo luận", icon: "bi-chat-square-text", roles: BOTH },
+    {
+      id: "g-system", label: "Hệ thống", icon: "bi-gear", roles: SUPER,
+      children: [
+        { id: "staff", label: "Tài khoản quản trị", roles: SUPER, badge: staffPendingCount },
+        { id: "audit", label: "Nhật ký quản trị", roles: SUPER },
+        { id: "ai", label: "Cài đặt AI", roles: SUPER },
+        { id: "schools", label: "Trường & tên miền", roles: SUPER, platform: true },
+      ],
+    },
   ];
+  const canSee = (item) => item.roles.includes(currentAdmin.role) && (!item.platform || platformInfo.isPlatformAdmin);
+  const visibleMenu = menuTree
+    .filter(canSee)
+    .map((item) => (item.children ? { ...item, children: item.children.filter(canSee) } : item))
+    .filter((item) => !item.children || item.children.length);
+  const allMenuItems = visibleMenu.flatMap((item) => item.children || [item]);
+  const groupBadge = (g) => g.children.reduce((sum, c) => sum + (c.badge || 0), 0);
+  const isGroupOpen = (g) => openGroups.includes(g.id);
+  const toggleGroup = (g) => setOpenGroups((prev) => (prev.includes(g.id) ? prev.filter((x) => x !== g.id) : [...prev, g.id]));
 
-  const getRoleBadge = (role) => {
-    if (role === "super_admin") {
-      return { text: "Quản trị viên", bg: "rgba(255, 255, 255, 0.22)", color: "#ffffff", border: "rgba(255, 255, 255, 0.4)" };
-    }
-    return { text: "Giảng viên", bg: "rgba(147, 197, 253, 0.22)", color: "#bfdbfe", border: "rgba(147, 197, 253, 0.4)" };
+  const roleText = currentAdmin.role === "super_admin" ? (platformInfo.isPlatformAdmin ? "Quản trị hệ thống" : "Quản trị viên") : "Giảng viên";
+  const displayName = currentAdmin.full_name || currentAdmin.name || "Giảng viên TUNA";
+  const schoolLabel = platformInfo.school?.shortName || platformInfo.school?.code || "";
+
+  const renderItem = (item, sub = false) => {
+    const isActive = activeTab === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => handleTabChange(item.id)}
+        className={`sb-item${isActive ? " is-active" : ""}`}
+        aria-current={isActive ? "page" : undefined}
+      >
+        {!sub && <i className={`bi ${item.icon}`} aria-hidden="true"></i>}
+        <span className="sb-label">{item.label}</span>
+        {item.badge > 0 && <span className="sb-badge" aria-label={`${item.badge} chờ xử lý`}>{item.badge}</span>}
+      </button>
+    );
   };
-
-  const roleMeta = getRoleBadge(currentAdmin.role);
 
   return (
     <div
@@ -212,21 +291,6 @@ export const AdminLayout = ({ onExitAdmin }) => {
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
       }}
     >
-      <style>{`
-        .sidebar-item-btn { transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1); }
-        .sidebar-item-btn:hover:not(.active-tab) {
-          background-color: rgba(255, 255, 255, 0.14) !important;
-          color: #ffffff !important;
-          transform: translateX(4px);
-        }
-        .sidebar-item-btn.active-tab {
-          transform: scale(1.01);
-          box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.25) !important;
-        }
-        .sidebar-item-btn.active-tab i { color: #1d4ed8 !important; }
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
-      `}</style>
 
       {sidebarOpen && (
         <div
@@ -267,112 +331,62 @@ export const AdminLayout = ({ onExitAdmin }) => {
         </div>
       )}
 
-      {/* SIDEBAR */}
-      <aside
-        className={`d-flex flex-column justify-content-between p-3 flex-shrink-0 ${
-          sidebarOpen ? "position-fixed top-0 start-0 h-100 shadow-2xl" : "d-none d-lg-flex position-relative h-100"
-        }`}
-        style={{
-          width: "275px",
-          minWidth: "275px",
-          maxWidth: "275px",
-          background: "linear-gradient(195deg, #1e40af 0%, #1e3a8a 60%, #172554 100%)",
-          boxShadow: "6px 0 28px rgba(15, 23, 42, 0.16)",
-          zIndex: 1050,
-        }}
-      >
-        <div className="d-flex flex-column position-relative z-1 overflow-hidden">
-          {/* Brand Header */}
-          <div className="d-flex align-items-center justify-content-between px-2 py-2 mb-3">
-            <div className="d-flex align-items-center gap-3 overflow-hidden">
-              <div
-                className="d-flex align-items-center justify-content-center bg-white shadow-sm flex-shrink-0"
-                style={{
-                  width: "44px",
-                  height: "44px",
-                  borderRadius: "16px",
-                  padding: "5px",
-                }}
-              >
-                <img src={logoImg} alt="Logo" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-              </div>
-              <div className="overflow-hidden">
-                <h6 className="mb-0 fw-black text-white" style={{ fontSize: "17px" }}>TUNA Quản trị</h6>
-              </div>
-            </div>
+      {/* SIDEBAR [UI-NAV1] */}
+      <aside className={`sb ${sidebarOpen ? "is-drawer" : "d-none d-lg-flex"}`} aria-label="Menu quản trị">
+        <div className="sb-brand">
+          <img src={platformInfo.school?.logoUrl || logoImg} alt="" onError={(e) => { e.currentTarget.src = logoImg; }} />
+          <div className="min-vw-0">
+            <b>TUNA</b>
+            <small>Quản trị{schoolLabel ? ` · ${schoolLabel}` : ""}</small>
           </div>
-
-          {/* Profile Card */}
-          <div
-            className="p-3 mb-3 text-white position-relative shadow-sm"
-            style={{
-              backgroundColor: "rgba(255, 255, 255, 0.08)",
-              backdropFilter: "blur(12px)",
-              border: "1px solid rgba(255, 255, 255, 0.16)",
-              borderRadius: "18px",
-            }}
-          >
-            <div className="text-white fw-bold" style={{ fontSize: "14px" }}>
-              {currentAdmin.full_name || currentAdmin.name || "Giảng viên TUNA"}
-            </div>
-            <div style={{ color: "#bfdbfe", fontSize: "13px" }} title={currentAdmin.email || currentAdmin.username}>{roleMeta.text}</div>
-          </div>
-
-          {/* Menu Items */}
-          <div className="d-flex flex-column gap-1.5 overflow-y-auto pe-1 custom-scrollbar" style={{ maxHeight: "calc(100vh - 295px)" }}>
-            {/* Chỉ hiện mục dùng được; handleTabChange vẫn chặn quyền như trước */}
-            {allMenuItems.filter((item) => item.roles.includes(currentAdmin.role)).map((item) => {
-              const isActive = activeTab === item.id;
-
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleTabChange(item.id)}
-                  className={`btn text-start d-flex align-items-center border-0 position-relative sidebar-item-btn ${
-                    isActive ? "active-tab" : ""
-                  }`}
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "13px",
-                    fontSize: "14px",
-                    fontWeight: isActive ? "700" : "600",
-                    color: isActive ? "#1e40af" : "rgba(241, 245, 249, 0.88)",
-                    backgroundColor: isActive ? "#ffffff" : "transparent",
-                  }}
-                  aria-current={isActive ? "page" : undefined}
-                >
-                  <i
-                    className={`bi ${item.icon}`}
-                    style={{
-                      fontSize: "16px",
-                      marginRight: "11px",
-                      color: isActive ? "#1e40af" : "rgba(191, 219, 254, 0.75)",
-                    }}
-                  ></i>
-                  <span className="flex-grow-1">{item.label}</span>
-                  {item.badge > 0 && (
-                    <span
-                      className="badge rounded-pill bg-rose-500 text-white ms-auto me-1 shadow-sm"
-                      style={{ fontSize: "12px", padding: "3px 6.5px", fontWeight: "800" }}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {sidebarOpen && (
+            <button type="button" className="sb-close d-lg-none" onClick={() => setSidebarOpen(false)} aria-label="Đóng menu">
+              <i className="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          )}
         </div>
 
-        {/* Footer Sidebar */}
-        <div className="pt-3 d-flex flex-column gap-2 position-relative z-1" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.12)" }}>
-          <button
-            onClick={handleLogout}
-            className="btn text-start d-flex align-items-center border-0 px-3 py-2.5 text-white"
-            style={{ backgroundColor: "rgba(239, 68, 68, 0.22)", fontSize: "13px", fontWeight: "700", borderRadius: "12px" }}
-          >
-            <i className="bi bi-box-arrow-right me-2.5 fs-6 text-rose-300"></i>
-            <span>Đăng xuất</span>
+        <nav className="sb-nav">
+          {visibleMenu.map((item) => {
+            if (!item.children) return renderItem(item);
+            const open = isGroupOpen(item);
+            const count = groupBadge(item);
+            const hasActive = item.children.some((c) => c.id === activeTab);
+            return (
+              <div key={item.id}>
+                <button
+                  type="button"
+                  className={`sb-item${hasActive && !open ? " is-active" : ""}`}
+                  aria-expanded={open}
+                  aria-controls={`${item.id}-list`}
+                  onClick={() => toggleGroup(item)}
+                >
+                  <i className={`bi ${item.icon}`} aria-hidden="true"></i>
+                  <span className="sb-label">{item.label}</span>
+                  {count > 0 && !open && <span className="sb-badge" aria-label={`${count} chờ xử lý`}>{count}</span>}
+                  <i className="bi bi-chevron-right sb-chev" aria-hidden="true"></i>
+                </button>
+                {open && (
+                  <div className="sb-sub" id={`${item.id}-list`}>
+                    {item.children.map((c) => renderItem(c, true))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="sb-foot">
+          <div className="sb-user" title={currentAdmin.email || currentAdmin.username}>
+            <span className="sb-avatar" aria-hidden="true">{displayName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase() || "T"}</span>
+            <div className="min-vw-0">
+              <b>{displayName}</b>
+              <small>{roleText}</small>
+            </div>
+          </div>
+          <button type="button" onClick={handleLogout} className="sb-item sb-logout">
+            <i className="bi bi-box-arrow-right" aria-hidden="true"></i>
+            <span className="sb-label">Đăng xuất</span>
           </button>
         </div>
       </aside>
@@ -550,6 +564,9 @@ export const AdminLayout = ({ onExitAdmin }) => {
           {activeTab === "community" && <ManageCommunity />}
           {activeTab === "staff" && currentAdmin.role === "super_admin" && <ManageStaff />}
           {activeTab === "ai" && currentAdmin.role === "super_admin" && <ManageAI />}
+          {activeTab === "audit" && currentAdmin.role === "super_admin" && <ManageAuditLogs />}
+          {activeTab === "questions" && <ManageQuestionReview onCountChange={setSuspectCount} />}
+          {activeTab === "schools" && platformInfo.isPlatformAdmin && <ManageSchools />}
         </main>
       </div>
     </div>

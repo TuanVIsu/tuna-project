@@ -120,6 +120,32 @@ const getAuthUserId = (req) => {
 
 const isAdminToken = (req) => ADMIN_ROLES.includes(req.user?.role);
 
+// [PF1] Quản trị hệ thống (người vận hành TUNA, quản lý MỌI trường) = super_admin có email nằm trong
+// biến môi trường PLATFORM_ADMIN_EMAILS (cách nhau dấu phẩy). Không cấp được qua giao diện hay CSDL.
+// Email đọc lại từ CSDL mỗi lần, không tin email trong token.
+const platformAdminEmails = () =>
+  new Set(
+    String(process.env.PLATFORM_ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+const isPlatformEmail = (email) => !!email && platformAdminEmails().has(String(email).trim().toLowerCase());
+
+const platformCheck = async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(`SELECT email FROM users WHERE id = $1 LIMIT 1`, [req.user.id]);
+    if (!isPlatformEmail(rows[0]?.email)) {
+      return res.status(403).json({ success: false, message: 'Chỉ quản trị hệ thống mới thực hiện được thao tác này!' });
+    }
+    req.user.email = rows[0].email;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+const requirePlatformAdmin = [...requireSuperAdmin, platformCheck];
+
 module.exports = {
   signStudentToken,
   RENEWED_TOKEN_HEADER,
@@ -132,6 +158,8 @@ module.exports = {
   requireUser,
   requireAdmin,
   requireSuperAdmin,
+  requirePlatformAdmin,
+  isPlatformEmail,
   getAuthUserId,
   isAdminToken,
 };

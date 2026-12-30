@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Menu admin mới, quản lý trường, nhật ký quản trị, duyệt câu hỏi bị nghi sai (UI-NAV1, PF1, AUD1, QR1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UI-NAV1 | Menu trái kiểu sáng: nền trắng, icon nét, mục đang chọn nền xanh nhạt, số chờ duyệt màu cam. 9 mục gom thành 6: Tổng quan, **Đào tạo** (Ngành, Khung CTĐT, TKB), Sinh viên, **Học liệu & câu hỏi**, Thảo luận, **Hệ thống** (chỉ super admin). Nhóm bấm để mở/gập, tự mở khi chuyển tới trang con; nhóm gập vẫn hiện tổng số chờ. Tên + vai trò và nút Đăng xuất xuống cuối; đầu menu hiện tên ngắn của trường | `tuna_admin/src/admin/AdminLayout.jsx`, `admin.css` (Phần 5) |
+| PF1 | Trang **Trường & tên miền** cho quản trị hệ thống (super admin có email trong biến mới `PLATFORM_ADMIN_EMAILS`): xem trường + số SV/quản trị; thêm trường mới (trường + đuôi email + super admin đầu tiên trong một giao dịch, trả mật khẩu tạm một lần); sửa tên/màu/logo; thêm/xóa đuôi email (chặn Gmail…, chặn đuôi trùng hoặc chồng lấn tên miền trường khác, không xóa đuôi cuối); thêm/sửa/ẩn cơ sở; tạm ngưng/mở lại (gõ lại mã trường, không tự khóa trường mình). Chưa chạy `a2_truoc_khi_them_truong.sql` thì từ chối thêm trường thứ hai. Sửa câu kiểm tra cuối của script đó (trước luôn ra `con_sot = 1` vì khớp nhầm khóa chính `questions_pkey`) | `tuna_server/routes/platform.routes.js` (mới), `middlewares/auth.js` (`requirePlatformAdmin`), `server.js`, `scripts/a2_truoc_khi_them_truong.sql`, `.env.example`; `tuna_admin/src/admin/ManageSchools.jsx` (mới) |
+| AUD1 | Trang **Nhật ký quản trị** (super admin): ai làm gì, lúc nào; tìm, lọc theo loại và ngày, 30 dòng/trang; chỉ thấy nhật ký trường mình. Ghi thêm nhật ký cho duyệt/từ chối/sửa/xóa SV, tạo/sửa/khóa/xóa tài khoản quản trị, duyệt cấp quyền, đặt lại mật khẩu, mọi thao tác quản lý trường và duyệt câu hỏi | `tuna_server/utils/audit.js` (mới), `routes/admin.routes.js` (`GET /audit-logs`), `users.routes.js`, `staff.routes.js`; `tuna_admin/src/admin/ManageAuditLogs.jsx` (mới) |
+| QR1 | Trang **Câu hỏi cần duyệt**: câu AI bị tự ngừng phát (≥ 20 lượt, < 10% đúng) kèm tỉ lệ đúng và % sinh viên chọn từng phương án; sửa câu/đáp án rồi phát lại, xác nhận đáp án đúng, hoặc ẩn hẳn; tab Đã ẩn để phát lại. Câu đã duyệt không bị tự đánh dấu lại. Chỉ hiện câu thuộc ngân hàng công khai (câu từ tài liệu riêng của SV không lộ) | `tuna_server/routes/questionReview.routes.js` (mới), `routes/exams.routes.js`; `tuna_admin/src/admin/ManageQuestionReview.jsx` (mới) |
+
+**Triển khai:** không đổi cấu trúc CSDL. Trên Render, service `tuna_server` thêm biến `PLATFORM_ADMIN_EMAILS` = email của bạn (tài khoản super_admin), rồi deploy lại server và admin. Test: 269/269 (thêm 23 ca TC-PF, TC-QR, TC-AU, TC-PF14).
+
 ### [30/12/2026 +07:00] Vá lỗ hổng thư viện, web lên Vite 8, chat không còn nối lại liên tục, dọn code OTP cũ (DEP2, CHAT-SOCK1, OTP-RM1)
 
 | Mã | Thay đổi | Nơi áp dụng |

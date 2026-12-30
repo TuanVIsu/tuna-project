@@ -937,3 +937,35 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     ngắt kết nối; tin gửi tới đúng lúc đó bị lỡ. Các giá trị này chỉ cần đọc lúc có sự kiện, nên đọc từ ref luôn mới nhất mà không phải nối lại.
   - message_recalled trước đọc previewMsgContext trực tiếp (giá trị cũ khi đã bỏ khỏi danh sách phụ thuộc), nên đổi sang dạng setState(prev => …) như message_deleted.
 [30/12/2026] OTP-RM1 — Vẫn xóa khóa tuna_login_prefill: máy đã dùng màn OTP cũ còn lưu email/MSSV trong máy; không xóa thì nằm đó mãi.
+
+[30/12/2026] PF1 — Vì sao quyền quản trị hệ thống lấy từ biến môi trường thay vì thêm vai trò trong CSDL?
+  - super_admin hiện là quản trị CỦA MỘT TRƯỜNG (users.school_id). Người quản lý mọi trường phải là một cấp khác, nếu không super_admin
+    trường B cũng thêm/khóa được trường A.
+  - Ghi vào CSDL thì ai sửa được bảng users (kể cả qua một lỗi ở trang Nhân sự) là tự nâng được quyền. Biến môi trường chỉ người có quyền
+    vào Render mới đổi được, không đổi cấu trúc CSDL (giữ users_role_check), và gỡ quyền chỉ cần sửa biến.
+  - Email đọc lại từ CSDL ở mỗi yêu cầu (không tin email trong token): đổi email tài khoản hay xóa khỏi danh sách là mất quyền ngay.
+[30/12/2026] PF1 — Vì sao thêm trường làm trong một giao dịch và kèm luôn super admin đầu tiên?
+  - Trường không có đuôi email thì SV không vào được; không có quản trị thì không ai duyệt SV. Ba thứ phải có cùng lúc.
+  - Lỗi ở bất kỳ bước nào (đuôi đã thuộc trường khác, email admin đã có) thì ROLLBACK, không để lại trường "mồ côi" phải xóa tay.
+  - Khi đã có từ 2 trường, Gmail không tự gán vào trường nào (auth.routes) nên admin đầu tiên phải được tạo sẵn ở đây.
+[30/12/2026] PF1 — Vì sao chặn đuôi email "chồng lấn"?
+  - Server chọn trường theo đuôi DÀI NHẤT khớp email. CTUT khai ctuet.edu.vn có nhận tên miền con; nếu trường khác khai student.ctuet.edu.vn
+    thì từ đó SV CTUT mới bị gán sang trường kia (bộ test bắt được đúng trường hợp này). Ngược lại khai edu.vn (bao lấy) thì
+    hút mọi email .edu.vn chưa có trường. Vì vậy chặn trùng, tên miền con của trường khác, và tên miền cha của trường khác.
+  - Không có nút xóa trường: CSDL đã chặn (ON DELETE RESTRICT), và xóa trường là xóa dữ liệu học tập của cả trường. Tạm ngưng giữ nguyên dữ liệu.
+[30/12/2026] PF1 — Lỗi câu kiểm tra con_sot trong a2_truoc_khi_them_truong.sql
+  - Câu cũ dò chữ 'question' trong toàn bộ câu định nghĩa chỉ mục; "CREATE UNIQUE INDEX questions_pkey ON public.questions (id)" chứa chữ đó ở
+    TÊN BẢNG nên luôn bị đếm, kết quả luôn là 1 dù script đã chạy đúng. Sửa sang so tên cột thật của chỉ mục (pg_attribute + indkey).
+  - Phần thay đổi cấu trúc của script giữ nguyên; chỉ câu SELECT kiểm tra ở cuối đổi.
+[30/12/2026] AUD1 — Vì sao ghi nhật ký qua một hàm chung và nuốt lỗi?
+  - Trước đây mỗi route tự viết INSERT (thiếu ở hầu hết thao tác). Hàm chung giữ một kiểu ghi, cắt độ dài cho vừa cột.
+  - Ghi nhật ký hỏng không được làm hỏng thao tác chính (đã duyệt SV thì phải báo thành công); lỗi chỉ ra console.
+  - Thao tác quản lý trường ghi vào nhật ký của TRƯỜNG BỊ TÁC ĐỘNG, để quản trị trường đó thấy hệ thống đã làm gì với trường mình;
+    RLS vẫn giữ mỗi trường chỉ đọc nhật ký của mình.
+[30/12/2026] QR1 — Vì sao câu đã duyệt không bị đánh dấu lại, và vì sao chỉ hiện câu công khai?
+  - Lượt làm cũ được chấm theo đáp án cũ (sai) nên tỉ lệ đúng vẫn thấp sau khi sửa; nếu không loại câu đã duyệt (is_verified) thì lượt làm kế tiếp
+    lại đẩy câu về "nghi sai". Giữ lượt làm cũ vì chúng là lịch sử học tập của SV (luật gợi ý và lịch WRR dùng).
+  - Câu sinh từ tài liệu riêng của SV mang nội dung riêng; admin không có lý do xem. Dùng cùng điều kiện công khai như ngân hàng chung.
+[30/12/2026] UI-NAV1 — Vì sao gom nhóm và tự mở nhóm?
+  - 9 mục phẳng (sắp thành 12 với 3 trang mới) khó tìm; gom theo việc: đào tạo, nội dung, hệ thống. Nhóm gập vẫn hiện tổng số chờ để không bỏ sót.
+  - Có lối vào trang con từ chỗ khác (chuông, thẻ ở Tổng quan); mở nhóm trong handleTabChange để người dùng luôn thấy mình đang ở đâu.
