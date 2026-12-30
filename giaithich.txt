@@ -975,3 +975,11 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Tên/MSSV do SV tự khai; trong CSV, ô bắt đầu bằng "=" bị Excel chạy như công thức (CSV injection). File .xlsx do SheetJS ghi lưu chuỗi là ô chữ
     nên không chạy được; bộ test kiểm bằng một SV tên "=HYPERLINK(...)".
   - Tải file qua fetch + blob thay vì mở link trực tiếp: API cần header Authorization, đặt token vào URL sẽ lộ token trong lịch sử trình duyệt và log máy chủ.
+[30/12/2026] UI-NAV2 — Vì sao màu theo nhóm và chuyển động chỉ dùng CSS?
+  - Menu toàn xám khó phân biệt các vùng; mỗi nhóm một màu giúp mắt nhận ra mình đang ở khu nào (Đào tạo/Nội dung/Hệ thống) mà không cần đọc chữ.
+  - Màu truyền qua biến CSS (--c) đặt trên từng mục, nên chỉ một bộ class .sb-* phục vụ mọi màu, không phải viết CSS riêng cho 7 nhóm.
+  - Chuyển động dùng transition/keyframes CSS (không thêm thư viện): không tăng dung lượng, chạy trên GPU (transform/opacity), và tự tắt khi người dùng bật "giảm chuyển động".
+  - Nhóm con luôn có trong DOM để có hiệu ứng trượt (grid-template-rows 0fr -> 1fr); thuộc tính inert khi gập giúp phím Tab và trình đọc màn hình bỏ qua các mục bị ẩn.
+[30/12/2026] UI-QR2 — Vì sao bộ lọc trang Câu hỏi cần duyệt bị lệch?
+  - FilterSelect có nhãn "Môn" nằm phía trên ô chọn, nên khối này cao hơn nhóm nút "Bị nghi sai / Đã ẩn" và đáy hai khối không thẳng nhau.
+  - Cách sửa: đưa nhãn vào trong ô (label bọc select), cố định chiều cao 44px cho cả nhóm nút, ô môn và nút tải lại, rồi căn giữa theo chiều dọc. Trên điện thoại ô môn xuống hàng và chiếm hết bề ngang.

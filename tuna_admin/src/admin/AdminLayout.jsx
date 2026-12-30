@@ -19,6 +19,21 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
+// [UI-NAV2] Màu riêng cho từng khu vực: c = màu chính (nền ô icon khi chọn), t = chữ đậm (tương phản ≥ 4.5:1 trên nền nhạt), b = nền nhạt
+const TONES = {
+  blue: { c: "#2563eb", t: "#1d4ed8", b: "#e3ecff" },
+  violet: { c: "#7c3aed", t: "#6d28d9", b: "#efe7ff" },
+  teal: { c: "#0d9488", t: "#0f766e", b: "#d9f5f0" },
+  orange: { c: "#ea580c", t: "#c2410c", b: "#ffedd5" },
+  green: { c: "#16a34a", t: "#15803d", b: "#dcfce7" },
+  pink: { c: "#db2777", t: "#be185d", b: "#fce7f3" },
+  slate: { c: "#475569", t: "#334155", b: "#e2e8f0" },
+};
+const toneStyle = (tone) => {
+  const x = TONES[tone] || TONES.blue;
+  return { "--c": x.c, "--ct": x.t, "--cb": x.b };
+};
+
 // [UI-NAV1] Trang con thuộc nhóm menu nào (để tự mở nhóm khi chuyển tới trang đó, kể cả từ chuông/thẻ Tổng quan)
 const GROUP_OF = {
   majors: "g-training", curriculum: "g-training", schedules: "g-training",
@@ -224,27 +239,27 @@ export const AdminLayout = ({ onExitAdmin }) => {
   const BOTH = ["super_admin", "teacher"];
   const SUPER = ["super_admin"];
   const menuTree = [
-    { id: "dashboard", label: "Tổng quan", icon: "bi-grid", roles: BOTH },
+    { id: "dashboard", label: "Tổng quan", icon: "bi-grid-1x2", tone: "blue", roles: BOTH },
     {
-      id: "g-training", label: "Đào tạo", icon: "bi-mortarboard", roles: BOTH,
+      id: "g-training", label: "Đào tạo", icon: "bi-mortarboard", tone: "violet", roles: BOTH,
       children: [
         { id: "majors", label: "Ngành đào tạo", roles: BOTH },
         { id: "curriculum", label: "Khung chương trình", roles: BOTH },
         { id: "schedules", label: "Thời khóa biểu", roles: BOTH },
       ],
     },
-    { id: "users", label: "Sinh viên", icon: "bi-people", roles: BOTH, badge: studentPendingCount },
-    { id: "reports", label: "Báo cáo học tập", icon: "bi-bar-chart-line", roles: BOTH },
+    { id: "users", label: "Sinh viên", icon: "bi-people", tone: "teal", roles: BOTH, badge: studentPendingCount },
+    { id: "reports", label: "Báo cáo học tập", icon: "bi-bar-chart-line", tone: "orange", roles: BOTH },
     {
-      id: "g-content", label: "Học liệu & câu hỏi", icon: "bi-journal-text", roles: BOTH,
+      id: "g-content", label: "Học liệu & câu hỏi", icon: "bi-journal-text", tone: "green", roles: BOTH,
       children: [
         { id: "library", label: "Học liệu & đề thi", roles: BOTH },
         { id: "questions", label: "Câu hỏi cần duyệt", roles: BOTH, badge: suspectCount },
       ],
     },
-    { id: "community", label: "Thảo luận", icon: "bi-chat-square-text", roles: BOTH },
+    { id: "community", label: "Thảo luận", icon: "bi-chat-square-text", tone: "pink", roles: BOTH },
     {
-      id: "g-system", label: "Hệ thống", icon: "bi-gear", roles: SUPER,
+      id: "g-system", label: "Hệ thống", icon: "bi-gear", tone: "slate", roles: SUPER,
       children: [
         { id: "staff", label: "Tài khoản quản trị", roles: SUPER, badge: staffPendingCount },
         { id: "audit", label: "Nhật ký quản trị", roles: SUPER },
@@ -256,7 +271,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
   const canSee = (item) => item.roles.includes(currentAdmin.role) && (!item.platform || platformInfo.isPlatformAdmin);
   const visibleMenu = menuTree
     .filter(canSee)
-    .map((item) => (item.children ? { ...item, children: item.children.filter(canSee) } : item))
+    .map((item) => (item.children ? { ...item, children: item.children.filter(canSee).map((c) => ({ ...c, tone: item.tone, icon: item.icon })) } : item))
     .filter((item) => !item.children || item.children.length);
   const allMenuItems = visibleMenu.flatMap((item) => item.children || [item]);
   const groupBadge = (g) => g.children.reduce((sum, c) => sum + (c.badge || 0), 0);
@@ -267,7 +282,11 @@ export const AdminLayout = ({ onExitAdmin }) => {
   const displayName = currentAdmin.full_name || currentAdmin.name || "Giảng viên TUNA";
   const schoolLabel = platformInfo.school?.shortName || platformInfo.school?.code || "";
 
-  const renderItem = (item, sub = false) => {
+  const currentItem = allMenuItems.find((m) => m.id === activeTab) || allMenuItems[0];
+  // key theo số -> số đổi thì phần tử được tạo lại và chạy lại hiệu ứng bật
+  const badge = (n) => n > 0 && <span key={n} className="sb-badge" aria-label={`${n} chờ xử lý`}>{n}</span>;
+
+  const renderItem = (item, sub = false, i = 0) => {
     const isActive = activeTab === item.id;
     return (
       <button
@@ -275,11 +294,12 @@ export const AdminLayout = ({ onExitAdmin }) => {
         type="button"
         onClick={() => handleTabChange(item.id)}
         className={`sb-item${isActive ? " is-active" : ""}`}
+        style={{ ...toneStyle(item.tone), "--i": i }}
         aria-current={isActive ? "page" : undefined}
       >
-        {!sub && <i className={`bi ${item.icon}`} aria-hidden="true"></i>}
+        {sub ? <span className="sb-dot" aria-hidden="true"></span> : <span className="sb-ico" aria-hidden="true"><i className={`bi ${item.icon}`}></i></span>}
         <span className="sb-label">{item.label}</span>
-        {item.badge > 0 && <span className="sb-badge" aria-label={`${item.badge} chờ xử lý`}>{item.badge}</span>}
+        {badge(item.badge)}
       </button>
     );
   };
@@ -336,10 +356,10 @@ export const AdminLayout = ({ onExitAdmin }) => {
       {/* SIDEBAR [UI-NAV1] */}
       <aside className={`sb ${sidebarOpen ? "is-drawer" : "d-none d-lg-flex"}`} aria-label="Menu quản trị">
         <div className="sb-brand">
-          <img src={platformInfo.school?.logoUrl || logoImg} alt="" onError={(e) => { e.currentTarget.src = logoImg; }} />
+          <span className="sb-logo"><img src={platformInfo.school?.logoUrl || logoImg} alt="" onError={(e) => { e.currentTarget.src = logoImg; }} /></span>
           <div className="min-vw-0">
             <b>TUNA</b>
-            <small>Quản trị{schoolLabel ? ` · ${schoolLabel}` : ""}</small>
+            <span className="sb-tag">Quản trị{schoolLabel ? ` · ${schoolLabel}` : ""}</span>
           </div>
           {sidebarOpen && (
             <button type="button" className="sb-close d-lg-none" onClick={() => setSidebarOpen(false)} aria-label="Đóng menu">
@@ -358,21 +378,23 @@ export const AdminLayout = ({ onExitAdmin }) => {
               <div key={item.id}>
                 <button
                   type="button"
-                  className={`sb-item${hasActive && !open ? " is-active" : ""}`}
+                  className={`sb-item${hasActive && !open ? " is-active" : ""}${hasActive ? " has-active" : ""}`}
+                  style={toneStyle(item.tone)}
                   aria-expanded={open}
                   aria-controls={`${item.id}-list`}
                   onClick={() => toggleGroup(item)}
                 >
-                  <i className={`bi ${item.icon}`} aria-hidden="true"></i>
+                  <span className="sb-ico" aria-hidden="true"><i className={`bi ${item.icon}`}></i></span>
                   <span className="sb-label">{item.label}</span>
-                  {count > 0 && !open && <span className="sb-badge" aria-label={`${count} chờ xử lý`}>{count}</span>}
+                  {!open && badge(count)}
                   <i className="bi bi-chevron-right sb-chev" aria-hidden="true"></i>
                 </button>
-                {open && (
-                  <div className="sb-sub" id={`${item.id}-list`}>
-                    {item.children.map((c) => renderItem(c, true))}
+                {/* Luôn vẽ danh sách con để trượt mở/gập mượt; khi gập thì inert: không bấm, không Tab tới được */}
+                <div className={`sb-collapse${open ? " is-open" : ""}`} id={`${item.id}-list`} inert={!open}>
+                  <div className="sb-sub">
+                    {item.children.map((c, i) => renderItem(c, true, i))}
                   </div>
-                )}
+                </div>
               </div>
             );
           })}
@@ -387,7 +409,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
             </div>
           </div>
           <button type="button" onClick={handleLogout} className="sb-item sb-logout">
-            <i className="bi bi-box-arrow-right" aria-hidden="true"></i>
+            <span className="sb-ico" aria-hidden="true"><i className="bi bi-box-arrow-right"></i></span>
             <span className="sb-label">Đăng xuất</span>
           </button>
         </div>
@@ -409,8 +431,9 @@ export const AdminLayout = ({ onExitAdmin }) => {
             >
               <i className="bi bi-list fs-5 text-slate-700"></i>
             </button>
-            <h1 className="mb-0 fw-bold" style={{ fontSize: "18px", color: "#0f172a" }}>
-              {allMenuItems.find((m) => m.id === activeTab)?.label || "Tổng quan"}
+            <h1 className="mb-0 fw-bold d-flex align-items-center gap-2" style={{ fontSize: "18px", color: "#0f172a" }}>
+              {currentItem && <span key={currentItem.id} className="hd-ico" style={toneStyle(currentItem.tone)} aria-hidden="true"><i className={`bi ${currentItem.icon}`}></i></span>}
+              {currentItem?.label || "Tổng quan"}
             </h1>
           </div>
 
@@ -557,6 +580,8 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
         {/* Nội dung View */}
         <main className="p-3 p-md-4 flex-grow-1 overflow-y-auto w-100" style={{ backgroundColor: "#F8FAFC" }}>
+          {/* [UI-NAV2] key theo trang -> mỗi lần chuyển trang nội dung hiện dần và trượt lên */}
+          <div key={activeTab} className="page-enter">
           {activeTab === "dashboard" && <AdminDashboard onNavigate={handleTabChange} currentAdmin={currentAdmin} />}
           {activeTab === "majors" && <ManageMajors />}
           {activeTab === "curriculum" && <ManageCurriculum />}
@@ -570,6 +595,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
           {activeTab === "reports" && <ManageReports />}
           {activeTab === "questions" && <ManageQuestionReview onCountChange={setSuspectCount} />}
           {activeTab === "schools" && platformInfo.isPlatformAdmin && <ManageSchools />}
+          </div>
         </main>
       </div>
     </div>

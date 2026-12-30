@@ -2,7 +2,6 @@
 // Câu bị nghi sai đã ngừng phát cho sinh viên. Admin xem đáp án sinh viên hay chọn, rồi: sửa & phát lại / giữ nguyên / ẩn hẳn.
 import { useCallback, useEffect, useState } from "react";
 import { useBusy } from "./useBusy";
-import { FilterSelect } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
@@ -82,27 +81,36 @@ export const ManageQuestionReview = ({ onCountChange }) => {
     <div className="d-flex flex-column gap-3">
       <AdminToast toast={toast} onClose={hideToast} />
 
-      <div className="panel d-flex flex-column gap-2">
-        <div className="bar">
+      {/* [UI-QR2] Một hàng: nhóm trạng thái + ô môn cùng cao 44px, căn giữa theo chiều dọc; nhãn "Môn" nằm trong ô */}
+      <div className="panel d-flex flex-column gap-3">
+        <div className="qr-bar">
           <div className="pills" role="group" aria-label="Trạng thái">
-            {[["suspect", "Bị nghi sai"], ["hidden", "Đã ẩn"]].map(([k, label]) => (
+            {[["suspect", "Bị nghi sai", "bi-exclamation-triangle"], ["hidden", "Đã ẩn", "bi-eye-slash"]].map(([k, label, icon]) => (
               <button key={k} type="button" className="pill" aria-pressed={status === k} onClick={() => { setStatus(k); setSubject(""); setPage(1); }}>
-                {label}{data.counts?.[k] > 0 && <span className="count" style={k === "hidden" ? { background: "#64748b" } : undefined}>{data.counts[k]}</span>}
+                <i className={`bi ${icon}`} aria-hidden="true"></i>{label}
+                {data.counts?.[k] > 0 && <span className="count" style={k === "hidden" ? { background: "#64748b" } : undefined}>{data.counts[k]}</span>}
               </button>
             ))}
           </div>
-          <div style={{ minWidth: 220 }}>
-            <FilterSelect label="Môn" value={subject} onChange={(v) => { setSubject(v); setPage(1); }}>
+          <label className="qr-select">
+            <span>Môn</span>
+            <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(1); }} className="form-select">
               <option value="">Tất cả môn</option>
-              {data.subjects.map((s) => <option key={s.subject} value={s.subject}>{s.subject} ({s.n})</option>)}
-            </FilterSelect>
-          </div>
+              {data.subjects.map((x) => <option key={x.subject} value={x.subject}>{x.subject} ({x.n})</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-light border rounded-3 ms-md-auto qr-refresh" onClick={load} disabled={loading} aria-label="Tải lại">
+            <i className={`bi bi-arrow-clockwise${loading ? " qr-spin" : ""}`} aria-hidden="true"></i>
+          </button>
         </div>
-        <small className="text-slate-500">
-          {status === "suspect"
-            ? "Câu do AI tạo, có từ 20 lượt làm mà dưới 10% làm đúng, đã tự ngừng phát. Thường do AI ghi sai đáp án. Câu bạn đã sửa hoặc giữ nguyên sẽ không bị đánh dấu lại."
-            : "Câu đã ẩn không được phát cho sinh viên. Có thể phát lại bất cứ lúc nào."}
-        </small>
+        <div className="qr-note">
+          <i className="bi bi-info-circle" aria-hidden="true"></i>
+          <span>
+            {status === "suspect"
+              ? "Câu do AI tạo, có từ 20 lượt làm mà dưới 10% làm đúng, đã tự ngừng phát. Thường do AI ghi sai đáp án. Câu bạn đã sửa hoặc giữ nguyên sẽ không bị đánh dấu lại."
+              : "Câu đã ẩn không được phát cho sinh viên. Có thể phát lại bất cứ lúc nào."}
+          </span>
+        </div>
       </div>
 
       {loading && data.data.length === 0 ? (
@@ -117,17 +125,23 @@ export const ManageQuestionReview = ({ onCountChange }) => {
           const totalPicks = Object.values(q.picks || {}).reduce((a, b) => a + b, 0);
           const busy = isBusy(`st-${q.id}`);
           return (
-            <article key={q.id} className="panel d-flex flex-column gap-2">
+            <article key={q.id} className={`panel qr-card${status === "hidden" ? " is-hidden" : ""} d-flex flex-column gap-2`}>
               <div className="d-flex flex-wrap align-items-center gap-2">
-                <span className="chip">{q.subject}</span>
-                <span className="chip">{q.difficulty}</span>
-                <span className="stat-row ms-auto">
-                  <span><b>{q.attempts}</b> lượt</span>
-                  <span>Đúng <b style={{ color: q.correctRate != null && q.correctRate < 10 ? "#b91c1c" : undefined }}>{q.correctRate ?? "—"}%</b></span>
-                  <span>#{q.id}</span>
+                <span className="chip chip-subject"><i className="bi bi-book" aria-hidden="true"></i>{q.subject}</span>
+                {q.difficulty && <span className="chip">{q.difficulty}</span>}
+                <span className="qr-stats ms-auto">
+                  {q.attempts > 0 ? (
+                    <>
+                      <span><i className="bi bi-people" aria-hidden="true"></i><b>{q.attempts}</b> lượt</span>
+                      <span className={q.correctRate < 10 ? "is-bad" : ""}><i className="bi bi-check2-circle" aria-hidden="true"></i>Đúng <b>{q.correctRate}%</b></span>
+                    </>
+                  ) : (
+                    <span className="text-slate-500">Chưa có lượt làm</span>
+                  )}
+                  <span className="qr-id">#{q.id}</span>
                 </span>
               </div>
-              <p className="mb-1 fw-semibold text-slate-900" style={{ fontSize: 15, whiteSpace: "pre-wrap" }}>{q.question}</p>
+              <p className="mb-1 fw-semibold text-slate-900" style={{ fontSize: 15.5, whiteSpace: "pre-wrap", lineHeight: 1.45 }}>{q.question}</p>
               <div className="d-flex flex-column gap-1">
                 {q.options.map((o, i) => {
                   const L = LETTERS[i];
@@ -135,8 +149,8 @@ export const ManageQuestionReview = ({ onCountChange }) => {
                   const pct = totalPicks ? Math.round((n / totalPicks) * 100) : 0;
                   return (
                     <div key={L} className={`opt-line${q.answer === L ? " is-key" : ""}`}>
-                      <b style={{ width: 18 }}>{L}</b>
-                      <span className="flex-grow-1">{optText(o)}{q.answer === L && <small className="ms-2">(đáp án hiện tại)</small>}</span>
+                      <span className="opt-letter">{L}</span>
+                      <span className="flex-grow-1">{optText(o)}{q.answer === L && <span className="opt-tag">Đáp án hiện tại</span>}</span>
                       {totalPicks > 0 && (
                         <span className="d-flex align-items-center gap-2 flex-shrink-0" style={{ width: 130 }} title={`${n} lượt chọn`}>
                           <span className="opt-bar flex-grow-1"><span style={{ width: `${pct}%` }}></span></span>
@@ -147,8 +161,8 @@ export const ManageQuestionReview = ({ onCountChange }) => {
                   );
                 })}
               </div>
-              {q.explain && <small className="text-slate-600"><b>Giải thích:</b> {q.explain}</small>}
-              <div className="d-flex flex-wrap gap-2 pt-1">
+              {q.explain && <div className="qr-explain"><b>Giải thích:</b> {q.explain}</div>}
+              <div className="d-flex flex-wrap gap-2 pt-2 border-top mt-1">
                 <button type="button" className="btn btn-sm btn-primary rounded-3" disabled={busy} onClick={() => setEditing({ id: q.id, question: q.question, options: q.options.map(optText), answer: q.answer, explain: q.explain || "" })}>
                   <i className="bi bi-pencil me-1" aria-hidden="true"></i>Sửa & phát lại
                 </button>

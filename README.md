@@ -21,6 +21,13 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Menu admin có màu + chuyển động, căn lại trang Câu hỏi cần duyệt (UI-NAV2, UI-QR2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UI-NAV2 | Mỗi nhóm menu một màu (Tổng quan xanh dương, Đào tạo tím, Sinh viên xanh ngọc, Báo cáo cam, Nội dung xanh lá, Cộng đồng hồng, Hệ thống xám); mục đang mở có thanh màu bên trái và ô biểu tượng tô đặc; nhóm mở/gập trượt mượt, mục con hiện lần lượt; số chờ duyệt "nảy" khi thay đổi; tiêu đề trang có biểu tượng cùng màu; nội dung trang hiện dần khi chuyển mục. Tắt hết chuyển động khi máy bật "giảm chuyển động" | `tuna_admin/src/admin/AdminLayout.jsx`, `admin.css` (Phần 5) |
+| UI-QR2 | Bộ lọc trang **Câu hỏi cần duyệt** nằm một hàng, cùng cao 44px: nhóm "Bị nghi sai / Đã ẩn" (có biểu tượng), ô "Môn" (nhãn nằm trong ô), nút tải lại. Ghi chú thành khung thông tin. Thẻ câu hỏi: viền trái màu theo trạng thái, chữ cái A–D trong ô vuông, nhãn "Đáp án hiện tại", giải thích trong khung vàng nhạt, câu chưa ai làm ghi "Chưa có lượt làm" thay vì "0 lượt · —%" | `tuna_admin/src/admin/ManageQuestionReview.jsx`, `admin.css` |
+
 ### [30/12/2026 +07:00] Báo cáo học tập + xuất Excel (RP1)
 
 | Mã | Thay đổi | Nơi áp dụng |
