@@ -89,7 +89,8 @@ export const AdminLayout = ({ onExitAdmin }) => {
             category: "user",
             title: `Sinh viên: ${u.name || "Chưa rõ"}`,
             desc: `Xin vào lớp ${u.className || "Chưa rõ"} (MSSV: ${u.studentCode || "Chưa có"})`,
-            time: u.createdAt ? new Date(u.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "Vừa gửi",
+            // server có thể trả ngày đã định dạng sẵn (dd/mm/yyyy), khi đó dùng luôn thay vì hiện "Invalid Date"
+            time: Number.isNaN(Date.parse(u.createdAt)) ? u.createdAt || "Vừa gửi" : new Date(u.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }),
             targetTab: "users",
           }));
         }
@@ -155,8 +156,8 @@ export const AdminLayout = ({ onExitAdmin }) => {
     if ((tabId === "staff" || tabId === "ai") && !isSuperAdmin) {
       setAccessDeniedMessage(
         tabId === "staff"
-          ? "Bạn không có quyền truy cập 'Tài khoản & Phê duyệt Staff'. Chức năng này chỉ dành cho Super Admin!"
-          : "Bạn không có quyền can thiệp 'Hệ thống AI & Quản lý Token'. Chức năng này chỉ dành cho Super Admin!"
+          ? "Chỉ quản trị viên chính mới mở được mục Tài khoản quản trị."
+          : "Chỉ quản trị viên chính mới mở được mục Cài đặt AI."
       );
       return;
     }
@@ -182,20 +183,20 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
   // Danh mục menu phân quyền: Chỉ còn super_admin và teacher
   const allMenuItems = [
-    { id: "dashboard", label: "Tổng quan hệ thống", icon: "bi-grid-1x2-fill", roles: ["super_admin", "teacher"] },
-    { id: "majors", label: "Quản lý Ngành & Kỳ", icon: "bi-diagram-3-fill", roles: ["super_admin", "teacher"] },
-    { id: "curriculum", label: "Khung CTĐT & Kế hoạch", icon: "bi-journal-bookmark-fill", roles: ["super_admin", "teacher"] },
-    { id: "schedules", label: "Thời khóa biểu & Thi", icon: "bi-calendar3", roles: ["super_admin", "teacher"] },
-    { id: "users", label: "Sinh viên & Phê duyệt", icon: "bi-people-fill", roles: ["super_admin", "teacher"], badge: studentPendingCount },
-    { id: "library", label: "Học liệu & Đề thi", icon: "bi-collection-play-fill", roles: ["super_admin", "teacher"] },
-    { id: "community", label: "Kiểm duyệt Thảo luận", icon: "bi-chat-square-text-fill", roles: ["super_admin", "teacher"] },
-    { id: "staff", label: "Tài khoản & Phê duyệt", icon: "bi-person-badge-fill", roles: ["super_admin"], badge: staffPendingCount },
-    { id: "ai", label: "Hệ thống AI & Token", icon: "bi-cpu-fill", roles: ["super_admin"] },
+    { id: "dashboard", label: "Tổng quan", icon: "bi-grid-1x2-fill", roles: ["super_admin", "teacher"] },
+    { id: "majors", label: "Ngành đào tạo", icon: "bi-diagram-3-fill", roles: ["super_admin", "teacher"] },
+    { id: "curriculum", label: "Khung chương trình", icon: "bi-journal-bookmark-fill", roles: ["super_admin", "teacher"] },
+    { id: "schedules", label: "Thời khóa biểu", icon: "bi-calendar3", roles: ["super_admin", "teacher"] },
+    { id: "users", label: "Sinh viên", icon: "bi-people-fill", roles: ["super_admin", "teacher"], badge: studentPendingCount },
+    { id: "library", label: "Học liệu & đề thi", icon: "bi-collection-play-fill", roles: ["super_admin", "teacher"] },
+    { id: "community", label: "Thảo luận", icon: "bi-chat-square-text-fill", roles: ["super_admin", "teacher"] },
+    { id: "staff", label: "Tài khoản quản trị", icon: "bi-person-badge-fill", roles: ["super_admin"], badge: staffPendingCount },
+    { id: "ai", label: "Cài đặt AI", icon: "bi-cpu-fill", roles: ["super_admin"] },
   ];
 
   const getRoleBadge = (role) => {
     if (role === "super_admin") {
-      return { text: "Super Admin", bg: "rgba(255, 255, 255, 0.22)", color: "#ffffff", border: "rgba(255, 255, 255, 0.4)" };
+      return { text: "Quản trị viên", bg: "rgba(255, 255, 255, 0.22)", color: "#ffffff", border: "rgba(255, 255, 255, 0.4)" };
     }
     return { text: "Giảng viên", bg: "rgba(147, 197, 253, 0.22)", color: "#bfdbfe", border: "rgba(147, 197, 253, 0.4)" };
   };
@@ -229,8 +230,8 @@ export const AdminLayout = ({ onExitAdmin }) => {
 
       {sidebarOpen && (
         <div
-          className="position-fixed top-0 start-0 w-100 h-100 bg-slate-900 bg-opacity-60 backdrop-blur-sm d-lg-none"
-          style={{ zIndex: 1040, backdropFilter: "blur(4px)" }}
+          className="position-fixed top-0 start-0 w-100 h-100 d-lg-none"
+          style={{ zIndex: 1040, backgroundColor: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(4px)" }}
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -296,13 +297,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                 <img src={logoImg} alt="Logo" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
               </div>
               <div className="overflow-hidden">
-                <h6 className="mb-0 fw-black text-white text-truncate d-flex align-items-center gap-1.5" style={{ fontSize: "15px" }}>
-                  TUNA Portal
-                  <span className="badge rounded-pill bg-blue-400 text-slate-950 px-1.5 py-0.5" style={{ fontSize: "11px" }}>PRO</span>
-                </h6>
-                <span style={{ color: "rgba(191, 219, 254, 0.8)", fontSize: "11px", fontWeight: "600" }}>
-                  Quản Trị Đào Tạo
-                </span>
+                <h6 className="mb-0 fw-black text-white" style={{ fontSize: "17px" }}>TUNA Quản trị</h6>
               </div>
             </div>
           </div>
@@ -317,40 +312,17 @@ export const AdminLayout = ({ onExitAdmin }) => {
               borderRadius: "18px",
             }}
           >
-            <div className="d-flex align-items-center justify-content-between mb-1.5">
-              <span style={{ fontSize: "11px", fontWeight: "800", color: "#93c5fd", letterSpacing: "0.8px" }}>
-                TÀI KHOẢN
-              </span>
-              <span
-                style={{
-                  fontSize: "11px",
-                  fontWeight: "700",
-                  padding: "2px 8px",
-                  borderRadius: "20px",
-                  backgroundColor: roleMeta.bg,
-                  color: roleMeta.color,
-                  border: `1px solid ${roleMeta.border}`,
-                }}
-              >
-                {roleMeta.text}
-              </span>
-            </div>
-            <div className="text-white fw-bold text-truncate" style={{ fontSize: "14px" }}>
+            <div className="text-white fw-bold" style={{ fontSize: "14px" }}>
               {currentAdmin.full_name || currentAdmin.name || "Giảng viên TUNA"}
             </div>
-            <div className="text-truncate mt-0.5" style={{ color: "rgba(224, 242, 254, 0.75)", fontSize: "11px" }}>
-              {currentAdmin.email || currentAdmin.username}
-            </div>
+            <div style={{ color: "#bfdbfe", fontSize: "13px" }} title={currentAdmin.email || currentAdmin.username}>{roleMeta.text}</div>
           </div>
 
           {/* Menu Items */}
           <div className="d-flex flex-column gap-1.5 overflow-y-auto pe-1 custom-scrollbar" style={{ maxHeight: "calc(100vh - 295px)" }}>
-            <span className="px-2 py-1 text-uppercase fw-extrabold" style={{ fontSize: "11px", color: "#93c5fd", opacity: 0.8, letterSpacing: "0.8px" }}>
-              Phân Hệ Quản Lý
-            </span>
-            {allMenuItems.map((item) => {
+            {/* Chỉ hiện mục dùng được; handleTabChange vẫn chặn quyền như trước */}
+            {allMenuItems.filter((item) => item.roles.includes(currentAdmin.role)).map((item) => {
               const isActive = activeTab === item.id;
-              const isLockedForTeacher = item.roles.length === 1 && item.roles[0] === "super_admin" && currentAdmin.role !== "super_admin";
 
               return (
                 <button
@@ -360,15 +332,14 @@ export const AdminLayout = ({ onExitAdmin }) => {
                     isActive ? "active-tab" : ""
                   }`}
                   style={{
-                    padding: "9.5px 12px",
+                    padding: "10px 12px",
                     borderRadius: "13px",
-                    fontSize: "13px",
-                    fontWeight: isActive ? "800" : "600",
-                    color: isActive ? "#1e40af" : isLockedForTeacher ? "rgba(241, 245, 249, 0.45)" : "rgba(241, 245, 249, 0.88)",
+                    fontSize: "14px",
+                    fontWeight: isActive ? "700" : "600",
+                    color: isActive ? "#1e40af" : "rgba(241, 245, 249, 0.88)",
                     backgroundColor: isActive ? "#ffffff" : "transparent",
-                    opacity: isLockedForTeacher ? 0.75 : 1,
                   }}
-                  title={isLockedForTeacher ? "Chức năng chỉ dành riêng cho Super Admin" : item.label}
+                  aria-current={isActive ? "page" : undefined}
                 >
                   <i
                     className={`bi ${item.icon}`}
@@ -378,19 +349,15 @@ export const AdminLayout = ({ onExitAdmin }) => {
                       color: isActive ? "#1e40af" : "rgba(191, 219, 254, 0.75)",
                     }}
                   ></i>
-                  <span className="text-truncate flex-grow-1">{item.label}</span>
-                  {isLockedForTeacher && (
-                    <i className="bi bi-lock-fill text-amber-300 ms-auto" style={{ fontSize: "12px" }}></i>
-                  )}
-                  {item.badge > 0 && !isLockedForTeacher && (
+                  <span className="flex-grow-1">{item.label}</span>
+                  {item.badge > 0 && (
                     <span
                       className="badge rounded-pill bg-rose-500 text-white ms-auto me-1 shadow-sm"
-                      style={{ fontSize: "11px", padding: "3px 6.5px", fontWeight: "800" }}
+                      style={{ fontSize: "12px", padding: "3px 6.5px", fontWeight: "800" }}
                     >
                       {item.badge}
                     </span>
                   )}
-                  {isActive && <i className="bi bi-chevron-right ms-auto fw-bold" style={{ fontSize: "11px", color: "#1e40af" }}></i>}
                 </button>
               );
             })}
@@ -405,7 +372,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
             style={{ backgroundColor: "rgba(239, 68, 68, 0.22)", fontSize: "13px", fontWeight: "700", borderRadius: "12px" }}
           >
             <i className="bi bi-box-arrow-right me-2.5 fs-6 text-rose-300"></i>
-            <span>Đăng xuất hệ thống</span>
+            <span>Đăng xuất</span>
           </button>
         </div>
       </aside>
@@ -420,21 +387,15 @@ export const AdminLayout = ({ onExitAdmin }) => {
           <div className="d-flex align-items-center gap-2">
             <button
               onClick={() => setSidebarOpen(true)}
+              aria-label="Mở menu"
               className="btn btn-light d-lg-none p-1.5 rounded-2xl border me-1 d-flex align-items-center justify-content-center"
               style={{ width: "38px", height: "38px" }}
             >
               <i className="bi bi-list fs-5 text-slate-700"></i>
             </button>
-            <span className="text-slate-400 small fw-semibold d-none d-sm-inline" style={{ fontSize: "13px" }}>
-              Hệ thống quản trị
-            </span>
-            <span className="text-slate-300 small d-none d-sm-inline font-bold">/</span>
-            <div className="d-flex align-items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-blue-600 d-inline-block"></span>
-              <h6 className="mb-0 fw-black text-truncate" style={{ fontSize: "14px", color: "#1e3a8a" }}>
-                {allMenuItems.find((m) => m.id === activeTab)?.label || "Tổng quan"}
-              </h6>
-            </div>
+            <h1 className="mb-0 fw-bold" style={{ fontSize: "18px", color: "#0f172a" }}>
+              {allMenuItems.find((m) => m.id === activeTab)?.label || "Tổng quan"}
+            </h1>
           </div>
 
           <div className="d-flex align-items-center gap-2 gap-sm-3">
@@ -442,6 +403,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
             <div className="position-relative" ref={notiRef}>
               <button
                 onClick={() => setShowNotiDropdown(!showNotiDropdown)}
+                aria-label={`Thông báo${totalNotiCount ? `, ${totalNotiCount} chờ duyệt` : ""}`}
                 className="btn btn-light rounded-circle position-relative border d-flex align-items-center justify-content-center p-0"
                 style={{ width: "38px", height: "38px", backgroundColor: "#F8FAFC", borderColor: "#E2E8F0" }}
               >
@@ -449,7 +411,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                 {totalNotiCount > 0 && (
                   <span
                     className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white shadow-sm"
-                    style={{ fontSize: "11px", padding: "3.5px 5.5px" }}
+                    style={{ fontSize: "12px", padding: "3.5px 5.5px" }}
                   >
                     {totalNotiCount}
                   </span>
@@ -472,9 +434,9 @@ export const AdminLayout = ({ onExitAdmin }) => {
                   <div className="p-3 border-bottom bg-slate-50 d-flex align-items-center justify-content-between">
                     <div className="d-flex align-items-center gap-2">
                       <i className="bi bi-bell-fill text-blue-600 fs-6"></i>
-                      <h6 className="mb-0 fw-black text-slate-900" style={{ fontSize: "13px" }}>Yêu Cầu Chờ Duyệt</h6>
+                      <h6 className="mb-0 fw-black text-slate-900" style={{ fontSize: "13px" }}>Chờ duyệt</h6>
                       {totalNotiCount > 0 && (
-                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill font-bold" style={{ fontSize: "11px" }}>
+                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill font-bold" style={{ fontSize: "12px" }}>
                           {totalNotiCount}
                         </span>
                       )}
@@ -484,7 +446,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                         type="button"
                         onClick={handleDismissAll}
                         className="btn btn-link btn-sm text-decoration-none fw-bold p-0 text-secondary hover:text-dark d-flex align-items-center gap-1 cursor-pointer"
-                        style={{ fontSize: "11px" }}
+                        style={{ fontSize: "12px" }}
                       >
                         <i className="bi bi-check2-all text-primary"></i>
                         <span>Đã xem tất cả</span>
@@ -512,31 +474,31 @@ export const AdminLayout = ({ onExitAdmin }) => {
                             <span
                               className="badge rounded-pill fw-bold"
                               style={{
-                                fontSize: "11px",
+                                fontSize: "12px",
                                 backgroundColor: n.type === "student" ? "#fef3c7" : "#e0f2fe",
                                 color: n.type === "student" ? "#92400e" : "#0369a1",
                                 border: `1px solid ${n.type === "student" ? "#fde68a" : "#bae6fd"}`,
                                 padding: "3px 8px",
                               }}
                             >
-                              {n.type === "student" ? "XIN VÀO LỚP" : n.type === "access" ? "CẤP QUYỀN" : "MẬT KHẨU"}
+                              {n.type === "student" ? "Vào lớp" : n.type === "access" ? "Cấp quyền" : "Mật khẩu"}
                             </span>
                             <div className="d-flex align-items-center gap-2">
-                              <small style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>{n.time}</small>
+                              <small style={{ fontSize: "12px", color: "#64748b", fontWeight: "600" }}>{n.time}</small>
                               <button
                                 type="button"
                                 onClick={(e) => handleDismissNoti(e, n.id)}
                                 className="btn btn-sm btn-light p-0 rounded-circle d-inline-flex align-items-center justify-content-center border-0"
                                 style={{ width: "22px", height: "22px" }}
                               >
-                                <i className="bi bi-x-lg" style={{ fontSize: "11px" }}></i>
+                                <i className="bi bi-x-lg" style={{ fontSize: "12px" }}></i>
                               </button>
                             </div>
                           </div>
-                          <div className="fw-bold small text-truncate text-slate-900" style={{ fontSize: "13px" }}>
+                          <div className="fw-bold small text-slate-900" style={{ fontSize: "13px" }}>
                             {n.title}
                           </div>
-                          <small className="d-block text-truncate mt-0.5 text-slate-600" style={{ fontSize: "12px" }}>
+                          <small className="d-block mt-0.5 text-slate-600" style={{ fontSize: "12px" }}>
                             {n.desc}
                           </small>
                         </div>
@@ -552,7 +514,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
                           setShowNotiDropdown(false);
                         }}
                         className="btn btn-link btn-sm text-decoration-none fw-bold p-0 text-amber-700 hover:text-amber-800"
-                        style={{ fontSize: "11px" }}
+                        style={{ fontSize: "12px" }}
                       >
                         Duyệt sinh viên ({studentPendingCount}) →
                       </button>
@@ -564,9 +526,9 @@ export const AdminLayout = ({ onExitAdmin }) => {
                           setShowNotiDropdown(false);
                         }}
                         className="btn btn-link btn-sm text-decoration-none fw-bold p-0 text-blue-700 hover:text-blue-800 ms-auto"
-                        style={{ fontSize: "11px" }}
+                        style={{ fontSize: "12px" }}
                       >
-                        Duyệt Staff ({staffPendingCount}) →
+                        Duyệt tài khoản ({staffPendingCount}) →
                       </button>
                     )}
                   </div>
@@ -574,13 +536,6 @@ export const AdminLayout = ({ onExitAdmin }) => {
               )}
             </div>
 
-            <span
-              className="badge rounded-pill d-none d-sm-flex align-items-center gap-1.5 px-3 py-1.5"
-              style={{ backgroundColor: "#F0FDF4", color: "#15803D", border: "1px solid #BBF7D0", fontSize: "12px", fontWeight: "700" }}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-              Trực tuyến
-            </span>
           </div>
         </header>
 

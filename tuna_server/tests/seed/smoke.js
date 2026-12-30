@@ -11,7 +11,7 @@ Object.assign(process.env, { JWT_SECRET: 'seed_smoke_secret_1234567890abcdefXYZ'
 for (const k of ['DATABASE_URL', 'GOOGLE_CLIENT_ID', 'BREVO_API_KEY', 'SMTP_USER', 'GEMINI_API_KEY', 'NODE_ENV']) delete process.env[k];
 const express = require('express'); const jwt = require('jsonwebtoken');
 const { optionalAuth } = require(path.join(SERVER, 'middlewares', 'auth'));
-const pool = require(path.join(SERVER, 'config', 'db'));
+const pool = require(path.join(SERVER, 'config', 'db')).platform;
 const R = (n) => require(path.join(SERVER, 'routes', n));
 const app = express(); app.use(express.json()); app.use(optionalAuth);
 app.set('io', { to: () => ({ emit() {} }), emit() {} });

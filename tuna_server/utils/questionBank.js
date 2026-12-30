@@ -157,7 +157,7 @@ const syncDocument = async ({ docKey, ownerUserId = null, visibility = 'private'
       await client.query(
         `INSERT INTO chunk_texts (chunk_hash, text)
          SELECT h, t FROM unnest($1::text[], $2::text[]) AS x(h, t)
-         ON CONFLICT (chunk_hash) DO NOTHING`,
+         ON CONFLICT (school_id, chunk_hash) DO NOTHING`,
         [chunks.map((c) => c.hash), chunks.map((c) => c.text)]
       );
     }
@@ -299,7 +299,7 @@ const generateIntoBank = async (client, { kind, difficulty, subject, visibility,
           `INSERT INTO questions (subject, difficulty, question, options, answer, explain, flashcard_data,
                                   is_verified, usage_count, chunk_hash, kind, prompt_version, status, visibility, origin)
            VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, 0, $8, $9, $10, 'active', $11, 'ai')
-           ON CONFLICT (subject, question) DO NOTHING
+           ON CONFLICT (school_id, subject, question) DO NOTHING
            RETURNING id`,
           [
             subject,

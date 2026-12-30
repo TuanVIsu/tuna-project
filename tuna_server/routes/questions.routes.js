@@ -76,10 +76,10 @@ router.post('/from-document', requireUser, limiter, async (req, res) => {
       if (!text.trim()) return res.status(400).json({ success: false, message: 'Tài liệu chưa có nội dung chữ.' });
       if (text.length > MAX_CONTENT) return res.status(413).json({ success: false, message: 'Tài liệu quá dài (tối đa khoảng 400.000 ký tự).' });
 
-      // Nội dung gửi thẳng (không có docId): khóa tài liệu theo hash nội dung
+      // Nội dung gửi thẳng (không có docId): khóa tài liệu theo trường + hash nội dung ([MT-A2] hai trường gửi cùng nội dung không đụng nhau)
       const analysis = analyzeDocument(text);
       const synced = await syncDocument({
-        docKey: docKey || `content:${analysis.docHash}`,
+        docKey: docKey || `content:${await pool.currentSchoolId()}:${analysis.docHash}`,
         ownerUserId: userId,
         visibility: 'private',
         title,

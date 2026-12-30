@@ -36,8 +36,8 @@ export const PageHero = ({ title, subtitle, action, children, onBack, tall = tru
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight m-0 truncate">{title}</h1>
-        {subtitle && <p className="text-[13px] text-blue-100/90 m-0 mt-0.5 truncate">{subtitle}</p>}
+        <h1 className={`${String(title || "").length > 30 ? "text-[18px]" : "text-[22px]"} font-bold leading-tight tracking-tight m-0 wrap-name`}>{title}</h1>
+        {subtitle && <p className="text-[13px] text-blue-100/90 m-0 mt-0.5">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -50,7 +50,7 @@ export const HeroButton = ({ icon, children, className = "", ...rest }) => (
   <button
     type="button"
     {...rest}
-    className={`press h-10 px-3.5 rounded-xl border border-white/25 text-white text-[13px] font-bold flex items-center gap-1.5 ${className}`}
+    className={`press h-10 px-3.5 rounded-xl border border-white/25 text-white text-[13px] font-bold flex items-center gap-1.5 whitespace-nowrap ${className}`}
     style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
   >
     {icon && <i className={`bi ${icon}`} aria-hidden="true"></i>}

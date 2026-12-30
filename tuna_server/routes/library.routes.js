@@ -247,7 +247,7 @@ router.patch('/:id/toggle-status', requireAdmin, async (req, res) => {
 // =============================================================================
 // 4. ĐĂNG TẢI HỌC LIỆU HÀNG LOẠT (PDF, DOC, VIDEO, PPTX)
 // =============================================================================
-router.post('/batch', requireAdmin, upload.array('files'), async (req, res) => {
+router.post('/batch', requireAdmin, pool.keepScope(upload.array('files')), async (req, res) => {
   let client = null;
   try {
     const {
@@ -561,7 +561,7 @@ router.post('/exams/upload-excel', requireAdmin, memoryUpload.single('file'), as
 // =============================================================================
 // 6. CẬP NHẬT THÔNG TIN HỌC LIỆU / ĐỀ THI
 // =============================================================================
-router.put('/:id', requireAdmin, upload.single('file'), async (req, res) => {
+router.put('/:id', requireAdmin, pool.keepScope(upload.single('file')), async (req, res) => {
   try {
     const rawId = String(req.params.id);
     const isExam = rawId.startsWith('exam_');

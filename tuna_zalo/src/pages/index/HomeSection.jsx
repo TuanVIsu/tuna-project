@@ -55,7 +55,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       const savedProfile = localStorage.getItem("user_academic_profile");
       if (savedProfile && savedProfile !== "undefined") {
         setAcademicProfile(JSON.parse(savedProfile));
-      } else if (currentUser) {
+      } else if (currentUser && getDaily("tuna_survey_asked") !== "true") {
+        // [UX-SV1] Khảo sát chỉ tự bật một lần cho mỗi tài khoản; bỏ qua thì Trang chủ còn thẻ nhắc
+        setDaily("tuna_survey_asked", "true");
         setShowSurveyModal(true);
       }
 
@@ -226,12 +228,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     return [
       {
         id: "daily_task_1",
-        tag: isQuizDone ? "Đã hoàn thành" : "Nhiệm vụ hôm nay",
-        tagBg: isQuizDone ? "bg-emerald-600 text-white" : "bg-blue-600 text-white",
-        title: `Ôn tập trắc nghiệm ${sub1}`,
-        desc: isQuizDone
-          ? `Bạn đã hoàn thành thử thách môn ${sub1} hôm nay và nhận trọn vẹn điểm thưởng XP.`
-          : `Luyện đề trắc nghiệm AI bám sát giáo trình Thư viện theo thời lượng ${paceTime} phút/ngày.`,
+        tag: "Trắc nghiệm",
+        time: `${paceTime} phút`,
+        title: sub1,
         why: isQuizDone ? "" : why1,
         current: isQuizDone ? 1 : 0,
         total: 1,
@@ -240,12 +239,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       },
       {
         id: "daily_task_2",
-        tag: isFlashDone ? "Đã hoàn thành" : "Thử thách Flashcard",
-        tagBg: isFlashDone ? "bg-emerald-600 text-white" : "bg-indigo-600 text-white",
-        title: `Lật thẻ thuật ngữ môn ${sub2}`,
-        desc: isFlashDone
-          ? `Đã hoàn tất phiên ghi nhớ thuật ngữ của ngày hôm nay!`
-          : `Ghi nhớ các khái niệm cốt lõi của môn ${sub2} để chuẩn bị kiến thức thi kết thúc học phần.`,
+        tag: "Thẻ ghi nhớ",
+        time: "",
+        title: sub2,
         why: isFlashDone ? "" : why2,
         current: isFlashDone ? 1 : 0,
         total: 1,
@@ -254,10 +250,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       },
       {
         id: "daily_task_3",
-        tag: docsOpened ? "Đã hoàn thành" : "Tài liệu học tập",
-        tagBg: docsOpened ? "bg-emerald-600 text-white" : "bg-amber-600 text-white",
-        title: `Đọc đề cương & slide ${sub3}`,
-        desc: `Mở thư viện khoa để tải tài liệu chính khóa và tóm tắt bài giảng môn ${sub3}.`,
+        tag: "Đọc tài liệu",
+        time: "",
+        title: sub3,
         current: docsOpened ? 1 : 0,
         total: 1,
         isCompleted: docsOpened,
@@ -481,7 +476,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                 />
               ))}
             </span>
-            <span className="min-w-0 flex-1 text-[13px] truncate">
+            <span className="min-w-0 flex-1 text-[13px] leading-snug wrap-name">
               {nextItem ? (
                 <>
                   <b className="text-slate-900">{nextItem.time || "Tiếp theo"}</b>
@@ -497,11 +492,11 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       </div>
 
       <PageHero
-        title={academicProfile?.major || "Hệ Thống Thông Tin"}
-        subtitle={`Năm ${academicProfile?.year || 1} · Học kỳ ${academicProfile?.semester || 1}`}
+        title={academicProfile?.major || currentUser?.faculty || "Chưa chọn ngành"}
+        subtitle={academicProfile ? `Năm ${academicProfile.year || 1} · Học kỳ ${academicProfile.semester || 1}` : "Chưa có lộ trình học"}
         action={
           <HeroButton icon="bi-sliders" onClick={() => setShowSurveyModal(true)} aria-label="Đổi lộ trình học tập">
-            Đổi
+            {academicProfile ? "Đổi" : "Khảo sát"}
           </HeroButton>
         }
       />
@@ -513,7 +508,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate && onNavigate("timeline")}
-            className="press h-9 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
+            className="press h-10 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
           >
             {todayPath.length > 0 ? `${todayPath.filter((x) => x.done).length}/${todayPath.length} xong` : "Lịch trình"}
             <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
@@ -547,8 +542,8 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                   >
                     {x.done && <i className="bi bi-check-lg"></i>}
                   </span>
-                  <span className={`text-[11px] font-bold ${i === nextIdx ? "text-amber-700" : "text-slate-700"}`}>{x.time || "—"}</span>
-                  <span className="text-[11px] text-slate-500 truncate w-full text-center">{x.kind === "study" ? "Tự học" : x.label}</span>
+                  <span className={`text-[12px] font-bold ${i === nextIdx ? "text-amber-700" : "text-slate-700"}`}>{x.time || "—"}</span>
+                  <span className="text-[12px] text-slate-500 w-full text-center leading-tight">{x.kind === "study" ? "Tự học" : "Lên lớp"}</span>
                 </div>
               ))}
               {/* Nút đích: mũi tên/cờ cam như logo, sáng lên khi xong cả ngày */}
@@ -558,21 +553,34 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                   style={{ "--i": shownPath.length }}
                   aria-hidden="true"
                 >
-                  <i className="bi bi-flag-fill text-[10px]"></i>
+                  <i className="bi bi-flag-fill text-[12px]"></i>
                 </span>
-                <span className="text-[11px] font-bold text-slate-700">Đích</span>
-                <span className="text-[11px] text-slate-500">{nextIdx === -1 ? "Xong!" : "Cuối ngày"}</span>
+                <span className="text-[12px] font-bold text-slate-700">Đích</span>
+                <span className="text-[12px] text-slate-500">{nextIdx === -1 ? "Xong!" : "Cuối ngày"}</span>
               </div>
             </div>
             {nextItem && (
-              <p className="m-0 mt-2.5 pt-2.5 border-t border-slate-100 text-[13px] text-slate-700 truncate">
+              <p className="m-0 mt-2.5 pt-2.5 border-t border-slate-100 text-[14px] leading-snug text-slate-800 wrap-name">
                 <span className="font-bold text-amber-700">Tiếp theo:</span> {nextItem.label}
-                {nextItem.sub ? <span className="text-slate-500"> · {nextItem.sub}</span> : null}
+                {nextItem.kind === "class" && nextItem.sub ? ` · ${nextItem.sub}` : ""}
               </p>
             )}
           </>
         )}
       </div>
+
+      {/* [UX-SV1] Chưa làm khảo sát: một thẻ nhắc, không bật hộp thoại lại */}
+      {!academicProfile && (
+        <div className="card-soft p-4 flex flex-col gap-3">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900 m-0">Tạo lộ trình học của bạn</h3>
+            <p className="text-[13px] text-slate-600 m-0 mt-1">Trả lời 3 bước ngắn để nhận bài tập đúng môn.</p>
+          </div>
+          <button type="button" onClick={() => setShowSurveyModal(true)} className="press btn-accent w-full">
+            Làm khảo sát
+          </button>
+        </div>
+      )}
 
       {/* [N3] Chức năng */}
       <section className="mt-1">
@@ -581,7 +589,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           <button
             type="button"
             onClick={() => setActionSheet("all")}
-            className="press h-9 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
+            className="press h-10 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
           >
             Tất cả <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
           </button>
@@ -615,7 +623,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       </section>
 
       {/* [M5] Thẻ nhiệm vụ: viền trái theo trạng thái; vuốt ngang để đổi thẻ */}
-      <div
+      {academicProfile && <div
         onTouchStart={(e) => (taskTouchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           const startX = taskTouchX.current;
@@ -631,9 +639,8 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       >
         <div key={currentTaskIdx} className="animate-slide-change">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${activeTask.tagBg}`}>
-              {activeTask.isCompleted && <i className="bi bi-check2-circle" aria-hidden="true"></i>}
-              {activeTask.tag}
+            <span className="text-[13px] font-bold text-[#0045ce]">
+              Nhiệm vụ {currentTaskIdx + 1}/{dynamicTaskList.length}
             </span>
             <button
               type="button"
@@ -645,28 +652,26 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
-            <h3 className="text-[15px] font-bold text-slate-900 leading-snug m-0 flex-1 min-w-0 line-clamp-2">
-              {activeTask.title}
-            </h3>
-            {activeTask.isCompleted ? (
-              <span className="h-11 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1 shrink-0">
-                <i className="bi bi-check2-all" aria-hidden="true"></i> Xong
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleTaskAction}
-                className="press btn-accent shrink-0 !px-4 !text-[13px]"
-              >
-                Làm ngay <i className="bi bi-arrow-right-short text-base leading-none" aria-hidden="true"></i>
-              </button>
-            )}
-          </div>
+          <h3 className="text-[16px] font-bold text-slate-900 leading-snug m-0 wrap-name">{activeTask.title}</h3>
+          <p className="mt-1 mb-3 text-[13px] text-slate-600">
+            {activeTask.tag}{activeTask.time ? ` · ${activeTask.time}` : ""}
+          </p>
+          {activeTask.isCompleted ? (
+            <span className="h-11 w-full rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[13px] font-bold flex items-center justify-center gap-1">
+              <i className="bi bi-check2-all" aria-hidden="true"></i> Đã xong hôm nay
+            </span>
+          ) : (
+            <button type="button" onClick={handleTaskAction} className="press btn-accent w-full">
+              Làm ngay <i className="bi bi-arrow-right-short text-base leading-none" aria-hidden="true"></i>
+            </button>
+          )}
           {activeTask.why && (
-            <p className="m-0 mt-1.5 text-[12px] leading-snug text-slate-600 line-clamp-2">
-              <span className="font-bold text-slate-700">Vì sao:</span> {activeTask.why}
-            </p>
+            <details className="more-info">
+              <summary>
+                Vì sao học môn này? <i className="bi bi-chevron-down text-xs" aria-hidden="true"></i>
+              </summary>
+              <p className="m-0 pb-1 text-[13px] leading-snug text-slate-600">{activeTask.why}</p>
+            </details>
           )}
         </div>
 
@@ -679,14 +684,14 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                 onClick={() => setCurrentTaskIdx(i)}
                 aria-label={`Nhiệm vụ ${i + 1}`}
                 aria-current={currentTaskIdx === i}
-                className="border-0 bg-transparent px-1 py-2.5 flex items-center"
+                className="border-0 bg-transparent min-w-[40px] py-2.5 flex items-center justify-center"
               >
                 <span className={`block h-1.5 rounded-full transition-all duration-200 ${currentTaskIdx === i ? "w-4 bg-blue-600" : "w-1.5 bg-slate-300"}`}></span>
               </button>
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* [N4] Sắp tới: trục dọc chia theo ngày */}
       <section>
@@ -695,7 +700,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
           <button
             type="button"
             onClick={() => setShowScheduleModal(true)}
-            className="press h-9 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
+            className="press h-10 -mr-1 px-1.5 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] flex items-center gap-0.5"
           >
             Lịch học <i className="bi bi-chevron-right text-xs" aria-hidden="true"></i>
           </button>
@@ -731,14 +736,13 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                           {String(c.time || "").split("-")[0].trim() || "—"}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[14px] font-semibold text-slate-900 truncate">
+                          <span className="block text-[14px] font-semibold text-slate-900 leading-snug wrap-name">
                             {c.title}
                             {c.category === "exam" && <span className="chip-tuna ms-1.5 !bg-amber-50 !text-amber-800">Thi</span>}
                           </span>
-                          <span className="block text-xs text-slate-500 truncate">
+                          <span className="block text-xs text-slate-500 mt-0.5">
                             Tiết {periodLabel(c.period) || "—"}
                             {c.room ? ` · ${/^\s*phòng/i.test(c.room) ? c.room : `Phòng ${c.room}`}` : ""}
-                            {c.teacher ? ` · ${c.teacher}` : ""}
                           </span>
                         </span>
                       </button>
@@ -810,7 +814,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                     <span className="text-[13px] font-semibold text-slate-800">{item.label}</span>
                     {isEdit && (
                       <span
-                        className={`absolute top-1 right-3 w-5 h-5 rounded-full flex items-center justify-center text-[11px] ${
+                        className={`absolute top-1 right-3 w-5 h-5 rounded-full flex items-center justify-center text-[12px] ${
                           picked ? "bg-[#0045ce] text-white" : "bg-white border border-slate-300 text-transparent"
                         }`}
                         aria-hidden="true"

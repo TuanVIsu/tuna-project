@@ -55,13 +55,14 @@ const authenticateToken = (req, res, next) => {
 };
 
 // Không bắt buộc: nếu có token hợp lệ thì gắn req.user, nếu không thì bỏ qua
+// [MT-A2] Đồng thời gắn request với trường của tài khoản (khách: trường duy nhất) — mọi truy vấn CSDL phía sau chỉ thấy trường đó
 const optionalAuth = (req, res, next) => {
   const token = extractToken(req);
   if (token) {
     const decoded = verifyToken(token);
     if (decoded) req.user = decoded;
   }
-  next();
+  pool.runAsUser(req.user?.id, next);
 };
 
 // Kiểm tra vai trò trực tiếp từ CSDL (phòng trường hợp tài khoản bị khóa/hạ quyền sau khi cấp token)

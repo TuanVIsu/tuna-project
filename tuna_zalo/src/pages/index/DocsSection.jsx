@@ -449,8 +449,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
           
           <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2 border-t border-slate-50 pt-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="text-xs font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 truncate">
-                {isAiDoc ? "Bản Tóm Tắt AI" : ext} • <b className="text-[#0045ce]">{viewingDoc.size}</b>
+              <span className="text-xs font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">
+                {isAiDoc ? "Tóm tắt AI" : ext} · <b className="text-[#0045ce]">{viewingDoc.size}</b>
               </span>
             </div>
 
@@ -464,7 +464,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
                   className="px-3 py-1.5 rounded-xl text-xs font-black border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center gap-1.5 bg-amber-400 text-slate-950 hover:bg-amber-500"
                 >
                   <i className="bi bi-patch-question-fill"></i>
-                  <span>Tạo Quiz</span>
+                  <span>Tạo trắc nghiệm</span>
                 </button>
               )}
               <button
@@ -487,9 +487,9 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
               <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 leading-relaxed text-slate-800 text-xs whitespace-pre-wrap">
                 <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-100">
                   <span className="font-extrabold text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                    Nội dung tóm tắt kiến thức
+                    Tóm tắt
                   </span>
-                  <span className="text-[11px] text-slate-500">{viewingDoc.date}</span>
+                  <span className="text-[12px] text-slate-500">{viewingDoc.date}</span>
                 </div>
                 {viewingDoc.content || "Chưa có nội dung chi tiết."}
               </div>
@@ -497,7 +497,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
           ) : fileLoading ? (
             <div className="d-flex flex-column align-items-center justify-content-center h-100 text-muted">
               <div className="spinner-border spinner-border-sm text-[#0045ce] mb-2"></div>
-              <small className="fw-bold">Đang tải và kết xuất nội dung...</small>
+              <small className="fw-bold">Đang mở tài liệu…</small>
             </div>
           ) : ext === "PDF" && pdfDoc ? (
             <div className="d-flex flex-column h-100">
@@ -542,12 +542,12 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
             </div>
           ) : (
             <div className="p-4 h-100 d-flex flex-column justify-content-center align-items-center">
-              <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm w-full max-w-sm text-center space-y-3">
+              <div className="bg-white rounded-3xl p-[20px] border border-slate-200 shadow-sm w-full max-w-sm text-center space-y-3">
                 <div className="w-16 h-16 rounded-3xl mx-auto flex items-center justify-center text-3xl font-black bg-blue-50 text-[#0045ce] border border-blue-100">
                   <i className="bi bi-file-earmark-text-fill"></i>
                 </div>
                 <h4 className="text-sm font-black text-slate-900 m-0 break-words">{viewingDoc.name}</h4>
-                <p className="text-xs text-slate-500 m-0">Tệp tài liệu cần mở bằng trình đọc chuyên dụng.</p>
+                <p className="text-xs text-slate-500 m-0">Tệp này cần tải về để đọc.</p>
                 <button
                   onClick={() => handleDownloadFile(viewingDoc)}
                   className="w-full py-2.5 bg-[#0045ce] hover:bg-blue-700 text-white rounded-2xl text-xs font-black border-0 cursor-pointer shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition"
@@ -567,7 +567,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
       <AppToast toast={toast} onClose={hideToast} />
       <PageHero
         title="Tài liệu của tôi"
-        subtitle={`${docCounts.all} tài liệu · ${relevantVideos.length} video bài giảng`}
+        subtitle={"Tệp đã tải và bản tóm tắt AI"}
         action={
         <label
           aria-label="Tải tệp lên"
@@ -611,7 +611,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
             }`}
           >
             {tab.label}
-            <span className={`min-w-[18px] px-1 rounded-full text-[11px] leading-[18px] ${docFilter === tab.id ? "bg-white/20" : "bg-slate-100 text-slate-600"}`}>
+            <span className={`min-w-[18px] px-1 rounded-full text-[12px] leading-[18px] ${docFilter === tab.id ? "bg-white/20" : "bg-slate-100 text-slate-600"}`}>
               {tab.count}
             </span>
           </button>
@@ -627,9 +627,6 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         ) : (
           <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
             {filteredDocuments.map((doc) => {
-              const isAi = doc.name?.startsWith("[Tóm tắt]") || doc.name?.startsWith("[Bản dịch]");
-              const ext = (doc.name?.split(".").pop() || doc.type || (isAi ? "TÓM TẮT" : "DOC")).toUpperCase();
-
               return (
                 <div
                   key={doc.id}
@@ -639,22 +636,10 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
                   <div className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0">
                     {renderDocFileIcon(doc)}
 
-                    <div className="truncate flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <span
-                          className={`px-1.5 py-0.2 rounded font-black text-[11px] uppercase ${
-                            isAi ? "bg-amber-100 text-amber-800 border border-amber-200" : "bg-slate-200 text-slate-700"
-                          }`}
-                        >
-                          {isAi ? "AI Tóm Tắt" : ext}
-                        </span>
-                        <span className="text-[11px] text-slate-500">{doc.date || "Vừa lưu"}</span>
-                      </div>
-                      <h5 className="text-xs font-black text-slate-900 m-0 truncate leading-snug break-words">
-                        {doc.name}
-                      </h5>
-                      <p className="text-[11px] text-slate-500 font-medium m-0 mt-0.5 truncate">
-                        {doc.subject ? `${doc.subject} • ` : ""}{doc.size}
+                    <div className="flex-1 min-w-0">
+                      <h5 className="text-[14px] font-bold text-slate-900 m-0 leading-snug wrap-name">{doc.name}</h5>
+                      <p className="text-[13px] text-slate-600 m-0 mt-0.5 wrap-name">
+                        {[doc.subject, doc.size].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                   </div>
@@ -684,7 +669,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         {relevantVideos.length === 0 ? (
           <div className="text-center py-6 border border-slate-150 rounded-2xl bg-slate-50/50">
             <i className="bi bi-camera-video-off text-2xl text-slate-300 mb-1 block"></i>
-            <p className="text-xs text-slate-500 font-medium m-0">Chưa có bài giảng video cho môn học này.</p>
+            <p className="text-xs text-slate-500 font-medium m-0">Chưa có video cho môn của bạn.</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -698,22 +683,14 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
                   <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0 border border-rose-100 shadow-2xs">
                     <i className="bi bi-youtube"></i>
                   </div>
-                  <div className="truncate flex-1 min-w-0">
-                    <div className="flex items-center gap-1 mb-0.5">
-                      <span className="px-1.5 py-0.2 rounded text-[11px] font-black bg-blue-50 text-[#0045ce] border border-blue-200">
-                        {vid.subject}
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-500">
-                        Năm {vid.year} • K{vid.semester}
-                      </span>
-                    </div>
-                    <h5 className="text-xs font-black text-slate-900 m-0 truncate break-words">{vid.title}</h5>
-                    <p className="text-[11px] text-slate-500 m-0">
-                      GV: <b className="text-slate-600">{vid.author}</b> {vid.duration ? `• ${vid.duration}` : ""}
+                  <div className="flex-1 min-w-0">
+                    <h5 className="text-[14px] font-bold text-slate-900 m-0 leading-snug wrap-name">{vid.title}</h5>
+                    <p className="text-[13px] text-slate-600 m-0 mt-0.5 wrap-name">
+                      {[vid.subject, vid.duration].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 font-black text-[11px] shrink-0 border border-rose-200 flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 font-black text-[12px] shrink-0 border border-rose-200 flex items-center gap-1">
                   <i className="bi bi-play-fill"></i> Xem
                 </span>
               </div>
@@ -729,7 +706,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         >
           <div className="sheet-enter bg-white rounded-3xl p-3.5 w-full max-w-[420px] shadow-2xl flex flex-col gap-2.5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b pb-2">
-              <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-black text-[11px]">
+              <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-black text-[12px]">
                 {activeVideoModal.subject}
               </span>
               <button type="button" onClick={() => setActiveVideoModal(null)} aria-label="Đóng video" className="btn btn-light rounded-circle border-0 w-11 h-11 d-flex align-items-center justify-content-center">
@@ -747,7 +724,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
             </div>
             <div>
               <h4 className="text-xs font-black text-slate-900 m-0 leading-snug break-words">{activeVideoModal.title}</h4>
-              <p className="text-[11px] text-slate-500 m-0 mt-0.5">
+              <p className="text-[12px] text-slate-500 m-0 mt-0.5">
                 Biên soạn: <b className="text-slate-700">{activeVideoModal.author}</b> • Năm {activeVideoModal.year} Kỳ {activeVideoModal.semester}
               </p>
             </div>

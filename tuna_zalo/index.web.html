@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" class="tuna-web">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Bổ sung hàm thiếu trên iOS cũ, phải chạy trước mã của app -->
+    <script src="/polyfill.js"></script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>TUNA – Trợ lý học tập</title>
+    <meta name="description" content="Thời khóa biểu, tài liệu, trắc nghiệm và lộ trình tự học cho sinh viên." />
+    <meta name="theme-color" content="#0b2466" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="TUNA" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>Trình duyệt cần bật JavaScript để dùng TUNA.</noscript>
+    <script type="module" src="/src/main.web.jsx"></script>
+  </body>
+</html>

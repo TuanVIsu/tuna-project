@@ -318,7 +318,7 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     if (!listenId) return;
 
     const socketUrl = API_BASE.replace('/api', '');
-    const socket = io(socketUrl);
+    const socket = io(socketUrl, { auth: { token: localStorage.getItem("token") } }); // [CHAT-PRIV3] server chỉ báo đúng người đã đăng nhập
 
     socket.on(`force_logout_${listenId}`, (data) => {
       // [IOS-1] Hộp thông báo của app thay cho alert(); đăng xuất sau khi người dùng bấm "Đã hiểu"
@@ -515,13 +515,13 @@ const handleSaveProfile = async (e) => {
             <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center text-sm shrink-0">
               <i className={`bi ${toastMessage.type === "error" ? "bi-exclamation-triangle-fill" : toastMessage.type === "warning" ? "bi-hourglass-split" : "bi-check2-circle"} text-base`}></i>
             </span>
-            <span className="text-xs font-black truncate leading-snug">{toastMessage.message}</span>
+            <span className="text-xs font-black break-words leading-snug">{toastMessage.message}</span>
           </div>
           <button onClick={() => setToastMessage(null)} aria-label="Đóng thông báo" className="tap-target w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2">✕</button>
         </div>
       )}
 
-      <PageHero title="Hồ sơ của tôi" subtitle="Tài khoản sinh viên TUNA" />
+      <PageHero title="Hồ sơ của tôi" />
 
       <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarPicked} />
 
@@ -615,13 +615,13 @@ const handleSaveProfile = async (e) => {
               <img src={avatarUrlOf(user) || DEFAULT_AVATAR} alt="" className="w-full h-full object-cover rounded-full" onError={(e) => { e.target.src = DEFAULT_AVATAR; }} />
             </span>
             <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#0045ce] text-white border-2 border-white flex items-center justify-center shadow-sm" aria-hidden="true">
-              <i className="bi bi-camera-fill text-[11px]"></i>
+              <i className="bi bi-camera-fill text-[12px]"></i>
             </span>
           </button>
           <div className="flex flex-col flex-1 overflow-hidden min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h6 className="font-black text-slate-900 mb-0 text-[15px] truncate min-w-0 max-w-full">{user?.name || "Sinh viên"}</h6>
-              <span className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full uppercase shrink-0 ${
+              <h6 className="font-black text-slate-900 mb-0 text-[16px] wrap-name min-w-0 max-w-full">{user?.name || "Sinh viên"}</h6>
+              <span className={`px-2 py-0.5 text-[12px] font-bold rounded-full shrink-0 ${
                 isApproved
                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200" 
                   : isRejected 
@@ -631,53 +631,42 @@ const handleSaveProfile = async (e) => {
                 {isApproved ? "Đã duyệt" : isRejected ? "Bị từ chối" : "Chờ duyệt"}
               </span>
             </div>
-            <p className="text-[11.5px] text-slate-500 mb-0 mt-0.5 truncate font-medium">
-              MSSV: <b className="text-[#0045ce] font-mono">{user?.student_code || user?.studentCode || "Chưa cập nhật"}</b> 
-              {(user?.class_name || user?.className) && <span> • Lớp: <b className="text-slate-800">{user?.class_name || user?.className}</b></span>}
+            <p className="text-[13px] text-slate-600 mb-0 mt-0.5 wrap-name">
+              MSSV <b className="text-[#0045ce] font-mono">{user?.student_code || user?.studentCode || "Chưa cập nhật"}</b> 
+              {(user?.class_name || user?.className) && <span className="block">Lớp <b className="text-slate-800">{user?.class_name || user?.className}</b></span>}
             </p>
-            <p className="text-xs text-slate-500 mb-0 truncate font-semibold">Ngành: {user?.faculty || "Chưa chọn"} · {user?.cohort ? cohortLabel(user.cohort) : "Chưa chọn khóa"}</p>
+            <p className="text-[13px] text-slate-600 mb-0 wrap-name">{user?.faculty || "Chưa chọn ngành"} · {user?.cohort ? cohortLabel(user.cohort) : "Chưa chọn khóa"}</p>
           </div>
         </div>
 
         {/* 3 Ô Thống kê */}
         <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 text-center">
-          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
-          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Điểm thưởng</span><span className="text-xs font-black text-[#0045ce]">⚡ {stats.xp} XP</span></div>
-          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[11px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-700">{stats.rank && stats.rank !== "-" ? `🏆 Top ${stats.rank}` : "Chưa có"}</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[12px] text-slate-500 font-bold block whitespace-nowrap">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[12px] text-slate-500 font-bold block whitespace-nowrap">Điểm thưởng</span><span className="text-xs font-black text-[#0045ce]">⚡ {stats.xp} XP</span></div>
+          <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[12px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-700">{stats.rank && stats.rank !== "-" ? `🏆 Top ${stats.rank}` : "Chưa có"}</span></div>
         </div>
       </div>
 
       {/* Cài đặt tài khoản */}
-      <div className="card-soft p-2 space-y-1.5">
-        <div onClick={handleOpenEdit} className="flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 active:scale-98 transition cursor-pointer border border-transparent hover:border-slate-200/80">
-          <div className="flex items-center gap-3 overflow-hidden min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-lg shrink-0 border border-blue-100"><i className="bi bi-person-badge"></i></div>
-            <div className="truncate min-w-0 flex-1">
-              <p className="text-xs font-black text-slate-800 m-0 leading-tight">Chỉnh sửa hồ sơ</p>
-              <p className="text-xs text-slate-500 m-0 mt-0.5 truncate font-medium">
-                {(user?.student_code || user?.studentCode) 
-                  ? `${user.name} • ${user.student_code || user.studentCode} • ${user.class_name || user.className || "Chưa có lớp"}` 
-                  : "Cập nhật MSSV, lớp và chuyên ngành"}
-              </p>
-            </div>
-          </div>
-          <span className="bg-blue-50 text-[#0045ce] border border-blue-200 rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0">Sửa</span>
-        </div>
-      </div>
+      <button type="button" onClick={handleOpenEdit} className="press card-soft w-full p-3.5 flex items-center gap-3 text-left">
+        <span className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-lg shrink-0" aria-hidden="true"><i className="bi bi-person-badge"></i></span>
+        <span className="flex-1 min-w-0 text-[15px] font-bold text-slate-900">Sửa hồ sơ</span>
+        <i className="bi bi-chevron-right text-slate-400" aria-hidden="true"></i>
+      </button>
 
       {user && (
         <button type="button" onClick={() => onLogoutClick({ forgetLogin: true })} className="w-full py-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-black rounded-2xl border border-rose-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer text-xs shadow-2xs mt-2">
-          <i className="bi bi-box-arrow-right"></i> Đăng xuất tài khoản
+          <i className="bi bi-box-arrow-right"></i> Đăng xuất
         </button>
       )}
 
       {/* Modal Sửa Hồ Sơ */}
       {showEditModal && (
         <div className="fixed inset-0 flex items-center justify-center p-3 z-50 animate-fade-in" style={{ backgroundColor: "rgba(15, 23, 42, 0.65)", backdropFilter: "blur(4px)" }}>
-          <div className="sheet-enter bg-white p-5 rounded-3xl shadow-2xl w-full border border-slate-200 overflow-y-auto" style={{ maxWidth: "400px", maxHeight: "calc(100dvh - 24px)" }}>
+          <div className="sheet-enter bg-white p-[20px] rounded-3xl shadow-2xl w-full border border-slate-200 overflow-y-auto" style={{ maxWidth: "400px", maxHeight: "calc(100dvh - 24px)" }}>
             <div className="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
               <h6 className="font-bold text-slate-900 mb-0 text-sm">Sửa hồ sơ</h6>
-              <button type="button" onClick={() => setShowEditModal(false)} aria-label="Đóng" className="tap-target w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center border-0"><i className="bi bi-x-lg" aria-hidden="true"></i></button>
+              <button type="button" onClick={() => setShowEditModal(false)} aria-label="Đóng" className="tap-target w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center border-0"><i className="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
 
             <form noValidate onSubmit={handleSaveProfile} className="flex flex-col gap-3">
@@ -688,7 +677,7 @@ const handleSaveProfile = async (e) => {
                   className={`w-full h-11 px-3 border rounded-xl text-sm font-semibold text-slate-900 focus:outline-none ${profileErrors.name ? "border-rose-500" : "border-slate-200 focus:border-[#0045ce]"}`} />
                 {profileErrors.name && <p className="text-xs text-rose-700 font-semibold m-0 mt-1">{profileErrors.name}</p>}
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[3fr_2fr] gap-2">
                 <div>
                   <label htmlFor="pf-code" className="text-slate-600 text-xs font-bold mb-1 block">MSSV</label>
                   <input id="pf-code" type="text" placeholder="HTTT2311052" value={studentCodeInput} aria-invalid={!!profileErrors.code}
@@ -765,7 +754,7 @@ const handleSaveProfile = async (e) => {
                     Lớp {classLookup.cls} theo dữ liệu nhà trường thuộc {classLookup.majors.join(", ")}{classLookup.cohorts.length ? ` · ${classLookup.cohorts.map(cohortLabel).join(", ")}` : ""}, khác lựa chọn của bạn.
                   </span>
                   {canUseClassData && (
-                    <button type="button" onClick={applyClassData} className="press self-start h-9 px-3 rounded-lg border-0 bg-amber-600 text-white text-xs font-bold">
+                    <button type="button" onClick={applyClassData} className="press self-start h-10 px-3 rounded-lg border-0 bg-amber-600 text-white text-xs font-bold">
                       Dùng ngành, khóa của lớp
                     </button>
                   )}

@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const { notifyProfile } = require('../sockets/chat.socket'); // [CHAT-PRIV3] báo duyệt hồ sơ đúng người
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
@@ -208,10 +209,7 @@ router.post('/verify', requireAdmin, async (req, res) => {
     }
 
     const io = req.app.get('io');
-    if (io) {
-      io.emit(`user_verify_status_${userId}`, { status: newStatus, isVerified: isApprove });
-      io.emit('student_profile_updated');
-    }
+    if (io) await notifyProfile(io, userId, { status: newStatus, isVerified: isApprove });
 
     res.json({
       success: true,
@@ -269,10 +267,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
     }
 
     const io = req.app.get('io');
-    if (io) {
-      io.emit(`user_verify_status_${id}`, { status: 'pending', isVerified: false, studentCode: cleanCode });
-      io.emit('student_profile_updated');
-    }
+    if (io) await notifyProfile(io, id, { status: 'pending', isVerified: false, studentCode: cleanCode });
 
     res.json({ 
       success: true, 
@@ -365,10 +360,7 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
     const updatedUser = updateRes.rows[0];
 
     const io = req.app.get('io');
-    if (io) {
-      io.emit('student_profile_updated', { userId: updatedUser.id, status: 'pending' });
-      io.emit(`user_verify_status_${updatedUser.id}`, { status: 'pending', isVerified: false });
-    }
+    if (io) await notifyProfile(io, updatedUser.id, { status: 'pending', isVerified: false });
 
     return res.json({
       success: true,
@@ -448,7 +440,8 @@ router.get('/avatar/:id', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).end();
   try {
-    const { rows } = await pool.query(`SELECT mime, data FROM user_avatars WHERE user_id = $1`, [id]);
+    // [MT-A2] Thẻ <img> không gửi token nên không biết trường; ảnh vốn công khai và chỉ trả về đúng ảnh
+    const { rows } = await pool.runAsPlatform(() => pool.query(`SELECT mime, data FROM user_avatars WHERE user_id = $1`, [id]));
     if (!rows[0]) return res.status(404).end();
     res.set({
       'Content-Type': rows[0].mime,

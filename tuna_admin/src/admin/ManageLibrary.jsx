@@ -1,6 +1,7 @@
 // src/admin/ManageLibrary.jsx
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useBusy } from "./useBusy";
+import { MoreFilters, FilterSelect, SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 // Đưa hàm gọi AI import vào từ service (đã được bạn nâng cấp ở aiService)
 
@@ -194,7 +195,9 @@ export const ManageLibrary = () => {
     setShowAddDocModal(true);
   };
 
-  const toggleSubjectAccordion = (key) => setExpandedSubjects((prev) => ({ ...prev, [key]: prev[key] === undefined ? false : !prev[key] }));
+  // Đóng sẵn cho gọn; tự mở khi đang tìm hoặc chỉ còn vài môn
+  const isSubjectOpen = (key) => expandedSubjects[key] ?? (Boolean(searchTerm.trim()) || groupedResources.length <= 3);
+  const toggleSubjectAccordion = (key) => setExpandedSubjects((prev) => ({ ...prev, [key]: !isSubjectOpen(key) }));
 
   const handleToggleStatus = (...args) => runBusy("handleToggleStatus", () => handleToggleStatusImpl(...args));
 
@@ -213,7 +216,7 @@ export const ManageLibrary = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
     let top = rect.bottom + 4;
-    if (spaceBelow < 140) top = rect.top - 140 - 4;
+    if (spaceBelow < 210) top = Math.max(8, rect.top - 210 - 4);
     setActiveMenuData({ item, top, right: window.innerWidth - rect.right });
   };
 
@@ -516,33 +519,38 @@ const handleProcessAiText = async () => {
     <>
       <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-3 w-100 pb-5">
-      {/* 1. Header Toolbar */}
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white p-3.5 rounded-4 shadow-sm border">
-        <div className="d-flex align-items-center gap-3">
-          <div
-            className="rounded-3 d-flex align-items-center justify-content-center text-white shadow-sm flex-shrink-0"
-            style={{ width: "42px", height: "42px", background: "linear-gradient(135deg, #185bf0 0%, #7c3aed 100%)" }}
+      <div className="panel d-flex flex-column gap-2.5">
+        <div className="bar">
+          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Tìm môn học hoặc tài liệu" />
+          <MoreFilters
+            count={(filterMajor !== "Tất cả") + (filterSubCategory !== "all") + (filterYear !== "all") + (filterSemester !== "all") + (filterPublished !== "all")}
+            onReset={() => { setFilterMajor("Tất cả"); setFilterSubCategory("all"); setFilterYear("all"); setFilterSemester("all"); setFilterPublished("all"); }}
           >
-            <i className="bi bi-folder2-open fs-5"></i>
-          </div>
-          <div>
-            <h6 className="fw-bold text-dark mb-0 fs-6">Kho Học Liệu & Ngân Hàng Đề Thi</h6>
-            <small className="text-secondary fw-semibold">
-              Quản lý tập trung theo từng môn học: Slide, Giáo trình, Video, Trắc nghiệm & Flashcard
-            </small>
-          </div>
+            <FilterSelect label="Ngành" value={filterMajor} onChange={setFilterMajor}>
+              <option value="Tất cả">Tất cả ngành</option>
+              {allMajors.map((m, idx) => <option key={idx} value={m}>{m}</option>)}
+            </FilterSelect>
+            <FilterSelect label="Loại" value={filterSubCategory} onChange={setFilterSubCategory}>
+              <option value="all">Tất cả loại</option>
+              {Object.entries(SUB_CATEGORIES).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
+            </FilterSelect>
+            <FilterSelect label="Năm" value={filterYear} onChange={setFilterYear}>
+              <option value="all">Tất cả năm</option><option value="1">Năm 1</option><option value="2">Năm 2</option><option value="3">Năm 3</option><option value="4">Năm 4</option>
+            </FilterSelect>
+            <FilterSelect label="Học kỳ" value={filterSemester} onChange={setFilterSemester}>
+              <option value="all">Tất cả kỳ</option><option value="1">Kỳ 1</option><option value="2">Kỳ 2</option><option value="3">Kỳ 3</option><option value="4">Kỳ 4</option>
+            </FilterSelect>
+            <FilterSelect label="Hiển thị" value={filterPublished} onChange={setFilterPublished}>
+              <option value="all">Tất cả</option><option value="true">Đang hiện</option><option value="false">Đang ẩn</option>
+            </FilterSelect>
+          </MoreFilters>
         </div>
-
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <div className="p-1 bg-light rounded-pill border d-inline-flex gap-1 me-1">
-            <button type="button" onClick={() => setViewMode("grouped")} className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold border-0 transition ${viewMode === "grouped" ? "bg-white text-primary shadow-2xs" : "text-secondary bg-transparent"}`} style={{ fontSize: "12px" }}>
-              <i className="bi bi-folder-fill me-1"></i>Theo môn học ({groupedResources.length})
-            </button>
-            <button type="button" onClick={() => setViewMode("list")} className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold border-0 transition ${viewMode === "list" ? "bg-white text-primary shadow-2xs" : "text-secondary bg-transparent"}`} style={{ fontSize: "12px" }}>
-              <i className="bi bi-list-ul me-1"></i>Tất cả tệp ({resources.length})
-            </button>
+        <div className="bar">
+          <div className="pills" role="group" aria-label="Cách xem">
+            <button type="button" className="pill" aria-pressed={viewMode === "grouped"} onClick={() => setViewMode("grouped")}>Theo môn ({groupedResources.length})</button>
+            <button type="button" className="pill" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}>Tất cả ({resources.length})</button>
           </div>
-
+          <div className="d-flex flex-wrap gap-2 ms-md-auto">
           <button
             onClick={() => {
               setExamSubjectSearch(""); setAiRawText(""); setExamType("multiple_choice");
@@ -551,10 +559,9 @@ const handleProcessAiText = async () => {
               setFlashcardItems([{ frontText: "", backText: "", explanation: "" }]);
               setShowCreateExamModal(true);
             }}
-            className="btn btn-sm text-white rounded-pill px-3.5 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-xs border-0"
-            style={{ fontSize: "13px", background: "linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%)" }}
+            className="btn btn-sm btn-light border rounded-pill px-3 fw-bold d-flex align-items-center gap-1.5"
           >
-            <i className="bi bi-patch-question-fill fs-6"></i><span>Tạo Đề Thi / Thẻ Mới</span>
+            <i className="bi bi-patch-question"></i><span>Tạo đề, thẻ</span>
           </button>
 
           <button
@@ -563,49 +570,11 @@ const handleProcessAiText = async () => {
               if (allMajors.length > 0 && selectedMajors.length === 0) setSelectedMajors([allMajors[0]]);
               setShowAddDocModal(true);
             }}
-            className="btn btn-sm btn-primary rounded-pill px-3.5 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-xs border-0 text-white"
-            style={{ fontSize: "13px", background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
+            className="btn btn-sm btn-primary rounded-pill px-3 fw-bold d-flex align-items-center gap-1.5 border-0"
+            style={{ background: "#185bf0" }}
           >
-            <i className="bi bi-cloud-arrow-up-fill fs-6"></i><span>Đăng Tải Học Liệu</span>
+            <i className="bi bi-cloud-arrow-up"></i><span>Đăng học liệu</span>
           </button>
-        </div>
-      </div>
-
-      {/* 2. Thanh lọc dữ liệu */}
-      <div className="card border shadow-sm rounded-4 p-3 bg-white">
-        <div className="row g-2 align-items-center">
-          <div className="col-12 col-md-3">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-light border-end-0 text-muted"><i className="bi bi-search"></i></span>
-              <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Tìm môn học, mã HP, tên tài liệu..." className="form-control bg-light border-start-0 fw-semibold" style={{ fontSize: "12px" }} />
-            </div>
-          </div>
-          <div className="col-6 col-md-2">
-            <select value={filterMajor} onChange={(e) => setFilterMajor(e.target.value)} className="form-select form-select-sm fw-semibold rounded-3 bg-light border" style={{ fontSize: "12px" }}>
-              <option value="Tất cả">Tất cả ngành</option>
-              {allMajors.map((m, idx) => <option key={idx} value={m}>{m}</option>)}
-            </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <select value={filterSubCategory} onChange={(e) => setFilterSubCategory(e.target.value)} className="form-select form-select-sm fw-semibold rounded-3 bg-light border" style={{ fontSize: "12px" }}>
-              <option value="all">Tất cả phân loại</option>
-              {Object.entries(SUB_CATEGORIES).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
-            </select>
-          </div>
-          <div className="col-4 col-md-2">
-            <select value={filterYear} onChange={(e) => setFilterYear(e.target.value)} className="form-select form-select-sm fw-semibold rounded-3 bg-light border" style={{ fontSize: "12px" }}>
-              <option value="all">Tất cả năm</option><option value="1">Năm 1</option><option value="2">Năm 2</option><option value="3">Năm 3</option><option value="4">Năm 4</option>
-            </select>
-          </div>
-          <div className="col-4 col-md-1">
-            <select value={filterSemester} onChange={(e) => setFilterSemester(e.target.value)} className="form-select form-select-sm fw-semibold rounded-3 bg-light border" style={{ fontSize: "12px" }}>
-              <option value="all">Tất cả kỳ</option><option value="1">Kỳ 1</option><option value="2">Kỳ 2</option><option value="3">Kỳ 3</option><option value="4">Kỳ 4</option>
-            </select>
-          </div>
-          <div className="col-4 col-md-2">
-            <select value={filterPublished} onChange={(e) => setFilterPublished(e.target.value)} className="form-select form-select-sm fw-semibold rounded-3 bg-light border" style={{ fontSize: "12px" }}>
-              <option value="all">Tất cả trạng thái</option><option value="true">Đang hiển thị</option><option value="false">Đang ẩn</option>
-            </select>
           </div>
         </div>
       </div>
@@ -619,73 +588,52 @@ const handleProcessAiText = async () => {
             <div className="card border shadow-sm rounded-4 p-5 text-center text-muted bg-white">Chưa có học liệu hoặc đề thi nào phù hợp với bộ lọc.</div>
           ) : (
             groupedResources.map((group) => {
-              const isExpanded = expandedSubjects[group.key] !== false;
+              const isExpanded = isSubjectOpen(group.key);
               const docCount = group.items.filter((i) => i.resourceType === "doc").length;
               const videoCount = group.items.filter((i) => i.resourceType === "video").length;
               const quizCount = group.items.filter((i) => i.resourceType === "quiz" || String(i.id).startsWith("exam_")).length;
 
               return (
                 <div key={group.key} className="card border shadow-2xs rounded-4 bg-white overflow-hidden">
-                  <div
-                    onClick={() => toggleSubjectAccordion(group.key)}
-                    className="p-3 bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 cursor-pointer border-bottom"
-                    style={{ cursor: "pointer", backgroundColor: isExpanded ? "#f8fafc" : "#ffffff" }}
-                  >
-                    <div className="d-flex align-items-center gap-2.5">
-                      <div className="rounded-3 d-flex align-items-center justify-content-center text-primary" style={{ width: "38px", height: "38px", backgroundColor: "#eff6ff" }}>
-                        <i className={`bi ${isExpanded ? "bi-folder2-open" : "bi-folder-fill"} fs-5`}></i>
-                      </div>
-                      <div>
-                        <div className="d-flex align-items-center gap-2 flex-wrap">
-                          <span className="fw-bold text-dark" style={{ fontSize: "14px" }}>{group.subjectName}</span>
-                          {group.subjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "11px" }}>{group.subjectCode}</span>}
-                          <span className="badge bg-light text-secondary border" style={{ fontSize: "11px" }}>Năm {group.year} • Kỳ {group.semester}</span>
-                        </div>
-                        <div className="d-flex align-items-center gap-2 mt-0.5">
-                          <small className="text-muted fw-semibold" style={{ fontSize: "11px" }}>Tổng <b>{group.items.length}</b> học liệu:</small>
-                          {docCount > 0 && <small className="text-primary fw-bold" style={{ fontSize: "11px" }}>• {docCount} Tài liệu</small>}
-                          {videoCount > 0 && <small className="text-danger fw-bold" style={{ fontSize: "11px" }}>• {videoCount} Video</small>}
-                          {quizCount > 0 && <small style={{ fontSize: "11px", color: "#7e22ce" }} className="fw-bold">• {quizCount} Đề/Flashcard</small>}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="d-flex align-items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => handleQuickAddForSubject(group)} className="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1" style={{ fontSize: "12px" }}>
-                        <i className="bi bi-plus-circle-fill"></i><span>Thêm vào môn này</span>
-                      </button>
-                      <button type="button" onClick={() => toggleSubjectAccordion(group.key)} className="btn btn-sm btn-light rounded-circle border p-0 d-flex align-items-center justify-content-center" style={{ width: "30px", height: "30px" }}>
-                        <i className={`bi bi-chevron-${isExpanded ? "up" : "down"} text-secondary`}></i>
-                      </button>
-                    </div>
+                  <div className="p-3 bar flex-nowrap">
+                    <button type="button" onClick={() => toggleSubjectAccordion(group.key)} aria-expanded={isExpanded} className="btn p-0 border-0 text-start d-flex align-items-center gap-2.5" style={{ flex: "1 1 0", minWidth: 0 }}>
+                      <i className={`bi bi-chevron-${isExpanded ? "down" : "right"} text-secondary`} aria-hidden="true"></i>
+                      <span>
+                        <span className="cell-title" style={{ fontSize: "15px" }}>{group.subjectName}</span>
+                        <span className="cell-sub">
+                          {group.subjectCode && `${group.subjectCode}, `}năm {group.year} kỳ {group.semester}:{" "}
+                          {[docCount && `${docCount} tài liệu`, videoCount && `${videoCount} video`, quizCount && `${quizCount} đề/thẻ`].filter(Boolean).join(", ")}
+                        </span>
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => handleQuickAddForSubject(group)} aria-label={`Thêm học liệu vào môn ${group.subjectName}`} className="btn btn-sm btn-light border rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1.5 flex-shrink-0">
+                      <i className="bi bi-plus-lg" aria-hidden="true"></i>Thêm
+                    </button>
                   </div>
 
                   {isExpanded && (
-                    <div className="table-responsive">
-                      <table className="table table-hover align-middle mb-0 text-nowrap" style={{ fontSize: "13px" }}>
+                    <div className="table-responsive px-3 border-top">
+                      <table className="table table-hover table-cards align-middle mb-0">
                         <tbody>
                           {group.items.map((item) => {
                             const isQuiz = item.resourceType === "quiz" || String(item.id).startsWith("exam_");
                             const tagMeta = SUB_CATEGORIES[item.subCategory] || SUB_CATEGORIES.lecture_slide;
                             return (
                               <tr key={item.id}>
-                                <td className="ps-4" style={{ minWidth: "280px" }}>
+                                <td className="td-main">
                                   <div className="d-flex align-items-center gap-2.5">
-                                    <div className="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0" style={{ width: "32px", height: "32px", backgroundColor: isQuiz ? "#f3e8ff" : item.resourceType === "video" ? "#fee2e2" : "#eff6ff", color: isQuiz ? "#7e22ce" : item.resourceType === "video" ? "#dc2626" : "#1d4ed8" }}>
-                                      <i className={`bi ${isQuiz ? "bi-patch-question-fill" : item.resourceType === "video" ? "bi-youtube" : (item.type || "").toUpperCase() === "PDF" ? "bi-file-earmark-pdf-fill" : (item.type || "").toUpperCase() === "PPTX" ? "bi-file-earmark-easel-fill" : "bi-file-earmark-text-fill"}`}></i>
-                                    </div>
+                                    <i className={`bi fs-5 flex-shrink-0 ${isQuiz ? "bi-patch-question-fill" : item.resourceType === "video" ? "bi-play-btn-fill" : "bi-file-earmark-text-fill"}`} style={{ color: isQuiz ? "#7e22ce" : item.resourceType === "video" ? "#dc2626" : "#1d4ed8" }} aria-hidden="true"></i>
                                     <div>
-                                      <span className="fw-bold text-dark d-block text-truncate" style={{ maxWidth: "340px" }} title={item.title}>{item.title}</span>
-                                      <small className="text-muted" style={{ fontSize: "11px" }}>{item.type} • {item.size || item.duration} • {item.author} • {item.createdAt}</small>
+                                      <span className="cell-title">{item.title}</span>
+                                      <span className="cell-sub">{[tagMeta.label, item.type, item.size || item.duration].filter(Boolean).join(", ")}</span>
                                     </div>
                                   </div>
                                 </td>
-                                <td style={{ width: "160px" }}><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "11px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
-                                <td className="text-center" style={{ width: "100px" }}>
-                                  <button onClick={() => handleToggleStatus(item.id)} disabled={isBusy("handleToggleStatus")} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
+                                <td>
+                                  <button type="button" onClick={() => handleToggleStatus(item.id)} disabled={isBusy("handleToggleStatus")} title={item.isPublished ? "Bấm để ẩn với sinh viên" : "Bấm để hiện với sinh viên"} className={`btn btn-sm rounded-pill px-3 fw-semibold border-0 ${item.isPublished ? "bg-success-subtle text-success-emphasis" : "bg-secondary-subtle text-secondary-emphasis"}`}>{item.isPublished ? "Đang hiện" : "Đang ẩn"}</button>
                                 </td>
-                                <td className="text-end pe-3" style={{ width: "80px" }}>
-                                  <button type="button" onClick={(e) => toggleActionMenu(e, item)} className="btn btn-sm btn-light rounded-circle d-inline-flex align-items-center justify-content-center p-0 border" style={{ width: "30px", height: "30px", color: "#64748b" }}><i className="bi bi-three-dots-vertical"></i></button>
+                                <td className="td-act">
+                                  <button type="button" onClick={(e) => toggleActionMenu(e, item)} aria-label={`Thao tác với ${item.title}`} className="btn btn-sm btn-light rounded-circle d-inline-flex align-items-center justify-content-center p-0 border text-secondary"><i className="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
                                 </td>
                               </tr>
                             );
@@ -701,52 +649,46 @@ const handleProcessAiText = async () => {
         </div>
       ) : (
         /* 3B. CHẾ ĐỘ BẢNG DANH SÁCH PHẲNG */
-        <div className="card border shadow-sm rounded-4 bg-white">
+        <div className="panel">
           <div className="table-responsive" style={{ minHeight: "280px" }}>
-            <table className="table table-hover align-middle mb-0 text-nowrap" style={{ minWidth: "900px" }}>
+            <table className="table table-hover table-cards align-middle mb-0">
               <thead className="table-light">
-                <tr style={{ fontSize: "11px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase">
-                  <th className="ps-3" style={{ minWidth: "260px" }}>Tên học liệu / Đề thi</th>
-                  <th style={{ minWidth: "160px" }}>Môn học & Mã HP</th>
-                  <th style={{ minWidth: "130px" }}>Phân loại</th>
-                  <th className="text-center" style={{ minWidth: "90px" }}>Năm / Kỳ</th>
-                  <th className="text-center" style={{ minWidth: "90px" }}>Hiển thị</th>
-                  <th className="text-end pe-4" style={{ width: "70px" }}>Thao tác</th>
+                <tr>
+                  <th>Học liệu</th>
+                  <th>Môn học</th>
+                  <th>Hiển thị</th>
+                  <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan="6" className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
+                  <tr><td colSpan="4" className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp dữ liệu...</td></tr>
                 ) : resources.length === 0 ? (
-                  <tr><td colSpan="6" className="text-center py-5 text-muted"><i className="bi bi-folder2-open fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Không tìm thấy tài liệu hoặc đề thi nào.<br /><span className="small">Thử đổi bộ lọc hoặc bấm tải lên để thêm học liệu mới.</span></td></tr>
+                  <tr><td colSpan="4" className="text-center py-5 text-muted"><i className="bi bi-folder2-open fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Không tìm thấy tài liệu hoặc đề thi nào.<br /><span className="small">Thử đổi bộ lọc hoặc bấm tải lên để thêm học liệu mới.</span></td></tr>
                 ) : (
                   currentItems.map((item) => {
                     const isQuiz = item.resourceType === "quiz" || String(item.id).startsWith("exam_");
                     const tagMeta = SUB_CATEGORIES[item.subCategory] || SUB_CATEGORIES.lecture_slide;
                     return (
                       <tr key={item.id}>
-                        <td className="ps-3">
-                          <div className="d-flex align-items-center gap-2">
-                            <div className="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0" style={{ width: "34px", height: "34px", backgroundColor: isQuiz ? "#f3e8ff" : item.resourceType === "video" ? "#fee2e2" : "#eff6ff", color: isQuiz ? "#7e22ce" : item.resourceType === "video" ? "#dc2626" : "#1d4ed8" }}>
-                              <i className={`bi ${isQuiz ? "bi-patch-question-fill fs-6" : item.resourceType === "video" ? "bi-youtube fs-6" : "bi-file-earmark-text-fill fs-6"}`}></i>
-                            </div>
-                            <div style={{ minWidth: 0 }}>
-                              <span className="fw-bold text-dark text-truncate d-block" style={{ maxWidth: "250px" }} title={item.title}>{item.title}</span>
-                              <small className="text-muted d-block" style={{ fontSize: "11px" }}>{item.size || item.duration || "Tài liệu"} • {item.author}</small>
+                        <td className="td-main">
+                          <div className="d-flex align-items-center gap-2.5">
+                            <i className={`bi fs-5 flex-shrink-0 ${isQuiz ? "bi-patch-question-fill" : item.resourceType === "video" ? "bi-play-btn-fill" : "bi-file-earmark-text-fill"}`} style={{ color: isQuiz ? "#7e22ce" : item.resourceType === "video" ? "#dc2626" : "#1d4ed8" }} aria-hidden="true"></i>
+                            <div>
+                              <span className="cell-title">{item.title}</span>
+                              <span className="cell-sub">{[tagMeta.label, item.type, item.size || item.duration].filter(Boolean).join(", ")}</span>
                             </div>
                           </div>
                         </td>
+                        <td className="td-full">
+                          {item.subject}
+                          <span className="cell-sub">{item.curriculumSubjectCode && `${item.curriculumSubjectCode}, `}năm {item.year} kỳ {item.semester}</span>
+                        </td>
                         <td>
-                          <span className="fw-bold text-dark d-block text-truncate" style={{ maxWidth: "150px" }}>{item.subject}</span>
-                          {item.curriculumSubjectCode && <code className="text-primary font-monospace" style={{ fontSize: "11px" }}>[{item.curriculumSubjectCode}]</code>}
+                          <button type="button" onClick={() => handleToggleStatus(item.id)} disabled={isBusy("handleToggleStatus")} title={item.isPublished ? "Bấm để ẩn với sinh viên" : "Bấm để hiện với sinh viên"} className={`btn btn-sm rounded-pill px-3 fw-semibold border-0 ${item.isPublished ? "bg-success-subtle text-success-emphasis" : "bg-secondary-subtle text-secondary-emphasis"}`}>{item.isPublished ? "Đang hiện" : "Đang ẩn"}</button>
                         </td>
-                        <td><span className={`badge rounded-pill border fw-bold ${tagMeta.badge}`} style={{ fontSize: "11px" }}><i className={`bi ${tagMeta.icon} me-1`}></i>{tagMeta.label}</span></td>
-                        <td className="text-center"><small className="fw-semibold text-secondary">Năm {item.year} • K{item.semester}</small></td>
-                        <td className="text-center">
-                          <button onClick={() => handleToggleStatus(item.id)} disabled={isBusy("handleToggleStatus")} className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold border-0 ${item.isPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"}`} style={{ fontSize: "11px" }}>{item.isPublished ? "Hiện" : "Ẩn"}</button>
-                        </td>
-                        <td className="text-end pe-3">
-                          <button type="button" onClick={(e) => toggleActionMenu(e, item)} className="btn btn-sm btn-light rounded-circle d-inline-flex align-items-center justify-content-center p-0 border" style={{ width: "32px", height: "32px", color: "#64748b" }}><i className="bi bi-three-dots-vertical fs-6"></i></button>
+                        <td className="td-act">
+                          <button type="button" onClick={(e) => toggleActionMenu(e, item)} aria-label={`Thao tác với ${item.title}`} className="btn btn-sm btn-light rounded-circle d-inline-flex align-items-center justify-content-center p-0 border text-secondary"><i className="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
                         </td>
                       </tr>
                     );
@@ -782,8 +724,9 @@ const handleProcessAiText = async () => {
         <div
           ref={menuDropdownRef}
           className="card border-0 shadow-lg rounded-3 py-1 text-start position-fixed"
-          style={{ width: "170px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0", fontSize: "12px", zIndex: 99999, top: `${activeMenuData.top}px`, right: `${activeMenuData.right}px` }}
+          style={{ width: "210px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0", fontSize: "12px", zIndex: 99999, top: `${activeMenuData.top}px`, right: `${activeMenuData.right}px` }}
         >
+          <div className="cell-sub px-3 py-1.5 border-bottom mb-1">{[activeMenuData.item.author && `Đăng bởi ${activeMenuData.item.author}`, activeMenuData.item.createdAt].filter(Boolean).join(", ")}</div>
           {(activeMenuData.item.resourceType === "quiz" || String(activeMenuData.item.id).startsWith("exam_")) ? (
             <button type="button" onClick={() => handleViewExamQuestions(activeMenuData.item)} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 border-0 bg-transparent" style={{ color: "#7e22ce" }}>
               <i className="bi bi-card-checklist fs-6"></i><span>Xem bộ câu hỏi</span>
@@ -815,13 +758,13 @@ const handleProcessAiText = async () => {
             }}
             className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-dark border-0 bg-transparent"
           >
-            <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "11px" }}></i><span>Chỉnh sửa</span>
+            <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "12px" }}></i><span>Chỉnh sửa</span>
           </button>
 
           <div className="dropdown-divider my-1 border-top" style={{ borderColor: "#f1f5f9" }}></div>
 
           <button type="button" onClick={() => handleDelete(activeMenuData.item)} disabled={isBusy("handleDelete")} className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-danger border-0 bg-transparent">
-            <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "11px" }}></i><span>Xóa mục này</span>
+            <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "12px" }}></i><span>Xóa mục này</span>
           </button>
         </div>
       )}
@@ -834,7 +777,7 @@ const handleProcessAiText = async () => {
           <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content rounded-4 border-0 shadow-lg bg-white overflow-hidden">
               <div className="modal-header border-bottom px-4 py-3">
-                <div><h6 className="modal-title fw-bold text-dark mb-0">Đăng Tải Bộ Học Liệu Theo Môn Học</h6><small className="text-secondary fw-semibold">Tải lên cùng lúc nhiều Slide, Giáo trình, Bài tập và Video cho 1 môn học</small></div>
+                <div><h6 className="modal-title fw-bold text-dark mb-0">Đăng học liệu</h6></div>
                 <button type="button" onClick={() => setShowAddDocModal(false)} className="btn-close"></button>
               </div>
 
@@ -842,13 +785,13 @@ const handleProcessAiText = async () => {
                 <form onSubmit={handleBatchSubmit} className="d-flex flex-column gap-3">
                   <div className="p-3 bg-light rounded-3 border position-relative" ref={docSearchRef}>
                     <div className="d-flex justify-content-between align-items-center mb-1">
-                      <label className="form-label small fw-bold text-uppercase text-secondary mb-0" style={{ fontSize: "11px" }}>1. Môn học áp dụng (Tìm theo Mã HP hoặc Tên môn) *</label>
-                      {formSubjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "11px" }}>Mã HP: {formSubjectCode} • Năm {formYear} Kỳ {formSemester}</span>}
+                      <label className="form-label small fw-bold text-secondary mb-0" style={{ fontSize: "12px" }}>1. Môn học *</label>
+                      {formSubjectCode && <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: "12px" }}>Mã môn: {formSubjectCode} • Năm {formYear} Kỳ {formSemester}</span>}
                     </div>
                     <div className="position-relative">
                       <div className="input-group input-group-sm">
                         <span className="input-group-text bg-white border-end-0 text-muted"><i className="bi bi-search"></i></span>
-                        <input type="text" required placeholder="Gõ mã hoặc tên môn học từ Khung CTĐT..." value={docSubjectSearch} onFocus={() => setShowDocSubjectSuggestions(true)} onChange={(e) => { setDocSubjectSearch(e.target.value); setFormSubject(e.target.value); setShowDocSubjectSuggestions(true); }} className="form-control form-control-sm bg-white border-start-0 fw-bold text-primary shadow-none" />
+                        <input type="text" required placeholder="Tìm mã hoặc tên môn" value={docSubjectSearch} onFocus={() => setShowDocSubjectSuggestions(true)} onChange={(e) => { setDocSubjectSearch(e.target.value); setFormSubject(e.target.value); setShowDocSubjectSuggestions(true); }} className="form-control form-control-sm bg-white border-start-0 fw-bold text-primary shadow-none" />
                       </div>
                       {showDocSubjectSuggestions && (
                         <div className="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 p-1" style={{ maxHeight: "200px", overflowY: "auto", zIndex: 1080 }}>
@@ -866,14 +809,14 @@ const handleProcessAiText = async () => {
                   <div className="row g-2">
                     <div className="col-12 col-md-6">
                       <div className="p-3 bg-light rounded-3 border border-dashed border-primary h-100 d-flex flex-column justify-content-center">
-                        <label className="form-label small fw-bold text-primary mb-1 d-flex align-items-center gap-1.5"><i className="bi bi-file-earmark-plus-fill fs-6"></i> 2A. Chọn nhiều tệp tài liệu cùng lúc:</label>
+                        <label className="form-label small fw-bold text-primary mb-1 d-flex align-items-center gap-1.5"><i className="bi bi-file-earmark-plus-fill fs-6"></i> 2. Chọn tệp</label>
                         <input type="file" multiple accept=".pdf,.doc,.docx,.zip,.rar,.pptx,.xlsx" onChange={handleMultipleFilesChange} className="form-control form-control-sm bg-white rounded-3 shadow-none" />
-                        <small className="text-muted mt-1" style={{ fontSize: "11px" }}>Mẹo: Giữ phím Ctrl / Shift để bôi đen nhiều file Slide, Giáo trình cùng lúc.</small>
+                        <small className="text-muted mt-1" style={{ fontSize: "12px" }}>Giữ phím Ctrl để chọn nhiều tệp.</small>
                       </div>
                     </div>
                     <div className="col-12 col-md-6">
                       <div className="p-3 bg-light rounded-3 border h-100">
-                        <label className="form-label small fw-bold text-dark mb-1 d-flex align-items-center gap-1"><i className="bi bi-youtube text-danger fs-6"></i> 2B. Hoặc đính kèm Video YouTube:</label>
+                        <label className="form-label small fw-bold text-dark mb-1 d-flex align-items-center gap-1"><i className="bi bi-youtube text-danger fs-6"></i> Hoặc thêm video YouTube</label>
                         <div className="d-flex flex-column gap-1.5">
                           <input type="text" placeholder="Tiêu đề video bài giảng..." value={videoInput.title} onChange={(e) => setVideoInput({ ...videoInput, title: e.target.value })} className="form-control form-control-sm rounded-2 shadow-none" />
                           <div className="d-flex gap-1.5">
@@ -891,7 +834,7 @@ const handleProcessAiText = async () => {
                       <div className="d-flex flex-column gap-2" style={{ maxHeight: "220px", overflowY: "auto" }}>
                         {uploadItems.map((item, idx) => (
                           <div key={item.id} className="row g-2 align-items-center bg-white p-2 rounded-2 border mx-0">
-                            <div className="col-auto"><span className="badge bg-primary font-monospace" style={{ fontSize: "11px" }}>#{idx + 1} • {item.fileType}</span></div>
+                            <div className="col-auto"><span className="badge bg-primary font-monospace" style={{ fontSize: "12px" }}>#{idx + 1} • {item.fileType}</span></div>
                             <div className="col"><input type="text" value={item.title} onChange={(e) => handleUpdateUploadItem(item.id, "title", e.target.value)} className="form-control form-control-sm fw-semibold border-0 bg-light" placeholder="Tên hiển thị của tài liệu..." /></div>
                             <div className="col-4">
                               <select value={item.subCategory || "lecture_slide"} onChange={(e) => handleUpdateUploadItem(item.id, "subCategory", e.target.value)} className="form-select form-select-sm fw-semibold" style={{ fontSize: "12px" }}>
@@ -899,7 +842,7 @@ const handleProcessAiText = async () => {
                               </select>
                             </div>
                             <div className="col-auto">
-                              <button type="button" onClick={() => setUploadItems(uploadItems.filter((i) => i.id !== item.id))} className="btn btn-sm btn-light text-danger rounded-circle p-0" style={{ width: "26px", height: "26px" }}><i className="bi bi-trash3-fill" style={{ fontSize: "11px" }}></i></button>
+                              <button type="button" onClick={() => setUploadItems(uploadItems.filter((i) => i.id !== item.id))} className="btn btn-sm btn-light text-danger rounded-circle p-0" style={{ width: "26px", height: "26px" }}><i className="bi bi-trash3-fill" style={{ fontSize: "12px" }}></i></button>
                             </div>
                           </div>
                         ))}
@@ -910,14 +853,14 @@ const handleProcessAiText = async () => {
 <div className="form-check d-flex align-items-start gap-2 p-3 bg-white rounded-3 border m-0">
                     <input id="lib-pregenerate" type="checkbox" className="form-check-input m-0 mt-1 flex-shrink-0" checked={formPregenerate} onChange={(e) => setFormPregenerate(e.target.checked)} />
                     <label htmlFor="lib-pregenerate" className="form-check-label small text-dark">
-                      <span className="fw-bold">Sinh sẵn câu hỏi ngay</span>
+                      <span className="fw-bold">Tạo sẵn câu hỏi ngay</span>
                       <span className="d-block text-secondary" style={{ fontSize: "12px" }}>Tắt (khuyên dùng): câu hỏi chỉ được tạo khi sinh viên học tới phần đó, nên không tốn token cho phần chưa ai học. Bật: hệ thống tạo trước khoảng 5 câu cho mỗi đoạn mới của tài liệu.</span>
                     </label>
                   </div>
 
                   <div className="modal-footer px-0 pb-0 border-top pt-3 d-flex justify-content-end gap-2">
                     <button type="button" onClick={() => setShowAddDocModal(false)} className="btn btn-light rounded-pill px-3.5 py-1.5 small border">Hủy bỏ</button>
-                    <button type="submit" disabled={submitting} className="btn btn-primary rounded-pill px-4 py-1.5 small fw-bold border-0 text-white" style={{ background: "#185bf0" }}>{submitting ? "Đang tải lên..." : `Lưu Toàn Bộ (${uploadItems.length})`}</button>
+                    <button type="submit" disabled={submitting} className="btn btn-primary rounded-pill px-4 py-1.5 small fw-bold border-0 text-white" style={{ background: "#185bf0" }}>{submitting ? "Đang tải lên..." : `Lưu tất cả (${uploadItems.length})`}</button>
                   </div>
                 </form>
               </div>
@@ -935,8 +878,7 @@ const handleProcessAiText = async () => {
             <div className="modal-content rounded-4 border-0 shadow-lg bg-white overflow-hidden">
               <div className="modal-header border-bottom px-4 py-3 bg-white">
                 <div>
-                  <h6 className="modal-title fw-bold text-dark mb-0 d-flex align-items-center gap-2"><i className="bi bi-patch-question-fill" style={{ color: "#7c3aed" }}></i> Soạn Thảo Đề Thi & Bộ Thẻ Ôn Tập</h6>
-                  <small className="text-secondary fw-semibold">Đồng bộ Khung CTĐT • Hỗ trợ AI bóc tách thông minh từ Word/PDF hoặc nhập Excel</small>
+                  <h6 className="modal-title fw-bold text-dark mb-0 d-flex align-items-center gap-2"><i className="bi bi-patch-question-fill" style={{ color: "#7c3aed" }}></i> Tạo đề, thẻ ôn tập</h6>
                 </div>
                 <button type="button" onClick={() => setShowCreateExamModal(false)} className="btn-close"></button>
               </div>
@@ -945,13 +887,13 @@ const handleProcessAiText = async () => {
                 <form onSubmit={handleCreateExamSubmit} className="d-flex flex-column gap-3">
                   <div className="p-3 bg-white rounded-3 border shadow-2xs position-relative" ref={examSearchRef}>
                     <div className="d-flex justify-content-between align-items-center mb-1">
-                      <label className="form-label small fw-bold text-uppercase text-secondary mb-0" style={{ fontSize: "11px" }}>1. Chọn môn học áp dụng *</label>
-                      {examForm.subjectCode && <span className="badge border font-monospace" style={{ fontSize: "11px", color: "#7c3aed" }}>Mã HP: {examForm.subjectCode} • Năm {examForm.academicYear} Kỳ {examForm.semester}</span>}
+                      <label className="form-label small fw-bold text-secondary mb-0" style={{ fontSize: "12px" }}>1. Môn học *</label>
+                      {examForm.subjectCode && <span className="badge border font-monospace" style={{ fontSize: "12px", color: "#7c3aed" }}>Mã môn: {examForm.subjectCode} • Năm {examForm.academicYear} Kỳ {examForm.semester}</span>}
                     </div>
                     <div className="position-relative">
                       <div className="input-group input-group-sm">
                         <span className="input-group-text bg-light border-end-0 text-muted"><i className="bi bi-search"></i></span>
-                        <input type="text" required placeholder="Gõ mã hoặc tên môn học từ Khung CTĐT..." value={examSubjectSearch} onFocus={() => setShowExamSubjectSuggestions(true)} onChange={(e) => { setExamSubjectSearch(e.target.value); setExamForm({ ...examForm, subjectName: e.target.value }); setShowExamSubjectSuggestions(true); }} className="form-control form-control-sm bg-light border-start-0 fw-bold text-primary shadow-none" />
+                        <input type="text" required placeholder="Tìm mã hoặc tên môn" value={examSubjectSearch} onFocus={() => setShowExamSubjectSuggestions(true)} onChange={(e) => { setExamSubjectSearch(e.target.value); setExamForm({ ...examForm, subjectName: e.target.value }); setShowExamSubjectSuggestions(true); }} className="form-control form-control-sm bg-light border-start-0 fw-bold text-primary shadow-none" />
                       </div>
                       {showExamSubjectSuggestions && (
                         <div className="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 p-1" style={{ maxHeight: "200px", overflowY: "auto", zIndex: 1080 }}>
@@ -984,17 +926,17 @@ const handleProcessAiText = async () => {
 
                     <div className="row g-2 mt-3 pt-3 border-top">
                       <div className="col-12 col-md-6">
-                        <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Tiêu Đề Đề Thi / Bộ Thẻ *</label>
-                        <input type="text" required placeholder="VD: Đề ôn tập Giữa kỳ / Flashcard Chương 1..." value={examForm.title} onChange={(e) => setExamForm({ ...examForm, title: e.target.value })} className="form-control form-control-sm rounded-3 fw-bold shadow-none" />
+                        <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Tên đề hoặc bộ thẻ *</label>
+                        <input type="text" required placeholder="VD: Đề ôn giữa kỳ" value={examForm.title} onChange={(e) => setExamForm({ ...examForm, title: e.target.value })} className="form-control form-control-sm rounded-3 fw-bold shadow-none" />
                       </div>
                       {examType === "multiple_choice" && (
                         <>
                           <div className="col-6 col-md-3">
-                            <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Thời Gian (Phút)</label>
+                            <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Thời gian (phút)</label>
                             <input type="number" min="5" max="180" value={examForm.durationMinutes} onChange={(e) => setExamForm({ ...examForm, durationMinutes: Number(e.target.value) })} className="form-control form-control-sm text-center fw-bold shadow-none" />
                           </div>
                           <div className="col-6 col-md-3">
-                            <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Điểm Đạt (/10)</label>
+                            <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Điểm đạt (trên 10)</label>
                             <input type="number" min="1" max="10" value={examForm.passScore} onChange={(e) => setExamForm({ ...examForm, passScore: Number(e.target.value) })} className="form-control form-control-sm text-center fw-bold shadow-none" />
                           </div>
                         </>
@@ -1005,14 +947,14 @@ const handleProcessAiText = async () => {
                   {/* VÙNG NHẬP LIỆU AI / EXCEL */}
                   <div className="p-3 rounded-3 border bg-white border-dashed border-primary">
                     <div className="d-flex justify-content-between align-items-center mb-2">
-                      <label className="form-label small fw-bold text-primary text-uppercase mb-0" style={{ fontSize: "11px" }}>
-                        <i className="bi bi-magic fs-6 me-1"></i> Trí Tuệ Nhân Tạo bóc tách hoặc Nạp Excel (Tùy chọn)
+                      <label className="form-label small fw-bold text-primary mb-0" style={{ fontSize: "12px" }}>
+                        <i className="bi bi-magic fs-6 me-1"></i> Tạo nhanh bằng AI hoặc Excel (không bắt buộc)
                       </label>
                       
                       <input type="file" ref={examFileInputRef} onChange={handleExamExcelUpload} accept=".xlsx, .xls" className="d-none" />
                       <button type="button" disabled={submitting} onClick={() => examFileInputRef.current?.click()} className="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-1.5" style={{ fontSize: "12px" }}>
                         <i className="bi bi-file-earmark-excel-fill"></i>
-                        <span>Nạp Tự Động Từ Excel (.xlsx)</span>
+                        <span>Nhập từ Excel</span>
                       </button>
                     </div>
                     
@@ -1025,7 +967,7 @@ const handleProcessAiText = async () => {
                         className="form-control form-control-sm shadow-none fw-semibold"
                       />
                       <button type="button" disabled={isAiProcessing} onClick={handleProcessAiText} className="btn btn-sm text-white fw-bold rounded-2 align-self-end px-4 shadow-xs" style={{ background: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)", fontSize: "12px" }}>
-                        {isAiProcessing ? "AI Đang xử lý..." : "Bắt đầu bóc tách bằng AI"}
+                        {isAiProcessing ? "AI đang xử lý..." : "Tách câu hỏi bằng AI"}
                       </button>
                     </div>
                   </div>
@@ -1033,7 +975,7 @@ const handleProcessAiText = async () => {
                   {/* Danh sách câu hỏi */}
                   <div className="d-flex justify-content-between align-items-center pt-2 border-top" style={{ borderColor: "#f1f5f9" }}>
                     <h6 className="fw-bold text-dark mb-0">
-                      {examType === "multiple_choice" ? `Review Danh sách câu hỏi (${mcQuestions.length} câu)` : `Review Danh sách thẻ ghi nhớ (${flashcardItems.length} thẻ)`}
+                      {examType === "multiple_choice" ? `Danh sách câu hỏi (${mcQuestions.length} câu)` : `Danh sách thẻ ghi nhớ (${flashcardItems.length} thẻ)`}
                     </h6>
                     <button
                       type="button"
@@ -1102,7 +1044,7 @@ const handleProcessAiText = async () => {
 
                   <div className="modal-footer px-0 pb-0 border-top pt-3 d-flex justify-content-end gap-2 bg-transparent">
                     <button type="button" onClick={() => setShowCreateExamModal(false)} className="btn btn-light rounded-pill px-3.5 py-1.5 fw-semibold border small">Hủy bỏ</button>
-                    <button type="submit" disabled={submitting} className="btn btn-primary rounded-pill px-4 py-1.5 fw-bold shadow-xs border-0 text-white small" style={{ background: "#7c3aed" }}>{submitting ? "Đang lưu..." : "Xác Nhận & Lưu Vào CSDL"}</button>
+                    <button type="submit" disabled={submitting} className="btn btn-primary rounded-pill px-4 py-1.5 fw-bold shadow-xs border-0 text-white small" style={{ background: "#7c3aed" }}>{submitting ? "Đang lưu..." : "Lưu"}</button>
                   </div>
                 </form>
               </div>
@@ -1119,35 +1061,35 @@ const handleProcessAiText = async () => {
           <div className="modal-dialog modal-md modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content rounded-4 border-0 shadow-lg bg-white overflow-hidden">
               <div className="modal-header border-bottom px-4 py-3">
-                <h6 className="modal-title fw-bold text-dark mb-0">Cập Nhật Học Liệu</h6>
+                <h6 className="modal-title fw-bold text-dark mb-0">Sửa học liệu</h6>
                 <button type="button" onClick={() => setEditingItem(null)} className="btn-close"></button>
               </div>
 
               <div className="modal-body p-4">
                 <form onSubmit={handleUpdateSubmit} className="d-flex flex-column gap-3">
                   <div>
-                    <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Tiêu đề *</label>
+                    <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Tiêu đề *</label>
                     <input type="text" value={editFormData.title} onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })} className="form-control form-control-sm fw-bold rounded-3 shadow-none" required />
                   </div>
 
                   <div className="row g-2">
                     <div className="col-8">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Tên môn học *</label>
+                      <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Tên môn học *</label>
                       <input type="text" value={editFormData.subject} onChange={(e) => setEditFormData({ ...editFormData, subject: e.target.value })} className="form-control form-control-sm fw-bold rounded-3 shadow-none" required />
                     </div>
                     <div className="col-4">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Mã HP</label>
+                      <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Mã môn</label>
                       <input type="text" value={editFormData.subjectCode} onChange={(e) => setEditFormData({ ...editFormData, subjectCode: e.target.value })} className="form-control form-control-sm font-monospace shadow-none text-primary" />
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label small fw-bold text-secondary text-uppercase mb-1.5" style={{ fontSize: "11px" }}>Ngành học áp dụng:</label>
+                    <label className="form-label small fw-bold text-secondary mb-1.5" style={{ fontSize: "12px" }}>Ngành</label>
                     <div className="d-flex flex-wrap gap-1.5">
                       {allMajors.map((major, idx) => {
                         const isChecked = editFormData.facultyMajors.includes(major);
                         return (
-                          <button key={idx} type="button" onClick={() => toggleEditMajorSelection(major)} className={`btn btn-sm rounded-pill px-3 py-1 fw-bold transition ${isChecked ? "btn-primary text-white" : "btn-light text-secondary border bg-white"}`} style={{ fontSize: "11px" }}>
+                          <button key={idx} type="button" onClick={() => toggleEditMajorSelection(major)} className={`btn btn-sm rounded-pill px-3 py-1 fw-bold transition ${isChecked ? "btn-primary text-white" : "btn-light text-secondary border bg-white"}`} style={{ fontSize: "12px" }}>
                             {major}
                           </button>
                         );
@@ -1156,14 +1098,14 @@ const handleProcessAiText = async () => {
                   </div>
 
                   <div className="row g-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Nhãn nội dung</label>
+                    <div className="col-12 col-sm-6">
+                      <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Loại</label>
                       <select value={editFormData.subCategory} onChange={(e) => setEditFormData({ ...editFormData, subCategory: e.target.value })} className="form-select form-select-sm rounded-3 shadow-none fw-semibold">
                         {Object.entries(SUB_CATEGORIES).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
                       </select>
                     </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Hiển thị</label>
+                    <div className="col-12 col-sm-6">
+                      <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Hiển thị</label>
                       <select value={editFormData.isPublished} onChange={(e) => setEditFormData({ ...editFormData, isPublished: e.target.value === "true" })} className="form-select form-select-sm rounded-3 shadow-none fw-semibold">
                         <option value="true">Hiển thị</option><option value="false">Tạm ẩn</option>
                       </select>
@@ -1172,13 +1114,13 @@ const handleProcessAiText = async () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Năm học</label>
+                      <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Năm học</label>
                       <select value={editFormData.year} onChange={(e) => setEditFormData({ ...editFormData, year: Number(e.target.value) })} className="form-select form-select-sm rounded-3 shadow-none">
                         <option value="1">Năm 1</option><option value="2">Năm 2</option><option value="3">Năm 3</option><option value="4">Năm 4</option>
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-secondary text-uppercase mb-1" style={{ fontSize: "11px" }}>Học kỳ</label>
+                      <label className="form-label small fw-bold text-secondary mb-1" style={{ fontSize: "12px" }}>Học kỳ</label>
                       <select value={editFormData.semester} onChange={(e) => setEditFormData({ ...editFormData, semester: Number(e.target.value) })} className="form-select form-select-sm rounded-3 shadow-none">
                         <option value="1">Kỳ 1</option><option value="2">Kỳ 2</option><option value="3">Kỳ 3</option><option value="4">Kỳ 4</option>
                       </select>
@@ -1187,7 +1129,7 @@ const handleProcessAiText = async () => {
 
                   {editingItem.resourceType === "doc" && !String(editingItem.id).startsWith("exam_") && (
                     <div className="p-3 bg-light rounded-3 border">
-                      <label className="form-label small fw-bold text-primary mb-1">Thay thế tệp tin (Tùy chọn):</label>
+                      <label className="form-label small fw-bold text-primary mb-1">Thay tệp khác (không bắt buộc)</label>
                       <input type="file" accept=".pdf,.doc,.docx,.pptx,.xlsx,.zip,.rar" onChange={(e) => setEditReplacementFile(e.target.files[0] || null)} className="form-control form-control-sm bg-white rounded-3 shadow-none" />
                       <small className="d-block text-secondary mt-1" style={{ fontSize: "12px" }}>Câu hỏi của phần nội dung giữ nguyên hoặc chỉ sửa nhẹ được dùng lại; phần bị bỏ ngừng được phát.</small>
                     </div>
@@ -1197,7 +1139,7 @@ const handleProcessAiText = async () => {
                   <div className="form-check d-flex align-items-start gap-2 p-3 bg-white rounded-3 border m-0">
                     <input id="lib-edit-pregenerate" type="checkbox" className="form-check-input m-0 mt-1 flex-shrink-0" checked={editPregenerate} onChange={(e) => setEditPregenerate(e.target.checked)} />
                     <label htmlFor="lib-edit-pregenerate" className="form-check-label small text-dark">
-                      <span className="fw-bold">Sinh sẵn câu hỏi ngay</span>
+                      <span className="fw-bold">Tạo sẵn câu hỏi ngay</span>
                       <span className="d-block text-secondary" style={{ fontSize: "12px" }}>Chỉ áp dụng cho phần nội dung mới của tệp thay thế. Tắt thì câu hỏi được tạo khi sinh viên học tới.</span>
                     </label>
                   </div>
@@ -1205,7 +1147,7 @@ const handleProcessAiText = async () => {
 
                   <div className="modal-footer px-0 pb-0 border-top pt-3 d-flex justify-content-end gap-2">
                     <button type="button" onClick={() => setEditingItem(null)} className="btn btn-light rounded-pill px-3.5 py-1.5 fw-semibold border small">Đóng</button>
-                    <button type="submit" disabled={submitting} className="btn btn-primary rounded-pill px-4 py-1.5 fw-bold shadow-xs border-0 text-white small" style={{ background: "#185bf0" }}>{submitting ? "Đang lưu..." : "Lưu Thay Đổi"}</button>
+                    <button type="submit" disabled={submitting} className="btn btn-primary rounded-pill px-4 py-1.5 fw-bold shadow-xs border-0 text-white small" style={{ background: "#185bf0" }}>{submitting ? "Đang lưu..." : "Lưu"}</button>
                   </div>
                 </form>
               </div>

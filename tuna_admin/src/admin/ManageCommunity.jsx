@@ -1,16 +1,17 @@
 // src/admin/ManageCommunity.jsx
 import { useState, useEffect, useCallback } from "react";
 import { useBusy } from "./useBusy";
+import { MoreFilters, FilterSelect, SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 const REASON_TEMPLATES = [
-  "Spam nội dung liên tục gây loãng nhóm thảo luận",
-  "Sử dụng ngôn từ thiếu văn hóa, xúc phạm thành viên khác",
-  "Chia sẻ liên kết ngoài, mã độc hại hoặc quảng cáo trái phép",
-  "Gian lận học vụ, phát tán đáp án bài tập hoặc thi cử",
-  "Mạo danh cán bộ đào tạo hoặc ban cán sự lớp",
+  "Nhắn liên tục gây loãng nhóm",
+  "Lời lẽ thiếu văn hóa, xúc phạm",
+  "Gửi link lạ hoặc quảng cáo",
+  "Phát tán đáp án bài tập, bài thi",
+  "Mạo danh cán bộ, ban cán sự",
 ];
 
 export const ManageCommunity = () => {
@@ -300,254 +301,83 @@ export const ManageCommunity = () => {
     <>
       <AdminToast toast={toast} onClose={hideToast} />
     <div className="d-flex flex-column gap-3 w-100 pb-5" style={{ color: "#1e293b" }}>
-      {/* 1. HEADER & THỐNG KÊ TRỰC QUAN */}
-      <div className="bg-white border rounded-4 p-3.5 shadow-2xs" style={{ borderColor: "#e2e8f0" }}>
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0 shadow-xs"
-              style={{
-                width: "42px",
-                height: "42px",
-                background: "linear-gradient(135deg, #185bf0 0%, #0284c7 100%)",
-              }}
-            >
-              <i className="bi bi-shield-check fs-5"></i>
-            </div>
-            <div>
-              <div className="d-flex align-items-center gap-2">
-                <h6 className="fw-bold text-dark mb-0 fs-6">
-                  Kiểm Duyệt Thảo Luận & Kỷ Luật Cộng Đồng
-                </h6>
-                <button
-                  type="button"
-                  onClick={() => setAutoRefresh(!autoRefresh)}
-                  className={`badge rounded-pill px-2.5 py-1 fw-bold border cursor-pointer d-inline-flex align-items-center gap-1 ${
-                    autoRefresh ? "bg-success-subtle text-success border-success-subtle" : "bg-light text-secondary"
-                  }`}
-                  style={{ fontSize: "11px", cursor: "pointer" }}
-                  title="Bật/Tắt tự động làm mới mỗi 10 giây"
-                >
-                  <span
-                    className="rounded-circle d-inline-block"
-                    style={{
-                      width: "6px",
-                      height: "6px",
-                      backgroundColor: autoRefresh ? "#10b981" : "#94a3b8",
-                    }}
-                  ></span>
-                  {autoRefresh ? "Live Sync: BẬT" : "Live Sync: TẮT"}
-                </button>
-              </div>
-              <small className="text-secondary fw-medium" style={{ fontSize: "12px" }}>
-                Giám sát tin nhắn theo chuyên ngành, xử lý spam và quản lý trạng thái khóa tài khoản
-              </small>
-            </div>
+      <div className="panel">
+        <div className="bar mb-3">
+          <div className="pills" role="group" aria-label="Lọc theo tình trạng tài khoản">
+            {[
+              ["all", `Tất cả (${stats.total || 0})`],
+              ["warned", `Bị cảnh báo (${stats.total_warned || 0})`],
+              ["locked", `Đang khóa (${stats.total_locked || 0})`],
+            ].map(([value, label]) => (
+              <button key={value} type="button" className="pill" aria-pressed={filterPenalty === value} onClick={() => setFilterPenalty(value)}>{label}</button>
+            ))}
           </div>
-
-          {/* Khối 4 Thẻ Chỉ Số Nhanh */}
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            <div
-              onClick={() => { setFilterPenalty("all"); setFilterType("all"); }}
-              className="px-3 py-1.5 rounded-3 bg-light border text-center cursor-pointer"
-              style={{ borderColor: "#e2e8f0", minWidth: "82px", cursor: "pointer" }}
-            >
-              <span className="text-secondary text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Tổng Tin</span>
-              <b className="text-dark font-monospace" style={{ fontSize: "14px" }}>{(stats.total || 0).toLocaleString()}</b>
-            </div>
-
-            <div
-              onClick={() => setFilterType(filterType === "image_only" ? "all" : "image_only")}
-              className={`px-3 py-1.5 rounded-3 border text-center cursor-pointer transition ${
-                filterType === "image_only" ? "bg-primary text-white border-primary" : "bg-primary-subtle text-primary border-primary-subtle"
-              }`}
-              style={{ minWidth: "82px", cursor: "pointer" }}
-            >
-              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Đính Ảnh</span>
-              <b className="font-monospace" style={{ fontSize: "14px" }}>{stats.with_image || 0}</b>
-            </div>
-
-            <div
-              onClick={() => setFilterPenalty(filterPenalty === "locked" ? "all" : "locked")}
-              className={`px-3 py-1.5 rounded-3 border text-center cursor-pointer transition ${
-                filterPenalty === "locked" ? "bg-danger text-white border-danger shadow-xs" : "bg-danger-subtle text-danger border-danger-subtle"
-              }`}
-              style={{ minWidth: "88px", cursor: "pointer" }}
-              title="Bấm để lọc danh sách tài khoản đang bị khóa"
-            >
-              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Đang Khóa</span>
-              <b className="font-monospace" style={{ fontSize: "14px" }}>🔒 {stats.total_locked || 0}</b>
-            </div>
-
-            <div
-              onClick={() => setFilterPenalty(filterPenalty === "warned" ? "all" : "warned")}
-              className={`px-3 py-1.5 rounded-3 border text-center cursor-pointer transition ${
-                filterPenalty === "warned" ? "bg-warning text-dark border-warning shadow-xs" : "bg-warning-subtle text-warning-emphasis border-warning-subtle"
-              }`}
-              style={{ minWidth: "88px", cursor: "pointer" }}
-              title="Bấm để lọc danh sách sinh viên đang bị cảnh báo"
-            >
-              <span className="text-uppercase fw-bold d-block" style={{ fontSize: "11px" }}>Cảnh Báo</span>
-              <b className="font-monospace" style={{ fontSize: "14px" }}>⚠️ {stats.total_warned || 0}</b>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. THANH BỘ LỌC ĐA CHIỀU */}
-      <div className="bg-white border rounded-4 p-3 shadow-2xs" style={{ borderColor: "#e2e8f0" }}>
-        <div className="row g-2 align-items-center">
-          <div className="col-12 col-md-4">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-light border-end-0 text-muted ps-2.5">
-                <i className="bi bi-search"></i>
-              </span>
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm nội dung tin nhắn, tên SV, MSSV, lớp..."
-                className="form-control bg-light border-start-0 fw-semibold shadow-none"
-                style={{ fontSize: "12px" }}
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm("")}
-                  className="input-group-text bg-light border-start-0 text-muted pe-2.5"
-                >
-                  <i className="bi bi-x-circle-fill"></i>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="col-6 col-md-3">
-            <select
-              value={filterCat}
-              onChange={(e) => setFilterCat(e.target.value)}
-              className="form-select form-select-sm fw-semibold rounded-3 bg-light shadow-none"
-              style={{ fontSize: "12px" }}
-            >
+          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Tìm tin nhắn, tên, MSSV" />
+          <MoreFilters
+            count={(filterCat !== "all") + (filterType !== "all")}
+            onReset={() => { setFilterCat("all"); setFilterType("all"); }}
+          >
+            <FilterSelect label="Phòng thảo luận" value={filterCat} onChange={setFilterCat}>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
               ))}
-            </select>
-          </div>
-
-          <div className="col-6 col-md-2">
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="form-select form-select-sm fw-semibold rounded-3 bg-light shadow-none"
-              style={{ fontSize: "12px" }}
-            >
-              <option value="all">Mọi loại tin</option>
-              <option value="image_only">Chỉ tin có ảnh</option>
-              <option value="user_only">Tin từ Sinh viên</option>
-              <option value="ai_only">Phản hồi từ AI</option>
-            </select>
-          </div>
-
-          <div className="col-12 col-md-3">
-            <div className="p-0.5 bg-light rounded-3 border d-flex gap-1">
-              {[
-                { id: "all", label: "Tất cả", activeClass: "bg-white text-dark shadow-2xs" },
-                { id: "locked", label: "🔒 Bị khóa", activeClass: "bg-danger text-white shadow-2xs" },
-                { id: "warned", label: "⚠️ Cảnh báo", activeClass: "bg-warning text-dark shadow-2xs" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilterPenalty(tab.id)}
-                  className={`btn btn-sm flex-fill rounded-2 py-1 fw-bold border-0 transition ${
-                    filterPenalty === tab.id ? tab.activeClass : "text-secondary bg-transparent"
-                  }`}
-                  style={{ fontSize: "11px" }}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
+            </FilterSelect>
+            <FilterSelect label="Loại tin" value={filterType} onChange={setFilterType}>
+              <option value="all">Tất cả</option>
+              <option value="image_only">Có ảnh ({stats.with_image || 0})</option>
+              <option value="user_only">Của sinh viên</option>
+              <option value="ai_only">Của AI</option>
+            </FilterSelect>
+          </MoreFilters>
         </div>
-      </div>
 
-      {/* 3. BẢNG DỮ LIỆU TIN NHẮN */}
-      <div className="bg-white border rounded-4 shadow-2xs overflow-hidden" style={{ borderColor: "#e2e8f0" }}>
-        <div className="px-3.5 py-2.5 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white">
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            <span className="fw-bold text-dark" style={{ fontSize: "14px" }}>
-              Danh sách tin nhắn ({messages.length})
-            </span>
-            {filterPenalty !== "all" && (
-              <span className={`badge rounded-pill px-2.5 py-1 fw-bold ${filterPenalty === "locked" ? "bg-danger text-white" : "bg-warning text-dark"}`} style={{ fontSize: "11px" }}>
-                {filterPenalty === "locked" ? "Bộ lọc: Tài khoản đang bị khóa" : "Bộ lọc: Tài khoản có cảnh báo"}
-              </span>
-            )}
-            {selectedIds.length > 0 && (
-              <span className="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 fw-bold" style={{ fontSize: "11px" }}>
-                Đã chọn {selectedIds.length} mục
-              </span>
-            )}
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            {selectedIds.length > 0 && (
-              <button
-                type="button"
-                disabled={isDeletingBulk}
-                onClick={handleBulkDelete}
-                className="btn btn-sm btn-danger rounded-pill px-3 py-1 fw-bold shadow-xs border-0 text-white"
-                style={{ fontSize: "12px" }}
-              >
-                <i className="bi bi-trash3-fill me-1"></i>
-                {isDeletingBulk ? "Đang xóa..." : `Xóa ${selectedIds.length} tin đã chọn`}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => fetchMessages()}
-              className="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-semibold text-secondary shadow-none d-inline-flex align-items-center gap-1"
-              style={{ fontSize: "12px" }}
-            >
-              <i className="bi bi-arrow-clockwise"></i> Làm mới
+        <div className="bar mb-2">
+          <span className="cell-sub grow">{messages.length} tin nhắn</span>
+          {selectedIds.length > 0 && (
+            <button type="button" disabled={isDeletingBulk} onClick={handleBulkDelete} className="btn btn-sm btn-danger rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1.5">
+              <i className="bi bi-trash3" aria-hidden="true"></i>
+              {isDeletingBulk ? "Đang xóa..." : `Xóa ${selectedIds.length} tin đã chọn`}
             </button>
+          )}
+          <div className="form-check form-switch mb-0">
+            <input id="community-auto" className="form-check-input cursor-pointer" type="checkbox" role="switch" checked={autoRefresh} onChange={() => setAutoRefresh(!autoRefresh)} />
+            <label htmlFor="community-auto" className="form-check-label" style={{ fontSize: "13px" }}>Tự cập nhật</label>
           </div>
+          <button type="button" onClick={() => fetchMessages()} disabled={loading} className="btn btn-sm btn-light border rounded-pill px-3 d-inline-flex align-items-center gap-1.5">
+            <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>Làm mới
+          </button>
         </div>
 
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 w-100" style={{ fontSize: "13px", tableLayout: "fixed", minWidth: "860px" }}>
+          <table className="table table-hover table-cards align-middle mb-0">
             <thead className="table-light text-secondary border-bottom">
-              <tr style={{ fontSize: "11px", letterSpacing: "0.5px" }} className="text-uppercase">
-                <th style={{ width: "42px" }} className="text-center ps-2">
+              <tr>
+                <th style={{ width: "36px" }}>
                   <input
                     type="checkbox"
                     className="form-check-input cursor-pointer shadow-none m-0"
+                    aria-label="Chọn mọi tin ở trang này"
                     checked={currentItems.length > 0 && currentItems.every((m) => selectedIds.includes(m.id))}
                     onChange={toggleSelectAllCurrentPage}
                   />
                 </th>
-                <th style={{ width: "22%" }}>Sinh Viên Gửi</th>
-                <th style={{ width: "14%" }}>Chuyên Mục</th>
-                <th style={{ width: "32%" }}>Nội Dung Thảo Luận</th>
-                <th style={{ width: "14%" }} className="text-center">Kỷ Luật</th>
-                <th style={{ width: "6%" }} className="text-center">Ảnh</th>
-                <th style={{ width: "12%" }} className="text-end pe-3">Thao Tác</th>
+                <th>Tin nhắn</th>
+                <th>Người gửi</th>
+                <th>Tình trạng</th>
+                <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-5 text-muted">
+                  <td colSpan="5" className="text-center py-5 text-muted">
                     <span className="spinner-border spinner-border-sm me-2 text-primary"></span>
                     Đang tải dữ liệu thảo luận...
                   </td>
                 </tr>
               ) : messages.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-5 text-muted">
+                  <td colSpan="5" className="text-center py-5 text-muted">
                     <i className="bi bi-chat-square-dots fs-2 d-block text-secondary opacity-50 mb-1"></i>
                     Không có tin nhắn nào khớp với tiêu chí lọc hiện tại.
                   </td>
@@ -556,173 +386,74 @@ export const ManageCommunity = () => {
                 currentItems.map((m) => {
                   const isChecked = selectedIds.includes(m.id);
                   const catInfo = categories.find((c) => c.id === m.category || c.id === (m.category || "").toLowerCase()) || {
-                    label: m.category ? m.category.toUpperCase() : "CHUNG",
-                    color: "bg-light text-secondary border",
+                    label: m.category ? m.category.toUpperCase() : "Chung",
                   };
 
                   const warningCount = Number(m.warning_count || 0);
                   const isLocked = Boolean(m.is_currently_locked);
 
-                  let rowBg = "inherit";
-                  let borderMarker = "3px solid transparent";
-                  if (isLocked) {
-                    rowBg = "#fef2f2";
-                    borderMarker = "3px solid #ef4444";
-                  } else if (warningCount > 0) {
-                    rowBg = "#fffbeb";
-                    borderMarker = "3px solid #f59e0b";
-                  }
-
                   return (
                     <tr
                       key={m.id}
                       className={isChecked ? "table-active" : ""}
-                      style={{ backgroundColor: rowBg, borderLeft: borderMarker }}
                     >
-                      <td className="text-center ps-2">
+                      <td className="td-check">
                         <input
                           type="checkbox"
+                          aria-label={`Chọn tin của ${m.user_name}`}
                           className="form-check-input cursor-pointer shadow-none m-0"
                           checked={isChecked}
                           onChange={() => toggleSelectOne(m.id)}
                         />
                       </td>
 
-                      {/* Sinh viên gửi */}
-                      <td>
-                        <div className="d-flex align-items-center gap-2.5 overflow-hidden">
-                          <div className="position-relative flex-shrink-0">
-                            <img
-                              src={
-                                m.avatar ||
-                                `https://ui-avatars.com/api/?name=${encodeURIComponent(m.user_name || "SV")}&background=185bf0&color=fff`
-                              }
-                              alt="avatar"
-                              className="rounded-circle border"
-                              style={{ width: "34px", height: "34px", objectFit: "cover" }}
-                              onError={(e) => {
-                                e.target.src = "https://ui-avatars.com/api/?name=SV&background=cbd5e1&color=64748b";
-                              }}
-                            />
-                            {isLocked && (
-                              <span
-                                className="position-absolute bottom-0 end-0 rounded-circle bg-danger text-white d-flex align-items-center justify-content-center border border-white"
-                                style={{ width: "13px", height: "13px", fontSize: "7px" }}
-                              >
-                                <i className="bi bi-lock-fill"></i>
-                              </span>
+                      <td className="td-main">
+                        {m.is_recalled ? (
+                          <span className="fst-italic text-secondary">{m.content}</span>
+                        ) : (
+                          <span style={{ whiteSpace: "pre-line" }}>
+                            {(m.content || "").length > 160 ? `${m.content.slice(0, 160).trimEnd()}… ` : m.content || <i className="text-secondary">Chỉ có ảnh</i>}
+                          </span>
+                        )}
+                        {((m.content || "").length > 160 || m.image_url) && (
+                          <div className="d-flex align-items-center gap-2 mt-1">
+                            {m.image_url && (
+                              <button type="button" className="btn p-0 border-0" onClick={() => setPreviewImg(m.image_url)} aria-label="Phóng to ảnh">
+                                <img src={m.image_url} alt="Ảnh đính kèm" className="rounded-2 border" style={{ width: "48px", height: "48px", objectFit: "cover" }} />
+                              </button>
+                            )}
+                            {(m.content || "").length > 160 && (
+                              <button type="button" className="btn btn-sm btn-link p-0 text-decoration-none" onClick={() => setViewingMsgDetail(m)}>Xem hết</button>
                             )}
                           </div>
-                          <div className="overflow-hidden" style={{ minWidth: 0 }}>
-                            <div className="d-flex align-items-center gap-1">
-                              <span className="fw-bold text-dark text-truncate d-block" style={{ fontSize: "13px" }} title={m.user_name}>
-                                {m.user_name}
-                              </span>
-                              {m.is_ai && (
-                                <span className="badge bg-primary-subtle text-primary px-1.5 py-0" style={{ fontSize: "11px" }}>AI</span>
-                              )}
-                            </div>
-                            <div className="d-flex align-items-center gap-1.5 text-muted font-monospace" style={{ fontSize: "11px" }}>
-                              <span>{m.student_code || `ID:#${m.user_id || "—"}`}</span>
-                              {m.class_name && <span>• {m.class_name}</span>}
-                            </div>
-                          </div>
-                        </div>
+                        )}
+                        <span className="cell-sub">{catInfo.id === "all" ? "Phòng chung" : catInfo.label}, {m.createdAt || m.time || "vừa gửi"}</span>
                       </td>
 
-                      {/* Chuyên mục */}
-                      <td className="text-truncate">
-                        <span
-                          className={`badge rounded-pill px-2.5 py-1 fw-semibold text-truncate d-inline-block ${catInfo.color}`}
-                          style={{ fontSize: "11px", maxWidth: "100%" }}
-                        >
-                          {catInfo.label}
-                        </span>
-                      </td>
-
-                      {/* Nội dung thảo luận (Hỗ trợ 2 dòng + Xem chi tiết) */}
-                      <td>
-                        <div
-                          onClick={() => setViewingMsgDetail(m)}
-                          className="cursor-pointer"
-                          style={{ cursor: "pointer" }}
-                          title="Bấm để xem toàn bộ nội dung"
-                        >
-                          {m.is_recalled ? (
-                            <span className="fst-italic text-secondary" style={{ fontSize: "12px" }}>
-                              <i className="bi bi-arrow-counterclockwise me-1"></i>
-                              {m.content}
-                            </span>
-                          ) : (
-                            <div
-                              className="text-dark fw-normal"
-                              style={{
-                                fontSize: "13px",
-                                display: "-webkit-box",
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: "vertical",
-                                overflow: "hidden",
-                                lineHeight: "1.4",
-                              }}
-                            >
-                              {m.content || <i className="text-muted small">[Chỉ đính kèm hình ảnh]</i>}
-                            </div>
-                          )}
-                          <small className="text-muted font-monospace d-block mt-0.5" style={{ fontSize: "11px" }}>
-                            {m.createdAt || m.time || "Vừa gửi"}
-                          </small>
-                        </div>
-                      </td>
-
-                      {/* Trạng thái kỷ luật */}
-                      <td className="text-center">
-                        {isLocked ? (
-                          <div>
-                            <span
-                              className="badge rounded-pill bg-danger text-white px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: "11px" }}
-                              title={`Lý do: ${m.lock_reason || "Vi phạm nội quy"}`}
-                            >
-                              <i className="bi bi-lock-fill"></i> Đang Khóa
-                            </span>
-                            <small className="text-danger d-block mt-0.5 font-monospace fw-bold" style={{ fontSize: "11px" }}>
-                              {m.lock_until_formatted ? `Đến ${m.lock_until_formatted}` : "Vĩnh viễn"}
-                            </small>
-                          </div>
-                        ) : warningCount > 0 ? (
-                          <span
-                            className="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 fw-bold"
-                            style={{ fontSize: "11px" }}
-                            title={m.warning_reason ? `Lý do gần nhất: ${m.warning_reason}` : ""}
-                          >
-                            ⚠️ Cảnh báo ({warningCount})
-                          </span>
-                        ) : (
-                          <span className="badge rounded-pill bg-light text-secondary border px-2 py-0.5" style={{ fontSize: "11px" }}>
-                            Tốt
-                          </span>
+                      <td className="td-full">
+                        <span className="fw-semibold">{m.user_name}</span>
+                        {m.is_ai && <span className="badge bg-primary-subtle text-primary-emphasis ms-2">AI</span>}
+                        {!m.is_ai && (
+                          <span className="cell-sub">{[m.student_code || `Tài khoản ${m.user_id || ""}`, m.class_name].filter(Boolean).join(", ")}</span>
                         )}
                       </td>
 
-                      {/* Ảnh đính kèm */}
-                      <td className="text-center">
-                        {m.image_url ? (
-                          <img
-                            src={m.image_url}
-                            alt="Đính kèm"
-                            onClick={() => setPreviewImg(m.image_url)}
-                            className="rounded-2 border cursor-pointer shadow-2xs"
-                            style={{ width: "32px", height: "32px", objectFit: "cover", cursor: "pointer" }}
-                            title="Bấm để phóng to ảnh"
-                          />
+                      <td className={isLocked || warningCount > 0 ? "" : "td-empty"}>
+                        {isLocked ? (
+                          <>
+                            <span className="badge rounded-pill bg-danger">Đang khóa</span>
+                            <span className="cell-sub">{m.lock_until_formatted ? `Đến ${m.lock_until_formatted}` : "Vĩnh viễn"}</span>
+                          </>
+                        ) : warningCount > 0 ? (
+                          <span className="badge rounded-pill bg-warning-subtle text-warning-emphasis">Cảnh báo {warningCount} lần</span>
                         ) : (
-                          <span className="text-muted" style={{ fontSize: "11px" }}>—</span>
+                          <span className="text-secondary">Bình thường</span>
                         )}
                       </td>
 
                       {/* Thao tác */}
-                      <td className="text-end pe-3">
-                        <div className="d-inline-flex align-items-center gap-1.5">
+                      <td className="td-act">
+                        <div className="d-inline-flex align-items-center gap-1">
                           {!m.is_ai && (
                             <>
                               {isLocked ? (
@@ -731,7 +462,8 @@ export const ManageCommunity = () => {
                                   onClick={() => handleQuickUnlock(m.user_id, m.user_name)} disabled={isBusy("handleQuickUnlock")}
                                   className="btn btn-sm btn-success rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-none"
                                   style={{ width: "28px", height: "28px" }}
-                                  title="Mở khóa tài khoản ngay"
+                                  title="Mở khóa tài khoản"
+                                  aria-label={`Mở khóa tài khoản ${m.user_name}`}
                                 >
                                   <i className="bi bi-unlock-fill" style={{ fontSize: "12px" }}></i>
                                 </button>
@@ -741,7 +473,8 @@ export const ManageCommunity = () => {
                                   onClick={() => handleOpenPenalty(m)}
                                   className="btn btn-sm btn-light border rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-none"
                                   style={{ width: "28px", height: "28px", borderColor: "#fde68a", backgroundColor: "#fffbeb" }}
-                                  title="Cảnh báo hoặc Khóa tài khoản"
+                                  title="Cảnh báo hoặc khóa tài khoản"
+                                  aria-label={`Cảnh báo hoặc khóa ${m.user_name}`}
                                 >
                                   <i className="bi bi-shield-exclamation" style={{ fontSize: "12px", color: "#d97706" }}></i>
                                 </button>
@@ -755,6 +488,7 @@ export const ManageCommunity = () => {
                             className="btn btn-sm btn-light border rounded-circle p-0 d-inline-flex align-items-center justify-content-center shadow-none"
                             style={{ width: "28px", height: "28px", borderColor: "#fecaca", backgroundColor: "#fef2f2" }}
                             title="Xóa tin nhắn"
+                            aria-label={`Xóa tin nhắn của ${m.user_name}`}
                           >
                             <i className="bi bi-trash3-fill" style={{ fontSize: "12px", color: "#dc2626" }}></i>
                           </button>
@@ -795,14 +529,14 @@ export const ManageCommunity = () => {
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage(1)}
               >
-                <i className="bi bi-chevron-double-left" style={{ fontSize: "11px" }}></i>
+                <i className="bi bi-chevron-double-left" style={{ fontSize: "12px" }}></i>
               </button>
               <button
                 className="btn btn-sm btn-light border px-2 py-0.5 rounded-2 shadow-none"
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
               >
-                <i className="bi bi-chevron-left" style={{ fontSize: "11px" }}></i>
+                <i className="bi bi-chevron-left" style={{ fontSize: "12px" }}></i>
               </button>
 
               <span className="small fw-bold px-2.5 text-secondary" style={{ fontSize: "12px" }}>
@@ -814,14 +548,14 @@ export const ManageCommunity = () => {
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
               >
-                <i className="bi bi-chevron-right" style={{ fontSize: "11px" }}></i>
+                <i className="bi bi-chevron-right" style={{ fontSize: "12px" }}></i>
               </button>
               <button
                 className="btn btn-sm btn-light border px-2 py-0.5 rounded-2 shadow-none"
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage(totalPages)}
               >
-                <i className="bi bi-chevron-double-right" style={{ fontSize: "11px" }}></i>
+                <i className="bi bi-chevron-double-right" style={{ fontSize: "12px" }}></i>
               </button>
             </div>
           </div>
@@ -855,8 +589,8 @@ export const ManageCommunity = () => {
                 </span>
                 <h6 className="fw-bold text-dark mb-0 fs-6">
                   {penaltyModal.targetMessage.is_currently_locked
-                    ? "Gỡ Phạt & Mở Khóa Tài Khoản"
-                    : "Xử Lý Vi Phạm Cộng Đồng"}
+                    ? "Mở khóa tài khoản"
+                    : "Xử lý vi phạm"}
                 </h6>
               </div>
               <button
@@ -875,24 +609,27 @@ export const ManageCommunity = () => {
                   </span>
                   <small className="text-secondary font-monospace">
                     {penaltyModal.targetMessage.student_code || `User ID: #${penaltyModal.targetMessage.user_id}`}
-                    {penaltyModal.targetMessage.class_name ? ` • Lớp ${penaltyModal.targetMessage.class_name}` : ""}
+                    {penaltyModal.targetMessage.class_name ? `, lớp ${penaltyModal.targetMessage.class_name}` : ""}
                   </small>
+                  {(penaltyModal.targetMessage.lock_reason || penaltyModal.targetMessage.warning_reason) && (
+                    <span className="cell-sub">Lý do trước đó: {penaltyModal.targetMessage.lock_reason || penaltyModal.targetMessage.warning_reason}</span>
+                  )}
                 </div>
                 <div className="text-end">
                   {penaltyModal.targetMessage.is_currently_locked ? (
-                    <span className="badge bg-danger text-white">🔒 Đang bị khóa</span>
+                    <span className="badge bg-danger text-white">Đang bị khóa</span>
                   ) : Number(penaltyModal.targetMessage.warning_count || 0) > 0 ? (
-                    <span className="badge bg-warning text-dark">⚠️ {penaltyModal.targetMessage.warning_count} Cảnh báo</span>
+                    <span className="badge bg-warning text-dark">{penaltyModal.targetMessage.warning_count} lần cảnh báo</span>
                   ) : (
-                    <span className="badge bg-secondary-subtle text-secondary">Chưa có tiền sử</span>
+                    <span className="badge bg-secondary-subtle text-secondary">Chưa vi phạm</span>
                   )}
                 </div>
               </div>
 
               {/* Nội dung tin nhắn */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-                  Bằng chứng tin nhắn:
+                <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>
+                  Tin nhắn
                 </label>
                 <div className="p-2.5 rounded-3 border bg-white text-secondary fst-italic" style={{ fontSize: "13px", maxHeight: "80px", overflowY: "auto" }}>
                   "{penaltyModal.targetMessage.content || "[Hình ảnh đính kèm]"}"
@@ -901,15 +638,15 @@ export const ManageCommunity = () => {
 
               {/* Chọn mức xử lý */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
+                <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
                   Hình thức xử lý *
                 </label>
                 <div className="row g-2">
                   {[
-                    { id: "warn", label: "⚠️ Cảnh Báo", desc: "Nhắc nhở trên màn hình SV" },
-                    { id: "lock_1h", label: "🔒 Khóa 1 Giờ", desc: "Tạm cấm chat 60 phút" },
-                    { id: "lock_24h", label: "🔒 Khóa 24 Giờ", desc: "Tạm cấm chat 1 ngày" },
-                    { id: "lock_permanent", label: "⛔ Khóa Vĩnh Viễn", desc: "Đình chỉ thảo luận" },
+                    { id: "warn", label: "Cảnh báo", desc: "Hiện lời nhắc cho sinh viên" },
+                    { id: "lock_1h", label: "Khóa 1 giờ", desc: "Không nhắn tin trong 60 phút" },
+                    { id: "lock_24h", label: "Khóa 24 giờ", desc: "Không nhắn tin trong 1 ngày" },
+                    { id: "lock_permanent", label: "Khóa vĩnh viễn", desc: "Không nhắn tin nữa" },
                   ].map((act) => (
                     <div key={act.id} className="col-6">
                       <div
@@ -927,7 +664,7 @@ export const ManageCommunity = () => {
                         />
                         <div>
                           <b className="d-block text-dark" style={{ fontSize: "12px" }}>{act.label}</b>
-                          <small className="text-secondary" style={{ fontSize: "11px" }}>{act.desc}</small>
+                          <small className="text-secondary" style={{ fontSize: "12px" }}>{act.desc}</small>
                         </div>
                       </div>
                     </div>
@@ -948,8 +685,8 @@ export const ManageCommunity = () => {
                           className="form-check-input m-0"
                         />
                         <div>
-                          <b className="d-block text-success" style={{ fontSize: "13px" }}>✓ Gỡ Phạt & Mở Khóa Tài Khoản</b>
-                          <small className="text-secondary" style={{ fontSize: "11px" }}>Khôi phục quyền nhắn tin và đặt lại bộ đếm cảnh báo về 0</small>
+                          <b className="d-block text-success" style={{ fontSize: "13px" }}>Mở khóa tài khoản</b>
+                          <small className="text-secondary" style={{ fontSize: "12px" }}>Cho nhắn tin lại và xóa số lần cảnh báo</small>
                         </div>
                       </div>
                     </div>
@@ -959,8 +696,8 @@ export const ManageCommunity = () => {
 
               {/* Lý do */}
               <div>
-                <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-                  Lý do áp dụng *
+                <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>
+                  Lý do *
                 </label>
                 <select
                   value={penaltyModal.reason}
@@ -982,7 +719,7 @@ export const ManageCommunity = () => {
                   type="text"
                   value={penaltyModal.customReason}
                   onChange={(e) => setPenaltyModal((prev) => ({ ...prev, customReason: e.target.value }))}
-                  placeholder="Hoặc nhập lý do cụ thể khác tại đây..."
+                  placeholder="Lý do khác (nếu có)"
                   className="form-control form-control-sm rounded-3 shadow-none"
                   style={{ fontSize: "12px" }}
                 />
@@ -999,7 +736,7 @@ export const ManageCommunity = () => {
                     onChange={(e) => setPenaltyModal((prev) => ({ ...prev, alsoDeleteMessage: e.target.checked }))}
                   />
                   <label htmlFor="alsoDeleteMsgCheck" className="form-check-label small fw-semibold text-danger cursor-pointer">
-                    Đồng thời xóa luôn tin nhắn vi phạm này khỏi phòng chat
+                    Xóa luôn tin nhắn này
                   </label>
                 </div>
               )}
@@ -1019,7 +756,7 @@ export const ManageCommunity = () => {
                     penaltyModal.actionType === "unlock" ? "btn-success" : penaltyModal.actionType === "warn" ? "btn-warning text-dark" : "btn-danger"
                   }`}
                 >
-                  {penaltyModal.isSubmitting ? "Đang xử lý..." : "Xác Nhận Thực Thi"}
+                  {penaltyModal.isSubmitting ? "Đang xử lý..." : "Xác nhận"}
                 </button>
               </div>
             </form>

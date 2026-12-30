@@ -19,6 +19,27 @@ const MAX_OTP_ATTEMPTS = 5;
 // Đếm số lần nhập sai OTP theo email (trong bộ nhớ, tự hết hạn cùng OTP)
 const otpFailures = new Map();
 
+// [MT-A2] Lúc đăng nhập chưa biết người dùng thuộc trường nào nên phải tra trên mọi trường.
+// Các câu ghi trong file này vì vậy phải tự nêu school_id.
+router.use((req, res, next) => pool.runAsPlatform(next));
+
+// Trường của một email theo đuôi đã khai báo (school_email_domains). include_subdomains: nhận tên miền con
+// (student.truong.edu.vn). exactOnParent: nhận cả đuôi gốc (email giảng viên), email sinh viên thì không.
+const schoolOfEmail = async (email, { exactOnParent = false } = {}) => {
+  const domain = email.split('@')[1] || '';
+  const { rows } = await pool.query(
+    `SELECT s.id, s.code, s.name FROM school_email_domains d JOIN schools s ON s.id = d.school_id AND s.is_active
+     WHERE (d.domain = $1 AND (NOT d.include_subdomains OR $2)) OR (d.include_subdomains AND right($1, length(d.domain) + 1) = '.' || d.domain)
+     ORDER BY length(d.domain) DESC LIMIT 1`,
+    [domain, exactOnParent]
+  );
+  return rows[0] || null;
+};
+const onlySchool = async () => {
+  const { rows } = await pool.query(`SELECT id, code, name FROM schools WHERE is_active LIMIT 2`);
+  return rows.length === 1 ? rows[0] : null;
+};
+
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
 // [LOGIN1] Hồ sơ đã được giảng viên duyệt thì "khóa" MSSV/họ tên: đăng nhập lại không cần khai,
@@ -41,7 +62,7 @@ const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, mess
 const requestLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 });
 
 // =============================================================================
-// 1. CỔNG XÁC THỰC EMAIL SINH VIÊN (.ctuet.edu.vn)
+// 1. CỔNG XÁC THỰC EMAIL SINH VIÊN (đuôi email khai báo theo trường)
 // =============================================================================
 router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res) => {
   try {
@@ -52,10 +73,11 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
 
     const targetEmail = normalizeEmail(email);
 
-    if (!/^[^\s@]+@([a-z0-9-]+\.)+ctuet\.edu\.vn$/.test(targetEmail)) {
+    const school = /^[^\s@]+@([a-z0-9-]+\.)+[a-z]{2,}$/.test(targetEmail) ? await schoolOfEmail(targetEmail) : null;
+    if (!school) {
       return res.status(400).json({
         success: false,
-        message: 'Hệ thống chỉ dành cho thành viên có email kết thúc bằng .ctuet.edu.vn!',
+        message: 'Vui lòng dùng email sinh viên do trường cấp. Email này chưa thuộc trường nào đang dùng TUNA!',
       });
     }
 
@@ -83,11 +105,11 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
       );
     } else {
       const cleanCode = targetEmail.split('@')[0].toUpperCase();
-      const generatedZaloId = `ctut_${cleanCode.toLowerCase()}`;
+      const generatedZaloId = `${school.code.toLowerCase()}_${cleanCode.toLowerCase()}`;
       await pool.query(
-        `INSERT INTO users (zalo_id, student_code, email, name, role, otp_code, otp_expires_at, is_verified, verification_status)
-         VALUES ($1, $2, $3, $4, 'student', $5, $6, FALSE, 'pending')`,
-        [generatedZaloId, cleanCode, targetEmail, `Sinh viên ${cleanCode}`, otp, expiresAt]
+        `INSERT INTO users (zalo_id, student_code, email, name, role, otp_code, otp_expires_at, is_verified, verification_status, school_id)
+         VALUES ($1, $2, $3, $4, 'student', $5, $6, FALSE, 'pending', $7)`,
+        [generatedZaloId, cleanCode, targetEmail, `Sinh viên ${cleanCode}`, otp, expiresAt, school.id]
       );
     }
 
@@ -108,7 +130,7 @@ router.post('/send-otp', sendOtpIpLimiter, sendOtpEmailLimiter, async (req, res)
           </div>
           <p style="color: #64748b; font-size: 12px; line-height: 1.5;">Mã này có hiệu lực trong vòng <b>5 phút</b>. Vui lòng không chia sẻ mã này cho người khác.</p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-          <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">Trợ lý học tập TUNA • ĐH Kỹ thuật - Công nghệ Cần Thơ</p>
+          <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">Trợ lý học tập TUNA • ${school.name}</p>
         </div>
       `,
     };
@@ -193,8 +215,8 @@ router.post('/verify-otp', verifyOtpLimiter, async (req, res) => {
     }
 
     const codeConflict = await pool.query(
-      `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND id != $2 LIMIT 1`,
-      [cleanCode, otpCheck.rows[0].id]
+      `SELECT id FROM users WHERE UPPER(TRIM(student_code)) = $1 AND id != $2 AND school_id = $3 LIMIT 1`,
+      [cleanCode, otpCheck.rows[0].id, otpCheck.rows[0].school_id]
     );
     if (codeConflict.rows.length > 0) {
       return res.status(409).json({ success: false, message: `MSSV ${cleanCode} đã được đăng ký bởi tài khoản khác!` });
@@ -335,9 +357,15 @@ router.post('/admin-password-login', loginLimiter, async (req, res) => {
        FROM users 
        WHERE (LOWER(email) = LOWER($1) OR student_code = $1) 
          AND role IN ('teacher', 'super_admin')
-       LIMIT 1`,
+       ORDER BY (LOWER(email) = LOWER($1)) DESC NULLS LAST
+       LIMIT 2`,
       [account.trim()]
     );
+
+    // [MT-A2] Hai trường có thể có cùng tên tài khoản; email thì không trùng
+    if (result.rows.length > 1 && result.rows[0].email?.toLowerCase() !== account.trim().toLowerCase()) {
+      return res.status(400).json({ success: false, message: 'Tên tài khoản này có ở nhiều trường, vui lòng đăng nhập bằng email!' });
+    }
 
     if (result.rows.length === 0) {
       return res.status(401).json({ success: false, message: 'Tài khoản không tồn tại trong danh sách quản trị!' });
@@ -426,13 +454,18 @@ router.post('/admin-request-access', requestLimiter, async (req, res) => {
       return res.json({ success: true, message: 'Đã gửi yêu cầu cấp quyền thành công tới Super Admin!' });
     }
 
+    const school = (await schoolOfEmail(cleanEmail, { exactOnParent: true })) || (await onlySchool());
+    if (!school) {
+      return res.status(400).json({ success: false, message: 'Chưa xác định được trường của bạn. Vui lòng dùng email do trường cấp!' });
+    }
+
     const baseUsername = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '');
 
     await pool.query(
-      `INSERT INTO users (student_code, email, name, role, is_active, is_verified, verification_status, faculty)
-       VALUES ($1, $2, $3, 'teacher', false, false, 'pending', $4)
+      `INSERT INTO users (student_code, email, name, role, is_active, is_verified, verification_status, faculty, school_id)
+       VALUES ($1, $2, $3, 'teacher', false, false, 'pending', $4, $5)
        ON CONFLICT DO NOTHING`,
-      [baseUsername, cleanEmail, String(fullName).trim(), reason || 'Đăng ký quyền Giảng viên']
+      [baseUsername, cleanEmail, String(fullName).trim(), reason || 'Đăng ký quyền Giảng viên', school.id]
     );
 
     res.json({ success: true, message: 'Đã gửi yêu cầu cấp quyền thành công tới Super Admin!' });
@@ -487,7 +520,7 @@ router.post('/admin-request-reset-password', requestLimiter, async (req, res) =>
 router.post('/zalo-login', (req, res) => {
   res.status(410).json({
     success: false,
-    message: 'Phương thức đăng nhập này đã ngừng hỗ trợ. Vui lòng xác thực bằng email .ctuet.edu.vn!',
+    message: 'Phương thức đăng nhập này đã ngừng hỗ trợ. Vui lòng xác thực bằng email do trường cấp!',
   });
 });
 

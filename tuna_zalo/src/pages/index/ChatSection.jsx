@@ -234,7 +234,7 @@ export const ChatSection = ({ currentUser }) => {
       setMessages((prev) => {
         if (prev.some((m) => m.id === newMsg.id)) return prev;
 
-        const isFromMe = String(newMsg.user_id) === myUserId || String(newMsg.userId) === myUserId;
+        const isFromMe = newMsg.isMine === true || String(newMsg.user_id) === myUserId || String(newMsg.userId) === myUserId;
         if (isFromMe) {
           const tempIndex = prev.findIndex(
             (m) => String(m.id).startsWith("temp_") && (m.content === newMsg.content || m.image_url === newMsg.image_url)
@@ -334,7 +334,7 @@ export const ChatSection = ({ currentUser }) => {
     setInputValue(val);
 
     if (socketRef.current && !penaltyStatus.isLocked) {
-      socketRef.current.emit("typing", { category: "all", userId: myUserId, userName: myDisplayName });
+      socketRef.current.emit("typing", { category: "all" });
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
         socketRef.current.emit("stop_typing", { category: "all", userId: myUserId });
@@ -565,20 +565,20 @@ export const ChatSection = ({ currentUser }) => {
       {/* 2. POPUP CẢNH BÁO TỪ ADMIN */}
       {adminWarning && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl border border-amber-300">
+          <div className="bg-white rounded-3xl p-[20px] w-full max-w-sm shadow-2xl border border-amber-300">
             <div className="flex items-center gap-2.5 text-amber-600 mb-2">
               <span className="w-9 h-9 rounded-2xl bg-amber-100 flex items-center justify-center text-lg">
                 <i className="bi bi-exclamation-triangle-fill"></i>
               </span>
               <div>
-                <h5 className="font-black text-sm m-0 text-slate-900">Cảnh Báo Từ Quản Trị Viên</h5>
-                <span className="text-[11px] text-slate-500 font-semibold">{adminWarning.warnedBy}</span>
+                <h5 className="font-black text-sm m-0 text-slate-900">Cảnh báo từ quản trị viên</h5>
+                <span className="text-[12px] text-slate-500 font-semibold">{adminWarning.warnedBy}</span>
               </div>
             </div>
 
             <div className="my-3 p-3 bg-amber-50 border border-amber-200 rounded-2xl">
-              <span className="text-[11px] font-black uppercase text-amber-800 tracking-wider block mb-1">
-                Lý do cảnh báo:
+              <span className="text-[12px] font-black text-amber-800 block mb-1">
+                Lý do
               </span>
               <p className="text-xs text-slate-800 font-bold m-0 leading-relaxed">
                 "{adminWarning.reason}"
@@ -599,7 +599,7 @@ export const ChatSection = ({ currentUser }) => {
               }}
               className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition"
             >
-              Tôi Đã Đọc & Hiểu
+              Tôi đã hiểu
             </button>
           </div>
         </div>
@@ -608,11 +608,11 @@ export const ChatSection = ({ currentUser }) => {
       {/* 3. MODAL KHOÁ CHAT */}
       {penaltyStatus.showLockModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl border border-rose-300 text-center">
+          <div className="bg-white rounded-3xl p-[20px] w-full max-w-sm shadow-2xl border border-rose-300 text-center">
             <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-2">
               <i className="bi bi-slash-circle-fill"></i>
             </div>
-            <h5 className="font-black text-sm text-slate-900 mb-1">Tài Khoản Đang Bị Khóa Chat</h5>
+            <h5 className="font-black text-sm text-slate-900 mb-1">Bạn đang bị khóa trò chuyện</h5>
             <p className="text-xs text-slate-600 font-bold mb-2">Lý do: {penaltyStatus.lockReason}</p>
             <span className="text-xs text-rose-600 font-bold bg-rose-50 px-3 py-1 rounded-full border border-rose-200 inline-block mb-3">
               Thời hạn: {penaltyStatus.durationText}
@@ -660,10 +660,10 @@ export const ChatSection = ({ currentUser }) => {
           </div>
         ) : (
           messages.map((msg, index) => {
-            const isMe = msg.isMine === true ||
-              String(msg.user_id) === myUserId ||
-              String(msg.userId) === myUserId ||
-              (msg.user_name && msg.user_name === myDisplayName);
+            // [CHAT-PRIV1] Server báo isMine (tin ẩn danh không còn user_id; so theo tên nhận nhầm người trùng tên)
+            const isMe = typeof msg.isMine === "boolean"
+              ? msg.isMine
+              : String(msg.user_id) === myUserId || String(msg.userId) === myUserId;
 
             const isRecalled = Boolean(
               msg.is_recalled ||
@@ -682,7 +682,7 @@ export const ChatSection = ({ currentUser }) => {
                   key={safeKey} 
                   className={`flex flex-col items-end msg-bubble-anim relative w-full ${isActionMenuOpen ? "z-30" : "z-1"}`}
                 >
-                  <span className="text-[11px] text-slate-500 mb-1 mr-1">{msg.time}</span>
+                  <span className="text-[12px] text-slate-500 mb-1 mr-1">{msg.time}</span>
 
                   {isRecalled ? (
                     <div className="py-2 px-3 rounded-2xl rounded-tr-xs text-xs italic text-slate-600 bg-slate-200/80 border border-slate-300/80 flex items-center gap-1.5 select-none shadow-2xs">
@@ -695,7 +695,7 @@ export const ChatSection = ({ currentUser }) => {
                         e.stopPropagation();
                         setActiveActionMsg(isActionMenuOpen ? null : msg);
                       }}
-                      className="flex flex-col p-2.5 px-3.5 rounded-2xl rounded-tr-xs text-xs max-w-[85%] leading-relaxed shadow-xs break-words cursor-pointer transition bg-[#0068FF] text-white active:scale-[0.99] relative"
+                      className="flex flex-col p-2.5 px-3.5 rounded-2xl rounded-tr-xs text-[14px] max-w-[85%] leading-relaxed shadow-xs break-words cursor-pointer transition bg-[#0068FF] text-white active:scale-[0.99] relative"
                     >
                       {replyData && (
                         <div className="mb-2 p-2 px-2.5 rounded-xl bg-black/15 border-l-4 border-amber-300 text-xs leading-tight text-white block select-none">
@@ -707,7 +707,7 @@ export const ChatSection = ({ currentUser }) => {
                             {replyData.imageUrl && (
                               <img src={replyData.imageUrl} alt="thumb" className="w-5 h-5 rounded object-cover shrink-0 border border-white/20" />
                             )}
-                            <span className="truncate block text-white/90 font-medium text-[11px]">
+                            <span className="line-clamp-2 block text-white/90 font-medium text-[12px]">
                               {replyData.textSnippet || "[Hình ảnh]"}
                             </span>
                           </div>
@@ -754,7 +754,7 @@ export const ChatSection = ({ currentUser }) => {
                       <button
                         type="button"
                         onClick={() => handleSelectReply(msg)}
-                        className="px-3 py-1.5 text-[11.5px] font-bold text-slate-700 hover:bg-slate-50 hover:text-[#0068FF] rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                        className="px-3 py-1.5 text-[12px] font-bold text-slate-700 hover:bg-slate-50 hover:text-[#0068FF] rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                       >
                         <i className="bi bi-reply-fill text-[#0068FF] text-sm"></i>
                         <span>Trả lời</span>
@@ -768,7 +768,7 @@ export const ChatSection = ({ currentUser }) => {
                             setPreviewModalImg(msg.image_url);
                             setPreviewMsgContext(msg);
                           }}
-                          className="px-3 py-1.5 text-[11.5px] font-bold text-slate-700 hover:bg-slate-50 hover:text-emerald-600 rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                          className="px-3 py-1.5 text-[12px] font-bold text-slate-700 hover:bg-slate-50 hover:text-emerald-600 rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                         >
                           <i className="bi bi-zoom-in text-emerald-600 text-sm"></i>
                           <span>Xem ảnh</span>
@@ -779,7 +779,7 @@ export const ChatSection = ({ currentUser }) => {
                         <button
                           type="button"
                           onClick={() => handleRecallMessage(msg)}
-                          className="px-3 py-1.5 text-[11.5px] font-bold text-rose-600 hover:bg-rose-50 rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                          className="px-3 py-1.5 text-[12px] font-bold text-rose-600 hover:bg-rose-50 rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                         >
                           <i className="bi bi-arrow-counterclockwise text-sm"></i>
                           <span>Thu hồi</span>
@@ -807,7 +807,7 @@ export const ChatSection = ({ currentUser }) => {
                   {/* TIÊU ĐỀ TÊN NGƯỜI GỬI */}
                   <div className="flex items-center gap-1.5 mb-1 px-1">
                     <span className="text-xs font-bold text-slate-800 leading-none">{msg.user_name}</span>
-                    <span className="text-[11px] text-slate-500 leading-none">• {msg.time}</span>
+                    <span className="text-[12px] text-slate-500 leading-none whitespace-nowrap">• {msg.time}</span>
                   </div>
 
                   {isRecalled ? (
@@ -821,7 +821,7 @@ export const ChatSection = ({ currentUser }) => {
                         e.stopPropagation();
                         setActiveActionMsg(isActionMenuOpen ? null : msg);
                       }}
-                      className="flex flex-col p-2.5 px-3.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed shadow-xs break-words cursor-pointer transition bg-white text-slate-900 border border-slate-200/90 active:scale-[0.99] relative"
+                      className="flex flex-col p-2.5 px-3.5 rounded-2xl rounded-tl-xs text-[14px] leading-relaxed shadow-xs break-words cursor-pointer transition bg-white text-slate-900 border border-slate-200/90 active:scale-[0.99] relative"
                     >
                       {replyData && (
                         <div className="mb-2 p-2 px-2.5 rounded-xl bg-slate-100/90 border-l-4 border-[#0068FF] text-xs leading-tight text-slate-700 block select-none">
@@ -833,7 +833,7 @@ export const ChatSection = ({ currentUser }) => {
                             {replyData.imageUrl && (
                               <img src={replyData.imageUrl} alt="thumb" className="w-5 h-5 rounded object-cover shrink-0 border border-slate-300" />
                             )}
-                            <span className="truncate block text-slate-500 font-medium text-[11px]">
+                            <span className="line-clamp-2 block text-slate-600 font-medium text-[12px]">
                               {replyData.textSnippet || "[Hình ảnh]"}
                             </span>
                           </div>
@@ -880,7 +880,7 @@ export const ChatSection = ({ currentUser }) => {
                       <button
                         type="button"
                         onClick={() => handleSelectReply(msg)}
-                        className="px-3 py-1.5 text-[11.5px] font-bold text-slate-700 hover:bg-slate-50 hover:text-[#0068FF] rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                        className="px-3 py-1.5 text-[12px] font-bold text-slate-700 hover:bg-slate-50 hover:text-[#0068FF] rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                       >
                         <i className="bi bi-reply-fill text-[#0068FF] text-sm"></i>
                         <span>Trả lời</span>
@@ -894,7 +894,7 @@ export const ChatSection = ({ currentUser }) => {
                             setPreviewModalImg(msg.image_url);
                             setPreviewMsgContext(msg);
                           }}
-                          className="px-3 py-1.5 text-[11.5px] font-bold text-slate-700 hover:bg-slate-50 hover:text-emerald-600 rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                          className="px-3 py-1.5 text-[12px] font-bold text-slate-700 hover:bg-slate-50 hover:text-emerald-600 rounded-xl border-0 bg-transparent flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                         >
                           <i className="bi bi-zoom-in text-emerald-600 text-sm"></i>
                           <span>Xem ảnh</span>
@@ -910,7 +910,7 @@ export const ChatSection = ({ currentUser }) => {
 
         {typingUsers.length > 0 && (
           <div className="flex items-center gap-2 pt-1 msg-bubble-anim">
-            <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[11px] font-black shrink-0">
+            <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[12px] font-black shrink-0">
               <i className="bi bi-chat-dots-fill"></i>
             </div>
             <div className="bg-white px-3 py-2 rounded-2xl rounded-tl-xs border border-slate-200/80 shadow-xs flex items-center gap-2">
@@ -919,7 +919,7 @@ export const ChatSection = ({ currentUser }) => {
                 <span className="typing-dot"></span>
                 <span className="typing-dot"></span>
               </div>
-              <span className="text-[11px] text-slate-500 font-semibold italic">Đang soạn tin...</span>
+              <span className="text-[12px] text-slate-500 font-semibold italic">Đang soạn tin...</span>
             </div>
           </div>
         )}
@@ -933,7 +933,7 @@ export const ChatSection = ({ currentUser }) => {
         {/* BANNER PREVIEW TRẢ LỜI CHUẨN ZALO */}
         {replyingMessage && (
           <div className="bg-white border-b border-slate-100 px-3.5 py-2 flex items-center justify-between msg-bubble-anim">
-            <div className="border-l-3 border-[#0068FF] pl-2.5 truncate flex-1 min-w-0 pr-3 flex items-center gap-2">
+            <div className="border-l-3 border-[#0068FF] pl-2.5 flex-1 min-w-0 pr-3 flex items-center gap-2">
               {replyingMessage.image_url && (
                 <img
                   src={replyingMessage.image_url}
@@ -941,11 +941,11 @@ export const ChatSection = ({ currentUser }) => {
                   className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
                 />
               )}
-              <div className="truncate min-w-0 flex-1">
+              <div className="min-w-0 flex-1">
                 <span className="text-[12px] font-bold text-slate-900 block leading-tight">
                   {replyingMessage.user_name || "Thành viên"}
                 </span>
-                <span className="text-xs text-slate-500 truncate block mt-0.5 leading-tight font-medium">
+                <span className="text-xs text-slate-500 line-clamp-2 block mt-0.5 leading-tight font-medium">
                   {replyingMessage.content?.trim() || "[Hình ảnh]"}
                 </span>
               </div>
@@ -953,7 +953,7 @@ export const ChatSection = ({ currentUser }) => {
             <button
               type="button"
               onClick={handleCancelReply}
-              className="tap-target w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0 transition"
+              className="tap-target w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0 transition"
               aria-label="Hủy trả lời" title="Hủy trả lời"
             >
               <i className="bi bi-x-lg text-xs font-black"></i>
@@ -968,11 +968,11 @@ export const ChatSection = ({ currentUser }) => {
               <div className="w-10 h-10 rounded-xl overflow-hidden border border-slate-200 shrink-0">
                 <img src={selectedImage} alt="Xem trước" className="w-full h-full object-cover" />
               </div>
-              <div className="truncate">
-                <span className="text-xs font-bold text-slate-800 block truncate">
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-slate-800 block wrap-name">
                   {selectedImageName || "Ảnh đính kèm"}
                 </span>
-                <span className="text-[11px] text-[#0068FF] font-semibold">Sẵn sàng gửi</span>
+                <span className="text-[12px] text-[#0068FF] font-semibold">Sẵn sàng gửi</span>
               </div>
             </div>
             <button
@@ -989,7 +989,7 @@ export const ChatSection = ({ currentUser }) => {
         <div className="p-2 px-3 flex items-center gap-1.5 bg-white">
           {penaltyStatus.isLocked ? (
             <div className="bg-rose-50 border border-rose-300 p-2.5 rounded-2xl flex items-center justify-between w-full shadow-xs">
-              <span className="text-xs font-black text-rose-800 truncate">
+              <span className="text-xs font-bold text-rose-800 wrap-name">
                 {penaltyStatus.lockReason || "Tài khoản đang bị tạm khóa nhắn tin"}
               </span>
               <button
@@ -1014,7 +1014,7 @@ export const ChatSection = ({ currentUser }) => {
                 <button
                   type="button"
                   onClick={() => setShowIdentityMenu((prev) => !prev)}
-                  className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition active:scale-95 ${
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition active:scale-95 ${
                     isAnonymous ? "bg-purple-100 text-purple-700 shadow-2xs" : "bg-blue-50 text-[#0068FF]"
                   }`}
                   title={`Đang dùng: ${myDisplayName}`}
@@ -1035,8 +1035,8 @@ export const ChatSection = ({ currentUser }) => {
                       }}
                     >
                       <div className="px-2.5 py-1 border-b border-slate-100">
-                        <span className="text-[11px] text-slate-500 font-bold uppercase block">Tên hiển thị:</span>
-                        <span className="text-xs font-black text-slate-900 truncate block">{myDisplayName}</span>
+                        <span className="text-[12px] text-slate-500 font-bold block">Tên hiển thị</span>
+                        <span className="text-xs font-black text-slate-900 wrap-name block">{myDisplayName}</span>
                       </div>
 
                       <button
@@ -1074,7 +1074,7 @@ export const ChatSection = ({ currentUser }) => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition ${
+                className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition ${
                   selectedImage ? "bg-blue-100 text-[#0068FF]" : "bg-slate-100 hover:bg-slate-200 text-slate-600"
                 }`}
                 aria-label="Gửi hình ảnh" title="Gửi hình ảnh"
@@ -1083,7 +1083,7 @@ export const ChatSection = ({ currentUser }) => {
               </button>
 
               {/* Ô nhập tin nhắn */}
-              <div className="flex-1 bg-slate-100 rounded-2xl px-3 py-1.5 flex items-center focus-within:bg-white focus-within:ring-2 focus-within:ring-[#0068FF]/20 border border-transparent focus-within:border-[#0068FF] transition">
+              <div className="flex-1 bg-slate-100 rounded-2xl px-3 min-h-[40px] flex items-center focus-within:bg-white focus-within:ring-2 focus-within:ring-[#0068FF]/20 border border-transparent focus-within:border-[#0068FF] transition">
                 <input
                   ref={inputRef}
                   type="text"
@@ -1095,8 +1095,8 @@ export const ChatSection = ({ currentUser }) => {
                       handleSendMessage();
                     }
                   }}
-                  placeholder={isAnonymous ? "Nhắn ẩn danh..." : "Nhập nội dung thảo luận..."}
-                  className="w-full text-xs text-slate-800 bg-transparent focus:outline-none border-0 p-0"
+                  placeholder={isAnonymous ? "Nhắn ẩn danh..." : "Nhập tin nhắn…"}
+                  className="w-full h-10 text-sm text-slate-800 bg-transparent focus:outline-none border-0 p-0"
                 />
               </div>
 
@@ -1105,7 +1105,7 @@ export const ChatSection = ({ currentUser }) => {
                 type="button"
                 disabled={!inputValue.trim() && !selectedImage}
                 onClick={handleSendMessage}
-                className="w-9 h-9 rounded-2xl bg-[#0068FF] disabled:bg-slate-200 disabled:opacity-50 text-white flex items-center justify-center shrink-0 border-0 cursor-pointer shadow-xs active:scale-95 transition"
+                className="w-10 h-10 rounded-2xl bg-[#0068FF] disabled:bg-slate-200 disabled:opacity-50 text-white flex items-center justify-center shrink-0 border-0 cursor-pointer shadow-xs active:scale-95 transition"
               >
                 <i className="bi bi-send-fill text-sm"></i>
               </button>
@@ -1165,7 +1165,7 @@ export const ChatSection = ({ currentUser }) => {
                 setPreviewModalImg(null);
                 setPreviewMsgContext(null);
               }}
-              className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer"
+              className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center border-0 cursor-pointer"
             >
               <i className="bi bi-x-lg text-sm"></i>
             </button>

@@ -1,6 +1,7 @@
 // src/admin/ManageStaff.jsx
 import { useState, useEffect, useRef } from "react";
 import { useBusy } from "./useBusy";
+import { SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
@@ -339,115 +340,56 @@ export const ManageStaff = () => {
           <button type="button" className="btn btn-sm btn-light rounded-pill px-3 border" onClick={() => setIssuedPassword(null)}>Đã gửi, ẩn đi</button>
         </div>
       )}
-      {/* 1. Header Toolbar */}
-      <div
-        className="p-2.5 rounded-4 shadow-sm d-flex align-items-center justify-content-between gap-2 bg-white flex-nowrap"
-        style={{ border: "1px solid #e2e8f0" }}
-      >
-        <div className="d-flex gap-1.5 overflow-x-auto flex-shrink-1">
-          {[
-            { id: "staff_list", label: "Tài Khoản Quản Trị", count: staffList.length, icon: "bi-people-fill", badgeColor: "" },
-            { id: "access_requests", label: "Cấp Quyền", count: pendingAccessCount, icon: "bi-shield-check", badgeColor: "bg-danger text-white" },
-            { id: "password_resets", label: "Đổi Mật Khẩu", count: pendingResetCount, icon: "bi-key-fill", badgeColor: "bg-danger text-white" },
-          ].map((tab) => {
-            const isActive = subTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setSubTab(tab.id)}
-                className="btn rounded-pill px-3.5 py-2 fw-semibold d-flex align-items-center gap-2 border-0 text-nowrap"
-                style={{
-                  fontSize: "13px",
-                  background: isActive ? "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" : "#f8fafc",
-                  color: isActive ? "#ffffff" : "#64748b",
-                  boxShadow: isActive ? "0 4px 10px rgba(24, 91, 240, 0.2)" : "none",
-                }}
-              >
-                <i className={`bi ${tab.icon}`}></i>
-                <span>{tab.label}</span>
-                {tab.count > 0 && (
-                  <span
-                    className={`badge rounded-pill ${tab.badgeColor || ""}`}
-                    style={{
-                      fontSize: "11px",
-                      backgroundColor: !tab.badgeColor ? (isActive ? "rgba(255,255,255,0.25)" : "#e2e8f0") : undefined,
-                      color: !tab.badgeColor ? (isActive ? "#ffffff" : "#475569") : undefined,
-                    }}
-                  >
-                    {tab.count}
-                  </span>
-                )}
+      <div className="panel">
+        <div className="bar mb-3">
+          <div className="pills" role="group" aria-label="Nhóm tài khoản">
+            {[
+              ["staff_list", "Tài khoản", 0],
+              ["access_requests", "Xin cấp quyền", pendingAccessCount],
+              ["password_resets", "Quên mật khẩu", pendingResetCount],
+            ].map(([id, label, count]) => (
+              <button key={id} type="button" className="pill" aria-pressed={subTab === id} onClick={() => setSubTab(id)}>
+                {label}
+                {count > 0 && <span className="count">{count}</span>}
               </button>
-            );
-          })}
-        </div>
-
-        {subTab === "staff_list" && (
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="btn rounded-pill px-3.5 py-2 fw-semibold shadow-sm d-flex align-items-center gap-1.5 border-0 text-white text-nowrap flex-shrink-0"
-            style={{ fontSize: "13px", background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
-          >
-            <i className="bi bi-person-plus-fill"></i>
-            <span>+ Thêm Giảng Viên</span>
-          </button>
-        )}
-      </div>
-
-      {/* 2. Bảng Danh Sách */}
-      <div className="rounded-4 p-4 shadow-sm bg-white" style={{ border: "1px solid #e2e8f0" }}>
-        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
-          <div className="input-group input-group-sm" style={{ maxWidth: "340px", width: "100%" }}>
-            <span className="input-group-text bg-light border-end-0 text-muted"><i className="bi bi-search"></i></span>
-            <input
-              type="text"
-              placeholder="Tìm theo tên, email..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="form-control bg-light border-start-0 fw-semibold"
-              style={{ fontSize: "13px" }}
-            />
+            ))}
           </div>
-          <small className="text-muted fw-semibold">Tổng: <b>{dataset.length}</b> bản ghi</small>
+          <SearchBox value={searchTerm} onChange={(v) => { setSearchTerm(v); setCurrentPage(1); }} placeholder="Tìm tên hoặc email" />
+          {subTab === "staff_list" && (
+            <button type="button" onClick={() => setShowCreateModal(true)} className="btn btn-primary rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1.5 border-0" style={{ background: "#185bf0" }}>
+              <i className="bi bi-plus-lg" aria-hidden="true"></i>
+              <span>Thêm tài khoản</span>
+            </button>
+          )}
         </div>
 
         {/* BẢNG 1: TÀI KHOẢN */}
         {subTab === "staff_list" && (
           <div className="table-responsive" style={{ minHeight: "260px" }}>
-            <table className="table table-hover align-middle mb-0" style={{ minWidth: "750px" }}>
+            <table className="table table-hover table-cards align-middle mb-0">
               <thead className="table-light">
-                <tr style={{ fontSize: "11px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase text-nowrap">
-                  <th style={{ width: "50px", textAlign: "center" }}>STT</th>
-                  <th>Họ Và Tên</th>
-                  <th>Tài Khoản / Email</th>
-                  <th>Vai Trò</th>
-                  <th>Trạng Thái</th>
-                  <th className="text-end pe-3" style={{ width: "80px" }}>Thao Tác</th>
+                <tr>
+                  <th>Tài khoản</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan={6} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp danh sách...</td></tr>
+                  <tr><td colSpan={4} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp danh sách...</td></tr>
                 ) : paginatedData.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-5 text-muted"><i className="bi bi-person-badge fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Chưa có tài khoản giảng viên nào.<br /><span className="small">Bấm tạo tài khoản để thêm giảng viên đầu tiên.</span></td></tr>
+                  <tr><td colSpan={4} className="text-center py-5 text-muted"><i className="bi bi-person-badge fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Chưa có tài khoản giảng viên nào.<br /><span className="small">Bấm tạo tài khoản để thêm giảng viên đầu tiên.</span></td></tr>
                 ) : (
                   paginatedData.map((st, index) => {
-                    const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
                     const isNearBottom = index >= Math.max(0, paginatedData.length - 2);
                     const isSuper = st.role === "super_admin";
 
                     return (
-                      <tr key={st.id} className="text-nowrap">
-                        <td className="fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
-                          {virtualIndex < 10 ? `#0${virtualIndex}` : `#${virtualIndex}`}
-                        </td>
-                        <td className="fw-bold text-dark">{st.fullName}</td>
-                        <td>
-                          <span className="fw-semibold text-primary d-block">{st.email || "—"}</span>
-                          <code className="text-muted" style={{ fontSize: "11px" }}>{st.username}</code>
+                      <tr key={st.id}>
+                        <td className="td-main">
+                          <span className="cell-title">{st.fullName}</span>
+                          <span className="cell-sub">{[st.email, st.username !== st.email && st.username].filter(Boolean).join(", ")}</span>
                         </td>
                         <td>
                           <span
@@ -456,10 +398,10 @@ export const ManageStaff = () => {
                               background: isSuper ? "#fef2f2" : "#eff6ff",
                               color: isSuper ? "#dc2626" : "#185bf0",
                               border: `1px solid ${isSuper ? "#fecaca" : "#bfdbfe"}`,
-                              fontSize: "11px",
+                              fontSize: "12px",
                             }}
                           >
-                            {isSuper ? "Super Admin" : "Giảng viên"}
+                            {isSuper ? "Quản trị viên" : "Giảng viên"}
                           </span>
                         </td>
                         <td>
@@ -469,17 +411,18 @@ export const ManageStaff = () => {
                               background: st.isActive ? "#ecfdf5" : "#fef2f2",
                               color: st.isActive ? "#059669" : "#dc2626",
                               border: `1px solid ${st.isActive ? "#a7f3d0" : "#fecaca"}`,
-                              fontSize: "11px",
+                              fontSize: "12px",
                             }}
                           >
                             {st.isActive ? "Hoạt động" : "Đang khóa"}
                           </span>
                         </td>
-                        <td className="text-end pe-3 position-relative">
+                        <td className="td-act">
                           {!isSuper ? (
                             <div className="d-inline-block position-relative" ref={activeMenuId === st.id ? menuRef : null}>
                               <button
                                 type="button"
+                                aria-label={`Thao tác với ${st.fullName}`}
                                 onClick={() => setActiveMenuId(activeMenuId === st.id ? null : st.id)}
                                 className="btn btn-sm btn-light rounded-circle d-flex align-items-center justify-content-center p-0 border"
                                 style={{ width: "32px", height: "32px" }}
@@ -513,7 +456,7 @@ export const ManageStaff = () => {
                               )}
                             </div>
                           ) : (
-                            <span className="text-muted small">Cố định</span>
+                            <span className="visually-hidden">Không đổi được tài khoản này</span>
                           )}
                         </td>
                       </tr>
@@ -528,44 +471,32 @@ export const ManageStaff = () => {
         {/* BẢNG 2: CẤP QUYỀN */}
         {subTab === "access_requests" && (
           <div className="table-responsive" style={{ minHeight: "260px" }}>
-            <table className="table table-hover align-middle mb-0" style={{ minWidth: "860px" }}>
+            <table className="table table-hover table-cards align-middle mb-0">
               <thead className="table-light">
-                <tr style={{ fontSize: "11px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase text-nowrap">
-                  <th style={{ width: "50px", textAlign: "center" }}>STT</th>
-                  <th>Thời Gian</th>
-                  <th>Họ Tên</th>
-                  <th>Email Google</th>
-                  <th>Đề Xuất</th>
-                  <th>Lý Do</th>
-                  <th>Trạng Thái</th>
-                  <th className="text-end pe-3" style={{ width: "120px" }}>Xử Lý</th>
+                <tr>
+                  <th>Người gửi</th>
+                  <th>Lý do</th>
+                  <th>Gửi lúc</th>
+                  <th>Trạng thái</th>
+                  <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan={8} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang tải...</td></tr>
+                  <tr><td colSpan={5} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang tải...</td></tr>
                 ) : paginatedData.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-5 text-muted"><i className="bi bi-check2-all fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Chưa có yêu cầu nào cần xử lý.</td></tr>
+                  <tr><td colSpan={5} className="text-center py-5 text-muted"><i className="bi bi-check2-all fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Chưa có yêu cầu nào cần xử lý.</td></tr>
                 ) : (
-                  paginatedData.map((r, index) => {
-                    const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
+                  paginatedData.map((r) => {
                     const badge = getBadgeStyle(r.status);
                     return (
-                      <tr key={r.id} className="text-nowrap">
-                        <td className="fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
-                          {virtualIndex < 10 ? `#0${virtualIndex}` : `#${virtualIndex}`}
+                      <tr key={r.id}>
+                        <td className="td-main">
+                          <span className="cell-title">{r.fullName}</span>
+                          <span className="cell-sub">{r.email}</span>
                         </td>
-                        <td className="small text-muted">{r.createdAt}</td>
-                        <td className="fw-bold text-dark">{r.fullName}</td>
-                        <td className="text-primary fw-medium">{r.email}</td>
-                        <td>
-                          <span className="badge rounded-pill px-2.5 py-1 bg-primary-subtle text-primary border border-primary-subtle fw-semibold">
-                            Giảng viên
-                          </span>
-                        </td>
-                        <td className="text-secondary small text-truncate" style={{ maxWidth: "220px" }} title={r.reason}>
-                          {r.reason || "—"}
-                        </td>
+                        <td className={r.reason ? "td-full" : "td-empty"}>{r.reason}</td>
+                        <td className="text-secondary">{r.createdAt}</td>
                         <td>
                           <span
                             className="badge rounded-pill px-2.5 py-1 fw-semibold"
@@ -573,13 +504,13 @@ export const ManageStaff = () => {
                               background: badge.background,
                               color: badge.color,
                               border: badge.border,
-                              fontSize: "11px",
+                              fontSize: "12px",
                             }}
                           >
                             {badge.text}
                           </span>
                         </td>
-                        <td className="text-end pe-3">
+                        <td className="td-act td-act-row">
                           <button
                             type="button"
                             onClick={() => setSelectedAccessReq(r)}
@@ -603,38 +534,32 @@ export const ManageStaff = () => {
         {/* BẢNG 3: ĐỔI MẬT KHẨU */}
         {subTab === "password_resets" && (
           <div className="table-responsive" style={{ minHeight: "260px" }}>
-            <table className="table table-hover align-middle mb-0" style={{ minWidth: "820px" }}>
+            <table className="table table-hover table-cards align-middle mb-0">
               <thead className="table-light">
-                <tr style={{ fontSize: "11px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase text-nowrap">
-                  <th style={{ width: "50px", textAlign: "center" }}>STT</th>
-                  <th>Thời Gian</th>
-                  <th>Họ Tên</th>
-                  <th>Email</th>
-                  <th>Ghi Chú</th>
-                  <th>Trạng Thái</th>
-                  <th className="text-end pe-3" style={{ width: "120px" }}>Xử Lý</th>
+                <tr>
+                  <th>Người gửi</th>
+                  <th>Ghi chú</th>
+                  <th>Gửi lúc</th>
+                  <th>Trạng thái</th>
+                  <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody style={{ fontSize: "13px" }}>
                 {loading ? (
-                  <tr><td colSpan={7} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp yêu cầu...</td></tr>
+                  <tr><td colSpan={5} className="text-center py-5 text-muted" role="status"><span className="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Đang nạp yêu cầu...</td></tr>
                 ) : paginatedData.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-5 text-muted"><i className="bi bi-check2-all fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Không có yêu cầu nào cần xử lý.</td></tr>
+                  <tr><td colSpan={5} className="text-center py-5 text-muted"><i className="bi bi-check2-all fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>Không có yêu cầu nào cần xử lý.</td></tr>
                 ) : (
-                  paginatedData.map((p, index) => {
-                    const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
+                  paginatedData.map((p) => {
                     const isApproved = p.status === "approved";
                     return (
-                      <tr key={p.id} className="text-nowrap">
-                        <td className="fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
-                          {virtualIndex < 10 ? `#0${virtualIndex}` : `#${virtualIndex}`}
+                      <tr key={p.id}>
+                        <td className="td-main">
+                          <span className="cell-title">{p.fullName || "Quản trị viên"}</span>
+                          <span className="cell-sub">{p.email}</span>
                         </td>
-                        <td className="small text-muted">{p.createdAt}</td>
-                        <td className="fw-bold text-dark">{p.fullName || "Quản trị viên"}</td>
-                        <td className="text-danger fw-semibold">{p.email}</td>
-                        <td className="text-secondary small text-truncate" style={{ maxWidth: "220px" }} title={p.note}>
-                          {p.note || "—"}
-                        </td>
+                        <td className={p.note ? "td-full" : "td-empty"}>{p.note}</td>
+                        <td className="text-secondary">{p.createdAt}</td>
                         <td>
                           <span
                             className="badge rounded-pill px-2.5 py-1 fw-semibold"
@@ -642,13 +567,13 @@ export const ManageStaff = () => {
                               background: isApproved ? "#ecfdf5" : "#fffbeb",
                               color: isApproved ? "#059669" : "#d97706",
                               border: isApproved ? "1px solid #a7f3d0" : "1px solid #fde68a",
-                              fontSize: "11px",
+                              fontSize: "12px",
                             }}
                           >
                             {isApproved ? "Đã đặt lại" : "Chờ xử lý"}
                           </span>
                         </td>
-                        <td className="text-end pe-3">
+                        <td className="td-act td-act-row">
                           <button
                             type="button"
                             onClick={() => {
@@ -660,7 +585,7 @@ export const ManageStaff = () => {
                             }`}
                             style={{ fontSize: "12px", background: p.status === "pending" ? "#EF4444" : "" }}
                           >
-                            {p.status === "pending" ? "Đặt lại MK" : "Cấp lại"}
+                            {p.status === "pending" ? "Đặt lại mật khẩu" : "Cấp lại"}
                           </button>
                         </td>
                       </tr>
@@ -706,7 +631,7 @@ export const ManageStaff = () => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "420px" }}>
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
-                <h6 className="fw-bold mb-0 text-dark">Thêm Quản Trị Viên</h6>
+                <h6 className="fw-bold mb-0 text-dark">Thêm tài khoản</h6>
                 <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-sm btn-light rounded-circle p-0" style={{ width: "28px", height: "28px" }}>
                   <i className="bi bi-x-lg"></i>
                 </button>
@@ -715,7 +640,7 @@ export const ManageStaff = () => {
               <form onSubmit={handleCreateStaff}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Họ và tên *</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Họ và tên *</label>
                     <input
                       type="text"
                       required
@@ -726,7 +651,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Email đăng nhập *</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Email đăng nhập *</label>
                     <input
                       type="email"
                       required
@@ -737,7 +662,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Vai trò</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Vai trò</label>
                     <select
                       value={newStaff.role}
                       onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
@@ -748,7 +673,7 @@ export const ManageStaff = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Mật khẩu khởi tạo</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Mật khẩu ban đầu</label>
                     <input
                       type="text"
                       value={newStaff.password}
@@ -758,7 +683,7 @@ export const ManageStaff = () => {
                       placeholder="Để trống để hệ thống tự tạo"
                       className="form-control form-control-sm rounded-3 shadow-none font-monospace"
                     />
-                    <div className="form-text" style={{ fontSize: "11px" }}>Tối thiểu 8 ký tự. Để trống, hệ thống sẽ tạo mật khẩu tạm và hiển thị một lần.</div>
+                    <div className="form-text" style={{ fontSize: "12px" }}>Tối thiểu 8 ký tự. Để trống, hệ thống sẽ tạo mật khẩu tạm và hiển thị một lần.</div>
                   </div>
                 </div>
 
@@ -782,7 +707,7 @@ export const ManageStaff = () => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "420px" }}>
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
-                <h6 className="fw-bold mb-0 text-dark">Chỉnh Sửa Quản Trị Viên</h6>
+                <h6 className="fw-bold mb-0 text-dark">Sửa tài khoản</h6>
                 <button type="button" onClick={() => setEditingStaff(null)} className="btn btn-sm btn-light rounded-circle p-0" style={{ width: "28px", height: "28px" }}>
                   <i className="bi bi-x-lg"></i>
                 </button>
@@ -791,7 +716,7 @@ export const ManageStaff = () => {
               <form onSubmit={handleSaveEdit}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Họ và tên *</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Họ và tên *</label>
                     <input
                       type="text"
                       required
@@ -801,7 +726,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Email đăng nhập *</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Email đăng nhập *</label>
                     <input
                       type="email"
                       required
@@ -811,7 +736,7 @@ export const ManageStaff = () => {
                     />
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Vai trò</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Vai trò</label>
                     <select
                       value={editFormData.role}
                       onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value })}
@@ -822,7 +747,7 @@ export const ManageStaff = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Đặt lại mật khẩu mới (Tùy chọn)</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Mật khẩu mới (không bắt buộc)</label>
                     <input
                       type="password"
                       placeholder="Để trống nếu không đổi"
@@ -853,7 +778,7 @@ export const ManageStaff = () => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "440px" }}>
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
-                <h6 className="fw-bold mb-0 text-dark">Xét Duyệt Cấp Quyền</h6>
+                <h6 className="fw-bold mb-0 text-dark">Duyệt cấp quyền</h6>
                 <button type="button" onClick={() => setSelectedAccessReq(null)} className="btn btn-sm btn-light rounded-circle p-0" style={{ width: "28px", height: "28px" }}>
                   <i className="bi bi-x-lg"></i>
                 </button>
@@ -901,7 +826,7 @@ export const ManageStaff = () => {
                       className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white"
                       style={{ background: "#185bf0" }}
                     >
-                      {submittingAction ? "Đang xử lý..." : "Phê duyệt ngay"}
+                      {submittingAction ? "Đang xử lý..." : "Duyệt"}
                     </button>
                   </>
                 )}
@@ -917,7 +842,7 @@ export const ManageStaff = () => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "420px" }}>
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
-                <h6 className="fw-bold mb-0 text-dark">Đặt Lại Mật Khẩu</h6>
+                <h6 className="fw-bold mb-0 text-dark">Đặt lại mật khẩu</h6>
                 <button type="button" onClick={() => setSelectedResetReq(null)} className="btn btn-sm btn-light rounded-circle p-0" style={{ width: "28px", height: "28px" }}>
                   <i className="bi bi-x-lg"></i>
                 </button>
@@ -933,7 +858,7 @@ export const ManageStaff = () => {
                 </div>
 
                 <div>
-                  <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
+                  <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>
                     Mật khẩu mới cấp lại
                   </label>
                   <input
@@ -945,7 +870,7 @@ export const ManageStaff = () => {
                     placeholder="Để trống để hệ thống tự tạo"
                     className="form-control form-control-sm rounded-3 shadow-none font-monospace"
                   />
-                  <div className="form-text" style={{ fontSize: "11px" }}>Tối thiểu 8 ký tự. Để trống, hệ thống sẽ tạo mật khẩu tạm ngẫu nhiên.</div>
+                  <div className="form-text" style={{ fontSize: "12px" }}>Tối thiểu 8 ký tự. Để trống, hệ thống sẽ tạo mật khẩu tạm ngẫu nhiên.</div>
                 </div>
               </div>
 

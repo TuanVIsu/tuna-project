@@ -172,9 +172,9 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange 
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="press h-9 px-3 rounded-full border-0 bg-[#eff4ff] text-[#0045ce] text-[13px] font-bold whitespace-nowrap shrink-0"
+                className="press h-10 px-3 rounded-full border-0 bg-[#eff4ff] text-[#0045ce] text-[13px] font-bold whitespace-nowrap shrink-0"
               >
-                Đánh dấu đã đọc
+                Đã đọc hết
               </button>
             )}
             <button
@@ -243,20 +243,20 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange 
                         <i className={`bi ${icon}`}></i>
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="flex items-center gap-2">
+                        <span className="flex items-start gap-2">
                           {!item.isRead && (
-                            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-label="Chưa đọc"></span>
+                            <span className="w-2 h-2 mt-1.5 rounded-full bg-amber-500 shrink-0" aria-label="Chưa đọc"></span>
                           )}
                           <span
-                            className={`text-[14px] leading-snug truncate ${
+                            className={`text-[14px] leading-snug wrap-name ${
                               item.isRead ? "font-semibold text-slate-700" : "font-bold text-slate-900"
                             }`}
                           >
                             {item.title}
                           </span>
                         </span>
-                        <span className="block text-[13px] leading-relaxed text-slate-500 mt-0.5 line-clamp-2">{item.desc}</span>
-                        <span className="block text-[12px] text-slate-400 mt-1">{item.time}</span>
+                        <span className="block text-[13px] leading-relaxed text-slate-500 mt-0.5 wrap-name">{item.desc}</span>
+                        <span className="block text-[12px] text-slate-500 mt-1">{item.time}</span>
                       </span>
                     </button>
                     <button

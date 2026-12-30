@@ -759,7 +759,7 @@ const findHeader = (rawData) => {
   return null;
 };
 
-router.post('/admin/upload-excel', requireAdmin, upload.single('file'), async (req, res) => {
+router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('file')), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: 'Vui lòng chọn file Excel thời khóa biểu!' });
   }

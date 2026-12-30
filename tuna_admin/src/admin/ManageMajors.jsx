@@ -1,6 +1,7 @@
 // src/admin/ManageMajors.jsx
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
+import { MoreFilters, FilterSelect, SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 import { cohortLabel, splitCohorts, isAllCohorts, compactCohorts } from "./cohort"; // [KH2] một ngành áp dụng nhiều khóa
 
@@ -185,175 +186,74 @@ export const ManageMajors = () => {
     <>
       <AdminToast toast={toast} onClose={hideToast} />
     <div className="w-100 d-flex flex-column pb-5" style={{ color: "#0f172a" }}>
-      {/* 1. KHỐI BỘ LỌC TRUNG TÂM */}
-      <div
-        className="bg-white rounded-4 p-4 border shadow-sm mb-4"
-        style={{ borderColor: "#f1f5f9", boxShadow: "0 4px 16px rgba(0,0,0,0.03)" }}
-      >
-        <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0 shadow-sm"
-              style={{
-                width: "42px",
-                height: "42px",
-                background: "linear-gradient(135deg, #185bf0 0%, #0d9488 100%)",
-              }}
-            >
-              <i className="bi bi-diagram-3-fill fs-5"></i>
-            </div>
-            <div>
-              <div className="d-flex align-items-center gap-2">
-                <h5 className="fw-black text-dark mb-0 fs-6">Quản Lý Ngành Đào Tạo</h5>
-                <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1" style={{ fontSize: "11px" }}>
-                  {majors.length} Chuyên Ngành
-                </span>
-              </div>
-              <small className="text-secondary fw-medium d-block mt-0.5" style={{ fontSize: "12px" }}>
-                Thiết lập cấu trúc khóa tuyển sinh, số năm đào tạo và số học kỳ/năm
-              </small>
-            </div>
-          </div>
-
-          <button
-            onClick={() => handleOpenModal()}
-            className="btn btn-primary rounded-pill px-3.5 py-2 fw-bold text-white border-0 shadow-xs d-flex align-items-center gap-1.5 flex-shrink-0 cursor-pointer text-nowrap"
-            style={{ fontSize: "13px", background: "#185bf0" }}
+      <div className="panel d-flex flex-column gap-3">
+        <div className="bar">
+          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Tìm mã, tên ngành hoặc khóa" />
+          <MoreFilters
+            count={(filterDuration !== "all") + (filterModel !== "all")}
+            onReset={() => { setFilterDuration("all"); setFilterModel("all"); }}
           >
-            <i className="bi bi-plus-circle-fill"></i>
-            <span>Thêm Ngành Mới</span>
+            <FilterSelect label="Thời gian đào tạo" value={filterDuration} onChange={setFilterDuration}>
+              <option value="all">Tất cả</option>
+              <option value="3">3 năm</option>
+              <option value="3.5">3,5 năm</option>
+              <option value="4">4 năm</option>
+              <option value="4.5">4,5 năm</option>
+              <option value="5">5 năm</option>
+            </FilterSelect>
+            <FilterSelect label="Số học kỳ mỗi năm" value={filterModel} onChange={setFilterModel}>
+              <option value="all">Tất cả</option>
+              <option value="2">2 học kỳ</option>
+              <option value="3">3 học kỳ</option>
+              <option value="4">4 học kỳ</option>
+            </FilterSelect>
+          </MoreFilters>
+          <button type="button" onClick={() => handleOpenModal()} className="btn btn-primary rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1.5 border-0" style={{ background: "#185bf0" }}>
+            <i className="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Thêm ngành</span>
           </button>
         </div>
-
-        <div className="row g-2.5 pt-3 border-top" style={{ borderColor: "#f1f5f9" }}>
-          <div className="col-12 col-md-5">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Tìm kiếm ngành hoặc khóa
-            </label>
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-light border-end-0 text-muted ps-2.5">
-                <i className="bi bi-search"></i>
-              </span>
-              <input
-                type="text"
-                placeholder="Nhập mã ngành, tên ngành hoặc khóa..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="form-control form-control-sm rounded-end-3 fw-semibold bg-light border shadow-none"
-                style={{ fontSize: "13px" }}
-              />
-            </div>
-          </div>
-
-          <div className="col-6 col-md-3">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Thời Gian Đào Tạo
-            </label>
-            <select
-              value={filterDuration}
-              onChange={(e) => setFilterDuration(e.target.value)}
-              className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "13px" }}
-            >
-              <option value="all">Tất cả thời gian</option>
-              <option value="3">3.0 Năm (Học nhanh)</option>
-              <option value="3.5">3.5 Năm (Học vượt)</option>
-              <option value="4">4.0 Năm (Cử nhân chuẩn)</option>
-              <option value="4.5">4.5 Năm (Kỹ sư / Cử nhân + TN)</option>
-              <option value="5">5.0 Năm (Kỹ sư chuyên sâu)</option>
-            </select>
-          </div>
-
-          <div className="col-6 col-md-4">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Mô Hình Học Kỳ
-            </label>
-            <select
-              value={filterModel}
-              onChange={(e) => setFilterModel(e.target.value)}
-              className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none text-primary"
-              style={{ fontSize: "13px" }}
-            >
-              <option value="all">Tất cả mô hình</option>
-              <option value="2">2 Học kỳ / Năm</option>
-              <option value="3">3 Học kỳ / Năm (Chuẩn Tuna)</option>
-              <option value="4">4 Học kỳ / Năm (Quarter)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. BẢNG DANH SÁCH NGÀNH (HIỂN THỊ CHÍNH XÁC CHUỖI ĐÃ NHẬP) */}
-      <div
-        className="bg-white rounded-4 p-4 border shadow-sm d-flex flex-column gap-3"
-        style={{ borderColor: "#f1f5f9", boxShadow: "0 4px 16px rgba(0,0,0,0.03)" }}
-      >
-        <div className="d-flex justify-content-between align-items-center pb-1">
-          <span
-            className="badge rounded-pill px-3 py-2 fw-bold text-white shadow-2xs d-inline-flex align-items-center gap-1.5"
-            style={{ background: "#185bf0", fontSize: "12px" }}
-          >
-            <i className="bi bi-mortarboard-fill"></i>
-            Danh Sách Ngành ({filteredMajors.length})
-          </span>
-          <small className="text-secondary fw-semibold">
-            Tổng: <b>{majors.reduce((acc, cur) => acc + (Number(cur.subject_count) || 0), 0)}</b> môn học đã ban hành
-          </small>
-        </div>
+        <span className="cell-sub">{filteredMajors.length} ngành, {majors.reduce((acc, cur) => acc + (Number(cur.subject_count) || 0), 0)} môn học</span>
 
         <div className="table-responsive" style={{ minHeight: "260px" }}>
-          <table className="table table-hover align-middle mb-0 text-nowrap">
+          <table className="table table-cards align-middle mb-0">
             <thead className="table-light">
-              <tr style={{ fontSize: "11px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase">
-                <th className="ps-3 text-center" style={{ width: "50px" }}>STT</th>
-                <th style={{ width: "110px" }}>Mã Ngành</th>
-                <th>Tên Ngành Đào Tạo</th>
-                <th className="text-center" style={{ width: "150px" }}>Khóa Tuyển Sinh</th>
-                <th className="text-center" style={{ width: "120px" }}>Thời Gian</th>
-                <th className="text-center" style={{ width: "150px" }}>Cấu Trúc Học Kỳ</th>
-                <th className="text-center" style={{ width: "120px" }}>Tổng Tín Chỉ</th>
-                <th className="text-end pe-3" style={{ width: "90px" }}>Thao Tác</th>
+              <tr>
+                <th>Ngành</th>
+                <th>Khóa</th>
+                <th>Thời gian</th>
+                <th>Tín chỉ</th>
+                <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
               </tr>
             </thead>
             <tbody style={{ fontSize: "13px" }}>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 text-muted">
+                  <td colSpan={5} className="text-center py-5 text-muted">
                     <div className="spinner-border spinner-border-sm text-primary me-2"></div>
                     Đang nạp dữ liệu ngành...
                   </td>
                 </tr>
               ) : filteredMajors.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 text-muted">
+                  <td colSpan={5} className="text-center py-5 text-muted">
                     <i className="bi bi-inbox fs-2 d-block text-secondary opacity-50 mb-1"></i>
                     Không tìm thấy ngành đào tạo nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                filteredMajors.map((item, index) => {
+                filteredMajors.map((item) => {
                   const years = parseFloat(item.total_years) || 4;
                   const semPerYear = parseInt(item.semesters_per_year, 10) || 3;
-                  const totalSem = Math.ceil(years * semPerYear);
 
                   return (
                     <tr key={item.id}>
-                      <td className="ps-3 fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
-                        #{index + 1}
-                      </td>
-                      <td>
-                        <span
-                          className="font-monospace fw-bold px-2 py-0.5 rounded-1 border"
-                          style={{ fontSize: "11px", backgroundColor: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" }}
-                        >
-                          {item.major_code}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="fw-bold text-dark">{item.major_name}</span>
+                      <td className="td-main">
+                        <span className="cell-title">{item.major_name}</span>
+                        <span className="cell-sub">Mã {item.major_code}</span>
                       </td>
                       {/* [UI-MJ2] Khóa gọn 1 dòng: 1–2 khóa hiện đủ, nhiều khóa liên tiếp -> "Khóa 2022 – 2026", rời rạc -> 2 khóa đầu + "+N" (bấm để xem đủ) */}
-                      <td className="text-center">
+                      <td>
                         {(() => {
                           const cc = compactCohorts(item.applied_cohort);
                           const chipStyle = { fontSize: "12px", backgroundColor: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" };
@@ -364,7 +264,7 @@ export const ManageMajors = () => {
                           return (
                             <>
                               <div
-                                className="d-inline-flex flex-nowrap align-items-center justify-content-center gap-1"
+                                className="d-inline-flex flex-wrap align-items-center gap-1"
                                 title={cc.kind === "all" ? "Áp dụng cho mọi khóa đang mở" : cc.full.join(", ")}
                               >
                                 {cc.kind === "all" && chip("Mọi khóa đang mở")}
@@ -372,7 +272,7 @@ export const ManageMajors = () => {
                                 {cc.kind === "range" && (
                                   <>
                                     {chip(`Khóa ${cc.from} – ${cc.to}`)}
-                                    <small className="text-secondary fw-semibold text-nowrap" style={{ fontSize: "11px" }}>{cc.count} khóa</small>
+                                    <small className="text-secondary fw-semibold text-nowrap" style={{ fontSize: "12px" }}>{cc.count} khóa</small>
                                   </>
                                 )}
                                 {cc.kind === "more" && (
@@ -392,7 +292,7 @@ export const ManageMajors = () => {
                                 )}
                               </div>
                               {cc.kind === "more" && isOpen && (
-                                <div className="d-flex flex-wrap justify-content-center gap-1 mt-1 mx-auto" style={{ maxWidth: "240px" }}>
+                                <div className="d-flex flex-wrap gap-1 mt-1" style={{ maxWidth: "240px" }}>
                                   {cc.full.slice(cc.shown.length).map(chip)}
                                 </div>
                               )}
@@ -400,44 +300,27 @@ export const ManageMajors = () => {
                           );
                         })()}
                       </td>
-                      <td className="text-center">
-                        <span className="badge rounded-pill bg-light text-secondary border px-2.5 py-1 fw-bold">
-                          {years} Năm
-                        </span>
-                      </td>
-                      <td className="text-center">
-                        <span
-                          className="badge rounded-pill px-2.5 py-1 fw-bold"
-                          style={{
-                            background: "#eff6ff",
-                            color: "#185bf0",
-                            border: "1px solid #bfdbfe",
-                            fontSize: "11px",
-                          }}
-                        >
-                          {semPerYear} Kỳ/Năm ({totalSem} HK)
-                        </span>
-                      </td>
-                      <td className="text-center fw-bold text-dark font-monospace">
-                        {item.total_credits_required || 130} TC
-                      </td>
-                      <td className="text-end pe-3">
+                      <td>{String(years).replace(".", ",")} năm, {semPerYear} kỳ/năm</td>
+                      <td data-label="Tín chỉ">{item.total_credits_required || 130}</td>
+                      <td className="td-act">
                         <div className="d-flex align-items-center justify-content-end gap-1.5">
                           <button
                             onClick={() => handleOpenModal(item)}
                             className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                             style={{ width: "30px", height: "30px" }}
-                            title="Chỉnh sửa cấu hình"
+                            title="Sửa ngành"
+                            aria-label={`Sửa ngành ${item.major_name}`}
                           >
-                            <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "11px" }}></i>
+                            <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "12px" }}></i>
                           </button>
                           <button
                             onClick={() => handleDelete(item)} disabled={isBusy("handleDelete")}
                             className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                             style={{ width: "30px", height: "30px" }}
                             title="Xóa ngành"
+                            aria-label={`Xóa ngành ${item.major_name}`}
                           >
-                            <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "11px" }}></i>
+                            <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "12px" }}></i>
                           </button>
                         </div>
                       </td>
@@ -482,11 +365,8 @@ export const ManageMajors = () => {
                 </div>
                 <div>
                   <h6 className="fw-black mb-0 text-slate-900" style={{ fontSize: "15.5px", letterSpacing: "-0.2px" }}>
-                    {editingMajor ? "Chỉnh Sửa Ngành Đào Tạo" : "Thêm Ngành Đào Tạo Mới"}
+                    {editingMajor ? "Sửa ngành" : "Thêm ngành"}
                   </h6>
-                  <small className="text-secondary fw-medium" style={{ fontSize: "12px" }}>
-                    Cấu hình chuyên ngành, khóa tuyển sinh và thời lượng chính quy
-                  </small>
                 </div>
               </div>
 
@@ -505,9 +385,9 @@ export const ManageMajors = () => {
                 
                 {/* Hàng 1: Mã ngành & Tên ngành */}
                 <div className="row g-3">
-                  <div className="col-4">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
-                      MÃ NGÀNH *
+                  <div className="col-5">
+                    <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
+                      Mã ngành *
                     </label>
                     <input
                       type="text"
@@ -520,9 +400,9 @@ export const ManageMajors = () => {
                       style={{ height: "40px", fontSize: "13px", borderColor: "#cbd5e1" }}
                     />
                   </div>
-                  <div className="col-8">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px" }}>
-                      TÊN NGÀNH ĐÀO TẠO *
+                  <div className="col-7">
+                    <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
+                      Tên ngành *
                     </label>
                     <input
                       type="text"
@@ -539,8 +419,8 @@ export const ManageMajors = () => {
                 {/* Hàng 2: Khóa Tuyển Sinh Áp Dụng (Nhập nguyên văn) & Cấu trúc kỳ học */}
                 <div className="row g-3">
                   <div className="col-12 col-sm-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
-                      KHÓA TUYỂN SINH ÁP DỤNG *
+                    <label className="form-label text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "12px" }}>
+                      Khóa áp dụng *
                     </label>
                     <input
                       type="text"
@@ -570,8 +450,8 @@ export const ManageMajors = () => {
                   </div>
 
                   <div className="col-12 col-sm-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
-                      CẤU TRÚC KỲ HỌC
+                    <label className="form-label text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "12px" }}>
+                      Số học kỳ mỗi năm
                     </label>
                     <select
                       value={formData.semesters_per_year}
@@ -579,9 +459,9 @@ export const ManageMajors = () => {
                       className="form-select rounded-3 fw-semibold border text-dark"
                       style={{ height: "40px", fontSize: "13px", borderColor: "#cbd5e1" }}
                     >
-                      <option value={2}>2 Học kỳ / Năm</option>
-                      <option value={3}>3 Học kỳ / Năm (Chuẩn)</option>
-                      <option value={4}>4 Học kỳ / Năm</option>
+                      <option value={2}>2 học kỳ</option>
+                      <option value={3}>3 học kỳ (thường dùng)</option>
+                      <option value={4}>4 học kỳ</option>
                     </select>
                   </div>
                 </div>
@@ -589,8 +469,8 @@ export const ManageMajors = () => {
                 {/* Hàng 3: Thời gian đào tạo & Tổng tín chỉ */}
                 <div className="row g-3">
                   <div className="col-12 col-sm-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
-                      THỜI GIAN ĐÀO TẠO
+                    <label className="form-label text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "12px" }}>
+                      Thời gian đào tạo
                     </label>
                     <div className="input-group">
                       <input
@@ -611,8 +491,8 @@ export const ManageMajors = () => {
                   </div>
 
                   <div className="col-12 col-sm-6">
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "11px" }}>
-                      TỔNG SỐ TÍN CHỈ TỐT NGHIỆP *
+                    <label className="form-label text-secondary fw-bold mb-1.5 d-block text-truncate" style={{ fontSize: "12px" }}>
+                      Tín chỉ để tốt nghiệp *
                     </label>
                     <div className="input-group">
                       <input
@@ -634,7 +514,7 @@ export const ManageMajors = () => {
 
                 {/* Hàng 4: Chọn nhanh năm */}
                 <div className="d-flex align-items-center gap-1.5 pt-0.5">
-                  <span className="text-secondary fw-semibold" style={{ fontSize: "11px" }}>
+                  <span className="text-secondary fw-semibold" style={{ fontSize: "12px" }}>
                     Chọn nhanh:
                   </span>
                   {[
@@ -652,7 +532,7 @@ export const ManageMajors = () => {
                           ? "btn-primary text-white border-primary shadow-xs"
                           : "btn-light text-secondary border bg-white"
                       }`}
-                      style={{ fontSize: "11px" }}
+                      style={{ fontSize: "12px" }}
                     >
                       {item.label}
                     </button>
@@ -671,7 +551,7 @@ export const ManageMajors = () => {
                     <i className="bi bi-info-circle-fill fs-6"></i>
                   </div>
                   <div className="text-slate-700 fw-medium" style={{ fontSize: "12px", lineHeight: "1.4" }}>
-                    Khóa áp dụng: <b className="text-primary">{isAllCohorts(formData.applied_cohort) ? "Mọi khóa" : splitCohorts(formData.applied_cohort).map(cohortLabel).join(", ")}</b> • Lộ trình <b>{formData.total_years} năm</b>, mỗi năm <b>{formData.semesters_per_year} kỳ</b> (tổng <b>{previewTotalSemesters} học kỳ</b>).
+                    Khóa áp dụng: <b className="text-primary">{isAllCohorts(formData.applied_cohort) ? "Mọi khóa" : splitCohorts(formData.applied_cohort).map(cohortLabel).join(", ")}</b>, học <b>{formData.total_years} năm</b>, mỗi năm <b>{formData.semesters_per_year} kỳ</b> (tổng <b>{previewTotalSemesters} học kỳ</b>).
                   </div>
                 </div>
               </div>
@@ -703,7 +583,7 @@ export const ManageMajors = () => {
                   ) : (
                     <>
                       <i className="bi bi-check2-circle fs-6"></i>
-                      <span>{editingMajor ? "Lưu thay đổi" : "Lưu vào cơ sở dữ liệu"}</span>
+                      <span>{editingMajor ? "Lưu thay đổi" : "Lưu ngành"}</span>
                     </>
                   )}
                 </button>

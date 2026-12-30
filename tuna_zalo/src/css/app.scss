@@ -182,6 +182,41 @@ button:disabled,
   transform: translate(-50%, -50%);
 }
 
+/* [UX-SV1] Mọi nút có chữ cao ít nhất 40px để dễ bấm trên điện thoại */
+button[class*="py-"]:not(.tap-target),
+button.btn,
+input[class*="border "]:not([type="checkbox"]):not([type="radio"]),
+select[class*="border "] {
+  min-height: 40px;
+}
+
+/* [UX-SV1] Tên dài (môn học, tệp) tự xuống dòng, kể cả tên tệp không có dấu cách */
+.wrap-name {
+  overflow-wrap: anywhere;
+}
+
+/* [UX-SV1] Phần "chi tiết" gập lại: thông tin ít dùng, bấm mới hiện */
+.more-info > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tuna-blue);
+  cursor: pointer;
+  list-style: none;
+}
+.more-info > summary::-webkit-details-marker {
+  display: none;
+}
+.more-info > summary .bi-chevron-down {
+  transition: transform 180ms ease-out;
+}
+.more-info[open] > summary .bi-chevron-down {
+  transform: rotate(180deg);
+}
+
 /* ===== [N] Bản sắc TUNA: "đường và nút" lấy từ logo (quỹ đạo, nút nối, mũi tên cam) ===== */
 :root {
   --tuna-blue: #0045ce;
@@ -285,7 +320,7 @@ button:disabled,
   gap: 4px;
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   background: #eef2ff;
   color: #1e3a8a;
@@ -331,7 +366,7 @@ button:disabled,
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12px;
   animation: nodePop 320ms var(--ease-out) backwards;
   animation-delay: calc(120ms + var(--i, 0) * 110ms);
 }
@@ -385,6 +420,437 @@ button:disabled,
   transform: translateY(-120%);
   opacity: 0;
   pointer-events: none;
+}
+
+/* ===== [WEB1] Chỉ áp cho bản web (index.web.html đặt class tuna-web); bản Zalo không bị ảnh hưởng ===== */
+.tuna-web {
+  --top-inset: max(var(--sat), 8px); /* không có cụm nút "… ✕" của Zalo */
+}
+/* Bỏ khoảng trống chừa cho cụm nút Zalo ở các thanh tiêu đề */
+.tuna-web .w-\[96px\].pointer-events-none {
+  display: none;
+}
+/* Safari iPhone tự phóng to trang khi chạm vào ô nhập có chữ nhỏ hơn 16px */
+@media (pointer: coarse) {
+  .tuna-web input,
+  .tuna-web select,
+  .tuna-web textarea {
+    font-size: 16px !important;
+  }
+}
+/* Máy tính / tablet: app nằm trong một cột giữa màn hình. "transform" khiến các lớp position: fixed
+   (thanh đáy, hộp thoại, màn toàn trang) bám theo cột này thay vì tràn cả cửa sổ. */
+@media (min-width: 640px) {
+  .tuna-web body {
+    background-color: #e2e8f0;
+  }
+  .tuna-web #app {
+    --frame-w: 480px;
+    width: var(--frame-w) !important;
+    max-width: var(--frame-w) !important;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0 auto;
+    overflow: hidden;
+    transform: translateZ(0);
+    background-color: #f8fafc;
+    box-shadow: 0 0 40px -12px rgba(11, 36, 102, 0.35);
+  }
+  .tuna-web .full-bleed {
+    margin-left: calc(50% - var(--frame-w) / 2);
+    margin-right: calc(50% - var(--frame-w) / 2);
+  }
+}
+
+/* ===== [UI-LOGIN2] Trang đăng nhập: nền xanh TUNA + đường lộ trình học, form là tấm trắng kéo lên từ đáy ===== */
+.login-page {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: #fff;
+  background: linear-gradient(180deg, var(--tuna-deep) 0%, #0036b0 55%, var(--tuna-blue) 100%);
+}
+.login-top {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--top-inset) + 16px) 24px 24px;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+  font-weight: 800;
+}
+.login-brand img {
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #fff;
+}
+.login-headline {
+  display: none;
+  margin: 28px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+@media (min-height: 700px) {
+  .login-page[data-profile="false"] .login-headline { display: block; }
+}
+
+.login-route {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+}
+.login-route svg {
+  display: block;
+  width: 100%;
+}
+.login-route path {
+  stroke-linecap: round;
+}
+.login-route-base {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 2.5;
+  stroke-dasharray: 1 8;
+}
+.login-route-lit {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0.66;
+  transition: stroke-dashoffset 900ms var(--ease-out);
+  animation: loginDraw 1000ms var(--ease-out) 250ms backwards;
+}
+.login-route[data-step="2"] .login-route-lit {
+  stroke-dashoffset: 0.34;
+}
+@keyframes loginDraw {
+  from { stroke-dashoffset: 1; }
+}
+.login-stop {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  color: #c7d7fb;
+  background: #0a3aa8;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  transition: background-color 400ms ease-out 350ms, color 400ms ease-out 350ms, border-color 400ms ease-out 350ms;
+  animation: nodePop 380ms var(--ease-out) calc(300ms + var(--i) * 170ms) backwards;
+}
+.login-stop.is-lit {
+  color: var(--tuna-blue);
+  background: #fff;
+  border-color: #fff;
+}
+.login-stop.is-goal {
+  color: #1f2937;
+  background: var(--tuna-accent);
+  border-color: #fff;
+}
+.login-stop.is-goal::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--tuna-accent);
+  animation: loginPulse 2.6s ease-out 1.4s infinite backwards;
+}
+@keyframes loginPulse {
+  from { opacity: 0.9; transform: scale(1); }
+  70%, to { opacity: 0; transform: scale(1.75); }
+}
+.login-stop span {
+  display: none;
+}
+
+.login-sheet {
+  flex: 0 0 auto;
+  padding: 28px 24px calc(var(--sab) + 24px);
+  color: #0f172a;
+  background: #fff;
+  border-radius: 28px 28px 0 0;
+  animation: loginRise 520ms var(--ease-out) backwards;
+}
+@keyframes loginRise {
+  from { opacity: 0; transform: translateY(48px); }
+}
+.login-step.is-next {
+  animation: loginNext 320ms var(--ease-out) backwards;
+}
+@keyframes loginNext {
+  from { opacity: 0; transform: translateX(28px); }
+}
+.login-sheet h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.login-sub {
+  margin: 4px 0 20px;
+  font-size: 14px;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+.login-note {
+  text-wrap: pretty;
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #475569;
+}
+.login-msg {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: #065f46;
+  background: #ecfdf5;
+}
+.login-msg.is-error { color: #be123c; background: #fff1f2; }
+.login-msg.is-warning { color: #78350f; background: #fffbeb; }
+
+.login-field {
+  margin-bottom: 14px;
+}
+.login-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+.login-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.login-input i {
+  font-size: 18px;
+  color: #64748b;
+  transition: color 160ms ease-out;
+}
+.login-input input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #0f172a;
+  background: transparent;
+}
+.login-input input::placeholder {
+  font-weight: 400;
+  color: #64748b;
+}
+.login-input:focus-within {
+  border-color: var(--tuna-blue);
+  box-shadow: 0 0 0 4px rgba(0, 69, 206, 0.14);
+}
+.login-input:focus-within i {
+  color: var(--tuna-blue);
+}
+.login-input.has-error {
+  border-color: #e11d48;
+  animation: loginShake 320ms ease-out;
+}
+.login-input.has-error:focus-within {
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.14);
+}
+.login-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #be123c;
+}
+@keyframes loginShake {
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+}
+
+.login-otp {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.login-otp input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  background: transparent;
+}
+.login-otp input::selection {
+  background: transparent;
+}
+.login-otp span {
+  display: grid;
+  place-items: center;
+  height: 54px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--tuna-blue);
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
+}
+.login-otp span.is-filled {
+  border-color: #93b4f5;
+  background: #eff4ff;
+  animation: loginDigit 180ms var(--ease-out);
+}
+@keyframes loginDigit {
+  from { transform: scale(0.88); }
+}
+.login-otp input:focus ~ span.is-current {
+  border-color: var(--tuna-blue);
+  box-shadow: 0 0 0 4px rgba(0, 69, 206, 0.14);
+}
+.login-otp.has-error {
+  animation: loginShake 320ms ease-out;
+}
+.login-otp.has-error span {
+  border-color: #e11d48;
+}
+
+.login-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--tuna-blue);
+  box-shadow: 0 10px 20px -10px rgba(0, 69, 206, 0.6);
+}
+.login-cta:hover { background: #003bb1; }
+.login-cta:disabled { opacity: 0.75; }
+.login-cta:focus-visible,
+.login-links button:focus-visible {
+  outline: 3px solid #93b4f5;
+  outline-offset: 2px;
+}
+.login-links {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px -4px -8px;
+}
+.login-links button {
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tuna-blue);
+  background: transparent;
+}
+.login-links button:disabled { color: #64748b; opacity: 1; }
+
+/* Màn thấp (hoặc đang mở bàn phím): nhường chỗ cho form */
+@media (max-height: 600px) {
+  .login-route { display: none; }
+}
+@media (max-height: 780px) {
+  .login-page[data-profile="true"] .login-route { display: none; }
+}
+
+/* Laptop, bản web: trang đăng nhập dùng cả màn hình thay vì cột 480px, chia hai cột */
+@supports selector(:has(a)) {
+  @media (min-width: 1024px) {
+    .tuna-web #app:has(.login-page) {
+      --frame-w: 100vw;
+      box-shadow: none;
+    }
+    .tuna-web .login-page {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 420px;
+      align-items: center;
+      gap: 72px;
+      padding: 40px max(56px, calc(50vw - 580px));
+      background: linear-gradient(120deg, var(--tuna-deep) 0%, #0036b0 60%, var(--tuna-blue) 100%);
+
+      .login-top { padding: 0; }
+      .login-headline.login-headline {
+        display: block;
+        max-width: 13em;
+        margin: 40px 0 48px;
+        font-size: clamp(34px, 3.4vw, 46px);
+        font-weight: 800;
+        line-height: 1.18;
+        letter-spacing: -0.02em;
+      }
+      .login-route {
+        display: block;
+        max-width: 580px;
+        margin: 0 0 24px;
+      }
+      .login-stop {
+        width: 56px;
+        height: 56px;
+        margin: -28px 0 0 -28px;
+        font-size: 23px;
+      }
+      .login-stop span {
+        display: block;
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        color: #fff;
+      }
+      .login-sheet {
+        padding: 36px;
+        border-radius: 24px;
+        box-shadow: 0 30px 60px -24px rgba(4, 16, 54, 0.6);
+      }
+    }
+  }
 }
 
 /* Tôn trọng thiết lập "Giảm chuyển động" của hệ điều hành */

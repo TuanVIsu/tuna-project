@@ -5,6 +5,7 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
+const { toPublicMessage, broadcastMessage, notifyPenalty, notifyMembers } = require('../sockets/chat.socket'); // [CHAT-PRIV1] che danh tính tin ẩn danh
 
 // Chống spam: tối đa 20 tin / phút / người
 const messageLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 20, keyFn: byUserOrIp, message: 'Bạn gửi tin nhắn quá nhanh, vui lòng chậm lại!' });
@@ -34,7 +35,8 @@ const resolveUserId = async (rawId) => {
 // =============================================================================
 
 // GET /messages/:category - Lấy lịch sử tin nhắn
-router.get('/messages/:category', async (req, res) => {
+// [CHAT-PRIV1] Bắt buộc đăng nhập (trước đây ai có địa chỉ API cũng đọc được tên, MSSV, lớp)
+router.get('/messages/:category', requireUser, async (req, res) => {
   try {
     const { category } = req.params;
 
@@ -52,6 +54,7 @@ router.get('/messages/:category', async (req, res) => {
         m.content, 
         m.image_url, 
         m.is_ai,
+        m.is_anonymous,
         m.reply_to AS "replyTo",
         COALESCE(m.is_recalled, false) AS "is_recalled",
         m.created_at,
@@ -66,7 +69,8 @@ router.get('/messages/:category', async (req, res) => {
       ORDER BY latest.created_at ASC
     `;
     const { rows } = await pool.query(query, [category || 'all']);
-    res.json({ success: true, messages: rows });
+    const viewerId = getAuthUserId(req);
+    res.json({ success: true, messages: rows.map((m) => toPublicMessage(m, viewerId)) });
   } catch (err) {
     console.error("Lỗi nạp tin nhắn phòng chat:", err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err), messages: [] });
@@ -117,14 +121,14 @@ router.post('/messages', requireUser, burstLimiter, messageLimiter, async (req, 
     const replyJson = replyTo ? (typeof replyTo === 'string' ? replyTo : JSON.stringify(replyTo)) : null;
 
     const insertRes = await pool.query(`
-      INSERT INTO community_messages (category, user_id, content, image_url, reply_to, is_ai, is_recalled)
-      VALUES ($1, $2, $3, $4, $5, FALSE, FALSE)
-      RETURNING id, category, user_id, content, image_url, is_ai,
+      INSERT INTO community_messages (category, user_id, content, image_url, reply_to, is_anonymous, is_ai, is_recalled)
+      VALUES ($1, $2, $3, $4, $5, $6, FALSE, FALSE)
+      RETURNING id, category, user_id, content, image_url, is_ai, is_anonymous,
                 reply_to AS "replyTo", is_recalled, created_at,
                 TO_CHAR(created_at, 'HH24:MI') as time,
                 TO_CHAR(created_at, 'YYYY-MM-DD') as date,
                 TO_CHAR(created_at, 'DD/MM/YYYY HH24:MI:SS') as "createdAt"
-    `, [category, numericUserId, String(content || '').trim(), imageUrl || null, replyJson]);
+    `, [category, numericUserId, String(content || '').trim(), imageUrl || null, replyJson, Boolean(isAnonymous)]);
 
     const savedMsg = {
       ...insertRes.rows[0],
@@ -133,12 +137,9 @@ router.post('/messages', requireUser, burstLimiter, messageLimiter, async (req, 
     };
 
     const io = req.app.get('io');
-    if (io) {
-      io.emit('receive_message', savedMsg);
-      io.emit('admin_new_message', savedMsg);
-    }
+    if (io) await broadcastMessage(io, savedMsg);
 
-    res.json({ success: true, message: savedMsg });
+    res.json({ success: true, message: toPublicMessage(savedMsg, numericUserId) });
   } catch (err) {
     console.error("Lỗi gửi tin nhắn HTTP:", err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
@@ -184,7 +185,7 @@ router.post('/messages/recall', requireUser, async (req, res) => {
     );
 
     const io = req.app.get('io');
-    if (io) io.emit('message_recalled', { messageId: Number(messageId) });
+    if (io) await notifyMembers(io, 'message_recalled', { messageId: Number(messageId) });
 
     res.json({ success: true, message: 'Thu hồi tin nhắn thành công!' });
   } catch (err) {
@@ -310,6 +311,7 @@ router.get('/messages', requireAdmin, async (req, res) => {
         m.content, 
         m.image_url, 
         m.is_ai,
+        m.is_anonymous,
         m.reply_to AS "replyTo",
         COALESCE(m.is_recalled, false) AS "is_recalled",
         TO_CHAR(m.created_at, 'DD/MM/YYYY HH24:MI:SS') AS "createdAt",
@@ -394,7 +396,7 @@ router.delete('/messages/:id', requireAdmin, async (req, res) => {
     const { id } = req.params;
     await pool.query(`DELETE FROM community_messages WHERE id = $1`, [id]);
     const io = req.app.get('io');
-    if (io) io.emit('message_deleted', Number(id));
+    if (io) await notifyMembers(io, 'message_deleted', Number(id));
     res.json({ success: true, message: 'Đã xóa tin nhắn!' });
   } catch (err) {
     console.error('Lỗi community.routes:', err);
@@ -410,7 +412,7 @@ router.post('/messages/bulk-delete', requireAdmin, async (req, res) => {
     }
     await pool.query(`DELETE FROM community_messages WHERE id = ANY($1::int[])`, [ids]);
     const io = req.app.get('io');
-    if (io) ids.forEach((id) => io.emit('message_deleted', Number(id)));
+    if (io) for (const id of ids) await notifyMembers(io, 'message_deleted', Number(id));
     res.json({ success: true, message: `Đã xóa ${ids.length} tin nhắn!` });
   } catch (err) {
     console.error('Lỗi community.routes:', err);
@@ -446,7 +448,7 @@ router.post('/user/warn', requireAdmin, async (req, res) => {
     // Nếu Admin tích chọn xóa luôn tin nhắn vi phạm
     if (deleteMessageId) {
       await pool.query(`DELETE FROM community_messages WHERE id = $1`, [Number(deleteMessageId)]).catch(() => {});
-      if (io) io.emit('message_deleted', Number(deleteMessageId));
+      if (io) await notifyMembers(io, 'message_deleted', Number(deleteMessageId));
     }
 
     // Ghi log kiểm toán
@@ -464,7 +466,6 @@ router.post('/user/warn', requireAdmin, async (req, res) => {
 
     if (io) {
       const warningPayload = {
-        userId: String(targetId),
         userName: userName,
         warningCount: newWarnCount,
         reason: reason,
@@ -472,9 +473,7 @@ router.post('/user/warn', requireAdmin, async (req, res) => {
         timestamp: new Date().toISOString()
       };
 
-      io.emit('admin_warning_received', warningPayload);
-      io.emit('user_warned', warningPayload);
-      io.emit(`user_warning_${targetId}`, warningPayload);
+      await notifyPenalty(io, targetId, ['admin_warning_received', 'user_warned'], warningPayload);
     }
 
     res.json({ success: true, message: `Đã gửi cảnh báo (Lần ${newWarnCount}) tới ${userName}!`, warningCount: newWarnCount });
@@ -515,7 +514,7 @@ router.post('/user/lock', requireAdmin, async (req, res) => {
     const io = req.app.get('io');
     if (deleteMessageId) {
       await pool.query(`DELETE FROM community_messages WHERE id = $1`, [Number(deleteMessageId)]).catch(() => {});
-      if (io) io.emit('message_deleted', Number(deleteMessageId));
+      if (io) await notifyMembers(io, 'message_deleted', Number(deleteMessageId));
     }
 
     await pool.query(`
@@ -531,9 +530,7 @@ router.post('/user/lock', requireAdmin, async (req, res) => {
     ]).catch(() => {});
 
     if (io) {
-      const lockPayload = { userId: targetId, userName, isLocked: true, lockUntil, reason, durationText };
-      io.emit('user_locked', lockPayload);
-      io.emit(`user_locked_${targetId}`, lockPayload);
+      await notifyPenalty(io, targetId, ['user_locked'], { userName, isLocked: true, lockUntil, reason, durationText });
     }
     res.json({ success: true, message: `Đã khóa tài khoản (${durationText}) thành công!`, lockUntil });
   } catch (err) {
@@ -572,9 +569,7 @@ router.post('/user/unlock', requireAdmin, async (req, res) => {
 
     const io = req.app.get('io');
     if (io) {
-      const unlockPayload = { userId: targetId, userName, isLocked: false };
-      io.emit('user_unlocked', unlockPayload);
-      io.emit(`user_unlocked_${targetId}`, unlockPayload);
+      await notifyPenalty(io, targetId, ['user_unlocked'], { userName, isLocked: false });
     }
     res.json({ success: true, message: `Đã mở khóa và xóa cảnh báo cho ${userName}!` });
   } catch (err) {

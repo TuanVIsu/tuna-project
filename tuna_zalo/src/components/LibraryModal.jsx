@@ -46,6 +46,20 @@ const SUB_CATEGORIES = {
   reference: { label: "Tài liệu đọc thêm", badge: "bg-cyan-50 text-cyan-800 border-cyan-200", icon: "bi-bookmark-plus" },
 };
 
+// [EX-OPT1] Server trả đáp án trong q.options (mảng ["A. …"] hoặc {A,B,C,D}); trước đây đọc q.optionA nên đáp án hiện trống
+const optionText = (q, letter, i) => {
+  let opts = q.options;
+  if (typeof opts === "string") {
+    try {
+      opts = JSON.parse(opts);
+    } catch {
+      opts = null;
+    }
+  }
+  const raw = q[`option${letter}`] ?? (Array.isArray(opts) ? opts[i] : opts?.[letter]);
+  return String(raw ?? "").replace(new RegExp(`^\\s*${letter}\\s*[.):]\\s*`), "").trim();
+};
+
 const normalizeText = (str) => {
   return (str || "")
     .normalize("NFD")
@@ -68,6 +82,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const [isRoadmapOnly, setIsRoadmapOnly] = useState(false);
 
   // State điều khiển Custom Dropdowns hiện đại
+  const [showFilters, setShowFilters] = useState(false); // [UX-SV1] ngành/năm/kỳ/loại nằm sau nút "Lọc"
   const [openDropdown, setOpenDropdown] = useState(null); // 'major' | 'year' | 'semester' | null
   const dropdownRef = useRef(null);
 
@@ -393,6 +408,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   };
 
   // Danh mục hiển thị của Dropdown
+  const filterCount = isRoadmapOnly ? 0 : [selectedMajor, selectedYear, selectedSemester, filterSubCategory].filter((x) => x !== "all").length;
   const majorLabel = selectedMajor === "all" ? "Tất cả ngành" : selectedMajor;
   const yearLabel = selectedYear === "all" ? "Tất cả năm" : `Năm ${selectedYear}`;
   const semesterLabel = selectedSemester === "all" ? "Tất cả kỳ" : `Học kỳ ${selectedSemester}`;
@@ -416,7 +432,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center text-sm shrink-0">
               <i className={`bi ${toastMessage.type === "error" ? "bi-exclamation-triangle-fill" : "bi-check2-circle"} text-base`}></i>
             </span>
-            <span className="text-xs font-black truncate leading-snug">
+            <span className="text-xs font-black break-words leading-snug">
               {toastMessage.message}
             </span>
           </div>
@@ -430,7 +446,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
       )}
 
       {/* [N7] Thanh trên dùng chung */}
-      <ScreenBar title="Thư viện số" subtitle="Học liệu & đề thi chuyên ngành" onBack={onClose} />
+      <ScreenBar title="Thư viện" subtitle="Tài liệu, video và đề ôn" onBack={onClose} />
 
       {/* 3 Tabs */}
       <div className="bg-white px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-2 shadow-2xs z-20">
@@ -471,36 +487,52 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm môn, mã HP, trắc nghiệm..."
-              className="w-full bg-slate-100 border border-slate-200/80 rounded-2xl pl-8 pr-8 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0045ce] focus:bg-white transition"
+              placeholder="Tìm môn hoặc tài liệu"
+              className="w-full bg-slate-100 border border-slate-200/80 rounded-2xl pl-8 pr-8 h-11 text-sm font-medium text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0045ce] focus:bg-white transition"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")} aria-label="Xóa từ khóa"
-                className="tap-target absolute right-2.5 w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] border-0 cursor-pointer"
+                className="tap-target absolute right-2.5 w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[12px] border-0 cursor-pointer"
               >
                 <i className="bi bi-x"></i>
               </button>
             )}
           </div>
 
-          <button
-            onClick={isRoadmapOnly ? handleResetFilters : handleApplyRoadmapFilter}
-            className={`px-3 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 border-0 shadow-xs active:scale-95 transition cursor-pointer shrink-0 ${
-              isRoadmapOnly
-                ? "bg-amber-400 text-slate-950"
-                : "bg-[#0045ce] text-white shadow-blue-500/20"
-            }`}
-          >
-            <i className={`bi ${isRoadmapOnly ? "bi-globe" : "bi-mortarboard-fill"} text-xs`}></i>
-            <span>{isRoadmapOnly ? "Tất cả" : "Của tôi"}</span>
-          </button>
         </div>
 
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={isRoadmapOnly}
+            onClick={isRoadmapOnly ? handleResetFilters : handleApplyRoadmapFilter}
+            className={`press h-10 px-3.5 rounded-xl border text-[13px] font-bold flex items-center gap-1.5 ${
+              isRoadmapOnly ? "bg-[#0045ce] text-white border-[#0045ce]" : "bg-white text-slate-700 border-slate-300"
+            }`}
+          >
+            {isRoadmapOnly && <i className="bi bi-check-lg" aria-hidden="true"></i>} Môn của tôi
+          </button>
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowFilters((v) => !v);
+            }}
+            className="press h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-[13px] font-bold flex items-center gap-1.5"
+          >
+            <i className="bi bi-sliders" aria-hidden="true"></i> Lọc{filterCount > 0 ? ` (${filterCount})` : ""}
+          </button>
+          <span className="ms-auto text-[13px] text-slate-600">{activeLength} mục</span>
+        </div>
+
+        {showFilters && (
+        <>
         {/* 3 CUSTOM DROPDOWNS HOÀN CHỈNH */}
-        <div className="grid grid-cols-3 gap-1.5 pt-0.5 w-full">
+        <div className="grid grid-cols-2 gap-2 pt-0.5 w-full">
           {/* Dropdown 1: Ngành */}
-          <div className="relative w-full min-w-0">
+          <div className="relative w-full min-w-0 col-span-2">
             <button
               type="button"
               onClick={(e) => {
@@ -511,13 +543,13 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                 openDropdown === "major" ? "border-[#0045ce] bg-white ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-100/80"
               }`}
             >
-              <span className="truncate">{majorLabel}</span>
-              <i className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${openDropdown === "major" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
+              <span className="wrap-name text-left">{majorLabel}</span>
+              <i className={`bi bi-chevron-down text-[12px] text-slate-400 transition-transform duration-200 ${openDropdown === "major" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
             </button>
 
             {openDropdown === "major" && (
               <div 
-                className="absolute left-0 top-full mt-1.5 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
+                className="absolute left-0 top-full mt-1.5 w-full max-h-64 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -547,7 +579,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                       selectedMajor === m ? "bg-blue-50 text-[#0045ce]" : "bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="truncate pr-1">{m}</span>
+                    <span className="wrap-name pr-1">{m}</span>
                     {selectedMajor === m && <i className="bi bi-check2 text-sm shrink-0"></i>}
                   </button>
                 ))}
@@ -567,13 +599,13 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                 openDropdown === "year" ? "border-[#0045ce] bg-white ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-100/80"
               }`}
             >
-              <span className="truncate">{yearLabel}</span>
-              <i className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${openDropdown === "year" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
+              <span className="wrap-name text-left">{yearLabel}</span>
+              <i className={`bi bi-chevron-down text-[12px] text-slate-400 transition-transform duration-200 ${openDropdown === "year" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
             </button>
 
             {openDropdown === "year" && (
               <div 
-                className="absolute left-0 top-full mt-1.5 w-32 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
+                className="absolute left-0 top-full mt-1.5 w-full bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
                 {["all", "1", "2", "3", "4"].map((y) => (
@@ -609,13 +641,13 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                 openDropdown === "semester" ? "border-[#0045ce] bg-white ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-100/80"
               }`}
             >
-              <span className="truncate">{semesterLabel}</span>
-              <i className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${openDropdown === "semester" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
+              <span className="wrap-name text-left">{semesterLabel}</span>
+              <i className={`bi bi-chevron-down text-[12px] text-slate-400 transition-transform duration-200 ${openDropdown === "semester" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
             </button>
 
             {openDropdown === "semester" && (
               <div 
-                className="absolute right-0 top-full mt-1.5 w-36 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
+                className="absolute right-0 top-full mt-1.5 w-full bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
                 {[
@@ -646,21 +678,21 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         </div>
 
         {/* Thanh lọc nhãn con */}
-        <div className="flex items-center justify-between pt-0.5 overflow-x-auto gap-1 no-scrollbar w-full">
-          <div className="flex gap-1 flex-nowrap shrink-0">
+        <div className="pt-0.5 w-full">
+          <div className="flex gap-1.5 flex-wrap">
             <button
               onClick={() => setFilterSubCategory("all")}
-              className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border transition cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[13px] font-semibold border transition cursor-pointer ${
                 filterSubCategory === "all" ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-600 border-slate-200"
               }`}
             >
-              Toàn bộ
+              Mọi loại
             </button>
             {Object.entries(SUB_CATEGORIES).map(([key, item]) => (
               <button
                 key={key}
                 onClick={() => setFilterSubCategory(key)}
-                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border transition text-nowrap cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[13px] font-semibold border transition text-nowrap cursor-pointer ${
                   filterSubCategory === key
                     ? "bg-[#0045ce] text-white border-[#0045ce]"
                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -671,10 +703,9 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             ))}
           </div>
 
-          <span className="text-[11px] font-bold text-slate-500 shrink-0 ml-2">
-            Tổng: <b className="text-[#0045ce]">{activeLength}</b>
-          </span>
         </div>
+        </>
+        )}
       </div>
 
       {/* Danh sách học liệu */}
@@ -683,7 +714,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           <>
             {loading ? (
               <div className="text-center py-8 text-slate-500 text-xs font-semibold">
-                <span className="spinner-border spinner-border-sm me-2 text-[#0045ce]"></span> Đang nạp tài liệu...
+                <span className="spinner-border spinner-border-sm me-2 text-[#0045ce]"></span> Đang tải tài liệu…
               </div>
             ) : currentDocs.length === 0 ? (
               <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-2xs">
@@ -691,14 +722,13 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                   <i className="bi bi-folder-x"></i>
                 </div>
                 <h6 className="font-black text-slate-800 text-xs mb-1">Không tìm thấy tài liệu phù hợp</h6>
-                <p className="text-[11px] text-slate-500 mb-3">Thử đổi bộ lọc năm, kỳ hoặc xóa từ khóa tìm kiếm.</p>
-                <button onClick={handleResetFilters} className="px-3 py-1 rounded-full bg-blue-50 text-[#0045ce] font-extrabold text-[11px] border border-blue-200 cursor-pointer">
+                <p className="text-[12px] text-slate-500 mb-3">Thử đổi bộ lọc năm, kỳ hoặc xóa từ khóa tìm kiếm.</p>
+                <button onClick={handleResetFilters} className="px-3 py-1 rounded-full bg-blue-50 text-[#0045ce] font-extrabold text-[12px] border border-blue-200 cursor-pointer">
                   Xem tất cả
                 </button>
               </div>
             ) : (
               paginatedDocs.map((doc) => {
-                const subMeta = SUB_CATEGORIES[doc.subCategory] || SUB_CATEGORIES.lecture_slide;
                 return (
                   <div
                     key={doc.id}
@@ -708,35 +738,17 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                       <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 font-black text-xs flex items-center justify-center shrink-0 border border-rose-100">
                         {doc.type || "PDF"}
                       </div>
-                      <div className="truncate flex-1">
-                        <div className="flex items-center gap-1 mb-0.5 flex-wrap">
-                          <span className="px-1.5 py-0.2 rounded text-[11px] font-extrabold bg-blue-50 text-[#0045ce] border border-blue-200 truncate max-w-[120px]">
-                            {doc.subject}
-                          </span>
-                          {doc.curriculumSubjectCode && (
-                            <span className="px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                              {doc.curriculumSubjectCode}
-                            </span>
-                          )}
-                          <span className={`px-1.5 py-0.2 rounded text-[11px] font-extrabold border ${subMeta.badge}`}>
-                            {subMeta.label}
-                          </span>
-                          <span className="text-[11px] font-bold text-slate-500">
-                            Năm {doc.year} • K{doc.semester}
-                          </span>
-                        </div>
-                        <h3 className="font-black text-slate-900 text-xs truncate m-0 leading-tight">{doc.title}</h3>
-                        <p className="text-[11px] text-slate-500 font-medium m-0 mt-0.5 truncate">
-                          {doc.size || "Tài liệu"} • Tác giả: <b className="text-slate-600">{doc.author}</b>
-                        </p>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-slate-900 text-[14px] leading-snug m-0 wrap-name">{doc.title}</h3>
+                        <p className="text-[13px] text-slate-600 m-0 mt-0.5 wrap-name">{doc.subject}</p>
                       </div>
                     </div>
 
                     <button
                       disabled={downloadingId === doc.id}
                       onClick={() => handleDownloadAndSaveToDocs(doc)}
-                      className="tap-target w-7 h-7 rounded-full bg-[#0045ce] text-white flex items-center justify-center text-xs shrink-0 border-0 active:scale-95 transition cursor-pointer shadow-xs"
-                      aria-label="Lưu vào Không gian Tài liệu cá nhân" title="Lưu vào Không gian Tài liệu cá nhân"
+                      className="tap-target w-10 h-10 rounded-full bg-[#0045ce] text-white flex items-center justify-center text-xs shrink-0 border-0 active:scale-95 transition cursor-pointer shadow-xs"
+                      aria-label="Tải về và lưu vào Tài liệu" title="Tải về và lưu vào Tài liệu"
                     >
                       {downloadingId === doc.id ? (
                         <span className="spinner-border spinner-border-sm" style={{ width: 10, height: 10 }}></span>
@@ -755,7 +767,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           <>
             {loading ? (
               <div className="text-center py-8 text-slate-500 text-xs font-semibold">
-                <span className="spinner-border spinner-border-sm me-2 text-[#0045ce]"></span> Đang nạp video bài giảng...
+                <span className="spinner-border spinner-border-sm me-2 text-[#0045ce]"></span> Đang tải video…
               </div>
             ) : currentVideos.length === 0 ? (
               <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-2xs">
@@ -763,8 +775,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                   <i className="bi bi-camera-video-off"></i>
                 </div>
                 <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có video bài giảng</h6>
-                <p className="text-[11px] text-slate-500 mb-3">Không có video phù hợp bộ lọc đang chọn.</p>
-                <button onClick={handleResetFilters} className="px-3 py-1 rounded-full bg-blue-50 text-[#0045ce] font-extrabold text-[11px] border border-blue-200 cursor-pointer">
+                <p className="text-[12px] text-slate-500 mb-3">Không có video phù hợp bộ lọc đang chọn.</p>
+                <button onClick={handleResetFilters} className="px-3 py-1 rounded-full bg-blue-50 text-[#0045ce] font-extrabold text-[12px] border border-blue-200 cursor-pointer">
                   Xem tất cả
                 </button>
               </div>
@@ -782,19 +794,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                   </div>
 
                   <div className="px-0.5 space-y-0.5">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="px-1.5 py-0.2 rounded text-[11px] font-extrabold bg-blue-50 text-[#0045ce] border border-blue-200">
-                        {vid.subject}
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-500">
-                        Năm {vid.year} • K{vid.semester}
-                      </span>
-                    </div>
-
-                    <h3 className="font-black text-slate-900 text-xs m-0 leading-tight">{vid.title}</h3>
-                    <p className="text-[11px] text-slate-500 font-medium m-0">
-                      Giảng viên: <b className="text-slate-600">{vid.author}</b> • {vid.duration || "Bài giảng trực tuyến"}
-                    </p>
+                    <h3 className="font-bold text-slate-900 text-[14px] m-0 leading-snug wrap-name">{vid.title}</h3>
+                    <p className="text-[13px] text-slate-600 m-0 wrap-name">{[vid.subject, vid.author].filter(Boolean).join(" · ")}</p>
                   </div>
                 </div>
               ))
@@ -806,16 +807,16 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           <>
             {loading ? (
               <div className="text-center py-8 text-slate-500 text-xs font-semibold">
-                <span className="spinner-border spinner-border-sm me-2 text-purple-600"></span> Đang nạp đề thi & ôn tập...
+                <span className="spinner-border spinner-border-sm me-2 text-purple-600"></span> Đang tải đề ôn…
               </div>
             ) : currentQuizzes.length === 0 ? (
               <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-2xs">
                 <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl mx-auto mb-2">
                   <i className="bi bi-patch-question"></i>
                 </div>
-                <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có đề thi hoặc thẻ Flashcard</h6>
-                <p className="text-[11px] text-slate-500 mb-3">Thầy cô sẽ sớm cập nhật đề thi ôn tập cho môn học này.</p>
-                <button onClick={handleResetFilters} className="px-3 py-1 rounded-full bg-purple-50 text-purple-700 font-extrabold text-[11px] border border-purple-200 cursor-pointer">
+                <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có đề ôn</h6>
+                <p className="text-[12px] text-slate-500 mb-3">Thầy cô sẽ sớm cập nhật đề thi ôn tập cho môn học này.</p>
+                <button onClick={handleResetFilters} className="px-3 py-1 rounded-full bg-purple-50 text-purple-700 font-extrabold text-[12px] border border-purple-200 cursor-pointer">
                   Xem tất cả
                 </button>
               </div>
@@ -831,33 +832,17 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                       <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 font-black text-xs flex items-center justify-center shrink-0 border border-purple-100">
                         <i className={`bi ${isFlashcard ? "bi-card-text" : "bi-patch-question-fill"}`}></i>
                       </div>
-                      <div className="truncate flex-1">
-                        <div className="flex items-center gap-1 mb-0.5 flex-wrap">
-                          <span className="px-1.5 py-0.2 rounded text-[11px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200 truncate max-w-[120px]">
-                            {quiz.subject}
-                          </span>
-                          {quiz.curriculumSubjectCode && (
-                            <span className="px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                              {quiz.curriculumSubjectCode}
-                            </span>
-                          )}
-                          <span className="px-1.5 py-0.2 rounded text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
-                            {isFlashcard ? "Lật thẻ Flashcard" : "Trắc nghiệm ABCD"}
-                          </span>
-                          <span className="text-[11px] font-bold text-slate-500">
-                            Năm {quiz.year} • K{quiz.semester}
-                          </span>
-                        </div>
-                        <h3 className="font-black text-slate-900 text-xs truncate m-0 leading-tight">{quiz.title}</h3>
-                        <p className="text-[11px] text-slate-500 font-medium m-0 mt-0.5 truncate">
-                          Quy mô: <b>{quiz.size || "10 câu"}</b> • Thời lượng: <b>{quiz.duration || "45 phút"}</b>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-slate-900 text-[14px] leading-snug m-0 wrap-name">{quiz.title}</h3>
+                        <p className="text-[13px] text-slate-600 m-0 mt-0.5 wrap-name">
+                          {quiz.subject} · {isFlashcard ? `${quiz.size || "Bộ thẻ"}` : [quiz.size, quiz.duration].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                     </div>
 
                     <button
                       onClick={() => handleOpenQuiz(quiz)}
-                      className="px-3 py-1 rounded-full bg-purple-600 text-white font-extrabold text-[11px] border-0 active:scale-95 transition cursor-pointer shadow-xs shrink-0"
+                      className="px-3.5 py-1 rounded-xl bg-purple-600 text-white font-bold text-[13px] border-0 active:scale-95 transition cursor-pointer shadow-xs shrink-0"
                     >
                       {isFlashcard ? "Lật thẻ" : "Làm bài"}
                     </button>
@@ -905,12 +890,12 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b pb-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#0045ce] font-extrabold text-[11px]">
+              <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#0045ce] font-extrabold text-[12px]">
                 {previewDoc.subject} (Năm {previewDoc.year} - Kỳ {previewDoc.semester})
               </span>
               <button
                 onClick={() => setPreviewDoc(null)} aria-label="Đóng"
-                className="tap-target w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
+                className="tap-target w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>
@@ -919,12 +904,14 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             <div>
               <h4 className="text-sm font-black text-slate-900 leading-snug mb-1">{previewDoc.title}</h4>
               <p className="text-xs text-slate-500 m-0">
-                Tác giả: <b className="text-slate-700">{previewDoc.author}</b> • {previewDoc.size || "Tài liệu"}
+                Tác giả: <b className="text-slate-700">{previewDoc.author}</b> · {previewDoc.size || "Tài liệu"}
+                {previewDoc.curriculumSubjectCode ? ` · Mã môn ${previewDoc.curriculumSubjectCode}` : ""}
+                {` · ${(SUB_CATEGORIES[previewDoc.subCategory] || SUB_CATEGORIES.lecture_slide).label}`}
               </p>
             </div>
 
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 leading-relaxed max-h-48 overflow-y-auto">
-              <p className="font-bold text-slate-800 mb-1">📖 Tóm lược học phần:</p>
+              <p className="font-bold text-slate-800 mb-1">Giới thiệu</p>
               Tài liệu chính thức cung cấp slide bài giảng, bài tập thực hành và câu hỏi ôn tập theo khung chương trình đào tạo của Khoa.
             </div>
 
@@ -936,7 +923,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
               }}
               className="w-full py-2.5 bg-[#0045ce] text-white rounded-xl text-xs font-black shadow-md border-0 active:scale-95 transition cursor-pointer flex items-center justify-center gap-1.5"
             >
-              <i className="bi bi-download"></i> Tải về và thêm vào Tài liệu cá nhân
+              <i className="bi bi-download"></i> Tải về và lưu vào Tài liệu
             </button>
           </div>
         </div>
@@ -954,24 +941,27 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           >
             <div className="flex items-center justify-between border-b pb-2">
               <div className="overflow-hidden">
-                <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-extrabold text-[11px]">
-                  {activeQuizExam.exam_type === "flashcard" ? "Bộ thẻ Flashcard" : "Trắc nghiệm ABCD"} • {activeQuizExam.subject_name}
+                <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-extrabold text-[12px]">
+                  {activeQuizExam.exam_type === "flashcard" ? "Thẻ ghi nhớ" : "Trắc nghiệm"} • {activeQuizExam.subject_name}
                 </span>
-                <h4 className="text-xs font-black text-slate-900 truncate mt-1 mb-0">{activeQuizExam.title}</h4>
+                <h4 className="text-xs font-black text-slate-900 wrap-name mt-1 mb-0">{activeQuizExam.title}</h4>
               </div>
               <button
                 onClick={() => setActiveQuizExam(null)} aria-label="Đóng"
-                className="tap-target w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
+                className="tap-target w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center border-0 cursor-pointer shrink-0"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>
             </div>
 
             <div className="overflow-y-auto space-y-3 p-1 flex-1">
+              {!activeQuizExam.questions?.length && (
+                <p className="m-0 py-3 text-center text-sm text-slate-600">Đề này chưa có câu hỏi.</p>
+              )}
               {activeQuizExam.exam_type === "flashcard" ? (
                 <div className="space-y-2.5">
                   <div className="text-center text-xs text-slate-500 font-medium">
-                    Nhấp vào thẻ để lật xem đáp án / định nghĩa
+                    Chạm vào thẻ để lật
                   </div>
                   {(activeQuizExam.questions || []).map((card, idx) => {
                     const isFlipped = flippedCardIdx === idx;
@@ -984,8 +974,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                         }`}
                         style={{ minHeight: "130px" }}
                       >
-                        <span className="text-[11px] font-extrabold text-slate-500 block mb-1">
-                          Thẻ #{idx + 1} ({isFlipped ? "Mặt Sau - Đáp án" : "Mặt Trước - Câu hỏi"})
+                        <span className="text-[12px] font-extrabold text-slate-500 block mb-1">
+                          Thẻ {idx + 1} ({isFlipped ? "đáp án" : "câu hỏi"})
                         </span>
                         <div className="py-2">
                           {isFlipped ? (
@@ -998,9 +988,6 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                             </p>
                           )}
                         </div>
-                        <span className="text-[11px] font-bold text-slate-500 mt-2 block">
-                          <i className="bi bi-arrow-repeat me-1"></i> Bấm để {isFlipped ? "xem lại câu hỏi" : "lật xem lời giải"}
-                        </span>
                       </div>
                     );
                   })}
@@ -1012,12 +999,14 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                     const isCorrect = chosen === q.correctOption;
                     return (
                       <div key={q.id || idx} className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-                        <h5 className="font-black text-slate-900 text-xs leading-tight m-0">
+                        <h5 className="font-bold text-slate-900 text-[14px] leading-snug m-0">
                           Câu {idx + 1}: {q.questionText}
                         </h5>
 
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {["A", "B", "C", "D"].map((opt) => {
+                        <div className="grid gap-1.5">
+                          {["A", "B", "C", "D"].map((opt, i) => {
+                            const text = optionText(q, opt, i);
+                            if (!text) return null;
                             const isSelected = chosen === opt;
                             let btnStyle = "bg-white border-slate-200 text-slate-700";
 
@@ -1030,19 +1019,19 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                               <button
                                 key={opt}
                                 onClick={() => setSelectedAnswers({ ...selectedAnswers, [q.id]: opt })}
-                                className={`p-2 rounded-xl border text-xs text-left transition flex items-center gap-1.5 ${btnStyle}`}
+                                className={`min-h-[44px] p-2.5 rounded-xl border text-[13px] text-left transition flex items-center gap-1.5 ${btnStyle}`}
                               >
-                                <span className="font-black text-[10px] w-4 h-4 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
+                                <span className="font-black text-[12px] w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
                                   {opt}
                                 </span>
-                                <span className="truncate">{q[`option${opt}`]}</span>
+                                <span className="wrap-name min-w-0">{text}</span>
                               </button>
                             );
                           })}
                         </div>
 
                         {chosen && (
-                          <div className={`p-2 rounded-xl text-[11px] ${isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
+                          <div className={`p-2 rounded-xl text-[12px] ${isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
                             <b>{isCorrect ? " Chính xác!" : " Chưa đúng!"}</b> Đáp án đúng là <b>{q.correctOption}</b>.
                             {q.explanation && <p className="m-0 mt-0.5 text-slate-600">{q.explanation}</p>}
                           </div>
@@ -1055,8 +1044,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             </div>
 
             <div className="border-t pt-2 flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500">
-                Tổng cộng: {activeQuizExam.questions?.length || 0} mục
+              <span className="text-[12px] font-bold text-slate-500">
+                {activeQuizExam.questions?.length || 0} câu
               </span>
               <button
                 onClick={() => setActiveQuizExam(null)}

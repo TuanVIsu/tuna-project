@@ -10,6 +10,7 @@ import { autoZaloLogin, getInitialUser } from "../../services/authService";
 import { API_BASE } from "../../config";
 import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
+import logoUrl from "../../static/logo-144.png?inline";
 import { clearSession, SESSION_EXPIRED_EVENT, SESSION_NOTICE_KEY } from "../../services/session";
 
 // [OLD-2] Các tab nặng tải riêng; Trang chủ nằm trong file chính để mở app nhanh trên máy cũ
@@ -22,15 +23,48 @@ const ProfileSection = lazyPage(() => import("./ProfileSection"));
 const StreakLeaderboardSection = lazyPage(() => import("./StreakLeaderboardSection"));
 
 const LOGIN_PREFILL_KEY = "tuna_login_prefill";
-const EMAIL_DOMAIN = ".ctuet.edu.vn";
 
 const validateEmail = (value) => {
   const v = value.trim().toLowerCase();
   if (!v) return "Nhập email trường";
-  if (!/^[^\s@]+@[^\s@]+$/.test(v)) return "Email chưa đúng định dạng";
-  if (!v.endsWith(EMAIL_DOMAIN)) return `Email phải kết thúc bằng ${EMAIL_DOMAIN}`;
+  // [MT-A2] Email thuộc trường nào do server nhận ra, app không ghi cứng đuôi của một trường
+  if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(v)) return "Email chưa đúng định dạng";
   return "";
 };
+
+// [UI-LOGIN2] Đường lộ trình học (nét nối và chấm cam lấy từ logo). Đoạn sáng dài thêm khi sang bước nhập mã.
+const ROUTE = "M34 88 C 62 88, 84 38, 118 38 S 172 84, 206 84 S 254 34, 286 34";
+const ROUTE_STOPS = [
+  { icon: "bi-calendar-week", label: "Lịch học", x: 34, y: 88 },
+  { icon: "bi-book", label: "Tài liệu", x: 118, y: 38 },
+  { icon: "bi-pencil-square", label: "Luyện tập", x: 206, y: 84 },
+  { icon: "bi-flag-fill", label: "Mục tiêu", x: 286, y: 34 },
+];
+const LoginRoute = ({ step }) => (
+  <div className="login-route" data-step={step} aria-hidden="true">
+    <svg viewBox="0 0 320 124" fill="none">
+      <path d={ROUTE} className="login-route-base" />
+      <path d={ROUTE} className="login-route-lit" pathLength="1" />
+    </svg>
+    {ROUTE_STOPS.map((s, i) => (
+      <div
+        key={s.label}
+        className={`login-stop ${i <= step ? "is-lit" : ""} ${i === ROUTE_STOPS.length - 1 ? "is-goal" : ""}`}
+        style={{ left: `${(s.x / 320) * 100}%`, top: `${(s.y / 124) * 100}%`, "--i": i }}
+      >
+        <i className={`bi ${s.icon}`}></i>
+        <span>{s.label}</span>
+      </div>
+    ))}
+  </div>
+);
+
+const LoginError = ({ id, text }) =>
+  text ? (
+    <p id={id} role="alert" className="login-error">
+      {text}
+    </p>
+  ) : null;
 
 function IndexPage() {
   const [activeTab, setActiveTab] = useState("home");
@@ -141,7 +175,13 @@ function IndexPage() {
           type: "success",
         });
       } else {
-        setStatusMsg({ text: data.message || "Không thể gửi OTP!", type: "error" });
+        // Lỗi do email -> báo ngay dưới ô email và đưa con trỏ về đó
+        if (res.status === 400 && !otpSent) {
+          setFieldErrors({ email: data.message });
+          setTimeout(() => document.getElementById("login-email")?.focus(), 0);
+        } else {
+          setStatusMsg({ text: data.message || "Không thể gửi OTP!", type: "error" });
+        }
       }
     } catch (err) {
       setStatusMsg({ text: friendlyError(err), type: "error" });
@@ -245,179 +285,158 @@ function IndexPage() {
   useBackLayer(!!currentUser && activeTab !== "home", () => setActiveTab("home"));
 
   if (!currentUser) {
-    const inputCls = (hasError) =>
-      `w-full h-11 px-3 rounded-xl border text-sm font-semibold text-slate-900 bg-slate-50 focus:outline-none focus:bg-white disabled:opacity-60 ${
-        hasError ? "border-rose-500 focus:border-rose-500" : "border-slate-200 focus:border-[#0045ce]"
-      }`;
-    const FieldError = ({ id, text }) =>
-      text ? (
-        <p id={id} className="text-xs text-rose-700 font-semibold m-0 mt-1">
-          {text}
-        </p>
-      ) : null;
+    const showSent = otpSent && statusMsg.type === "success";
 
     return (
-      <div className="position-fixed top-0 start-0 w-100 h-100 bg-[#F8FAFC] d-flex flex-column align-items-center justify-content-center p-3 z-50">
-        <div className="w-100 max-w-sm bg-white rounded-3xl p-5 shadow-2xl border border-slate-200">
-          <div className="text-center mb-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-xl mx-auto mb-2">
-              <i className="bi bi-shield-check" aria-hidden="true"></i>
-            </div>
-            <h1 className="font-bold text-slate-900 text-base m-0">Đăng nhập TUNA</h1>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">Dùng email {EMAIL_DOMAIN}</p>
+      <div className="login-page" data-profile={otpSent && needsProfile}>
+        <div className="login-top">
+          <div className="login-brand">
+            <img src={logoUrl} alt="" width="48" height="48" />
+            <span>TUNA</span>
           </div>
+          <p className="login-headline">Hôm nay học gì, TUNA xếp sẵn cho bạn.</p>
+          <LoginRoute step={otpSent ? 2 : 1} />
+        </div>
 
-          {statusMsg.text && (
-            <div
-              role={statusMsg.type === "error" ? "alert" : "status"}
-              className={`p-2.5 rounded-xl text-xs font-semibold mb-3 leading-snug break-words ${
-                statusMsg.type === "error"
-                  ? "bg-rose-50 text-rose-700 border border-rose-200"
-                  : statusMsg.type === "warning"
-                  ? "bg-amber-50 text-amber-900 border border-amber-200"
-                  : "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              }`}
-            >
-              {statusMsg.text}
-            </div>
-          )}
+        <div className="login-sheet">
+          <form noValidate onSubmit={otpSent ? handleVerifyOtp : handleSendOtp}>
+            {/* key: đổi bước thì khối mới trượt vào */}
+            <div key={otpSent ? "otp" : "email"} className={`login-step ${otpSent ? "is-next" : ""}`}>
+              <h1>{otpSent ? "Nhập mã OTP" : "Đăng nhập"}</h1>
+              <p className="login-sub" role={showSent ? "status" : undefined}>
+                {showSent ? statusMsg.text : otpSent ? `Mã gửi tới ${email}` : "Dùng email sinh viên do trường cấp"}
+              </p>
 
-          <form noValidate onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="space-y-3">
-            <div>
-              <label htmlFor="login-email" className="text-xs font-bold text-slate-700 block mb-1">Email trường</label>
-              <input
-                id="login-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                disabled={otpSent}
-                placeholder={`ten${EMAIL_DOMAIN}`}
-                value={email}
-                aria-invalid={!!fieldErrors.email}
-                aria-describedby={fieldErrors.email ? "err-email" : undefined}
-                onChange={(e) => {
-                  setEmail(e.target.value.trim().toLowerCase());
-                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
-                }}
-                onBlur={(e) => {
-                  if (e.target.value) setFieldErrors((p) => ({ ...p, email: validateEmail(e.target.value) }));
-                }}
-                className={inputCls(fieldErrors.email)}
-              />
-              <FieldError id="err-email" text={fieldErrors.email} />
-            </div>
-
-            {otpSent && needsProfile && (
-              <>
-                <p className="text-xs text-slate-600 m-0 leading-snug">
-                  Lần đầu đăng nhập: khai MSSV và họ tên. Hồ sơ sẽ được giảng viên duyệt.
-                </p>
-                <div>
-                  <label htmlFor="login-code" className="text-xs font-bold text-slate-700 block mb-1">MSSV</label>
-                  <input
-                    id="login-code"
-                    type="text"
-                    autoComplete="username"
-                    autoCapitalize="characters"
-                    disabled={loading}
-                    value={userCode}
-                    aria-invalid={!!fieldErrors.userCode}
-                    aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
-                    onChange={(e) => {
-                      setUserCode(e.target.value.toUpperCase());
-                      if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
-                    }}
-                    className={`${inputCls(fieldErrors.userCode)} uppercase`}
-                  />
-                  <FieldError id="err-code" text={fieldErrors.userCode} />
+              {statusMsg.text && !showSent && (
+                <div role={statusMsg.type === "error" ? "alert" : "status"} className={`login-msg is-${statusMsg.type}`}>
+                  {statusMsg.text}
                 </div>
+              )}
 
-                <div>
-                  <label htmlFor="login-name" className="text-xs font-bold text-slate-700 block mb-1">Họ và tên</label>
-                  <input
-                    id="login-name"
-                    type="text"
-                    autoComplete="name"
-                    disabled={loading}
-                    value={fullName}
-                    aria-invalid={!!fieldErrors.fullName}
-                    aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
-                    onChange={(e) => {
-                      setFullName(e.target.value);
-                      if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
-                    }}
-                    className={inputCls(fieldErrors.fullName)}
-                  />
-                  <FieldError id="err-name" text={fieldErrors.fullName} />
+              {!otpSent && (
+                <div className="login-field">
+                  <label htmlFor="login-email">Email trường</label>
+                  <div className={`login-input ${fieldErrors.email ? "has-error" : ""}`}>
+                    <i className="bi bi-envelope" aria-hidden="true"></i>
+                    <input
+                      id="login-email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      placeholder="ten@truong.edu.vn"
+                      value={email}
+                      aria-invalid={!!fieldErrors.email}
+                      aria-describedby={fieldErrors.email ? "err-email" : undefined}
+                      onChange={(e) => {
+                        setEmail(e.target.value.trim().toLowerCase());
+                        if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
+                      }}
+                      onBlur={(e) => {
+                        if (e.target.value) setFieldErrors((p) => ({ ...p, email: validateEmail(e.target.value) }));
+                      }}
+                    />
+                  </div>
+                  <LoginError id="err-email" text={fieldErrors.email} />
                 </div>
-              </>
-            )}
+              )}
 
-            {otpSent && (
-              <div className="pt-1 animate-in slide-in-from-top">
-                <label htmlFor="login-otp" className="text-xs font-bold text-emerald-800 block mb-1">Mã OTP (6 số trong email)</label>
-                <input
-                  id="login-otp"
-                  ref={otpInputRef}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  autoFocus
-                  placeholder="••••••"
-                  value={otpValue}
-                  disabled={loading}
-                  aria-invalid={!!fieldErrors.otp}
-                  aria-describedby={fieldErrors.otp ? "err-otp" : undefined}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
-                    setOtpValue(digits);
-                    if (fieldErrors.otp) setFieldErrors((p) => ({ ...p, otp: "" }));
-                    // Đủ 6 số thì tự xác nhận, không cần bấm nút
-                    if (digits.length === 6) handleVerifyOtp(null, digits);
-                  }}
-                  className={`w-full h-12 rounded-xl border text-center text-xl font-bold tracking-[0.4em] text-[#0045ce] focus:outline-none ${
-                    fieldErrors.otp ? "bg-rose-50 border-rose-500" : "bg-emerald-50 border-emerald-300 focus:border-emerald-600"
-                  }`}
-                />
-                <FieldError id="err-otp" text={fieldErrors.otp} />
-              </div>
-            )}
+              {otpSent && needsProfile && (
+                <>
+                  <p className="login-note">Lần đầu đăng nhập: khai MSSV và họ tên để giảng viên duyệt.</p>
+                  <div className="login-field">
+                    <label htmlFor="login-code">MSSV</label>
+                    <div className={`login-input ${fieldErrors.userCode ? "has-error" : ""}`}>
+                      <i className="bi bi-person-vcard" aria-hidden="true"></i>
+                      <input
+                        id="login-code"
+                        type="text"
+                        autoComplete="username"
+                        autoCapitalize="characters"
+                        disabled={loading}
+                        value={userCode}
+                        aria-invalid={!!fieldErrors.userCode}
+                        aria-describedby={fieldErrors.userCode ? "err-code" : undefined}
+                        onChange={(e) => {
+                          setUserCode(e.target.value.toUpperCase());
+                          if (fieldErrors.userCode) setFieldErrors((p) => ({ ...p, userCode: "" }));
+                        }}
+                      />
+                    </div>
+                    <LoginError id="err-code" text={fieldErrors.userCode} />
+                  </div>
 
-            {!otpSent ? (
-              <button
-                type="submit"
-                disabled={loading}
-                className="press w-full h-12 bg-[#0045ce] text-white font-bold rounded-xl text-sm border-0 shadow-md mt-1 flex items-center justify-center gap-2"
-              >
-                {loading ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                    <span>Đang gửi…</span>
-                  </>
-                ) : (
-                  <span>Nhận mã OTP</span>
-                )}
+                  <div className="login-field">
+                    <label htmlFor="login-name">Họ và tên</label>
+                    <div className={`login-input ${fieldErrors.fullName ? "has-error" : ""}`}>
+                      <i className="bi bi-person" aria-hidden="true"></i>
+                      <input
+                        id="login-name"
+                        type="text"
+                        autoComplete="name"
+                        disabled={loading}
+                        value={fullName}
+                        aria-invalid={!!fieldErrors.fullName}
+                        aria-describedby={fieldErrors.fullName ? "err-name" : undefined}
+                        onChange={(e) => {
+                          setFullName(e.target.value);
+                          if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: "" }));
+                        }}
+                      />
+                    </div>
+                    <LoginError id="err-name" text={fieldErrors.fullName} />
+                  </div>
+                </>
+              )}
+
+              {otpSent && (
+                <div className="login-field">
+                  <label htmlFor="login-otp">Mã 6 số trong email</label>
+                  {/* Một ô nhập thật (trong suốt) nằm trên 6 ô vẽ, nên dán mã và tự điền từ bàn phím vẫn chạy */}
+                  <div className={`login-otp ${fieldErrors.otp ? "has-error" : ""}`}>
+                    <input
+                      id="login-otp"
+                      ref={otpInputRef}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      autoFocus
+                      value={otpValue}
+                      disabled={loading}
+                      aria-invalid={!!fieldErrors.otp}
+                      aria-describedby={fieldErrors.otp ? "err-otp" : undefined}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                        setOtpValue(digits);
+                        if (fieldErrors.otp) setFieldErrors((p) => ({ ...p, otp: "" }));
+                        // Đủ 6 số thì tự xác nhận, không cần bấm nút
+                        if (digits.length === 6) handleVerifyOtp(null, digits);
+                      }}
+                    />
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <span
+                        key={i}
+                        aria-hidden="true"
+                        className={`${otpValue[i] ? "is-filled" : ""} ${i === Math.min(otpValue.length, 5) ? "is-current" : ""}`}
+                      >
+                        {otpValue[i] || ""}
+                      </span>
+                    ))}
+                  </div>
+                  <LoginError id="err-otp" text={fieldErrors.otp} />
+                </div>
+              )}
+
+              <button type="submit" disabled={loading} className="login-cta press">
+                {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+                <span>
+                  {otpSent ? (loading ? "Đang xác nhận…" : "Vào ứng dụng") : loading ? "Đang gửi…" : "Nhận mã OTP"}
+                </span>
               </button>
-            ) : (
-              <div className="space-y-1 pt-1">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="press w-full h-12 bg-emerald-700 text-white font-bold rounded-xl text-sm border-0 shadow-md flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                      <span>Đang xác nhận…</span>
-                    </>
-                  ) : (
-                    <span>Vào ứng dụng</span>
-                  )}
-                </button>
 
-                <div className="flex items-center justify-between text-xs">
+              {otpSent && (
+                <div className="login-links">
                   <button
                     type="button"
                     onClick={() => {
@@ -427,22 +446,15 @@ function IndexPage() {
                       setFieldErrors({});
                       setStatusMsg({ text: "", type: "" });
                     }}
-                    className="h-11 px-1 text-slate-600 font-bold border-0 bg-transparent"
                   >
                     Đổi email
                   </button>
-
-                  <button
-                    type="button"
-                    disabled={countdown > 0 || loading}
-                    onClick={handleSendOtp}
-                    className="h-11 px-1 text-[#0045ce] font-bold border-0 bg-transparent"
-                  >
+                  <button type="button" disabled={countdown > 0 || loading} onClick={handleSendOtp}>
                     {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã"}
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </form>
         </div>
       </div>

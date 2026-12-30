@@ -17,7 +17,9 @@
   "scripts": {
     "start": "npx zmp start",
     "dev": "npx zmp dev",
-    "deploy": "npx zmp deploy"
+    "deploy": "npx zmp deploy",
+    "dev:web": "vite --config vite.config.web.js",
+    "build:web": "vite build --config vite.config.web.js"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",

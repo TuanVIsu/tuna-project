@@ -21,6 +21,56 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Làm mới trang đăng nhập admin và sinh viên (UI-LOGIN2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UI-LOGIN2 | Sinh viên: nền xanh TUNA, đường lộ trình học sáng dần theo bước đăng nhập, 6 ô mã OTP, laptop chia hai cột. Admin: chia đôi màn hình, hình minh họa thời khóa biểu/sách/biểu đồ, ô nhập có nhãn, nút Google không tràn khung trên điện thoại. Hiệu ứng CSS, tự tắt khi máy bật giảm chuyển động. Luồng đăng nhập giữ nguyên | `tuna_zalo/src/pages/index/index.jsx`, `src/css/app.scss`, ảnh mới `src/static/logo-144.png` (5 KB); `tuna_admin/src/admin/AdminLogin.jsx`, `admin.css` |
+
+### [30/12/2026 +07:00] Giao diện gọn, chữ không bị cắt cho web admin và web sinh viên (UX-ADM1, UX-SV1, EX-OPT1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UX-ADM1 | Mỗi trang một tiêu đề; Tổng quan còn việc cần duyệt, số liệu chính, nhật ký; bộ lọc phụ sau nút "Lọc"; trên điện thoại bảng thành thẻ; nút Sửa/Xóa luôn thấy; duyệt sinh viên ngay ở danh sách chờ; giảng viên chỉ thấy mục mình dùng được; sửa icon dính chữ và "Invalid Date" ở chuông | `tuna_admin/index.html`, `src/main.jsx`, `src/admin/*.jsx` (11 file), file mới `src/admin/admin.css`, `src/admin/components/MoreFilters.jsx` |
+| UX-SV1 | Chữ nhỏ nhất 12px; tên môn, ngành, tệp tự xuống dòng; nút cao từ 40px; mỗi thẻ còn tên, thời gian, một nút chính (thông tin phụ nằm trong "Chi tiết", "Lọc", "Vì sao học môn này?"); khảo sát chia 3 bước, tự bật một lần mỗi tài khoản rồi còn thẻ nhắc ở Trang chủ | `tuna_zalo/src/css/app.scss`, `src/components/` (khảo sát, lịch, thư viện, thông báo, khung trang), `src/pages/index/` |
+| EX-OPT1 | Đề trắc nghiệm trong Thư viện hiện đủ nội dung đáp án A–D (trước đây ô đáp án trống); đề chưa có câu hỏi thì báo rõ | `tuna_zalo/src/components/LibraryModal.jsx` |
+
+Không đổi server, CSDL, thư viện. Cần đưa lại cả web admin, web sinh viên và bản Zalo lên.
+
+### [29/12/2026 +07:00] Tách dữ liệu, chat và đăng nhập theo từng trường (MT-A2, MT-A3, CHAT-PRIV3)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| MT-A2 | Server tra trường từ tài khoản; PostgreSQL chỉ cho mỗi truy vấn thấy và ghi dữ liệu của trường đó (23 bảng). Trường đăng nhập nhận ra qua đuôi email trong `school_email_domains`, sinh viên không phải chọn trường. **Thứ tự triển khai:** sao lưu → chạy `scripts/a2_tach_du_lieu.sql` trên Supabase (kết quả 26 / 0 / true) → đưa server mới lên → đưa web, Zalo, admin lên. Thiếu bước SQL thì server mới không khởi động. `scripts/a2_truoc_khi_them_truong.sql` chỉ chạy ngay trước khi thêm trường thứ hai. Gỡ: dùng lại server cũ rồi chạy `scripts/a2_go_bo.sql` | `tuna_server/config/db.js`, `middlewares/auth.js`, `server.js`, `routes/` (auth, ai, curriculum, library, major, questions, schedules, staff, users), `utils/questionBank.js`, `scripts/a2_*.sql`, `scripts/migrate-schools.js`, `tests/` |
+| MT-A3 | Tin chat, đang gõ, thu hồi, xóa tin, cảnh cáo chỉ tới người cùng trường | `tuna_server/sockets/chat.socket.js`, `routes/community.routes.js` |
+| CHAT-PRIV3 | Kết quả duyệt hồ sơ chỉ gửi tới sinh viên đó và quản trị viên cùng trường (trước đây mọi máy đang kết nối đều nhận, có lúc kèm MSSV) | `sockets/chat.socket.js`, `routes/users.routes.js`, `tuna_zalo/src/pages/index/ProfileSection.jsx`, `tuna_admin/src/admin/ManageUsers.jsx` |
+| UX-LOGIN1 | Màn đăng nhập không ghi cứng đuôi email CTUT; lỗi email hiện ngay dưới ô nhập và con trỏ quay về ô đó | `tuna_zalo/src/pages/index/index.jsx` |
+
+### [29/12/2026 +07:00] Nền tảng nhiều trường, đợt A1: cấu trúc CSDL (MT-A1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| MT-A1 | Thêm bảng `schools`, `campuses`, `school_email_domains`; 14 bảng có `school_id` (dữ liệu cũ thuộc trường số 1 = CTUT); `users`, `schedules` có `campus_id`; 7 ràng buộc không trùng theo từng trường. Không tự chạy khi server khởi động. Sao lưu CSDL rồi dùng **một** trong hai cách: dán `scripts/a1_nhieu_truong.sql` vào Supabase SQL Editor, hoặc `npm run migrate:schools` (chỉ kiểm tra), rồi thêm `-- --apply --da-sao-luu`. Gỡ: `-- --revert --da-sao-luu`. **Chưa tách dữ liệu giữa các trường: không thêm trường thứ hai trước khi xong A2, A3.** Thêm 11 ca kiểm thử TC-MT01–11 | `tuna_server/config/migrations.js`, `scripts/migrate-schools.js`, `scripts/a1_nhieu_truong.sql`, `package.json`, `tests/qa.harness.js`, `tests/seed/00_xoa_bang_test.sql`, `tests/seed/01_tao_bang.sql` |
+
+### [29/12/2026 +07:00] Bản web chạy dev: icon không còn thành ô vuông (WEB2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| WEB2 | `npm run dev:web` chặn đọc font Bootstrap Icons ở `node_modules` thư mục gốc (403) nên mọi icon thành ô vuông. Đã cho phép đọc thư mục này; `.env` vẫn bị chặn. Bản build không bị lỗi này | `tuna_zalo/vite.config.web.js` |
+
+### [29/12/2026 +07:00] Bản web TUNA; cảnh cáo/khóa chỉ gửi đúng người (WEB1, CHAT-PRIV2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| WEB1 | TUNA chạy được trên trình duyệt, không cần Zalo, dùng chung toàn bộ màn hình với Mini App. Thêm được vào màn hình chính (manifest + icon). Máy tính/tablet hiển thị trong cột 480px giữa màn hình. Chạy thử `npm run dev:web`; build `npm run build:web` ra `tuna_zalo/dist-web`. Đưa lên Render Static Site: Root Directory `tuna_zalo`, Build Command `npm install --prefix .. && npm install && npm run build:web`, Publish Directory `dist-web`. Tên miền ngoài `*.onrender.com` phải khai báo trong `ALLOWED_ORIGINS` của server. Bản Zalo không đổi | `tuna_zalo/vite.config.web.js`, `index.web.html`, `src/main.web.jsx`, `public-web/`, `src/css/app.scss`, `package.json`, `.gitignore` |
+| CHAT-PRIV2 | Sự kiện cảnh cáo, khóa, mở khóa chỉ gửi tới người bị xử lý (trước đây mọi máy đang kết nối đều nhận ID, lý do, có khi cả tên). Hộp thoại khóa chat nay hiện ngay. Thêm 4 ca kiểm thử TC-CP13–16 | `tuna_server/sockets/chat.socket.js`, `routes/community.routes.js`, `tests/qa.harness.js` |
+
+### [29/12/2026 +07:00] Chat cộng đồng: tin ẩn danh không còn lộ người gửi, phải đăng nhập mới đọc được (CHAT-PRIV1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| CHAT-PRIV1 | Lưu cờ `community_messages.is_anonymous` (cột mới, tự thêm khi server khởi động). Tin ẩn danh gửi tới sinh viên bỏ `user_id`, tên, MSSV, lớp, ảnh đại diện; quản trị viên vẫn thấy người gửi. `GET /messages/:category` và sự kiện chat trực tiếp chỉ dành cho người đã đăng nhập. Sự kiện "đang soạn tin" không còn kèm MSSV/biệt danh. App nhận ra tin của mình qua `isMine`. Tin ẩn danh gửi trước bản này không có cờ nên vẫn hiện tên thật. Thêm 12 ca kiểm thử TC-CP01–12 | `tuna_server/config/migrations.js`, `server.js`, `routes/community.routes.js`, `sockets/chat.socket.js`, `tests/qa.harness.js`, `tests/seed/01_tao_bang.sql`, `tuna_zalo/src/pages/index/ChatSection.jsx` |
+
 ### [11/12/2026 +07:00] Lộ trình tự học dùng đúng số tín chỉ của từng môn (TC1)
 
 | Mã | Thay đổi | Nơi áp dụng |

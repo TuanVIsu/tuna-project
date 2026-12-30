@@ -7,6 +7,44 @@ import { AdminToast, useAdminToast } from "./components/AdminToast";
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
+// [UI-LOGIN2] Hình minh họa: thời khóa biểu, biểu đồ, chồng sách (vẽ bằng SVG, chuyển động nằm trong admin.css)
+const DAYS = ["T2", "T3", "T4", "T5", "T6"];
+const LESSONS = [
+  { d: 0, y: 84, h: 44, c: "#185bf0" },
+  { d: 1, y: 114, h: 60, c: "#93c5fd" },
+  { d: 2, y: 84, h: 30, c: "#f59e0b" },
+  { d: 2, y: 132, h: 56, c: "#185bf0" },
+  { d: 3, y: 98, h: 44, c: "#93c5fd" },
+  { d: 4, y: 84, h: 60, c: "#185bf0" },
+  { d: 0, y: 144, h: 44, c: "#bfdbfe" },
+];
+const LoginArt = () => (
+  <svg className="lg-art" viewBox="0 0 440 330" fill="none" aria-hidden="true">
+    <rect x="20" y="20" width="330" height="222" rx="20" fill="#fff" />
+    {DAYS.map((d, i) => (
+      <text key={d} x={65 + i * 60} y="56" textAnchor="middle" fontSize="15" fontWeight="700" fill="#475569">{d}</text>
+    ))}
+    {[70, 116, 162, 208].map((y) => (
+      <path key={y} d={`M36 ${y}H334`} stroke="#e2e8f0" strokeWidth="1.5" />
+    ))}
+    {LESSONS.map((l, i) => (
+      <rect key={i} className="lg-lesson" style={{ "--i": i }} x={40 + l.d * 60} y={l.y} width="50" height={l.h} rx="8" fill={l.c} />
+    ))}
+    <g className="lg-books">
+      <rect x="36" y="286" width="168" height="26" rx="6" fill="#0b2466" />
+      <rect x="50" y="286" width="8" height="26" fill="#f59e0b" />
+      <rect x="50" y="260" width="140" height="26" rx="6" fill="#bfdbfe" />
+      <rect x="164" y="260" width="8" height="26" fill="#185bf0" />
+    </g>
+    <g className="lg-chart">
+      <rect x="262" y="178" width="160" height="134" rx="18" fill="#0b2466" />
+      {[34, 52, 44, 76].map((h, i) => (
+        <rect key={i} className="lg-bar" style={{ "--i": i }} x={284 + i * 31} y={290 - h} width="20" height={h} rx="5" fill={i === 3 ? "#f59e0b" : "#93c5fd"} />
+      ))}
+    </g>
+  </svg>
+);
+
 export const AdminLogin = ({ onLoginSuccess }) => {
   // Thông báo dạng toast (thay cho window.alert chặn màn hình)
   const { toast, showToast, hideToast } = useAdminToast();
@@ -79,7 +117,8 @@ export const AdminLogin = ({ onLoginSuccess }) => {
           window.google.accounts.id.renderButton(target, {
             theme: "outline",
             size: "large",
-            width: 330,
+            // Google chỉ nhận số px: lấy theo khung để không tràn trên điện thoại nhỏ
+            width: Math.min(330, target.clientWidth || 330),
             shape: "pill",
             text: "continue_with",
           });
@@ -194,7 +233,7 @@ export const AdminLogin = ({ onLoginSuccess }) => {
       const data = await res.json();
       if (data.success) {
         setShowPermissionModal(false);
-        setSuccessMsg("Đã gửi đơn thành công! Vui lòng chờ Super Admin phê duyệt.");
+        setSuccessMsg("Đã gửi yêu cầu. Bạn dùng được sau khi quản trị viên duyệt.");
         setRequestReason("");
       } else {
         showToast(data.message || "Lỗi khi gửi yêu cầu.");
@@ -226,7 +265,7 @@ export const AdminLogin = ({ onLoginSuccess }) => {
       const data = await res.json();
       if (data.success) {
         setShowForgotModal(false);
-        setSuccessMsg("✅ Yêu cầu đặt lại mật khẩu đã gửi đến Super Admin! Vui lòng đợi xét duyệt.");
+        setSuccessMsg("Đã gửi yêu cầu. Quản trị viên sẽ đặt lại mật khẩu cho bạn.");
         setForgotEmail("");
         setForgotNote("");
       } else {
@@ -242,273 +281,109 @@ export const AdminLogin = ({ onLoginSuccess }) => {
   return (
     <>
       <AdminToast toast={toast} onClose={hideToast} />
-    <div
-      className="d-flex align-items-center justify-content-center w-100 position-fixed top-0 start-0 z-3 p-3"
-      style={{
-        height: "100vh",
-        backgroundColor: "#EDF2F7",
-        overflowY: "auto",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-      }}
-    >
-      <div
-        className="card border-0 d-flex flex-column flex-md-row overflow-hidden position-relative"
-        style={{
-          width: "100%",
-          maxWidth: "880px",
-          minHeight: "530px",
-          borderRadius: "36px",
-          backgroundColor: "#ffffff",
-          boxShadow: "0 25px 50px -12px rgba(15, 23, 42, 0.12)",
-        }}
-      >
-        {/* ================= CỘT TRÁI: BANNER ================= */}
-        <div
-          className="col-12 col-md-5 p-4 p-lg-5 d-flex flex-column justify-content-between align-items-center text-center text-white position-relative"
-          style={{ background: "linear-gradient(180deg, #185bf0 0%, #1546cd 100%)" }}
-        >
-          <div
-            className="position-absolute rounded-circle pointer-events-none"
-            style={{
-              width: "260px",
-              height: "260px",
-              top: "-70px",
-              left: "-70px",
-              background: "radial-gradient(circle, rgba(255,255,255,0.18) 0%, transparent 70%)",
-            }}
-          />
-
-          <div className="d-flex flex-column align-items-center w-100 pt-2 position-relative z-1">
-            <img
-              src={logoImg}
-              alt="Logo"
-              className="rounded-circle mb-3 shadow-sm bg-white p-1"
-              style={{
-                width: "64px",
-                height: "64px",
-                objectFit: "contain",
-                border: "3px solid #dbeafe",
-              }}
-            />
-            <h4 className="fw-bold text-white mb-2 d-flex align-items-center justify-content-center gap-1.5" style={{ fontSize: "21px", letterSpacing: "0.5px" }}>
-              TUNA Portal <span style={{ color: "#60a5fa", fontSize: "22px", lineHeight: "0" }}>•</span>
-            </h4>
-            <div style={{ width: "34px", height: "3px", background: "rgba(255,255,255,0.45)", borderRadius: "3px" }} />
-          </div>
-
-          <div className="my-auto py-4 px-2 w-100 position-relative z-1">
-            <h2 className="fw-bolder text-white mb-3" style={{ fontSize: "29px", letterSpacing: "-0.5px" }}>
-              Chào buổi sáng!
-            </h2>
-            <p className="text-white small mb-0 opacity-85" style={{ fontSize: "13px", lineHeight: "1.65", maxWidth: "260px", margin: "0 auto" }}>
-              Đăng nhập để tiếp tục lộ trình học tập và làm việc hiệu quả của bạn.
-            </p>
-          </div>
-
-          <div className="pb-1 position-relative z-1">
-            <small className="text-white opacity-60 font-medium" style={{ fontSize: "11px", letterSpacing: "0.2px" }}>
-              Hệ sinh thái học tập thích ứng thông minh
-            </small>
-          </div>
+    <div className="lg-page">
+      <section className="lg-side">
+        <div className="lg-brand">
+          <img src={logoImg} alt="" width="48" height="48" />
+          <span>TUNA Quản trị</span>
         </div>
+        <p className="lg-lead">Quản lý lịch học, học liệu và sinh viên của trường.</p>
+        <LoginArt />
+      </section>
 
-        {/* ================= CỘT PHẢI: FORM ĐĂNG NHẬP ================= */}
-        <div className="col-12 col-md-7 p-4 p-lg-5 d-flex flex-column justify-content-between position-relative bg-white">
-          <div
-            className="position-absolute top-0 end-0 pointer-events-none"
-            style={{
-              width: "115px",
-              height: "115px",
-              background: "linear-gradient(135deg, #1b84f5 0%, #38bdf8 100%)",
-              borderBottomLeftRadius: "115px",
-            }}
-          />
+      <main className="lg-main">
+        <div className="lg-form">
+          <h1>Đăng nhập</h1>
 
-          <div className="w-100" style={{ maxWidth: "330px", margin: "0 auto" }}>
-            <div className="text-center mb-4">
-              <h3 className="fw-bolder mb-1" style={{ color: "#185bf0", fontSize: "27px", letterSpacing: "-0.5px" }}>
-                welcome
-              </h3>
-              <p className="text-muted small mb-0 font-medium" style={{ fontSize: "13px" }}>
-                Đăng nhập tài khoản để tiếp tục
-              </p>
+          {errorMsg && (
+            <div role="alert" className="lg-msg is-error">
+              <i className="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+              <span>{errorMsg}</span>
+            </div>
+          )}
+          {successMsg && (
+            <div role="status" className="lg-msg">
+              <i className="bi bi-check-circle-fill" aria-hidden="true"></i>
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handlePasswordLogin}>
+            <label htmlFor="lg-account">Email hoặc tên đăng nhập</label>
+            <div className={`lg-input ${errorMsg ? "has-error" : ""}`}>
+              <i className="bi bi-person" aria-hidden="true"></i>
+              <input
+                id="lg-account"
+                type="text"
+                required
+                autoComplete="username"
+                autoCapitalize="none"
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
+              />
             </div>
 
-            {errorMsg && (
-              <div
-                className="p-2.5 rounded-3 mb-3 d-flex align-items-center gap-2 border"
-                style={{ background: "#fef2f2", borderColor: "#fecaca", color: "#dc2626" }}
-              >
-                <i className="bi bi-exclamation-circle-fill flex-shrink-0"></i>
-                <span style={{ fontSize: "12px", fontWeight: "600" }}>{errorMsg}</span>
-              </div>
-            )}
-
-            {successMsg && (
-              <div
-                className="p-2.5 rounded-3 mb-3 d-flex align-items-center gap-2 border"
-                style={{ background: "#f0fdf4", borderColor: "#bbf7d0", color: "#16a34a" }}
-              >
-                <i className="bi bi-check-circle-fill flex-shrink-0"></i>
-                <span style={{ fontSize: "12px", fontWeight: "600" }}>{successMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handlePasswordLogin} className="d-flex flex-column">
-              <div className="mb-3">
-                <input
-                  type="text"
-                  required
-                  value={account}
-                  onChange={(e) => setAccount(e.target.value)}
-                  placeholder="Email hoặc Tên đăng nhập"
-                  className="form-control rounded-pill text-dark shadow-none"
-                  style={{
-                    fontSize: "13px",
-                    background: "#F0F5FF",
-                    border: "1px solid #E2E8F0",
-                    height: "46px",
-                    paddingLeft: "20px",
-                    paddingRight: "20px",
-                    fontWeight: "500",
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = "#2563eb";
-                    e.target.style.background = "#ffffff";
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = "#E2E8F0";
-                    e.target.style.background = "#F0F5FF";
-                  }}
-                />
-              </div>
-
-              <div
-                className="d-flex align-items-center rounded-pill mb-2 transition"
-                style={{
-                  background: "#F0F5FF",
-                  border: "1px solid #E2E8F0",
-                  height: "46px",
-                  paddingLeft: "20px",
-                  paddingRight: "16px",
-                }}
-                id="passwordInputWrapper"
-              >
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mật khẩu"
-                  className="border-0 bg-transparent text-dark shadow-none flex-grow-1"
-                  style={{
-                    fontSize: "13px",
-                    outline: "none",
-                    fontWeight: "500",
-                    height: "100%",
-                    padding: "0",
-                  }}
-                  onFocus={() => {
-                    const el = document.getElementById("passwordInputWrapper");
-                    if (el) {
-                      el.style.borderColor = "#2563eb";
-                      el.style.background = "#ffffff";
-                    }
-                  }}
-                  onBlur={() => {
-                    const el = document.getElementById("passwordInputWrapper");
-                    if (el) {
-                      el.style.borderColor = "#E2E8F0";
-                      el.style.background = "#F0F5FF";
-                    }
-                  }}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="btn btn-link p-0 text-secondary d-flex align-items-center justify-content-center text-decoration-none border-0 ms-2"
-                  style={{ width: "28px", height: "28px", cursor: "pointer" }}
-                >
-                  <i
-                    className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`}
-                    style={{ fontSize: "16px", color: "#64748B" }}
-                  ></i>
-                </button>
-              </div>
-
-              {/* Bấm Quên mật khẩu */}
-              <div className="text-end mb-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotFeedback({ type: "", text: "" });
-                    setForgotEmail(account.includes("@") ? account : "");
-                    setShowForgotModal(true);
-                  }}
-                  className="btn btn-link p-0 text-muted text-decoration-none border-0 shadow-none"
-                  style={{ fontSize: "12px", fontWeight: "500" }}
-                >
-                  Quên mật khẩu?
-                </button>
-              </div>
-
+            <label htmlFor="lg-password">Mật khẩu</label>
+            <div className={`lg-input ${errorMsg ? "has-error" : ""}`}>
+              <i className="bi bi-lock" aria-hidden="true"></i>
+              <input
+                id="lg-password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
               <button
-                type="submit"
-                disabled={loading}
-                className="btn btn-primary rounded-pill py-2.5 fw-bold shadow-sm border-0 w-100 transition"
-                style={{
-                  background: "#185bf0",
-                  fontSize: "13px",
-                  letterSpacing: "0.5px",
-                  height: "46px",
+                type="button"
+                className="lg-eye"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              >
+                <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`} aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div className="text-end">
+              <button
+                type="button"
+                className="lg-link"
+                onClick={() => {
+                  setForgotFeedback({ type: "", text: "" });
+                  setForgotEmail(account.includes("@") ? account : "");
+                  setShowForgotModal(true);
                 }}
               >
-                {loading ? "ĐANG XỬ LÝ..." : "ĐĂNG NHẬP"}
+                Quên mật khẩu?
               </button>
-            </form>
-
-            <div className="d-flex align-items-center my-3 text-muted">
-              <hr className="flex-grow-1 my-0 opacity-20" />
-              <span className="px-2 small text-uppercase fw-semibold" style={{ fontSize: "11px", letterSpacing: "1px", color: "#64748b" }}>
-                HOẶC
-              </span>
-              <hr className="flex-grow-1 my-0 opacity-20" />
             </div>
 
-            {/* Nút Đăng nhập Google */}
-            <div className="d-flex justify-content-center mb-3">
-              <div id="googleCustomBtn"></div>
-            </div>
+            <button type="submit" disabled={loading} className="lg-cta">
+              {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+              <span>{loading ? "Đang xử lý…" : "Đăng nhập"}</span>
+            </button>
+          </form>
 
-            {/* Yêu cầu cấp quyền */}
-            <div className="text-center">
-              <p className="text-muted mb-1" style={{ fontSize: "12px" }}>
-                Chưa có tài khoản?{" "}
-                <button
-                  type="button"
-                  onClick={handleTriggerGoogleAccessRequest}
-                  className="btn btn-link p-0 fw-bold text-decoration-none shadow-none"
-                  style={{ color: "#185bf0", fontSize: "12px" }}
-                >
-                  Yêu cầu cấp quyền
-                </button>
-              </p>
-            </div>
-          </div>
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div className="lg-or">hoặc</div>
+              <div id="googleCustomBtn" className="lg-google"></div>
+            </>
+          )}
 
-          <div className="text-center mt-3 pt-2">
-            <small className="text-muted" style={{ fontSize: "11px", opacity: 0.65 }}>
-              © TUNA Ecosystem • WRR Adaptive
-            </small>
-          </div>
+          <p className="lg-ask">
+            Chưa có tài khoản?{" "}
+            <button type="button" className="lg-link" onClick={handleTriggerGoogleAccessRequest}>
+              Yêu cầu cấp quyền
+            </button>
+          </p>
         </div>
-      </div>
+      </main>
 
       {/* Modal 1: Cấp quyền Google */}
       {showPermissionModal && googleUser && (
         <div
-          className="modal show d-block p-3"
+          className="modal show d-block p-3 lg-modal"
           style={{ backgroundColor: "rgba(15, 23, 42, 0.55)", backdropFilter: "blur(6px)", zIndex: 1050 }}
           tabIndex="-1"
         >
@@ -524,7 +399,7 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                   </div>
                   <div>
                     <h6 className="fw-bold mb-0 text-dark" style={{ fontSize: "15px", letterSpacing: "-0.2px" }}>
-                      Yêu Cầu Cấp Quyền
+                      Xin cấp quyền
                     </h6>
                     <small className="text-muted" style={{ fontSize: "12px" }}>
                       Xác thực qua tài khoản Google
@@ -535,8 +410,9 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                 <button
                   type="button"
                   onClick={() => setShowPermissionModal(false)}
-                  className="btn btn-sm btn-light rounded-circle d-flex align-items-center justify-content-center text-secondary p-0"
-                  style={{ width: "28px", height: "28px" }}
+                  aria-label="Đóng"
+                  className="btn btn-sm btn-light rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 text-secondary p-0"
+                  style={{ width: "40px", height: "40px" }}
                 >
                   <i className="bi bi-x-lg" style={{ fontSize: "12px" }}></i>
                 </button>
@@ -556,8 +432,8 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                       style={{ width: "40px", height: "40px", objectFit: "cover" }}
                     />
                     <div className="overflow-hidden flex-grow-1">
-                      <div className="d-flex align-items-center gap-2">
-                        <span className="fw-semibold text-dark text-truncate" style={{ fontSize: "13px" }}>
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <span className="fw-semibold text-dark" style={{ fontSize: "13px" }}>
                           {googleUser.name}
                         </span>
                         <span
@@ -566,21 +442,21 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                             background: "#ECFDF5",
                             color: "#059669",
                             border: "1px solid #A7F3D0",
-                            fontSize: "11px",
+                            fontSize: "12px",
                             fontWeight: "600",
                           }}
                         >
-                          <i className="bi bi-check2"></i> Verified
+                          <i className="bi bi-check2"></i> Đã xác thực
                         </span>
                       </div>
-                      <small className="text-secondary d-block text-truncate mt-0.5" style={{ fontSize: "12px" }}>
-                        {googleUser.email}
+                      <small className="text-secondary d-block mt-0.5" style={{ fontSize: "12px", overflowWrap: "anywhere" }}>
+                        {googleUser.email.split("@")[0]}<wbr />@{googleUser.email.split("@")[1]}
                       </small>
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
                       Vai trò đề xuất
                     </label>
                     <select
@@ -597,13 +473,13 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                         color: "#1E293B",
                       }}
                     >
-                      <option value="instructor">Giảng viên / Trợ giảng (Quản lý học liệu, lịch thi, thông báo)</option>
+                      <option value="instructor">Giảng viên, trợ giảng</option>
                     
                     </select>
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
                       Lý do & bộ môn phụ trách
                     </label>
                     <textarea
@@ -630,7 +506,7 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                     type="button"
                     onClick={() => setShowPermissionModal(false)}
                     className="btn btn-light rounded-pill px-3.5 py-1.5 text-secondary fw-semibold border shadow-none"
-                    style={{ fontSize: "12px", height: "38px" }}
+                    style={{ fontSize: "14px", height: "42px" }}
                   >
                     Hủy bỏ
                   </button>
@@ -638,9 +514,9 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                     type="submit"
                     disabled={submittingRequest}
                     className="btn btn-primary rounded-pill px-4 py-1.5 fw-semibold shadow-sm border-0"
-                    style={{ background: "linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)", fontSize: "12px", height: "38px" }}
+                    style={{ background: "linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)", fontSize: "14px", height: "42px" }}
                   >
-                    {submittingRequest ? "Đang gửi..." : "Gửi Super Admin duyệt"}
+                    {submittingRequest ? "Đang gửi..." : "Gửi yêu cầu"}
                   </button>
                 </div>
               </form>
@@ -652,7 +528,7 @@ export const AdminLogin = ({ onLoginSuccess }) => {
       {/* Modal 2: Quên mật khẩu */}
       {showForgotModal && (
         <div
-          className="modal show d-block p-3"
+          className="modal show d-block p-3 lg-modal"
           style={{ backgroundColor: "rgba(15, 23, 42, 0.55)", backdropFilter: "blur(6px)", zIndex: 1050 }}
           tabIndex="-1"
         >
@@ -662,16 +538,16 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                 <div className="d-flex align-items-center gap-2.5">
                   <div
                     className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
-                    style={{ width: "36px", height: "36px", background: "#FEF2F2", color: "#EF4444" }}
+                    style={{ width: "36px", height: "36px", background: "#EFF6FF", color: "#2563eb" }}
                   >
                     <i className="bi bi-key-fill fs-5"></i>
                   </div>
                   <div>
                     <h6 className="fw-bold mb-0 text-dark" style={{ fontSize: "15px", letterSpacing: "-0.2px" }}>
-                      Khôi Phục Mật Khẩu
+                      Quên mật khẩu
                     </h6>
                     <small className="text-muted" style={{ fontSize: "12px" }}>
-                      Gửi yêu cầu trực tiếp đến Super Admin
+                      Quản trị viên sẽ đặt lại cho bạn
                     </small>
                   </div>
                 </div>
@@ -679,8 +555,9 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(false)}
-                  className="btn btn-sm btn-light rounded-circle d-flex align-items-center justify-content-center text-secondary p-0"
-                  style={{ width: "28px", height: "28px" }}
+                  aria-label="Đóng"
+                  className="btn btn-sm btn-light rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 text-secondary p-0"
+                  style={{ width: "40px", height: "40px" }}
                 >
                   <i className="bi bi-x-lg" style={{ fontSize: "12px" }}></i>
                 </button>
@@ -695,14 +572,8 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                     </div>
                   )}
 
-                  <div className="p-3 rounded-3" style={{ background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
-                    <p className="mb-0 text-secondary" style={{ fontSize: "12px", lineHeight: "1.5" }}>
-                      Nhập email đã đăng ký của bạn. Thông tin yêu cầu sẽ chuyển thẳng đến bảng điều khiển của <strong>Super Admin</strong> để duyệt đặt lại mật khẩu.
-                    </p>
-                  </div>
-
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
+                    <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
                       Email tài khoản quản trị <span className="text-danger">*</span>
                     </label>
                     <input
@@ -723,8 +594,8 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1.5" style={{ fontSize: "11px", letterSpacing: "0.5px" }}>
-                      Ghi chú thêm (Nếu có)
+                    <label className="form-label text-secondary fw-bold mb-1.5" style={{ fontSize: "12px" }}>
+                      Ghi chú (không bắt buộc)
                     </label>
                     <textarea
                       rows={2}
@@ -749,17 +620,17 @@ export const AdminLogin = ({ onLoginSuccess }) => {
                     type="button"
                     onClick={() => setShowForgotModal(false)}
                     className="btn btn-light rounded-pill px-3.5 py-1.5 text-secondary fw-semibold border shadow-none"
-                    style={{ fontSize: "12px", height: "38px" }}
+                    style={{ fontSize: "14px", height: "42px" }}
                   >
                     Hủy bỏ
                   </button>
                   <button
                     type="submit"
                     disabled={submittingForgot}
-                    className="btn btn-danger rounded-pill px-4 py-1.5 fw-semibold shadow-sm border-0"
-                    style={{ background: "#EF4444", fontSize: "12px", height: "38px" }}
+                    className="btn btn-primary rounded-pill px-4 py-1.5 fw-semibold shadow-sm border-0"
+                    style={{ background: "#185bf0", fontSize: "14px", height: "42px" }}
                   >
-                    {submittingForgot ? "Đang gửi..." : "Gửi Super Admin"}
+                    {submittingForgot ? "Đang gửi..." : "Gửi yêu cầu"}
                   </button>
                 </div>
               </form>

@@ -27,15 +27,73 @@ const getSocketUserId = (socket) => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
+// [CHAT-PRIV1] Phòng nội bộ do server xếp (phòng client tự chọn luôn có tiền tố "chat:" nên không vào được phòng này)
+// [MT-A3] Phòng tách theo trường; mã trường do server tra từ tài khoản
+const membersRoom = (schoolId) => `sys:members:${schoolId}`;
+const adminsRoom = (schoolId) => `sys:admins:${schoolId}`;
+const chatRoom = (schoolId, category) => `chat:${schoolId}:${category}`;
+const userRoom = (id) => `sys:user:${id}`;
+const ANONYMOUS_NAME = 'Sinh viên ẩn danh';
+
+// Bản tin gửi cho sinh viên: tin ẩn danh bỏ mọi trường truy ngược được người gửi.
+// isMine để app nhận ra tin của chính mình khi không còn user_id.
+const toPublicMessage = (msg, viewerId = null) => {
+  const isMine = viewerId !== null && Number(msg.user_id) === Number(viewerId);
+  if (!msg.is_anonymous) return { ...msg, isMine };
+  const { client_user_id, warning_count, is_currently_locked, ...rest } = msg;
+  return { ...rest, user_id: null, user_name: ANONYMOUS_NAME, student_code: null, class_name: null, avatar: '', isMine };
+};
+
+// Phát tin mới: chỉ tới người đã đăng nhập; tác giả nhận bản isMine, quản trị viên nhận bản đầy đủ
+const broadcastMessage = async (io, msg) => {
+  const schoolId = await pool.currentSchoolId();
+  if (!schoolId) return;
+  io.to(membersRoom(schoolId)).except(userRoom(msg.user_id)).emit('receive_message', toPublicMessage(msg));
+  io.to(userRoom(msg.user_id)).emit('receive_message', toPublicMessage(msg, msg.user_id));
+  io.to(adminsRoom(schoolId)).emit('admin_new_message', msg);
+};
+
+// [MT-A3] Sự kiện chung của chat (thu hồi, xóa tin): chỉ người cùng trường
+const notifyMembers = async (io, event, data) => {
+  const schoolId = await pool.currentSchoolId();
+  if (schoolId) io.to(membersRoom(schoolId)).emit(event, data);
+};
+
+// [CHAT-PRIV3] Trạng thái duyệt hồ sơ: chỉ tới chính sinh viên đó; quản trị viên cùng trường được báo tải lại danh sách
+// (trước đây phát cho mọi máy đang kết nối, có khi kèm MSSV)
+const notifyProfile = async (io, userId, data) => {
+  const schoolId = await pool.currentSchoolId();
+  if (!schoolId) return;
+  io.to(userRoom(userId)).emit(`user_verify_status_${userId}`, data);
+  io.to(adminsRoom(schoolId)).emit('student_profile_updated');
+};
+
+// [CHAT-PRIV2] Cảnh cáo / khóa / mở khóa chỉ gửi tới đúng người bị xử lý (trước đây phát cho mọi máy đang kết nối).
+// App so userId với MSSV của mình nên gửi MSSV nếu có, thiếu thì gửi id.
+const notifyPenalty = async (io, targetId, events, payload) => {
+  const { rows } = await pool.query('SELECT student_code FROM users WHERE id = $1', [targetId]).catch(() => ({ rows: [] }));
+  if (!rows[0]) return; // không có, hoặc thuộc trường khác
+  const data = { ...payload, userId: String(rows[0].student_code || targetId).trim() };
+  events.forEach((event) => io.to(userRoom(targetId)).emit(event, data));
+};
 
 module.exports = (io) => {
   // [Bảo mật] Xác thực JWT khi kết nối: client gửi { auth: { token } }.
-  // Kết nối không có token vẫn được phép NGHE sự kiện, nhưng không được gửi/thu hồi tin hay cảnh báo người khác.
-  io.use((socket, next) => {
+  // Kết nối không có token vẫn được giữ nhưng không vào phòng nào nên không nhận sự kiện.
+  io.use(async (socket, next) => {
     const token = socket.handshake?.auth?.token;
     if (token) {
       const decoded = verifyToken(token);
-      if (decoded) socket.data.user = decoded;
+      try {
+        const schoolId = decoded ? await pool.schoolOfUser(decoded.id) : 0;
+        if (schoolId) {
+          socket.data.user = decoded;
+          socket.data.schoolId = schoolId;
+        }
+      } catch (err) {
+        console.error('Lỗi tra trường khi kết nối socket:', err.message);
+        return socket.conn.close(); // CSDL tạm lỗi: ngắt để app tự kết nối lại
+      }
     }
     next();
   });
@@ -43,11 +101,19 @@ module.exports = (io) => {
   io.on('connection', (socket) => {
     let sendCount = 0;
     let sendWindowStart = Date.now();
+    const connectedUserId = getSocketUserId(socket);
+    const { schoolId } = socket.data;
+    // Mọi xử lý sự kiện chạy trong phạm vi trường của người gửi
+    const on = (event, handler) => socket.on(event, (...args) => pool.runAsUser(connectedUserId, () => handler(...args)));
+    if (connectedUserId) {
+      socket.join([membersRoom(schoolId), userRoom(connectedUserId)]);
+      if (ADMIN_ROLES.includes(socket.data.user.role)) socket.join(adminsRoom(schoolId));
+    }
     // 1. Tham gia phòng
-    socket.on('join_room', async (payload) => {
-      const category = typeof payload === 'string' ? payload : (payload?.category || 'all');
-      socket.join(category);
-      socket.join('all');
+    on('join_room', async (payload) => {
+      if (!connectedUserId) return;
+      const category = String(typeof payload === 'string' ? payload : (payload?.category || 'all'));
+      socket.join([chatRoom(schoolId, category), chatRoom(schoolId, 'all')]);
 
       const userId = getSocketUserId(socket);
 
@@ -103,7 +169,7 @@ module.exports = (io) => {
     });
 
     // 2. Sự kiện Admin gửi cảnh báo qua Socket
-    socket.on('admin_warn_user', async ({ targetUserId, reason, adminName } = {}) => {
+    on('admin_warn_user', async ({ targetUserId, reason, adminName } = {}) => {
       try {
         const actorId = getSocketUserId(socket);
         if (!actorId) return;
@@ -115,17 +181,15 @@ module.exports = (io) => {
         if (!actor || !actor.is_active || !ADMIN_ROLES.includes(actor.role)) return;
 
         const numericUserId = await resolveTargetUserId(targetUserId);
-        if (numericUserId) {
-          await pool.query(
-            `UPDATE users 
-             SET warning_reason = $1, last_warning_reason = $1, warning_count = COALESCE(warning_count, 0) + 1 
-             WHERE id = $2`,
-            [reason, numericUserId]
-          ).catch(() => {});
-        }
+        if (!numericUserId) return;
+        await pool.query(
+          `UPDATE users 
+           SET warning_reason = $1, last_warning_reason = $1, warning_count = COALESCE(warning_count, 0) + 1 
+           WHERE id = $2`,
+          [reason, numericUserId]
+        ).catch(() => {});
 
-        io.emit('admin_warning_received', {
-          userId: String(targetUserId),
+        await notifyPenalty(io, numericUserId, ['admin_warning_received'], {
           reason: reason || 'Vi phạm nội quy thảo luận cộng đồng',
           warnedBy: adminName || 'Ban Quản Trị',
           timestamp: new Date().toISOString()
@@ -135,13 +199,14 @@ module.exports = (io) => {
       }
     });
 
-    socket.on('leave_room', (payload) => {
-      const category = typeof payload === 'string' ? payload : (payload?.category || 'all');
-      socket.leave(category);
+    on('leave_room', (payload) => {
+      const category = String(typeof payload === 'string' ? payload : (payload?.category || 'all'));
+      if (!connectedUserId) return;
+      socket.leave(chatRoom(schoolId, category));
     });
 
     // 3. Nhận và phát tin nhắn
-    socket.on('send_message', async (data) => {
+    on('send_message', async (data) => {
       const { category = 'all', userId, userName, avatar, content, imageUrl, replyTo, isAnonymous } = data || {};
       if ((!content || !String(content).trim()) && !imageUrl) return;
       if (content && String(content).length > MAX_CONTENT_LENGTH) return;
@@ -188,21 +253,21 @@ module.exports = (io) => {
           }
         }
 
-        const displayName = isAnonymous ? 'Sinh viên ẩn danh' : (userName || 'Sinh viên');
+        const displayName = isAnonymous ? ANONYMOUS_NAME : (userName || 'Sinh viên');
         const targetCategory = category || 'all';
         const replyJson = replyTo ? (typeof replyTo === 'string' ? replyTo : JSON.stringify(replyTo)) : null;
 
         const insertQuery = `
-          INSERT INTO community_messages (category, user_id, content, image_url, reply_to, is_ai, is_recalled)
-          VALUES ($1, $2, $3, $4, $5, FALSE, FALSE)
-          RETURNING id, category, user_id, content, image_url, is_ai,
+          INSERT INTO community_messages (category, user_id, content, image_url, reply_to, is_anonymous, is_ai, is_recalled)
+          VALUES ($1, $2, $3, $4, $5, $6, FALSE, FALSE)
+          RETURNING id, category, user_id, content, image_url, is_ai, is_anonymous,
                     reply_to AS "replyTo", is_recalled, created_at,
                     TO_CHAR(created_at, 'HH24:MI') as time,
                     TO_CHAR(created_at, 'YYYY-MM-DD') as date,
                     TO_CHAR(created_at, 'DD/MM/YYYY HH24:MI:SS') as "createdAt";
         `;
         const res = await pool.query(insertQuery, [
-          targetCategory, numericUserId, String(content || '').trim(), imageUrl || null, replyJson
+          targetCategory, numericUserId, String(content || '').trim(), imageUrl || null, replyJson, Boolean(isAnonymous)
         ]);
 
         const savedMsg = {
@@ -217,26 +282,24 @@ module.exports = (io) => {
           avatar: isAnonymous ? '' : (avatar || '')
         };
 
-        io.emit('receive_message', savedMsg);
-        io.emit('admin_new_message', savedMsg);
+        await broadcastMessage(io, savedMsg);
       } catch (err) {
         console.error('❌ Lỗi socket send_message:', err);
       }
     });
 
     // 4. Soạn tin
-    socket.on('typing', ({ category = 'all', userName, userId }) => {
-      socket.to(category).emit('user_typing', { userName, userId, category });
-      if (category !== 'all') socket.to('all').emit('user_typing', { userName, userId, category });
-    });
-
-    socket.on('stop_typing', ({ category = 'all', userId }) => {
-      socket.to(category).emit('user_stop_typing', { userId, category });
-      if (category !== 'all') socket.to('all').emit('user_stop_typing', { userId, category });
-    });
+    // [CHAT-PRIV1] Chỉ gửi mã kết nối tạm: MSSV kèm biệt danh ở đây từng làm lộ người đang nhắn ẩn danh
+    const relayTyping = (event) => ({ category } = {}) => {
+      if (!connectedUserId) return;
+      const room = String(category || 'all');
+      socket.to([...new Set([room, 'all'])].map((r) => chatRoom(schoolId, r))).emit(event, { userId: socket.id, category: room });
+    };
+    on('typing', relayTyping('user_typing'));
+    on('stop_typing', relayTyping('user_stop_typing'));
 
     // 5. Thu hồi tin nhắn
-    socket.on('recall_message', async ({ messageId } = {}) => {
+    on('recall_message', async ({ messageId } = {}) => {
       try {
         const numericUserId = getSocketUserId(socket);
         if (!numericUserId) return;
@@ -256,7 +319,7 @@ module.exports = (io) => {
                WHERE id = $1`,
               [Number(messageId)]
             );
-            io.emit('message_recalled', { messageId: Number(messageId) });
+            await notifyMembers(io, 'message_recalled', { messageId: Number(messageId) });
           }
         }
       } catch (e) {
@@ -265,3 +328,9 @@ module.exports = (io) => {
     });
   });
 };
+
+module.exports.toPublicMessage = toPublicMessage;
+module.exports.broadcastMessage = broadcastMessage;
+module.exports.notifyPenalty = notifyPenalty;
+module.exports.notifyMembers = notifyMembers;
+module.exports.notifyProfile = notifyProfile;

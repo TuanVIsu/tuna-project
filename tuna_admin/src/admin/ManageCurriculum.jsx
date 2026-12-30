@@ -1,6 +1,7 @@
 // src/admin/ManageCurriculum.jsx
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
+import { SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 import { cohortLabel } from "./cohort";
 
@@ -223,37 +224,47 @@ export const ManageCurriculum = () => {
     <>
       <AdminToast toast={toast} onClose={hideToast} />
     <div className="w-100 d-flex flex-column pb-5" style={{ color: "#1e293b" }}>
-      {/* 1. KHỐI ĐIỀU KHIỂN & BỘ LỌC */}
-      <div 
-        className="bg-white rounded-4 p-4 border shadow-sm mb-4"
-        style={{ borderColor: "#f1f5f9", boxShadow: "0 4px 16px rgba(0,0,0,0.03)" }}
-      >
-        <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3">
-          <div className="d-flex align-items-center gap-3">
-            <div
-              className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0 shadow-sm"
-              style={{
-                width: "40px",
-                height: "40px",
-                background: "linear-gradient(135deg, #185bf0 0%, #0d9488 100%)",
+      <div className="panel d-flex flex-column gap-3">
+        <div className="bar align-items-end">
+          <label className="grow">
+            <span className="form-label d-block mb-1">Ngành</span>
+            <select
+              value={selectedMajor}
+              onChange={(e) => {
+                const newMajor = e.target.value;
+                setSelectedMajor(newMajor);
+                const spy = Number(majorMap[newMajor]?.semestersPerYear) || 3;
+                setSemestersPerYear(spy);
+                setSelectedCohort(majorMap[newMajor]?.cohorts?.[0] || "");
+                setSelectedYearTab(1);
+                setSelectedSemester(1);
               }}
+              className="form-select form-select-sm"
             >
-              <i className="bi bi-journal-check fs-5"></i>
-            </div>
-            <div>
-              <div className="d-flex align-items-center gap-2">
-                <h5 className="fw-black text-dark mb-0 fs-6">Kế Hoạch Khung Đào Tạo</h5>
-                <span className="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1" style={{ fontSize: "11px" }}>
-                  Mô hình {semestersPerYear} HK/Năm
-                </span>
-              </div>
-              <small className="text-secondary fw-medium d-block mt-0.5" style={{ fontSize: "12px" }}>
-                Quản lý lộ trình học tập, cấu trúc giờ giảng và học phần điều kiện
-              </small>
-            </div>
-          </div>
-
-          <div className="d-flex align-items-center gap-2 flex-shrink-0">
+              {majors.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <label style={{ flex: "0 1 170px" }}>
+            <span className="form-label d-block mb-1">Khóa</span>
+            <select
+              value={selectedCohort}
+              onChange={(e) => setSelectedCohort(e.target.value)}
+              className="form-select form-select-sm"
+            >
+              {activeCohorts.length === 0 ? (
+                <option value="">Chưa có khóa...</option>
+              ) : (
+                activeCohorts.map((c) => (
+                  <option key={c} value={c}>
+                    {cohortLabel(c)}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          <div className="d-flex flex-wrap gap-2">
             <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".xlsx, .xls" className="d-none" />
             <button
               onClick={() => fileInputRef.current?.click()}
@@ -269,7 +280,7 @@ export const ManageCurriculum = () => {
               ) : (
                 <>
                   <i className="bi bi-file-earmark-arrow-up"></i>
-                  <span>Nhập Excel (.xlsx)</span>
+                  <span>Nhập Excel</span>
                 </>
               )}
             </button>
@@ -291,243 +302,99 @@ export const ManageCurriculum = () => {
               style={{ fontSize: "12px", background: "#185bf0" }}
             >
               <i className="bi bi-plus-lg"></i>
-              <span>Thêm Môn Học</span>
+              <span>Thêm môn</span>
             </button>
           </div>
         </div>
 
-        {/* Bộ lọc Ngành, Khóa ([CT4] bỏ ô Lớp: các lớp cùng khóa học chung khung) */}
-        <div className="row g-2.5 pt-3 pb-3">
-          <div className="col-12 col-md-7">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Ngành Đào Tạo
-            </label>
-            <select
-              value={selectedMajor}
-              onChange={(e) => {
-                const newMajor = e.target.value;
-                setSelectedMajor(newMajor);
-                const spy = Number(majorMap[newMajor]?.semestersPerYear) || 3;
-                setSemestersPerYear(spy);
-                setSelectedCohort(majorMap[newMajor]?.cohorts?.[0] || "");
-                setSelectedYearTab(1);
-                setSelectedSemester(1);
-              }}
-              className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "13px" }}
-            >
-              {majors.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
+        <div className="bar">
+          <div className="pills" role="group" aria-label="Chọn năm">
+            {[1, 2, 3, 4].map((y) => (
+              <button
+                key={y}
+                type="button"
+                className="pill"
+                aria-pressed={selectedYearTab === y}
+                onClick={() => {
+                  setSelectedYearTab(y);
+                  if (semestersInYear[y] && semestersInYear[y].length > 0) {
+                    handleSelectSemester(semestersInYear[y][0]);
+                  }
+                }}
+              >
+                Năm {y}
+              </button>
+            ))}
           </div>
-
-          <div className="col-12 col-md-5">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Khóa Tuyển Sinh
-            </label>
-            <select
-              value={selectedCohort}
-              onChange={(e) => setSelectedCohort(e.target.value)}
-              className="form-select form-select-sm rounded-3 fw-semibold bg-light border shadow-none"
-              style={{ fontSize: "13px" }}
-            >
-              {activeCohorts.length === 0 ? (
-                <option value="">Chưa có khóa...</option>
-              ) : (
-                activeCohorts.map((c) => (
-                  <option key={c} value={c}>
-                    {cohortLabel(c)}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-        </div>
-
-        {/* Hàng chọn Năm & Kỳ Động Theo Mô Hình */}
-        <div className="pt-2 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
-          <div className="d-flex align-items-center gap-2">
-            <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: "11px" }}>NĂM:</span>
-            <div className="p-1 bg-light rounded-pill border d-inline-flex gap-1" style={{ borderColor: "#f1f5f9" }}>
-              {[1, 2, 3, 4].map((y) => (
-                <button
-                  key={y}
-                  onClick={() => {
-                    setSelectedYearTab(y);
-                    if (semestersInYear[y] && semestersInYear[y].length > 0) {
-                      handleSelectSemester(semestersInYear[y][0]);
-                    }
-                  }}
-                  className={`btn btn-sm rounded-pill px-3 py-1 fw-bold border-0 transition ${
-                    selectedYearTab === y ? "btn-primary text-white shadow-xs" : "text-secondary bg-transparent hover:text-dark"
-                  }`}
-                  style={{
-                    fontSize: "12px",
-                    background: selectedYearTab === y ? "#185bf0" : "transparent",
-                  }}
-                >
-                  Năm {y}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="d-flex align-items-center gap-2 overflow-x-auto">
-            <span className="text-secondary small fw-bold text-uppercase" style={{ fontSize: "11px" }}>KỲ TÍCH LŨY:</span>
-            <div className="d-flex align-items-center gap-1.5 flex-nowrap">
-              {semestersInYear[selectedYearTab]?.map((sem) => {
-                const isActive = selectedSemester === sem;
-                return (
-                  <button
-                    key={sem}
-                    onClick={() => handleSelectSemester(sem)}
-                    className={`btn btn-sm rounded-pill px-3 py-1.5 fw-bold transition text-nowrap border-0 ${
-                      isActive ? "btn-dark text-white shadow-xs" : "btn-light text-secondary border bg-white"
-                    }`}
-                    style={{ fontSize: "12px" }}
-                  >
-                    Học kỳ {sem}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="pills" role="group" aria-label="Chọn học kỳ">
+            {semestersInYear[selectedYearTab]?.map((sem) => (
+              <button key={sem} type="button" className="pill" aria-pressed={selectedSemester === sem} onClick={() => handleSelectSemester(sem)}>
+                Học kỳ {sem}
+              </button>
+            ))}
           </div>
         </div>
-      </div>
 
-      {/* 2. BẢNG DỮ LIỆU HỌC PHẦN */}
-      <div 
-        className="bg-white rounded-4 p-4 border shadow-sm d-flex flex-column gap-3"
-        style={{ borderColor: "#f1f5f9", boxShadow: "0 4px 16px rgba(0,0,0,0.03)" }}
-      >
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 pb-2">
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            <span
-              className="badge rounded-pill px-3 py-2 fw-bold text-white shadow-2xs d-inline-flex align-items-center gap-1.5"
-              style={{ background: "#185bf0", fontSize: "12px" }}
-            >
-              <i className="bi bi-mortarboard-fill"></i>
-              Học kỳ {selectedSemester} ({filteredList.length} môn)
-            </span>
-
-            <span className="badge rounded-pill bg-light text-dark border px-3 py-2 fw-bold" style={{ fontSize: "12px" }}>
-              Tổng: <b className="text-primary">{semCredits}</b> tín chỉ
-            </span>
-
-            <span className="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold" style={{ fontSize: "12px" }}>
-              Bắt buộc: {mandatoryCount}
-            </span>
-
-            {electiveCount > 0 && (
-              <span className="badge rounded-pill bg-warning-subtle text-amber-900 border border-warning-subtle px-3 py-2 fw-bold" style={{ fontSize: "12px" }}>
-                Tự chọn: {electiveCount}
-              </span>
-            )}
-          </div>
-
-          <div className="input-group input-group-sm" style={{ maxWidth: "260px" }}>
-            <span className="input-group-text bg-light border-end-0 text-muted ps-2.5">
-              <i className="bi bi-search"></i>
-            </span>
-            <input
-              type="text"
-              placeholder="Tìm theo mã hoặc tên..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="form-control bg-light border-start-0 fw-semibold"
-              style={{ fontSize: "12px" }}
-            />
+        <div className="bar">
+          <span className="grow" style={{ fontSize: "14px" }}>
+            <b>{filteredList.length} môn, {semCredits} tín chỉ</b>
+            {electiveCount > 0 && <span className="text-secondary"> ({mandatoryCount} bắt buộc, {electiveCount} tự chọn)</span>}
+          </span>
+          <div style={{ flex: "0 1 280px" }}>
+            <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Tìm mã hoặc tên môn" />
           </div>
         </div>
 
         <div className="table-responsive" style={{ minHeight: "260px" }}>
-          <table className="table table-hover align-middle mb-0 text-nowrap">
+          <table className="table table-cards align-middle mb-0">
             <thead className="table-light">
-              <tr style={{ fontSize: "12px", color: "#64748b", letterSpacing: "0.5px" }} className="text-uppercase">
-                <th className="ps-3 text-center" style={{ width: "50px" }}>STT</th>
-                <th style={{ width: "110px" }}>Mã HP</th>
-                <th>Tên Học Phần</th>
-                <th className="text-center" style={{ width: "120px" }}>Cấu Trúc Giờ</th>
-                <th className="text-center" style={{ width: "90px" }}>Số TC</th>
-                <th className="text-center" style={{ width: "110px" }}>Tính Chất</th>
-                <th>Học Phần Điều Kiện</th>
-                <th className="text-end pe-3" style={{ width: "80px" }}>Thao Tác</th>
+              <tr>
+                <th>Môn học</th>
+                <th>Tín chỉ</th>
+                <th>Loại</th>
+                <th>Môn học trước</th>
+                <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
               </tr>
             </thead>
             <tbody style={{ fontSize: "13px" }}>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 text-muted">
+                  <td colSpan={5} className="text-center py-5 text-muted">
                     <div className="spinner-border spinner-border-sm text-primary me-2"></div>
                     Đang nạp dữ liệu chương trình học...
                   </td>
                 </tr>
               ) : filteredList.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5 text-muted">
+                  <td colSpan={5} className="text-center py-5 text-muted">
                     <i className="bi bi-inbox fs-2 d-block text-secondary opacity-50 mb-1"></i>
                     Chưa có học phần nào cho <b>Học kỳ {selectedSemester}</b> của <b>{cohortLabel(selectedCohort)}</b>.<br />
-                    Bấm nút <b>"Nhập Excel (.xlsx)"</b> ở phía trên để nạp danh sách môn học.
+                    Bấm <b>Nhập Excel</b> hoặc <b>Thêm môn</b> để bắt đầu.
                   </td>
                 </tr>
               ) : (
-                filteredList.map((item, index) => (
+                filteredList.map((item) => (
                   <tr key={item.id}>
-                    <td className="ps-3 fw-bold text-muted text-center" style={{ fontSize: "11px" }}>
-                      #{index + 1}
-                    </td>
-                    <td>
-                      <span
-                        className="font-monospace fw-bold px-2 py-0.5 rounded-1 border"
-                        style={{ fontSize: "11px", backgroundColor: "#eff6ff", color: "#1d4ed8", borderColor: "#bfdbfe" }}
-                      >
+                    <td className="td-main">
+                      <span className="cell-title">{item.subject_name}</span>
+                      <span className="cell-sub">
                         {item.subject_code}
+                        {/* [CT3] môn chung của nhiều lớp trong khóa */}
+                        {item.class_count > 1 && `, ${item.class_count} lớp`}
                       </span>
+                    </td>
+                    <td data-label="Tín chỉ" title="Tổng tín chỉ (lý thuyết, thực hành, bài tập lớn)">
+                      {item.credits_structure || `${item.credits}(${item.credits},0,0)`}
                     </td>
                     <td>
-                      <span className="fw-bold text-dark">{item.subject_name}</span>
-                      {item.class_count > 1 && (
-                        // [CT3] môn chung của nhiều lớp trong khóa (chế độ "Tất cả các lớp")
-                        <span className="badge rounded-pill bg-light text-secondary border ms-2 fw-semibold" style={{ fontSize: "11px" }}>
-                          {item.class_count} lớp
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-center font-monospace text-secondary fw-semibold" style={{ fontSize: "12px" }}>
-                      {item.credits_structure || "3(3,0,0)"}
-                    </td>
-                    <td className="text-center">
-                      <span className="badge bg-light text-dark border px-2 py-0.5 fw-bold" style={{ fontSize: "11px" }}>
-                        {item.credits} TC
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      <span
-                        className={`badge rounded-pill px-2.5 py-1 fw-bold ${
-                          item.subject_type === "elective"
-                            ? "bg-warning-subtle text-amber-900 border border-warning-subtle"
-                            : "bg-primary-subtle text-primary border border-primary-subtle"
-                        }`}
-                        style={{ fontSize: "11px" }}
-                      >
+                      <span className={`badge rounded-pill ${item.subject_type === "elective" ? "bg-warning-subtle text-amber-900" : "bg-primary-subtle text-primary-emphasis"}`}>
                         {item.subject_type === "elective" ? "Tự chọn" : "Bắt buộc"}
                       </span>
                     </td>
-                    <td>
-                      {item.prerequisite ? (
-                        <span
-                          className="badge rounded-1 font-monospace px-2 py-0.5 text-danger border border-danger-subtle bg-danger-subtle"
-                          style={{ fontSize: "11px" }}
-                        >
-                          {item.prerequisite}
-                        </span>
-                      ) : (
-                        <span className="text-muted small">—</span>
-                      )}
+                    <td data-label="Học trước" className={item.prerequisite ? "" : "td-empty"}>
+                      {item.prerequisite || <span className="text-secondary">Không có</span>}
                     </td>
-                    <td className="text-end pe-3">
+                    <td className="td-act">
                       {/* [CT4] sửa/xóa áp dụng cho mọi lớp của khóa (server ?scope=group) */}
                       <div className="d-flex align-items-center justify-content-end gap-1.5">
                         <button
@@ -545,17 +412,19 @@ export const ManageCurriculum = () => {
                           }}
                           className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                           style={{ width: "30px", height: "30px" }}
+                          aria-label={`Sửa môn ${item.subject_name}`}
                           title={item.class_count > 1 ? `Chỉnh sửa (áp dụng cho ${item.class_count} lớp)` : "Chỉnh sửa"}
                         >
-                          <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "11px" }}></i>
+                          <i className="bi bi-pencil-fill text-primary" style={{ fontSize: "12px" }}></i>
                         </button>
                         <button
                           onClick={() => handleDelete(item.id, item.subject_name, item.class_count)} disabled={isBusy("handleDelete")}
                           className="btn btn-sm btn-light rounded-circle border p-0 d-inline-flex align-items-center justify-content-center"
                           style={{ width: "30px", height: "30px" }}
+                          aria-label={`Xóa môn ${item.subject_name}`}
                           title={item.class_count > 1 ? `Xóa (áp dụng cho ${item.class_count} lớp)` : "Xóa"}
                         >
-                          <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "11px" }}></i>
+                          <i className="bi bi-trash3-fill text-danger" style={{ fontSize: "12px" }}></i>
                         </button>
                       </div>
                     </td>
@@ -574,8 +443,8 @@ export const ManageCurriculum = () => {
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
                 <h6 className="fw-bold mb-0 text-dark">
-                  {editingItem ? "Chỉnh Sửa Học Phần" : `Thêm Môn - Học kỳ ${selectedSemester}`}
-                  <small className="d-block text-muted fw-normal mt-1" style={{ fontSize: "11px" }}>
+                  {editingItem ? "Sửa môn" : `Thêm môn vào học kỳ ${selectedSemester}`}
+                  <small className="d-block text-muted fw-normal mt-1" style={{ fontSize: "12px" }}>
                     {editingItem && editingItem.class_count > 1
                       ? `Áp dụng cho ${editingItem.class_count} lớp của ${cohortLabel(selectedCohort)}`
                       : `Áp dụng cho mọi lớp của ${cohortLabel(selectedCohort)}`}
@@ -590,7 +459,7 @@ export const ManageCurriculum = () => {
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
                   <div className="row g-2">
                     <div className="col-5">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Mã Học Phần *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Mã môn *</label>
                       <input
                         type="text"
                         required
@@ -601,11 +470,11 @@ export const ManageCurriculum = () => {
                       />
                     </div>
                     <div className="col-7">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tên Học Phần *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Tên môn *</label>
                       <input
                         type="text"
                         required
-                        placeholder="VD: Tin học đại cương"
+                        placeholder="VD: Tin học"
                         value={formData.subject_name}
                         onChange={(e) => setFormData({ ...formData, subject_name: e.target.value })}
                         className="form-control form-control-sm rounded-3 fw-bold"
@@ -615,7 +484,7 @@ export const ManageCurriculum = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Cấu trúc TC (LT, TH, BTL)</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Chia tín chỉ</label>
                       <input
                         type="text"
                         value={formData.credits_structure}
@@ -625,7 +494,7 @@ export const ManageCurriculum = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Số Tín Chỉ *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Số tín chỉ *</label>
                       <input
                         type="number"
                         min="1"
@@ -639,7 +508,7 @@ export const ManageCurriculum = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tính Chất Môn</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Loại môn</label>
                       <select
                         value={formData.subject_type}
                         onChange={(e) => setFormData({ ...formData, subject_type: e.target.value })}
@@ -650,7 +519,7 @@ export const ManageCurriculum = () => {
                       </select>
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Học Phần Điều Kiện</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Môn học trước</label>
                       <input
                         type="text"
                         placeholder="VD: TT052(a)"
@@ -667,7 +536,7 @@ export const ManageCurriculum = () => {
                     Hủy
                   </button>
                   <button type="submit" className="btn btn-primary rounded-pill px-3.5 py-1.5 small border-0 text-white" style={{ background: "#185bf0" }}>
-                    Lưu môn học
+                    Lưu môn
                   </button>
                 </div>
               </form>

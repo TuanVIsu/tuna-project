@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "test:qa": "node --test --test-concurrency=1 tests/qa.test.js"
+    "test:qa": "node --test --test-concurrency=1 tests/qa.test.js",
+    "migrate:schools": "node scripts/migrate-schools.js"
   },
   "keywords": [],
   "author": "",

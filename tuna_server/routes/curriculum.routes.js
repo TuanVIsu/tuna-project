@@ -175,7 +175,7 @@ router.get('/', async (req, res) => {
 // =============================================================================
 // 3. ROUTE UPLOAD EXCEL (ÉP BUỘC DỮ LIỆU TỪ GIAO DIỆN CHUẨN XÁC)
 // =============================================================================
-router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, res) => {
+router.post('/upload-excel', requireAdmin, pool.keepScope(upload.single('file')), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: 'Vui lòng chọn file Excel!' });
 
@@ -269,7 +269,7 @@ router.post('/upload-excel', requireAdmin, upload.single('file'), async (req, re
             (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, 
              subject_code, subject_name, credits_structure, credits, subject_type, prerequisite)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-            ON CONFLICT ON CONSTRAINT unique_curriculum_record DO NOTHING
+            ON CONFLICT ON CONSTRAINT curriculum_plans_school_record_key DO NOTHING
           `, [
             s.majorCode, s.majorName, s.cohort, cls, s.academicYear,
             s.semesterIndex, s.semesterName, s.subjectCode, s.subjectName,
@@ -360,7 +360,7 @@ router.post('/subject', requireAdmin, async (req, res) => {
            (major_code, major_name, cohort, class_name, academic_year, semester_index, semester_name, 
             subject_code, subject_name, credits_structure, credits, subject_type, prerequisite)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-           ON CONFLICT ON CONSTRAINT unique_curriculum_record
+           ON CONFLICT ON CONSTRAINT curriculum_plans_school_record_key
            DO UPDATE SET 
               subject_name = EXCLUDED.subject_name,
               credits_structure = EXCLUDED.credits_structure,

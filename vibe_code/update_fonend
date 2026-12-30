@@ -1,0 +1,46 @@
+
+---
+
+### Prompt Mẫu: Cập nhật & Chuẩn hóa Giao diện (UI/UX)
+
+> **Vai trò:** Kỹ sư Frontend & Chuyên gia Thiết kế UI/UX (Senior Frontend & UI/UX Engineer).
+> **Nhiệm vụ:** Rà soát và nâng cấp toàn diện giao diện (UI/UX) cho dự án/trang **[Tên trang hoặc module: TUNA Portal ]** theo hướng hiện đại, tối giản, độ tương phản cao và chuẩn Responsive.
+> **YÊU CẦU KỸ THUẬT & THẨM MỸ:**
+> 1. **Hệ thống màu sắc & Tương phản (Contrast & Theme):**
+> * Chuẩn hóa bảng màu thống nhất (hỗ trợ `[Dark Mode / Light Mode tối giản, độ tương phản cao]`).
+> * **Khắc phục triệt để lỗi hiển thị:** Đảm bảo không có chữ bị chìm màu với nền (như chữ trắng trên nền sáng hoặc thông báo toast/alert bị mờ), sửa lỗi font chữ tiếng Việt có dấu bị vỡ/lệch.
+> 
+> 
+> 2. **Bố cục & Responsive:**
+> * Sắp xếp lại khoảng cách (`padding`, `margin`, `gap`) cân đối, phân cấp thị giác (Typography hierarchy) rõ ràng giữa tiêu đề, nội dung chính và thông số phụ.
+> * Đảm bảo hiển thị mượt mà trên cả Desktop, Tablet và Mobile (không tràn ngang, bảng dữ liệu có thanh cuộn ngang hoặc tự co giãn hợp lý).
+> 
+> 
+> 3. **Trải nghiệm tương tác (Micro-interactions & An toàn thao tác):**
+> * Bổ sung trạng thái rõ ràng cho các nút bấm (`hover`, `active`, `disabled` kèm hiệu ứng `loading` khi đang gọi API/xử lý dữ liệu để chống spam click).
+> * Hiển thị trạng thái trống (Empty State) và khung chờ tải dữ liệu (Skeleton/Spinner) trực quan thay vì để trống màn hình.
+> 
+> 
+> 4. **Bảo toàn logic hiện tại:**
+> * Tuyệt đối **giữ nguyên toàn bộ ID, class xử lý sự kiện JS, tên biến form và luồng gọi API/Backend** đang hoạt động ổn định.
+> 
+> 
+> 
+> 
+> **QUY TẮC BẮT BUỘC (Tuân thủ Global Rules):**
+> * **Không truy cập file nhạy cảm:** Tuyệt đối không đọc `.env` hay file chứa thông tin riêng tư.
+> * **Xin duyệt trước khi sửa:** Liệt kê danh sách các file giao diện (`HTML/CSS/JS/React/Flutter`) sẽ chỉnh sửa kèm mô tả thay đổi $\rightarrow$ **Dừng lại chờ tôi gõ "Duyệt"** mới được sửa code.
+> * **Ghi log sau khi xong:** Cập nhật đầy đủ thay đổi giao diện vào `README.md`, `ghichu.txt` và giải thích lý do bố cục/CSS trong `giaithich.txt`.
+> 
+> 
+> **Dữ liệu đầu vào:**
+> * **Phong cách mong muốn:** `[Giữ nguyên bảng màu thương hiệu hiện tại, tập trung tinh chỉnh bố cục, khoảng cách, responsive và độ tương phản chữ]`
+> * **Vấn đề UI hiện tại cần ưu tiên sửa:** `[Mô tả lỗi giao diện đang gặp, hoặc để AI tự rà soát toàn bộ]`
+> 
+> 
+
+---
+
+### Mẹo dùng nhanh:
+
+* Nếu bạn muốn AI giữ nguyên màu sắc chủ đạo hiện có của dự án và chỉ làm đẹp bố cục + sửa lỗi hiển thị, hãy điền vào mục *Phong cách mong muốn* là: `"Giữ nguyên bảng màu thương hiệu hiện tại, tập trung tinh chỉnh bố cục, khoảng cách, responsive và độ tương phản chữ"`.

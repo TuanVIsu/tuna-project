@@ -323,7 +323,7 @@ export const TasksSection = ({ onNavigate }) => {
         ...newDailyItems,
         ...prev.filter((p) => p.docName !== `[Hôm nay] ${targetSubject}` && p.docName !== `[Thuật ngữ] ${targetSubject}`)
       ]);
-      showToast(`Đã nạp bài tập môn ${targetSubject}!`, "success");
+      showToast("Bài hôm nay đã sẵn sàng", "success");
     } catch (err) {
       showToast("Lỗi kết nối khi tải bài tập!", "error");
     } finally {
@@ -625,17 +625,16 @@ export const TasksSection = ({ onNavigate }) => {
           <div className="d-flex align-items-center gap-2 overflow-hidden flex-1 min-w-0 pr-2">
             <button
               onClick={() => setActiveTaskView(null)}
-              className="tap-target w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
+              className="tap-target w-10 h-10 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer shrink-0"
             >
               <i className="bi bi-arrow-left font-bold"></i>
             </button>
-            <div className="truncate flex-1">
-              <h6 className="mb-0 font-black text-sm text-white truncate leading-tight">
-                {isQuiz ? "Luyện Đề Trắc Nghiệm" : "Bộ Thẻ Flashcard"}
+            <div className="min-w-0 flex-1">
+              <h6 className="mb-0 font-bold text-[15px] text-white leading-tight">
+                {isQuiz ? "Trắc nghiệm" : "Thẻ ghi nhớ"}
               </h6>
-              <span className="text-blue-200 text-[11px] truncate block mt-0.5 font-medium">
-                <i className="bi bi-journal-text me-1"></i>
-                Nguồn: {activeTaskView.source || activeTaskView.docName || "Trí tuệ nhân tạo (AI)"}
+              <span className="text-blue-100 text-[12px] wrap-name block mt-0.5">
+                {activeTaskView.source || activeTaskView.docName || "Trí tuệ nhân tạo (AI)"}
               </span>
             </div>
           </div>
@@ -649,7 +648,7 @@ export const TasksSection = ({ onNavigate }) => {
                 <i className="bi bi-bookmark-plus"></i> Lưu bài
               </button>
             ) : (
-              <span className="badge bg-white/20 text-white border border-white/30 rounded-full px-2.5 py-1 text-[11px] font-bold">
+              <span className="badge bg-white/20 text-white border border-white/30 rounded-full px-2.5 py-1 text-[12px] font-bold">
                 ✓ Đã lưu
               </span>
             )}
@@ -657,7 +656,7 @@ export const TasksSection = ({ onNavigate }) => {
             <div className="position-relative">
               <button
                 onClick={() => setShowRestartMenu(!showRestartMenu)}
-                className="tap-target w-8 h-8 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer"
+                className="tap-target w-10 h-10 rounded-full bg-white/20 flex items-center justify-center border-0 text-white active:scale-95 transition cursor-pointer"
               >
                 <i className="bi bi-arrow-repeat"></i>
               </button>
@@ -700,7 +699,7 @@ export const TasksSection = ({ onNavigate }) => {
               {isAllAnswered && (
                 <div className="bg-gradient-to-r from-[#0045ce] via-blue-700 to-indigo-700 text-white rounded-3xl p-4 text-center shadow-lg space-y-2.5">
                   <div>
-                    <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 block">
+                    <span className="text-[12px] font-black text-amber-300 block">
                       Đã hoàn thành bài làm
                     </span>
                     <h3 className="text-2xl font-black m-0 mt-0.5">
@@ -728,10 +727,10 @@ export const TasksSection = ({ onNavigate }) => {
                 return (
                   <div key={idx} className="bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
                     <div className="flex items-start gap-2">
-                      <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-[#0045ce] font-black text-[11px] shrink-0 mt-0.5">
+                      <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-[#0045ce] font-black text-[12px] shrink-0 mt-0.5">
                         Câu {idx + 1}
                       </span>
-                      <h4 className="text-xs font-black text-slate-900 m-0 leading-snug">
+                      <h4 className="text-[15px] font-bold text-slate-900 m-0 leading-snug">
                         {q.question}
                       </h4>
                     </div>
@@ -758,7 +757,7 @@ export const TasksSection = ({ onNavigate }) => {
                             key={oIdx}
                             disabled={hasAnswered}
                             onClick={() => setSelectedAnswers((prev) => ({ ...prev, [idx]: optLetter }))}
-                            className={`w-full text-left p-2.5 rounded-xl text-xs transition border cursor-pointer font-semibold ${btnClass}`}
+                            className={`w-full min-h-[44px] text-left p-2.5 rounded-xl text-[14px] transition border cursor-pointer font-semibold ${btnClass}`}
                           >
                             {formatDisplayOption(opt, oIdx)}
                           </button>
@@ -767,7 +766,7 @@ export const TasksSection = ({ onNavigate }) => {
                     </div>
 
                     {hasAnswered && (
-                      <div className="p-2.5 bg-blue-50 text-blue-950 rounded-xl text-xs leading-relaxed border border-blue-200">
+                      <div className="p-2.5 bg-blue-50 text-blue-950 rounded-xl text-[13px] leading-relaxed border border-blue-200">
                         <i className="bi bi-lightbulb-fill text-amber-500 me-1"></i>
                         <b>Giải thích:</b> {q.explain}
                       </div>
@@ -790,7 +789,7 @@ export const TasksSection = ({ onNavigate }) => {
                     {Math.round(((activeCardIndex + 1) / currentCards.length) * 100)}%
                   </span>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[12px] font-black">
                   ✓ Đã thuộc: {masteredCards.size}
                 </span>
               </div>
@@ -809,7 +808,7 @@ export const TasksSection = ({ onNavigate }) => {
                   }}
                 >
                   <div
-                    className="absolute inset-0 w-full h-full rounded-[28px] p-5 flex flex-col justify-between text-white overflow-hidden shadow-xl"
+                    className="absolute inset-0 w-full h-full rounded-[28px] p-[20px] flex flex-col justify-between text-white overflow-hidden shadow-xl"
                     style={{
                       backfaceVisibility: "hidden",
                       WebkitBackfaceVisibility: "hidden",
@@ -818,11 +817,11 @@ export const TasksSection = ({ onNavigate }) => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black border border-white/20">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[12px] font-black border border-white/20">
                         📌 Thuật ngữ
                       </span>
                       {masteredCards.has(activeCardIndex) && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[11px]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[12px]">
                           ✓ Đã thuộc
                         </span>
                       )}
@@ -841,7 +840,7 @@ export const TasksSection = ({ onNavigate }) => {
                   </div>
 
                   <div
-                    className="absolute inset-0 w-full h-full rounded-[28px] p-5 flex flex-col justify-between text-white overflow-hidden shadow-xl"
+                    className="absolute inset-0 w-full h-full rounded-[28px] p-[20px] flex flex-col justify-between text-white overflow-hidden shadow-xl"
                     style={{
                       backfaceVisibility: "hidden",
                       WebkitBackfaceVisibility: "hidden",
@@ -851,10 +850,10 @@ export const TasksSection = ({ onNavigate }) => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black border border-white/20 text-amber-200">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[12px] font-black border border-white/20 text-amber-200">
                         💡 Giải nghĩa chi tiết
                       </span>
-                      <span className="text-[11px] font-bold text-emerald-100/80">Mặt sau</span>
+                      <span className="text-[12px] font-bold text-emerald-100/80">Mặt sau</span>
                     </div>
 
                     <div className="my-auto py-4 text-center px-3 relative z-10 overflow-y-auto max-h-[150px]">
@@ -949,7 +948,7 @@ export const TasksSection = ({ onNavigate }) => {
             <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center text-sm shrink-0">
               <i className={`bi ${toastMessage.type === "error" ? "bi-exclamation-triangle-fill" : toastMessage.type === "info" ? "bi-info-circle-fill" : "bi-check2-circle"} text-base`}></i>
             </span>
-            <span className="text-xs font-black truncate leading-snug">
+            <span className="text-xs font-black break-words leading-snug">
               {toastMessage.message}
             </span>
           </div>
@@ -964,29 +963,24 @@ export const TasksSection = ({ onNavigate }) => {
 
       <PageHero
         title="Bài tập"
-        subtitle={`⚡ ${userXp} XP tích luỹ`}
+        subtitle={`${userXp} XP`}
         onBack={() => onNavigate && onNavigate("home")}
         action={
           <HeroButton icon="bi-stars" onClick={() => onNavigate && onNavigate("aihub")}>
-            Tạo từ AI
+            Tạo bằng AI
           </HeroButton>
         }
       />
 
       {/* 2. KHỐI THỬ THÁCH HÔM NAY */}
       <div className="hero-overlap card-soft p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span className={`px-2 py-0.5 rounded-md text-white font-black text-[11px] uppercase shrink-0 ${isAllDailyDone ? "bg-emerald-600" : "bg-[#0045ce]"}`}>
-              {isAllDailyDone ? "ĐÃ HOÀN THÀNH TẤT CẢ" : "THỬ THÁCH HÔM NAY"}
-            </span>
-            <span className="text-xs font-black text-slate-800 truncate" title={todaySubject}>
-              {todaySubject}
-            </span>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="m-0 text-[13px] text-slate-600">Bài hôm nay</p>
+            <h3 className="m-0 mt-0.5 text-[16px] font-bold leading-snug text-slate-900 wrap-name">{todaySubject}</h3>
           </div>
-
-          <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 shrink-0">
-            <i className="bi bi-fire text-amber-500"></i> {isAllDailyDone ? "Đã nhận +20 XP" : "+20 XP"}
+          <span className="text-[13px] font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 shrink-0">
+            {isAllDailyDone ? "Đã nhận 20 XP" : "+20 XP"}
           </span>
         </div>
 
@@ -997,10 +991,10 @@ export const TasksSection = ({ onNavigate }) => {
             </div>
             <div className="flex-1">
               <h5 className="text-xs font-black text-slate-900 m-0 leading-tight">
-                Tuyệt vời! Bạn đã hoàn thành toàn bộ bài tập hôm nay!
+                Bạn đã làm xong bài hôm nay!
               </h5>
-              <p className="text-[11px] text-slate-500 m-0 mt-0.5">
-                Cả trắc nghiệm và thẻ nhớ đều đã xong. Quay lại vào ngày mai nhé!
+              <p className="text-[12px] text-slate-500 m-0 mt-0.5">
+                Hẹn bạn ngày mai nhé.
               </p>
             </div>
           </div>
@@ -1008,19 +1002,10 @@ export const TasksSection = ({ onNavigate }) => {
           <div className="space-y-2">
             {todayQuizTask && (
               <div className="bg-white rounded-2xl p-2.5 border border-blue-100 flex items-center justify-between gap-2 shadow-2xs">
-                <div className="truncate flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5">
-                    <span className="text-[11px] text-[#0045ce] font-extrabold block">
-                      Đề trắc nghiệm ({todayQuizTask.resultData?.length || 4} câu)
-                    </span>
-                    {completedQuizDate && (
-                      <span className="inline-flex items-center shrink-0 whitespace-nowrap rounded-md bg-emerald-50 text-[#047857] border border-emerald-200 text-[11px] font-extrabold px-1.5 py-0.5 leading-tight">
-                        ✓ Đã xong (+10 XP)
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-black text-slate-900 m-0 truncate">
-                    {todayQuizTask.docName}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-bold text-slate-900 m-0">Trắc nghiệm</p>
+                  <p className={`text-[13px] m-0 ${completedQuizDate ? "text-emerald-700 font-semibold" : "text-slate-600"}`}>
+                    {completedQuizDate ? "✓ Đã xong" : `${todayQuizTask.resultData?.length || 4} câu`}
                   </p>
                 </div>
 
@@ -1036,7 +1021,7 @@ export const TasksSection = ({ onNavigate }) => {
                     onClick={() => openStudy(todayQuizTask)}
                     className="px-3.5 py-1.5 bg-[#0045ce] text-white rounded-xl text-xs font-black border-0 shadow-sm active:scale-95 transition cursor-pointer shrink-0 flex items-center gap-1"
                   >
-                    Vào thi ngay <i className="bi bi-arrow-right-short text-base leading-none"></i>
+                    Làm bài <i className="bi bi-arrow-right-short text-base leading-none"></i>
                   </button>
                 )}
               </div>
@@ -1044,19 +1029,10 @@ export const TasksSection = ({ onNavigate }) => {
 
             {todayFlashTask && (
               <div className="bg-white rounded-2xl p-2.5 border border-emerald-100 flex items-center justify-between gap-2 shadow-2xs">
-                <div className="truncate flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5">
-                    <span className="text-[11px] text-emerald-600 font-extrabold block">
-                      Bộ thẻ nhớ ({todayFlashTask.resultData?.length || 4} thẻ)
-                    </span>
-                    {completedFlashDate && (
-                      <span className="inline-flex items-center shrink-0 whitespace-nowrap rounded-md bg-emerald-50 text-[#047857] border border-emerald-200 text-[11px] font-extrabold px-1.5 py-0.5 leading-tight">
-                        ✓ Đã xong (+10 XP)
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-black text-slate-900 m-0 truncate">
-                    {todayFlashTask.docName}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-bold text-slate-900 m-0">Thẻ ghi nhớ</p>
+                  <p className={`text-[13px] m-0 ${completedFlashDate ? "text-emerald-700 font-semibold" : "text-slate-600"}`}>
+                    {completedFlashDate ? "✓ Đã xong" : `${todayFlashTask.resultData?.length || 4} thẻ`}
                   </p>
                 </div>
 
@@ -1082,13 +1058,12 @@ export const TasksSection = ({ onNavigate }) => {
           <div className="py-3 bg-white rounded-2xl border border-blue-100 text-center text-xs font-bold text-slate-600 flex flex-col items-center justify-center gap-2 shadow-2xs">
             <div className="flex items-center gap-2">
               <span className="spinner-border spinner-border-sm text-[#0045ce]"></span>
-              <span>Đang lấy câu hỏi...</span>
+              <span>Đang chuẩn bị câu hỏi…</span>
             </div>
-            <span className="text-[11px] font-normal text-slate-500">Ưu tiên quét tìm tài liệu trong Thư viện số</span>
           </div>
         ) : (
           <div className="bg-white rounded-2xl p-2.5 border border-blue-100 flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-500 font-medium truncate">Chưa có bài tập hôm nay.</span>
+            <span className="text-[13px] text-slate-600 font-medium">Chưa có bài hôm nay.</span>
             <button
               onClick={() => generateDailyQuizAndFlash(todaySubject)}
               className="px-3 py-1.5 bg-[#0045ce] text-white rounded-xl text-xs font-black border-0 active:scale-95 transition cursor-pointer shadow-xs flex items-center gap-1 shrink-0"
@@ -1104,7 +1079,7 @@ export const TasksSection = ({ onNavigate }) => {
         {[
           { id: "all", label: "Tất cả", icon: "bi-grid-fill" },
           { id: "quiz", label: "Trắc nghiệm", icon: "bi-journal-check" },
-          { id: "flashcard", label: "Flashcards", icon: "bi-card-text" },
+          { id: "flashcard", label: "Thẻ ghi nhớ", icon: "bi-card-text" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1115,39 +1090,27 @@ export const TasksSection = ({ onNavigate }) => {
                 : "bg-transparent text-slate-600 hover:text-slate-900"
             }`}
           >
-            <i className={`bi ${tab.icon}`}></i> {tab.label}
+            {tab.label}
           </button>
         ))}
       </div>
 
       {/* 4. Chọn môn học theo lộ trình */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-        <button
-          onClick={() => setSelectedSubject("all")}
-          className={`px-3 py-1 rounded-full text-xs font-black border transition shrink-0 cursor-pointer ${
-            selectedSubject === "all"
-              ? "bg-[#0045ce] text-white border-[#0045ce]"
-              : "bg-white text-slate-600 border-slate-200"
-          }`}
-        >
-          Tất cả môn
-        </button>
-        {(userProfile?.subjects || ["Hệ cơ sở dữ liệu đa phương tiện"])
+      <select
+        value={selectedSubject}
+        onChange={(e) => setSelectedSubject(e.target.value)}
+        aria-label="Chọn môn học"
+        className="w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800"
+      >
+        <option value="all">Tất cả môn</option>
+        {(userProfile?.subjects || [])
           .filter((s) => s && s !== "undefined" && String(s).trim() !== "")
           .map((sub, idx) => (
-            <button
-              key={idx}
-              onClick={() => setSelectedSubject(sub)}
-              className={`px-3 py-1 rounded-full text-xs font-black border transition shrink-0 cursor-pointer ${
-                selectedSubject === sub
-                  ? "bg-[#0045ce] text-white border-[#0045ce] shadow-2xs"
-                  : "bg-white text-slate-600 border-slate-200"
-              }`}
-            >
+            <option key={idx} value={sub}>
               {sub}
-            </button>
+            </option>
           ))}
-      </div>
+      </select>
 
       {/* 5. Danh sách bài tập đã lưu */}
       <div className="space-y-2.5">
@@ -1155,9 +1118,11 @@ export const TasksSection = ({ onNavigate }) => {
           <h4 className="text-xs font-black text-slate-900 m-0 flex items-center gap-1.5">
             <i className="bi bi-bookmark-check-fill text-[#0045ce]"></i> Bài tập đã lưu ({allSavedTasks.length})
           </h4>
-          <span className="text-[11px] text-slate-500 font-medium">
-            Trang {currentPage} / {totalPages}
-          </span>
+          {totalPages > 1 && (
+            <span className="text-[13px] text-slate-600">
+              Trang {currentPage}/{totalPages}
+            </span>
+          )}
         </div>
 
         {allSavedTasks.length === 0 ? (
@@ -1165,9 +1130,9 @@ export const TasksSection = ({ onNavigate }) => {
             <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-xl mx-auto mb-2">
               <i className="bi bi-journal-bookmark"></i>
             </div>
-            <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có bài tập lưu trữ</h6>
+            <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có bài đã lưu</h6>
             <p className="text-xs text-slate-500 mb-0">
-              Làm bài tập hàng ngày hoặc tạo từ AI rồi bấm <b>"Lưu bài"</b> để đưa vào đây.
+              Bấm <b>Lưu bài</b> khi làm bài để ôn lại ở đây.
             </p>
           </div>
         ) : (
@@ -1178,9 +1143,9 @@ export const TasksSection = ({ onNavigate }) => {
                 <div
                   key={task.id}
                   onClick={() => openStudy(task)}
-                  className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between gap-3 hover:border-blue-300 transition cursor-pointer"
+                  className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs flex flex-col gap-2 hover:border-blue-300 transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 overflow-hidden flex-1">
+                  <div className="flex items-start gap-2.5">
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0 border ${
                         isQuiz
@@ -1190,34 +1155,24 @@ export const TasksSection = ({ onNavigate }) => {
                     >
                       <i className={`bi ${isQuiz ? "bi-patch-question-fill" : "bi-card-text"}`}></i>
                     </div>
-                    <div className="truncate flex-1">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className={`px-2 py-0.2 rounded text-[11px] font-black uppercase ${isQuiz ? "bg-blue-100 text-[#0045ce]" : "bg-emerald-100 text-emerald-700"}`}>
-                          {isQuiz ? "Trắc nghiệm" : "Flashcard"}
-                        </span>
-                        <span className="text-[11px] text-slate-500 font-bold">
-                          {task.time || "Đã lưu"}
-                        </span>
-                      </div>
-                      <h4 className="text-xs font-black text-slate-900 m-0 truncate">
-                        {task.docName || "Bài tập ôn tập"}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 font-medium m-0 mt-0.5 truncate">
-                        Nguồn: <b className="text-slate-700">{task.source || "Tự động"}</b>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-[15px] leading-snug font-bold text-slate-900 m-0 wrap-name">{task.docName || "Bài ôn tập"}</h4>
+                      <p className="text-[13px] text-slate-600 m-0 mt-0.5">
+                        {isQuiz ? "Trắc nghiệm" : "Thẻ ghi nhớ"}{task.time ? ` · ${task.time}` : ""}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => openStudy(task)}
-                      className="px-3 py-1.5 bg-[#0045ce] text-white rounded-full text-[11px] font-black border-0 active:scale-95 transition cursor-pointer shadow-xs"
+                      className="px-4 py-1.5 bg-[#0045ce] text-white rounded-xl text-[13px] font-bold border-0 active:scale-95 transition cursor-pointer shadow-xs"
                     >
                       Luyện lại
                     </button>
                     <button
                       onClick={(e) => handleDeleteSaved(e, task.id)}
-                      className="tap-target w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
+                      className="tap-target w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border-0 cursor-pointer"
                       aria-label="Bỏ lưu khỏi danh sách" title="Bỏ lưu khỏi danh sách"
                     >
                       <i className="bi bi-trash3"></i>

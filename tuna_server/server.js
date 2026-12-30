@@ -30,7 +30,7 @@ const pool = require('./config/db');
 // Trong khối IIFE tự động kiểm tra CSDL ở server.js:
 (async () => {
   try {
-    await pool.query(`
+    await pool.platform.query(`
       ALTER TABLE users 
       ADD COLUMN IF NOT EXISTS email VARCHAR(255),
       ADD COLUMN IF NOT EXISTS is_locked BOOLEAN DEFAULT FALSE,
@@ -56,17 +56,22 @@ const pool = require('./config/db');
 
 // [A4] Bảng ảnh đại diện (chạy riêng để lỗi ở khối trên không chặn khối này và ngược lại)
 require('./config/migrations')
-  .ensureAvatarSchema(pool)
+  .ensureAvatarSchema(pool.platform)
   .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] avatar:', err.message));
+
+// [CHAT-PRIV1] Cột is_anonymous của tin nhắn cộng đồng
+require('./config/migrations')
+  .ensureCommunitySchema(pool.platform)
+  .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] community:', err.message));
 
 // [Q1] Ngân hàng câu hỏi theo đoạn tài liệu
 require('./config/migrations')
-  .ensureQuestionBankSchema(pool)
+  .ensureQuestionBankSchema(pool.platform)
   .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] question bank:', err.message));
 
 // [IDX1] Chỉ mục lịch sử làm bài + nhật ký token (chỉ tạo khi chưa có)
 require('./config/migrations')
-  .ensurePerformanceIndexes(pool)
+  .ensurePerformanceIndexes(pool.platform)
   .catch((err) => console.warn('⚠️ [PostgreSQL Schema Warning] indexes:', err.message));
 
 // Hàm kiểm tra nguồn gốc truy cập (CORS whitelist)
@@ -268,6 +273,19 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-  console.log(`🚀 Tuna Server đang chạy mượt mà tại port ${PORT}`);
-});
+// [MT-A2] CSDL chưa có lớp chặn theo trường thì không khởi động (Render giữ bản đang chạy).
+// Chỉ mất mạng tới CSDL thì vẫn mở cổng như trước, từng truy vấn sẽ tự báo lỗi.
+pool.schoolSetupProblem()
+  .catch((err) => {
+    console.warn('⚠️ [MT-A2] Chưa kiểm tra được CSDL:', err.message);
+    return null;
+  })
+  .then((problem) => {
+    if (problem) {
+      console.error(`❌ [MT-A2] CSDL chưa sẵn sàng cho bản server này: ${problem}. Hãy chạy scripts/a2_tach_du_lieu.sql rồi khởi động lại.`);
+      process.exit(1);
+    }
+    server.listen(PORT, () => {
+      console.log(`🚀 Tuna Server đang chạy mượt mà tại port ${PORT}`);
+    });
+  });

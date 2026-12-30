@@ -7,6 +7,9 @@ import { API_BASE } from "../../config";
 import { getDaily } from "../../services/dailyProgress";
 import { useBackLayer } from "../../services/backStack";
 
+// [UX-SV1] "Phòng máy A3" giữ nguyên, "C201" -> "Phòng C201" (trước đây ra "Phòng Phòng máy A3")
+const roomLabel = (r) => (!r ? "" : /^\s*phòng/i.test(r) ? r : `Phòng ${r}`);
+
 export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOpenScheduleModal }) => {
   const getLocalDateString = (d = new Date()) => {
     const year = d.getFullYear();
@@ -380,13 +383,13 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             <span className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center text-xs shrink-0">
               <i className={`bi ${toastMessage.type === "error" ? "bi-exclamation-circle-fill" : "bi-check2"} text-sm`}></i>
             </span>
-            <span className="text-xs font-bold truncate leading-tight">
+            <span className="text-xs font-bold break-words leading-tight">
               {toastMessage.message}
             </span>
           </div>
           <button
             onClick={() => setToastMessage(null)} aria-label="Đóng thông báo"
-            className="tap-target w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2 text-[10px]"
+            className="tap-target w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center border-0 cursor-pointer shrink-0 ml-2 text-[12px]"
           >
             ✕
           </button>
@@ -394,8 +397,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
       )}
 
       <PageHero
-        title="Lịch trình tự học"
-        subtitle={`${academicProfile?.major || "Hệ Thống Thông Tin"} · ${targetGoalName}`}
+        title="Lịch tự học"
+        subtitle={targetGoalName}
         onBack={onBack}
         action={
           <button
@@ -422,7 +425,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             ) : (
               <i className="bi bi-magic" aria-hidden="true"></i>
             )}
-            Tối ưu lộ trình
+            Tự xếp lịch
           </button>
         </div>
       </PageHero>
@@ -433,16 +436,16 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
           <div className="flex items-center justify-between px-1 mb-2">
             <button
               onClick={() => handleShiftWeek(-1)} aria-label="Tuần trước"
-              className="tap-target w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
+              className="tap-target w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
             >
               <i className="bi bi-chevron-left text-xs"></i>
             </button>
-            <span className="text-[11.5px] font-black text-slate-700">
+            <span className="text-[12px] font-black text-slate-700">
               Tuần {startDateStr.split("-").reverse().slice(0, 2).join("/")} – {endDateStr.split("-").reverse().slice(0, 2).join("/")}
             </span>
             <button
               onClick={() => handleShiftWeek(1)} aria-label="Tuần sau"
-              className="tap-target w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
+              className="tap-target w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center border-0 text-slate-500 active:scale-95 cursor-pointer hover:bg-slate-200"
             >
               <i className="bi bi-chevron-right text-xs"></i>
             </button>
@@ -467,7 +470,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                       : "hover:bg-slate-50 text-slate-700"
                   }`}
                 >
-                  <span className={`text-[11px] font-bold mb-0.5 ${isSelected ? "text-blue-100" : isSunday ? "text-rose-500" : "text-slate-500"}`}>
+                  <span className={`text-[12px] font-bold mb-0.5 ${isSelected ? "text-blue-100" : isSunday ? "text-rose-500" : "text-slate-500"}`}>
                     {isSunday ? "CN" : `T${d.getDay() + 1}`}
                   </span>
                   <span className="text-[13px] font-black leading-none">{d.getDate()}</span>
@@ -489,20 +492,20 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
               {getDayName(new Date(selectedDayKey.replace(/-/g, "/")))}, {selectedDayKey.split("-").reverse().join("/")}
             </h4>
             {selectedDayKey === todayStr && (
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[12px] font-black">
                 Hôm nay
               </span>
             )}
           </div>
           <span className="text-xs font-bold text-slate-500">
-            {dayScheduleData.totalCount} ca học
+            {dayScheduleData.totalCount} ca
           </span>
         </div>
 
         {loading ? (
           <div className="py-12 text-center text-xs font-bold text-slate-500">
             <span className="spinner-border spinner-border-sm text-[#0045ce] me-2"></span>
-            Đang tải dữ liệu ca học...
+            Đang tải ca học…
           </div>
         ) : dayScheduleData.totalCount === 0 ? (
           <div className="bg-white rounded-2xl p-6 text-center border border-slate-200/80 shadow-2xs space-y-3">
@@ -510,16 +513,16 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
               <i className="bi bi-calendar-check"></i>
             </div>
             <div>
-              <h5 className="text-xs font-black text-slate-800 m-0">Không có ca học nào trong ngày</h5>
+              <h5 className="text-xs font-black text-slate-800 m-0">Ngày này chưa có ca học</h5>
               <p className="text-xs text-slate-500 m-0 mt-0.5">
-                Bấm "Tối ưu WRR" để tự động xếp lịch tự học cho cả tháng.
+                Để TUNA xếp lịch tự học cho cả tháng nhé.
               </p>
             </div>
             <button
               onClick={() => handleTriggerWRRPlan(false)}
               className="px-4 py-2 bg-[#0045ce] hover:bg-blue-700 text-white rounded-xl text-xs font-bold border-0 cursor-pointer active:scale-95 transition"
             >
-              Chạy thuật toán WRR
+              Xếp lịch cho tôi
             </button>
           </div>
         ) : (
@@ -527,8 +530,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             {/* 3.1. Lớp học chính khóa */}
             {dayScheduleData.classes.length > 0 && (
               <div className="space-y-2">
-                <span className="text-[11px] font-black text-blue-700 uppercase px-1 flex items-center gap-1">
-                  <i className="bi bi-building"></i> Lớp học chính khóa
+                <span className="text-[13px] font-bold text-slate-700 px-1 flex items-center gap-1.5">
+                  <i className="bi bi-building text-[#0045ce]"></i> Lên lớp
                 </span>
 
                 {dayScheduleData.classes.map((item) => (
@@ -537,20 +540,13 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                     onClick={onOpenScheduleModal}
                     className="bg-white rounded-2xl p-3 shadow-xs border border-slate-200/80 border-l-[4px] border-l-[#0045ce] flex items-center justify-between cursor-pointer hover:border-blue-300 transition"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 bg-blue-50 text-[#0045ce] font-black text-[11px] rounded-md">
-                          {item.category === "exam" ? "Lịch thi" : "Chính khóa"}
-                        </span>
-                        <span className="text-xs font-bold text-slate-500">
-                          {item.time || "07:30 - 09:50"}
-                        </span>
-                      </div>
-                      <h5 className="font-black text-xs text-slate-900 m-0">
+                    <div className="min-w-0">
+                      <h5 className="font-bold text-[15px] leading-snug text-slate-900 m-0 wrap-name">
                         {item.title}
+                        {item.category === "exam" && <span className="chip-tuna ms-1.5 !bg-amber-50 !text-amber-800">Thi</span>}
                       </h5>
-                      <p className="text-xs text-slate-500 m-0">
-                        Phòng {item.room || "C201"} • {item.teacher || "Giảng viên bộ môn"}
+                      <p className="text-[13px] text-slate-600 m-0 mt-0.5">
+                        {[item.time, roomLabel(item.room)].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <i className="bi bi-chevron-right text-slate-300 text-xs"></i>
@@ -562,8 +558,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
             {/* 3.2. Ca tự học: GIAO DIỆN TỐI GIẢN CHỐNG TRÀN CHỮ */}
             {dayScheduleData.tasks.length > 0 && (
               <div className="space-y-2">
-                <span className="text-[11px] font-black text-slate-500 uppercase px-1 flex items-center gap-1">
-                  <i className="bi bi-lightning-charge-fill text-amber-500"></i> Ca rèn luyện trong ngày
+                <span className="text-[13px] font-bold text-slate-700 px-1 flex items-center gap-1.5">
+                  <i className="bi bi-lightning-charge-fill text-amber-500"></i> Tự học
                 </span>
 
                 {dayScheduleData.tasks.map((task) => {
@@ -577,48 +573,25 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                       onClick={() => setViewingDetailTask(task)}
                       className="bg-white rounded-2xl p-3.5 shadow-xs border border-slate-200/80 hover:border-blue-300 active:scale-[0.99] transition cursor-pointer flex flex-col gap-2 relative overflow-hidden"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`px-2 py-0.5 font-black text-[11px] rounded-md shrink-0 whitespace-nowrap ${
-                            isDone
-                              ? "bg-emerald-50 text-emerald-700"
-                              : isDoc
-                              ? "bg-amber-50 text-amber-700"
-                              : isQuiz
-                              ? "bg-indigo-50 text-indigo-700"
-                              : "bg-purple-50 text-purple-700"
-                          }`}
-                        >
-                          {isDone ? "✓ Hoàn thành" : isDoc ? "Tài liệu" : isQuiz ? "Luyện đề" : "Flashcard"}
-                        </span>
-
-                        <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md truncate max-w-[170px] text-right">
-                          {task.subject}
-                        </span>
-                      </div>
-
                       <div>
-                        <h5 className="font-black text-[13.5px] text-slate-900 m-0 leading-snug line-clamp-2">
-                          {task.title}
-                        </h5>
+                        <h5 className="font-bold text-[15px] text-slate-900 m-0 leading-snug wrap-name">{task.title}</h5>
+                        <p className={`text-[13px] m-0 mt-0.5 ${isDone ? "text-emerald-700 font-semibold" : "text-slate-600"}`}>
+                          {isDone ? "✓ Đã xong" : `${task.time_slot || task.timeSlot || "Trong ngày"} · ${task.duration_minutes || task.durationMinutes || 15} phút`}
+                        </p>
                       </div>
 
-                      <div 
-                        className="flex items-center justify-between pt-2 border-t border-slate-100" 
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span 
+                      <div className="flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
                           onClick={() => setViewingDetailTask(task)}
-                          className="text-xs font-bold text-blue-600 flex items-center gap-1 cursor-pointer hover:underline"
+                          className="press h-10 px-1 border-0 bg-transparent text-[13px] font-bold text-[#0045ce]"
                         >
-                          <span>Xem chi tiết</span>
-                          <i className="bi bi-info-circle text-[11px]"></i>
-                        </span>
-
+                          Chi tiết
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleTaskAction(task)}
-                          className={`h-7 px-3.5 rounded-lg text-xs font-black border-0 cursor-pointer active:scale-95 transition flex items-center gap-1 shadow-xs whitespace-nowrap ${
+                          className={`h-10 px-4 rounded-xl text-[13px] font-bold border-0 cursor-pointer active:scale-95 transition flex items-center gap-1 shadow-xs whitespace-nowrap ${
                             isDone
                               ? "bg-slate-100 text-slate-500"
                               : isDoc
@@ -626,8 +599,8 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                               : "bg-[#0045ce] hover:bg-blue-700 text-white"
                           }`}
                         >
-                          <span>{isDone ? "Xem lại" : isDoc ? "Đọc bài" : "Luyện ngay"}</span>
-                          <i className="bi bi-chevron-right text-[11px]"></i>
+                          <span>{isDone ? "Xem lại" : isDoc ? "Đọc bài" : isQuiz ? "Làm bài" : "Lật thẻ"}</span>
+                          <i className="bi bi-chevron-right text-[12px]"></i>
                         </button>
                       </div>
                     </div>
@@ -646,17 +619,17 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
           onClick={() => setViewingDetailTask(null)}
         >
           <div 
-            className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-3xl p-[20px] w-full max-w-sm shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <span className="px-2.5 py-1 bg-blue-50 text-[#0045ce] text-xs font-black rounded-lg">
-                Chi Tiết Ca Rèn Luyện
+                Chi tiết ca học
               </span>
               <button
                 type="button"
                 onClick={() => setViewingDetailTask(null)} aria-label="Đóng"
-                className="tap-target w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer text-xs"
+                className="tap-target w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer text-xs"
               >
                 ✕
               </button>
@@ -664,14 +637,14 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
 
             <div className="py-3.5 space-y-3">
               <div>
-                <span className="text-[11px] font-black uppercase text-slate-500 tracking-wider block mb-0.5">Môn học</span>
+                <span className="text-[12px] font-bold text-slate-500 block mb-0.5">Môn học</span>
                 <span className="text-xs font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md inline-block">
                   {viewingDetailTask.subject}
                 </span>
               </div>
 
               <div>
-                <span className="text-[11px] font-black uppercase text-slate-500 tracking-wider block mb-0.5">Nội dung nhiệm vụ</span>
+                <span className="text-[12px] font-bold text-slate-500 block mb-0.5">Nội dung</span>
                 <h4 className="text-sm font-black text-slate-900 m-0 leading-snug">
                   {viewingDetailTask.title}
                 </h4>
@@ -679,14 +652,14 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
 
               <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                 <div>
-                  <span className="text-[11px] font-bold text-slate-500 block">Khung giờ</span>
+                  <span className="text-[12px] font-bold text-slate-500 block">Khung giờ</span>
                   <span className="text-xs font-black text-slate-700">
                     <i className="bi bi-clock me-1 text-slate-500"></i>
                     {viewingDetailTask.time_slot || viewingDetailTask.timeSlot || "19:30 - 20:15"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] font-bold text-slate-500 block">Thời lượng</span>
+                  <span className="text-[12px] font-bold text-slate-500 block">Thời lượng</span>
                   <span className="text-xs font-black text-slate-700">
                     <i className="bi bi-hourglass-split me-1 text-slate-500"></i>
                     {viewingDetailTask.duration_minutes || viewingDetailTask.durationMinutes || 15} phút
@@ -696,7 +669,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
 
               {viewingDetailTask.description && (
                 <div>
-                  <span className="text-[11px] font-black uppercase text-slate-500 tracking-wider block mb-1">Mô tả & Hướng dẫn</span>
+                  <span className="text-[12px] font-bold text-slate-500 block mb-1">Hướng dẫn</span>
                   <p className="text-xs text-slate-600 m-0 bg-slate-50 p-2.5 rounded-xl border border-slate-100 leading-relaxed font-medium">
                     {viewingDetailTask.description}
                   </p>
@@ -712,7 +685,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   setViewingDetailTask(null);
                   handleOpenEdit(e, t);
                 }}
-                className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border-0 cursor-pointer flex items-center justify-center gap-1"
+                className="h-10 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border-0 cursor-pointer flex items-center justify-center gap-1"
                 aria-label="Chỉnh sửa" title="Chỉnh sửa"
               >
                 <i className="bi bi-pencil"></i>
@@ -724,7 +697,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                 onClick={(e) => handleDeleteItem(e, viewingDetailTask.id)}
                 disabled={busyAction === "delete"}
                 aria-label="Xóa ca học"
-                className="h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border-0 cursor-pointer flex items-center justify-center gap-1"
+                className="h-10 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border-0 cursor-pointer flex items-center justify-center gap-1"
                 title="Xóa"
               >
                 {busyAction === "delete" ? <span className="spinner-border spinner-border-sm" aria-hidden="true"></span> : <i className="bi bi-trash3"></i>}
@@ -738,9 +711,9 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   setViewingDetailTask(null);
                   handleTaskAction(t);
                 }}
-                className="flex-1 h-9 rounded-xl bg-[#0045ce] hover:bg-blue-700 text-white font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
+                className="flex-1 h-10 rounded-xl bg-[#0045ce] hover:bg-blue-700 text-white font-black text-xs border-0 cursor-pointer shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5"
               >
-                <span>Thực hiện ngay</span>
+                <span>Bắt đầu</span>
                 <i className="bi bi-arrow-right-short text-base leading-none"></i>
               </button>
             </div>
@@ -751,14 +724,14 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
       {/* 5. MODAL THÊM / SỬA CA HỌC */}
       {showItemModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-sm shadow-xl border border-slate-100 animate-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl p-[20px] w-full max-w-sm shadow-xl border border-slate-100 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between mb-3 border-b pb-2">
               <h4 className="font-black text-sm text-slate-900 m-0">
-                {editingItem ? "Chỉnh Sửa Ca Học" : "Thêm Ca Học Mới"}
+                {editingItem ? "Sửa ca học" : "Thêm ca học"}
               </h4>
               <button
                 onClick={() => setShowItemModal(false)} aria-label="Đóng"
-                className="tap-target w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                className="tap-target w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center border-0 text-slate-500 hover:bg-slate-200 cursor-pointer"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>
@@ -766,13 +739,13 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
 
             <form onSubmit={handleSaveItem} className="space-y-3 text-xs font-bold text-slate-700">
               <div>
-                <label className="block mb-1 text-xs">Tiêu đề ca học / bài tập</label>
+                <label className="block mb-1 text-xs">Tên ca học</label>
                 <input
                   type="text"
                   required
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="Ví dụ: Ôn tập 10 câu trắc nghiệm..."
+                  placeholder="Ôn 10 câu trắc nghiệm"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs font-semibold"
                 />
               </div>
@@ -800,25 +773,25 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
               </div>
 
               <div>
-                <label className="block mb-1 text-xs">Hình thức rèn luyện</label>
+                <label className="block mb-1 text-xs">Cách học</label>
                 <select
                   value={formData.taskType}
                   onChange={(e) => setFormData({ ...formData, taskType: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs bg-white font-semibold"
                 >
-                  <option value="quiz">Luyện đề trắc nghiệm (Quiz)</option>
-                  <option value="doc_study">Nghiên cứu giáo trình (Tài liệu)</option>
-                  <option value="flashcard">Thẻ ghi nhớ (Flashcard)</option>
+                  <option value="quiz">Làm trắc nghiệm</option>
+                  <option value="doc_study">Đọc tài liệu</option>
+                  <option value="flashcard">Thẻ ghi nhớ</option>
                 </select>
               </div>
 
               <div>
-                <label className="block mb-1 text-xs">Mô tả chi tiết</label>
+                <label className="block mb-1 text-xs">Ghi chú</label>
                 <textarea
                   rows="2"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Ghi chú kiến thức hoặc mục tiêu..."
+                  placeholder="Mục tiêu của ca học"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-[#0045ce] text-xs font-semibold"
                 />
               </div>

@@ -318,7 +318,7 @@ export const AIHubSection = () => {
           };
           setTasks((prev) => [completedTask, ...prev.filter((t) => t.id !== taskId)]);
           await saveTaskToDB(completedTask);
-          showToast("Đã nạp nội dung thành công từ bộ nhớ đệm!");
+          showToast("Đã tạo xong");
           return;
         }
       }
@@ -580,7 +580,7 @@ export const AIHubSection = () => {
               <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center text-sm shrink-0">
                 <i className={`bi ${toastMessage.type === "error" ? "bi-exclamation-triangle-fill" : "bi-check2-circle"} text-base`}></i>
               </span>
-              <span className="text-xs font-black truncate leading-snug">
+              <span className="text-xs font-black break-words leading-snug">
                 {toastMessage.message}
               </span>
             </div>
@@ -603,11 +603,11 @@ export const AIHubSection = () => {
           {/* TẦNG 2: Cấp độ + Các nút chức năng */}
           <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2 border-t border-slate-50 pt-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="text-xs font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 truncate">
-                Cấp độ: <b className="text-[#0045ce]">{activeTask.config?.difficulty || "Căn bản"}</b>
+              <span className="text-xs font-bold text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">
+                Độ khó: <b className="text-[#0045ce]">{activeTask.config?.difficulty || "Căn bản"}</b>
               </span>
               {isSavedBadge && (
-                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[11px] border border-emerald-200 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[12px] border border-emerald-200 shrink-0">
                   ✓ Đã lưu
                 </span>
               )}
@@ -639,7 +639,7 @@ export const AIHubSection = () => {
                   >
                     <i className="bi bi-arrow-repeat text-[#0045ce]"></i>
                     <span>Làm lại</span>
-                    <i className="bi bi-chevron-down text-[11px] text-slate-500"></i>
+                    <i className="bi bi-chevron-down text-[12px] text-slate-500"></i>
                   </button>
 
                   {showRestartMenu && (
@@ -673,7 +673,7 @@ export const AIHubSection = () => {
             <div className="d-flex flex-column gap-3">
               <div className="card border-0 shadow-xs rounded-4 p-3 bg-white border border-blue-100">
                 <div className="d-flex justify-content-between small fw-bold mb-2">
-                  <span className="text-slate-600 font-bold" style={{ fontSize: "11px" }}>
+                  <span className="text-slate-600 font-bold" style={{ fontSize: "12px" }}>
                     Tiến độ: {answeredCount}/{currentQuestions.length} câu
                   </span>
                   <span className="text-[#0045ce] fw-black">{progressPercent}%</span>
@@ -689,11 +689,11 @@ export const AIHubSection = () => {
 
               {answeredCount === currentQuestions.length && currentQuestions.length > 0 && (
                 <div className="card border-0 rounded-4 p-4 text-center text-white bg-gradient-to-r from-[#0045ce] to-indigo-700 shadow-lg">
-                  <p className="small text-uppercase fw-extrabold mb-1 tracking-wider text-blue-100" style={{ fontSize: "11px" }}>Kết quả ôn tập</p>
+                  <p className="small fw-bold mb-1 text-blue-100" style={{ fontSize: "12px" }}>Kết quả ôn tập</p>
                   <h3 className="fw-black mb-1 text-3xl">
                     {quizScore.correct}/{quizScore.total} ({quizScore.percent}%)
                   </h3>
-                  <p className="small mb-0 opacity-95 text-blue-100 font-medium" style={{ fontSize: "11.5px" }}>
+                  <p className="small mb-0 opacity-95 text-blue-100 font-medium" style={{ fontSize: "12px" }}>
                     {quizScore.percent >= 80
                       ? "🎉 Xuất sắc! Bạn nắm bài rất vững."
                       : "💪 Hãy đọc kĩ giải thích để củng cố kiến thức nhé!"}
@@ -709,10 +709,10 @@ export const AIHubSection = () => {
                 return (
                   <div key={idx} className="card border-0 shadow-xs rounded-4 p-3 mb-1 bg-white border border-slate-100">
                     <div className="d-flex align-items-start gap-2 mb-2.5">
-                      <span className="badge bg-[#0045ce] text-white rounded-pill px-2.5 py-1 fw-black shadow-xs" style={{ fontSize: "11px" }}>
+                      <span className="badge bg-[#0045ce] text-white rounded-pill px-2.5 py-1 fw-black shadow-xs" style={{ fontSize: "12px" }}>
                         Câu {idx + 1}
                       </span>
-                      <p className="fw-black text-slate-900 small mb-0 flex-grow-1 leading-snug">
+                      <p className="font-bold text-slate-900 text-[15px] mb-0 flex-grow-1 leading-snug">
                         {q.question}
                       </p>
                     </div>
@@ -746,8 +746,8 @@ export const AIHubSection = () => {
                                 recordQuizAttempt(activeTask.docName, isCorrect, q.id);
                               }
                             }}
-                            className={`w-100 text-start rounded-3 p-2.5 small font-bold transition border ${btnStyle}`}
-                            style={{ fontSize: "12px" }}
+                            className={`w-100 text-start rounded-3 p-2.5 font-semibold transition border ${btnStyle}`}
+                            style={{ fontSize: "14px", minHeight: 44 }}
                           >
                             {opt}
                           </button> 
@@ -756,7 +756,7 @@ export const AIHubSection = () => {
                     </div>
 
                     {hasAnswered && (
-                      <div className="alert bg-blue-50/90 text-blue-900 border border-blue-200 rounded-3 small mb-0 py-2 px-3 mt-1" style={{ fontSize: "11.5px" }}>
+                      <div className="alert bg-blue-50/90 text-blue-900 border border-blue-200 rounded-3 small mb-0 py-2 px-3 mt-1" style={{ fontSize: "12px" }}>
                         <i className="bi bi-lightbulb-fill text-amber-500 me-1"></i> <b>Giải thích:</b> {q.explain}
                       </div>
                     )}
@@ -790,10 +790,10 @@ export const AIHubSection = () => {
             <div className="d-flex flex-column gap-3.5 pt-1 select-none">
               <div className="card border-0 shadow-xs rounded-4 p-3 bg-white border border-emerald-100">
                 <div className="d-flex justify-content-between align-items-center mb-2">
-                  <span className="small text-slate-700 fw-bold" style={{ fontSize: "11px" }}>
+                  <span className="small text-slate-700 fw-bold" style={{ fontSize: "12px" }}>
                     Tiến trình: <b className="text-emerald-700 font-black">{activeCardIndex + 1}</b> / {currentCards.length} thẻ
                   </span>
-                  <span className="badge bg-emerald-600 text-white rounded-pill px-3 py-1 fw-black shadow-xs" style={{ fontSize: "11px" }}>
+                  <span className="badge bg-emerald-600 text-white rounded-pill px-3 py-1 fw-black shadow-xs" style={{ fontSize: "12px" }}>
                     Đã thuộc: {masteredCards.size}
                   </span>
                 </div>
@@ -821,7 +821,7 @@ export const AIHubSection = () => {
                   }}
                 >
                   <div
-                    className="absolute inset-0 w-full h-full rounded-[28px] p-5 flex flex-col justify-between text-white overflow-hidden shadow-xl"
+                    className="absolute inset-0 w-full h-full rounded-[28px] p-[20px] flex flex-col justify-between text-white overflow-hidden shadow-xl"
                     style={{
                       backfaceVisibility: "hidden",
                       WebkitBackfaceVisibility: "hidden",
@@ -830,11 +830,11 @@ export const AIHubSection = () => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[12px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide">
                         📌 Thuật ngữ
                       </span>
                       {masteredCards.has(activeCardIndex) && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[11px] shadow-xs">
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[12px] shadow-xs">
                           ✓ Đã thuộc
                         </span>
                       )}
@@ -853,7 +853,7 @@ export const AIHubSection = () => {
                   </div>
 
                   <div
-                    className="absolute inset-0 w-full h-full rounded-[28px] p-5 flex flex-col justify-between text-white overflow-hidden shadow-xl"
+                    className="absolute inset-0 w-full h-full rounded-[28px] p-[20px] flex flex-col justify-between text-white overflow-hidden shadow-xl"
                     style={{
                       backfaceVisibility: "hidden",
                       WebkitBackfaceVisibility: "hidden",
@@ -863,10 +863,10 @@ export const AIHubSection = () => {
                     }}
                   >
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide text-amber-200">
+                      <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[12px] font-black flex items-center gap-1.5 border border-white/20 tracking-wide text-amber-200">
                         💡 Giải nghĩa chi tiết
                       </span>
-                      <span className="text-[11px] font-bold text-emerald-100/80">Mặt sau</span>
+                      <span className="text-[12px] font-bold text-emerald-100/80">Mặt sau</span>
                     </div>
 
                     <div className="my-auto py-4 text-center px-3 relative z-10 overflow-y-auto max-h-[150px]">
@@ -975,7 +975,7 @@ export const AIHubSection = () => {
             <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center text-sm shrink-0">
               <i className={`bi ${toastMessage.type === "error" ? "bi-exclamation-triangle-fill" : "bi-check2-circle"} text-base`}></i>
             </span>
-            <span className="text-xs font-black truncate leading-snug">
+            <span className="text-xs font-black break-words leading-snug">
               {toastMessage.message}
             </span>
           </div>
@@ -990,7 +990,7 @@ export const AIHubSection = () => {
 
       <PageHero
         title="AI Hub"
-        subtitle={`${documents.length} tài liệu · ${visibleTasks.length} tác vụ đã tạo`}
+        subtitle="Tạo bài ôn từ tài liệu của bạn"
       />
 
       {/* Nguồn tài liệu học tập */}
@@ -1000,8 +1000,8 @@ export const AIHubSection = () => {
             <span className="w-7 h-7 rounded-xl bg-blue-100 text-[#0045ce] flex items-center justify-center font-bold text-sm shrink-0">
               <i className="bi bi-folder2-open"></i>
             </span>
-            <h6 className="font-bold text-slate-900 m-0 text-sm truncate">
-              Tài liệu nguồn
+            <h6 className="font-bold text-slate-900 m-0 text-[15px]">
+              Chọn tài liệu
             </h6>
           </div>
 
@@ -1013,7 +1013,7 @@ export const AIHubSection = () => {
             {readingFile ? (
               <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
             ) : (
-              <i className="bi bi-plus-lg text-[11px]"></i>
+              <i className="bi bi-plus-lg text-[12px]"></i>
             )}
             <span>{readingFile ? "Đang đọc tệp…" : "Tải tệp"}</span>
             <input 
@@ -1056,11 +1056,11 @@ export const AIHubSection = () => {
                         <i className="bi bi-circle text-slate-500"></i>
                       )}
                     </div>
-                    <div className="text-truncate">
-                      <div className={`small fw-black text-truncate ${isSelected ? "text-[#0045ce]" : "text-slate-900"}`}>
+                    <div className="min-w-0">
+                      <div className={`text-[14px] leading-snug font-semibold wrap-name ${isSelected ? "text-[#0045ce]" : "text-slate-900"}`}>
                         {doc.name}
                       </div>
-                      <div className="text-slate-500 font-medium" style={{ fontSize: "11px" }}>
+                      <div className="text-slate-500 font-medium" style={{ fontSize: "12px" }}>
                         {doc.size} • {doc.date || "Vừa cập nhật"}
                       </div>
                     </div>
@@ -1117,14 +1117,14 @@ export const AIHubSection = () => {
         <div>
           <div className="d-flex align-items-center justify-content-between mb-2 px-1">
             <h6 className="fw-black text-slate-900 mb-0 d-flex align-items-center gap-1.5 text-xs">
-              <i className="bi bi-clock-history text-[#0045ce]"></i> Lịch sử tác vụ ({visibleTasks.length})
+              <i className="bi bi-clock-history text-[#0045ce]"></i> Đã tạo ({visibleTasks.length})
             </h6>
             <button
               onClick={handleClearAllHistory}
-              className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-0.5 fw-bold"
-              style={{ fontSize: "11px" }}
+              className="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold"
+              style={{ fontSize: "12px" }}
             >
-              Dọn dẹp lịch sử
+              Xóa hết
             </button>
           </div>
           <div className="d-flex flex-column gap-2">
@@ -1139,7 +1139,7 @@ export const AIHubSection = () => {
                 <div
                   key={task.id}
                   onClick={() => openStudyView(task)}
-                  className={`card border shadow-xs rounded-4 p-2.5 d-flex flex-row align-items-center justify-content-between bg-white ${
+                  className={`card border shadow-xs rounded-4 p-3 d-flex flex-column gap-2 bg-white ${
                     task.status === "done"
                       ? "border-emerald-300 cursor-pointer"
                       : task.status === "error"
@@ -1148,9 +1148,9 @@ export const AIHubSection = () => {
                   }`}
                   style={{ cursor: task.status === "done" ? "pointer" : "default" }}
                 >
-                  <div className="d-flex align-items-center gap-2.5 overflow-hidden flex-grow-1 me-2">
+                  <div className="d-flex align-items-start gap-2.5">
                     <div
-                      className="rounded-xl d-flex align-items-center justify-content-center bg-slate-100"
+                      className="rounded-xl flex-shrink-0 d-flex align-items-center justify-content-center bg-slate-100"
                       style={{ width: 36, height: 36 }}
                     >
                       {task.status === "loading" ? (
@@ -1161,61 +1161,48 @@ export const AIHubSection = () => {
                         <i className="bi bi-exclamation-circle-fill text-rose-600 fs-5"></i>
                       )}
                     </div>
-                    <div className="text-truncate">
-                      <p className="fw-black text-slate-900 mb-0 small text-truncate">
+                    <div className="min-w-0 flex-grow-1">
+                      <p className="font-bold text-slate-900 mb-0 text-[15px] leading-snug">
                         {tools.find((t) => t.id === task.featureId)?.title}
                       </p>
-                      <p className="text-slate-500 font-medium mb-0 text-truncate" style={{ fontSize: "11px" }}>
+                      <p className="text-slate-600 mb-0 text-[13px] wrap-name">
                         {task.status === "loading"
-                          ? "Đang xử lý nội dung..."
+                          ? "Đang tạo…"
                           : task.status === "done"
-                          ? `Tạo lúc ${task.time} • ${
-                              isSavedBadge 
-                                ? (isDocType ? "Đã lưu vào Tài liệu" : "Đã lưu vào Bài tập") 
-                                : "Chưa lưu"
-                            }`
+                          ? `${task.time}${isSavedBadge ? (isDocType ? " · Đã lưu vào Tài liệu" : " · Đã lưu vào Bài tập") : ""}`
                           : `Lỗi: ${task.errorMessage}`}
                       </p>
                     </div>
-                  </div>
-
-                  <div className="d-flex align-items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {task.status === "done" && (
-                      <>
-                        {!isSavedBadge ? (
-                          <button
-                            onClick={(e) => handleSaveItem(e, task)}
-                            className={`btn btn-sm rounded-pill px-2.5 py-1 fw-bold text-nowrap d-flex align-items-center gap-1 shadow-xs border-0 ${
-                              isDocType ? "btn-warning text-slate-900 bg-amber-400 hover:bg-amber-500" : "btn-primary bg-[#0045ce]"
-                            }`}
-                            style={{ fontSize: "11px" }}
-                          >
-                            <i className={`bi ${isDocType ? "bi-folder-plus" : "bi-bookmark-plus"}`}></i>
-                            <span>{isDocType ? "Lưu tài liệu" : "Lưu bài"}</span>
-                          </button>
-                        ) : (
-                          <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold text-nowrap" style={{ fontSize: "11px" }}>
-                            ✓ Đã lưu
-                          </span>
-                        )}
-
-                        <span
-                          onClick={() => openStudyView(task)}
-                          className="badge bg-[#0045ce] text-white rounded-pill px-2.5 py-1.5 fw-bold shadow-xs cursor-pointer text-nowrap"
-                          style={{ fontSize: "11px" }}
-                        >
-                          {isDocType ? "Xem nội dung →" : "Làm bài →"}
-                        </span>
-                      </>
-                    )}
                     <button
+                      type="button"
                       onClick={(e) => handleDeleteTaskFromHistory(e, task.id)}
-                      className="btn btn-sm btn-link text-slate-500 hover-text-danger p-1 border-0"
-                      aria-label="Xóa khỏi lịch sử" title="Xóa khỏi lịch sử"
+                      className="press w-10 h-10 flex-shrink-0 rounded-full border-0 bg-transparent text-slate-500 d-flex align-items-center justify-content-center"
+                      aria-label="Xóa khỏi danh sách"
                     >
-                      <i className="bi bi-x-lg"></i>
+                      <i className="bi bi-x-lg" aria-hidden="true"></i>
                     </button>
                   </div>
+
+                  {task.status === "done" && (
+                    <div className="d-flex justify-content-end gap-2" onClick={(e) => e.stopPropagation()}>
+                      {!isSavedBadge && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleSaveItem(e, task)}
+                          className="press h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-[13px] font-bold"
+                        >
+                          {isDocType ? "Lưu tài liệu" : "Lưu bài"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openStudyView(task)}
+                        className="press h-10 px-4 rounded-xl border-0 bg-[#0045ce] text-white text-[13px] font-bold"
+                      >
+                        {isDocType ? "Xem" : task.featureId === "flashcard" ? "Lật thẻ" : "Làm bài"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1238,11 +1225,11 @@ export const AIHubSection = () => {
 
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
               <h6 className="font-black text-slate-900 m-0 text-sm">
-                Tùy chỉnh {tools.find((t) => t.id === configModal)?.title}
+                {tools.find((t) => t.id === configModal)?.title}
               </h6>
               <button
                 onClick={() => setConfigModal(null)} aria-label="Đóng"
-                className="tap-target w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center border-0 text-slate-500 cursor-pointer transition"
+                className="tap-target w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center border-0 text-slate-500 cursor-pointer transition"
               >
                 <i className="bi bi-x-lg text-xs"></i>
               </button>
@@ -1252,8 +1239,8 @@ export const AIHubSection = () => {
               {(configModal === "quiz" || configModal === "flashcard") && (
                 <>
                   <div>
-                    <label className="font-extrabold text-slate-800 mb-1.5 block text-[11.5px]">
-                      Số lượng {configModal === "quiz" ? "câu hỏi" : "thẻ"}:
+                    <label className="font-extrabold text-slate-800 mb-1.5 block text-[12px]">
+                      Số {configModal === "quiz" ? "câu hỏi" : "thẻ"}
                     </label>
                     <div className="grid grid-cols-4 gap-1.5">
                       {[3, 5, 10, 15].map((num) => (
@@ -1274,8 +1261,8 @@ export const AIHubSection = () => {
                   </div>
 
                   <div>
-                    <label className="font-extrabold text-slate-800 mb-1.5 block text-[11.5px]">
-                      Mức độ chuyên sâu:
+                    <label className="font-extrabold text-slate-800 mb-1.5 block text-[12px]">
+                      Độ khó
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
                       {[
@@ -1295,7 +1282,7 @@ export const AIHubSection = () => {
                         >
                           <div className="font-black text-xs">{lvl.id}</div>
                           <div
-                            className={`text-[11px] mt-0.5 ${
+                            className={`text-[12px] mt-0.5 ${
                               difficulty === lvl.id ? "text-blue-100" : "text-slate-500"
                             }`}
                           >
@@ -1309,9 +1296,9 @@ export const AIHubSection = () => {
               )}
 
               {configModal === "summary" && (
-                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed text-[11.5px]">
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed text-[12px]">
                   <i className="bi bi-info-circle-fill text-amber-600 me-1"></i>
-                  Bản tóm tắt sẽ được tạo theo cấu trúc luận điểm chính và tự động lưu vào mục <b>Tài liệu</b> để bạn đọc lại bất cứ lúc nào.
+                  Bản tóm tắt nêu các ý chính và tự lưu vào mục <b>Tài liệu</b>.
                 </div>
               )}
 
@@ -1321,7 +1308,7 @@ export const AIHubSection = () => {
                 className="w-full py-3 bg-[#0045ce] hover:bg-blue-700 text-white font-black text-xs rounded-2xl shadow-md shadow-blue-500/25 mt-2 flex items-center justify-center gap-1.5 border-0 cursor-pointer active:scale-95 transition"
               >
                 <i className="bi bi-stars"></i>
-                <span>Chạy ngầm & Bắt đầu</span>
+                <span>Bắt đầu tạo</span>
               </button>
             </div>
           </div>

@@ -39,7 +39,7 @@ const syncAcademicCohorts = async (list) => {
     await pool
       .query(
         `INSERT INTO academic_cohorts (cohort_code, admission_year, is_active) VALUES ($1, $2, true)
-         ON CONFLICT (cohort_code) DO NOTHING`,
+         ON CONFLICT (school_id, cohort_code) DO NOTHING`,
         [c, admissionYearOf(c)]
       )
       .catch(() => {});

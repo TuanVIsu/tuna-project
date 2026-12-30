@@ -77,4 +77,178 @@ const ensurePerformanceIndexes = async (pool) => {
   return created;
 };
 
-module.exports = { ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes };
+// [CHAT-PRIV1] Cờ tin ẩn danh (chỉ THÊM cột). Tin cũ không có thông tin này nên nhận mặc định FALSE.
+const ensureCommunitySchema = (pool) =>
+  pool.query(`ALTER TABLE community_messages ADD COLUMN IF NOT EXISTS is_anonymous BOOLEAN NOT NULL DEFAULT FALSE`);
+
+// ---------------------------------------------------------------------------
+// [MT-A1] Nền tảng nhiều trường. KHÔNG tự chạy lúc server khởi động: chạy bằng scripts/migrate-schools.js sau khi sao lưu.
+// Chỉ THÊM bảng/cột/ràng buộc; dữ liệu hiện có thuộc trường số 1 (CTUT). Ràng buộc "không trùng toàn hệ thống" cũ
+// vẫn giữ vì code hiện tại còn dùng trong ON CONFLICT -> CHƯA thêm được trường thứ hai cho tới khi xong đợt A2, A3.
+// ---------------------------------------------------------------------------
+const FIRST_SCHOOL = { id: 1, code: 'CTUT', name: 'Trường Đại học Kỹ thuật - Công nghệ Cần Thơ', shortName: 'CTUT', domain: 'ctuet.edu.vn' };
+
+const SCHOOL_TABLES = [
+  'users', 'faculty_majors', 'academic_cohorts', 'curriculum_plans', 'schedules', 'admin_library_resources', 'questions',
+  'exam_tests', 'doc_index', 'chunk_texts', 'community_messages', 'admin_audit_logs', 'system_ai_settings', 'ai_tasks',
+];
+const CAMPUS_TABLES = ['users', 'schedules'];
+// [bảng, tên ràng buộc, các cột không được trùng trong cùng một trường]
+const SCHOOL_UNIQUES = [
+  ['users', 'users_school_student_code_key', ['student_code']],
+  ['faculty_majors', 'faculty_majors_school_code_key', ['major_code']],
+  ['faculty_majors', 'faculty_majors_school_name_key', ['major_name']],
+  ['academic_cohorts', 'academic_cohorts_school_code_key', ['cohort_code']],
+  ['curriculum_plans', 'curriculum_plans_school_record_key', ['class_name', 'cohort', 'semester_index', 'subject_code']],
+  ['questions', 'questions_school_content_key', ['subject', 'question']],
+  ['chunk_texts', 'chunk_texts_school_hash_key', ['chunk_hash']],
+];
+
+const hasConstraint = async (db, table, name) =>
+  (await db.query(`SELECT 1 FROM pg_constraint WHERE conname = $1 AND conrelid = to_regclass($2)`, [name, `public.${table}`])).rows.length > 0;
+
+// Chỉ ĐỌC. problems rỗng nghĩa là áp dụng được; applied cho biết A1 đã có đủ hay chưa.
+const inspectSchoolSchema = async (db) => {
+  const problems = [];
+  const { rows: cols } = await db.query(
+    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'`
+  );
+  const has = (t, c) => cols.some((x) => x.table_name === t && (!c || x.column_name === c));
+
+  for (const t of SCHOOL_TABLES) if (!has(t)) problems.push(`Thiếu bảng ${t}`);
+  for (const [t, , keys] of SCHOOL_UNIQUES) {
+    if (!has(t)) continue;
+    const missing = keys.filter((c) => !has(t, c));
+    if (missing.length) { problems.push(`Bảng ${t} thiếu cột ${missing.join(', ')}`); continue; }
+    // Chỉ đếm số nhóm trùng, không in giá trị (có thể là MSSV)
+    const { rows } = await db.query(
+      `SELECT COUNT(*)::int AS n FROM (
+         SELECT 1 FROM public.${t} WHERE ${keys.map((c) => `${c} IS NOT NULL`).join(' AND ')}
+         GROUP BY ${[...(has(t, 'school_id') ? ['school_id'] : []), ...keys].join(', ')} HAVING COUNT(*) > 1) d`
+    );
+    if (rows[0].n) problems.push(`Bảng ${t} có ${rows[0].n} nhóm dữ liệu trùng (${keys.join(' + ')})`);
+  }
+
+  const todo = [];
+  for (const t of ['schools', 'campuses', 'school_email_domains']) if (!has(t)) todo.push(`tạo bảng ${t}`);
+  for (const t of SCHOOL_TABLES) if (!has(t, 'school_id')) todo.push(`${t}: thêm school_id`);
+  for (const t of CAMPUS_TABLES) if (!has(t, 'campus_id')) todo.push(`${t}: thêm campus_id`);
+  for (const [t, name] of SCHOOL_UNIQUES) if (!(await hasConstraint(db, t, name))) todo.push(`${t}: thêm ràng buộc ${name}`);
+  return { problems, todo, applied: todo.length === 0 };
+};
+
+// Chạy fn trong MỘT giao dịch; lỗi ở đâu cũng hoàn tác toàn bộ. Chờ khóa quá 10 giây thì bỏ, không treo app đang chạy.
+const inSchoolTransaction = async (pool, fn) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '10s'`);
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('tuna_school_schema'))`);
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+const ensureSchoolSchema = (pool) =>
+  inSchoolTransaction(pool, async (client) => {
+    const before = await inspectSchoolSchema(client);
+    if (before.problems.length) throw new Error(`Chưa áp dụng được: ${before.problems.join('; ')}`);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.schools (
+        id SERIAL PRIMARY KEY,
+        code VARCHAR(20) NOT NULL UNIQUE,
+        name VARCHAR(255) NOT NULL,
+        short_name VARCHAR(50),
+        logo_url TEXT,
+        primary_color VARCHAR(20),
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS public.campuses (
+        id SERIAL PRIMARY KEY,
+        school_id INTEGER NOT NULL REFERENCES public.schools(id) ON DELETE RESTRICT,
+        code VARCHAR(20) NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        address TEXT,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        CONSTRAINT campuses_school_code_key UNIQUE (school_id, code),
+        CONSTRAINT campuses_id_school_key UNIQUE (id, school_id)
+      );
+      CREATE TABLE IF NOT EXISTS public.school_email_domains (
+        id SERIAL PRIMARY KEY,
+        school_id INTEGER NOT NULL REFERENCES public.schools(id) ON DELETE RESTRICT,
+        domain VARCHAR(255) NOT NULL UNIQUE CHECK (domain = LOWER(domain)),
+        include_subdomains BOOLEAN NOT NULL DEFAULT FALSE
+      );
+    `);
+
+    const s = FIRST_SCHOOL;
+    await client.query(
+      `INSERT INTO public.schools (id, code, name, short_name) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
+      [s.id, s.code, s.name, s.shortName]
+    );
+    const { rows } = await client.query(`SELECT code FROM public.schools WHERE id = $1`, [s.id]);
+    if (rows[0]?.code !== s.code) throw new Error(`Trường số ${s.id} không phải ${s.code}, dừng để không gán nhầm dữ liệu`);
+    await client.query(`SELECT setval(pg_get_serial_sequence('public.schools', 'id'), (SELECT MAX(id) FROM public.schools))`);
+    await client.query(
+      `INSERT INTO public.school_email_domains (school_id, domain, include_subdomains) VALUES ($1, $2, TRUE) ON CONFLICT (domain) DO NOTHING`,
+      [s.id, s.domain]
+    );
+
+    for (const t of SCHOOL_TABLES) {
+      await client.query(
+        `ALTER TABLE public.${t} ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT ${s.id}
+           CONSTRAINT ${t}_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT`
+      );
+    }
+    for (const t of CAMPUS_TABLES) {
+      await client.query(`ALTER TABLE public.${t} ADD COLUMN IF NOT EXISTS campus_id INTEGER`);
+      // Khóa ngoại 2 cột: cơ sở phải thuộc đúng trường của dòng đó
+      if (!(await hasConstraint(client, t, `${t}_campus_school_fkey`))) {
+        await client.query(
+          `ALTER TABLE public.${t} ADD CONSTRAINT ${t}_campus_school_fkey
+             FOREIGN KEY (campus_id, school_id) REFERENCES public.campuses (id, school_id) ON DELETE RESTRICT`
+        );
+      }
+    }
+    for (const [t, name, keys] of SCHOOL_UNIQUES) {
+      if (!(await hasConstraint(client, t, name))) {
+        await client.query(`ALTER TABLE public.${t} ADD CONSTRAINT ${name} UNIQUE (school_id, ${keys.join(', ')})`);
+      }
+    }
+
+    const after = await inspectSchoolSchema(client);
+    if (!after.applied) throw new Error(`Còn thiếu sau khi chạy: ${after.todo.join('; ')}`);
+    return { changes: before.todo };
+  });
+
+// Gỡ A1. Từ chối khi đã có trường khác hoặc cơ sở, vì lúc đó gỡ là mất dữ liệu.
+const revertSchoolSchema = (pool) =>
+  inSchoolTransaction(pool, async (client) => {
+    const { rows: t } = await client.query(`SELECT to_regclass('public.schools') AS s, to_regclass('public.campuses') AS c`);
+    if (!t[0].s) return { reverted: false };
+    const { rows } = await client.query(
+      `SELECT (SELECT COUNT(*) FROM public.schools WHERE id <> $1)::int AS schools, (SELECT COUNT(*) FROM public.campuses)::int AS campuses`,
+      [FIRST_SCHOOL.id]
+    );
+    if (rows[0].schools || rows[0].campuses) {
+      throw new Error(`Không gỡ được: đang có ${rows[0].schools} trường khác và ${rows[0].campuses} cơ sở`);
+    }
+    // Bỏ cột thì ràng buộc và khóa ngoại dùng cột đó tự mất theo
+    for (const name of CAMPUS_TABLES) await client.query(`ALTER TABLE public.${name} DROP COLUMN IF EXISTS campus_id`);
+    for (const name of SCHOOL_TABLES) await client.query(`ALTER TABLE public.${name} DROP COLUMN IF EXISTS school_id`);
+    await client.query(`DROP TABLE public.school_email_domains, public.campuses, public.schools`);
+    return { reverted: true };
+  });
+
+module.exports = {
+  ensureCommunitySchema, ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes,
+  inspectSchoolSchema, ensureSchoolSchema, revertSchoolSchema, SCHOOL_TABLES,
+};

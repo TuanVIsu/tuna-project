@@ -129,6 +129,8 @@ router.put('/:id', async (req, res) => {
 
     res.json({ success: true, message: 'Cập nhật tài khoản thành công!', data: updateRes.rows[0] });
   } catch (err) {
+    // [MT-A2] Email có thể thuộc tài khoản ở trường khác (câu kiểm tra phía trên không thấy)
+    if (err.code === '23505') return res.status(400).json({ success: false, message: 'Email đã tồn tại trên một tài khoản khác!' });
     console.error('Lỗi staff.routes:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }

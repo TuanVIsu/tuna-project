@@ -6,6 +6,9 @@ import { cohortLabel, currentTermOf } from "./cohort";
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
+// "2026-11-02" -> "02/11/2026"
+const viDate = (d) => String(d || "").slice(0, 10).split("-").reverse().join("/");
+
 export const ManageSchedules = () => {
   // Thông báo dạng toast (thay cho window.alert chặn màn hình)
   const { toast, showToast, hideToast } = useAdminToast();
@@ -390,7 +393,7 @@ export const ManageSchedules = () => {
     return [...new Set(list.map((c) => c.className))];
   }, [classes, filterMajor, filterCohort]);
   const showClassCol = filterClass === "all";
-  const colCount = showClassCol ? 9 : 8;
+  const colCount = showClassCol ? 6 : 5;
 
   const totalPages = Math.ceil(schedules.length / itemsPerPage) || 1;
   const paginatedData = schedules.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -403,52 +406,13 @@ export const ManageSchedules = () => {
   return (
     <>
       <AdminToast toast={toast} onClose={hideToast} />
-    <div className="d-flex flex-column gap-4 w-100" style={{ color: "#1e293b" }}>
+    <div className="d-flex flex-column gap-3 w-100" style={{ color: "#1e293b" }}>
       {/* 1. KHỐI BỘ LỌC ĐỒNG BỘ */}
-      <div className="bg-white rounded-4 p-4 border shadow-sm mb-2" style={{ borderColor: "#e2e8f0" }}>
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-1">
-          <div className="d-flex align-items-center gap-3">
-            <span
-              className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
-              style={{ width: "40px", height: "40px", background: "linear-gradient(135deg, #185bf0 0%, #0d9488 100%)" }}
-            >
-              <i className="bi bi-calendar3-range-fill fs-5"></i>
-            </span>
-            <div>
-              <h6 className="fw-black text-dark mb-0 fs-6">Thời Khóa Biểu Đào Tạo</h6>
-              <small className="text-secondary fw-medium" style={{ fontSize: "12px" }}>
-                Ràng buộc chặt chẽ với Ngành đào tạo và Khung CTĐT ban hành
-              </small>
-            </div>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".xlsx, .xls" className="d-none" />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading || activeCohorts.length === 0}
-              className="btn btn-sm btn-outline-success rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-1.5 shadow-2xs"
-              style={{ fontSize: "12px" }}
-            >
-              {uploading ? "Đang nạp file..." : "Nhập Excel TKB (.xlsx)"}
-            </button>
-
-            <button
-              onClick={handleOpenScheduleModal}
-              disabled={activeCohorts.length === 0}
-              className="btn btn-primary rounded-pill px-3.5 py-2 fw-bold shadow-xs d-flex align-items-center gap-1.5 border-0 text-white cursor-pointer"
-              style={{ fontSize: "13px", background: "#185bf0" }}
-            >
-              <i className="bi bi-plus-circle-fill fs-6"></i>
-              <span>Xếp Lịch Mới</span>
-            </button>
-          </div>
-        </div>
-
+      <div className="panel d-flex flex-column gap-3">
         {/* Hàng bộ lọc */}
-        <div className="row g-3 pt-1">
+        <div className="row g-2.5">
           <div className="col-12 col-md-4">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Ngành Đào Tạo</label>
+            <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Ngành</label>
             <select
               value={filterMajor}
               onChange={(e) => handleMajorChange(e.target.value)}
@@ -457,7 +421,7 @@ export const ManageSchedules = () => {
             >
               {majors.map((m) => (
                 <option key={m.majorCode} value={m.majorName}>
-                  [{m.majorCode}] {m.majorName}
+                  {m.majorName}
                 </option>
               ))}
             </select>
@@ -465,8 +429,8 @@ export const ManageSchedules = () => {
 
           {/* Khóa tuyển sinh: CHỈ HIỆN CÁC KHÓA ĐÃ TẠO TRONG QUẢN LÝ NGÀNH */}
           <div className="col-6 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-              Khóa Tuyển Sinh (Đã duyệt)
+            <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>
+              Khóa
             </label>
             <select
               value={filterCohort}
@@ -485,22 +449,22 @@ export const ManageSchedules = () => {
           </div>
 
           <div className="col-6 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Lớp Học</label>
+            <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Lớp</label>
             <select
               value={filterClass}
               onChange={(e) => { setFilterClass(e.target.value); setCurrentPage(1); }}
               className="form-select form-select-sm rounded-3 bg-white shadow-none fw-semibold"
               style={{ fontSize: "13px", borderColor: "#e2e8f0" }}
             >
-              <option value="all">Tất cả các lớp</option>
+              <option value="all">Tất cả lớp</option>
               {classOptions.map((cls) => (
                 <option key={cls} value={cls}>{cls}</option>
               ))}
             </select>
           </div>
 
-          <div className="col-4 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Năm Học</label>
+          <div className="col-6 col-md-2">
+            <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Năm</label>
             <select
               value={filterYear}
               onChange={(e) => setFilterYear(e.target.value)}
@@ -514,8 +478,8 @@ export const ManageSchedules = () => {
             </select>
           </div>
 
-          <div className="col-4 col-md-2">
-            <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Học Kỳ</label>
+          <div className="col-6 col-md-2">
+            <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Học kỳ</label>
             <select
               value={filterSemester}
               onChange={(e) => setFilterSemester(e.target.value)}
@@ -531,58 +495,55 @@ export const ManageSchedules = () => {
       </div>
 
       {/* 2. BẢNG THỜI KHÓA BIỂU */}
-      <div className="rounded-4 p-4 shadow-sm bg-white border" style={{ borderColor: "#f1f5f9" }}>
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 rounded-pill fw-bold" style={{ fontSize: "11px" }}>
-              {filterMajor} • {filterCohort ? cohortLabel(filterCohort) : "Chưa chọn khóa"} • Năm {filterYear} (Kỳ {filterSemester})
-            </span>
-            {/* [R5] Lọc theo loại lịch (state & API đã có sẵn nhưng trước đây chưa có ô chọn) */}
-            {/* [UI-SC6] Thanh lọc dạng viên thuốc: nền xám nhạt, mục đang chọn bo tròn màu xanh, không viền rời */}
-            <div
-              className="d-inline-flex align-items-center gap-1 p-1 rounded-pill"
-              role="group"
-              aria-label="Lọc theo loại lịch"
-              style={{ background: "#f1f5f9", maxWidth: "100%", overflowX: "auto", whiteSpace: "nowrap" }}
-            >
-              {[
-                ["all", "Tất cả"],
-                ["study", "Lý thuyết"],
-                ["practice", "Thực hành"],
-                ["exam", "Lịch thi"],
-              ].map(([value, label]) => {
-                const active = filterType === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => { setFilterType(value); setCurrentPage(1); }}
-                    className={`btn btn-sm rounded-pill border-0 fw-semibold px-3 shadow-none ${active ? "text-white" : "text-secondary"}`}
-                    style={{ fontSize: "12px", lineHeight: 1.6, background: active ? "#185bf0" : "transparent", boxShadow: active ? "0 1px 3px rgba(24,91,240,.35)" : "none" }}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+      <div className="panel">
+        <div className="bar mb-3">
+          {/* [R5] Lọc theo loại lịch */}
+          <div className="pills" role="group" aria-label="Lọc theo loại lịch">
+            {[
+              ["all", "Tất cả"],
+              ["study", "Lý thuyết"],
+              ["practice", "Thực hành"],
+              ["exam", "Lịch thi"],
+            ].map(([value, label]) => (
+              <button key={value} type="button" className="pill" aria-pressed={filterType === value} onClick={() => { setFilterType(value); setCurrentPage(1); }}>
+                {label}
+              </button>
+            ))}
           </div>
-          <small className="text-muted fw-semibold">Tổng: <b>{schedules.length}</b> tiết học/lịch thi</small>
+          <span className="cell-sub grow">{schedules.length} buổi</span>
+          <div className="d-flex align-items-center gap-2">
+            <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".xlsx, .xls" className="d-none" />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || activeCohorts.length === 0}
+              className="btn btn-sm btn-outline-success rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-1.5 shadow-2xs"
+              style={{ fontSize: "12px" }}
+            >
+              {uploading ? "Đang nạp file..." : "Nhập Excel"}
+            </button>
+
+            <button
+              onClick={handleOpenScheduleModal}
+              disabled={activeCohorts.length === 0}
+              className="btn btn-primary rounded-pill px-3.5 py-2 fw-bold shadow-xs d-flex align-items-center gap-1.5 border-0 text-white cursor-pointer"
+              style={{ fontSize: "13px", background: "#185bf0" }}
+            >
+              <i className="bi bi-plus-lg"></i>
+              <span>Thêm lịch</span>
+            </button>
+          </div>
         </div>
 
         <div className="table-responsive" style={{ minHeight: "260px" }}>
-          <table className="table table-hover align-middle mb-0 text-nowrap" style={{ minWidth: "860px" }}>
+          <table className="table table-hover table-cards align-middle mb-0">
             <thead className="table-light">
-              <tr style={{ fontSize: "11px", color: "#64748b" }} className="text-uppercase">
-                <th style={{ width: "50px", textAlign: "center" }}>STT</th>
-                <th>Môn Học & Mã HP (Theo Khung CTĐT)</th>
-                {showClassCol && <th>Lớp</th>}
-                <th>Phân Loại</th>
-                <th>Ngày Diễn Ra</th>
-                <th>Tiết Học</th>
+              <tr>
+                <th>Môn học</th>
+                <th>Thời gian</th>
                 <th>Phòng</th>
-                <th>Giảng Viên</th>
-                <th className="text-end pe-3" style={{ width: "100px" }}>Thao Tác</th>
+                {showClassCol && <th>Lớp</th>}
+                <th>Giảng viên</th>
+                <th className="th-act"><span className="visually-hidden">Thao tác</span></th>
               </tr>
             </thead>
             <tbody style={{ fontSize: "13px" }}>
@@ -592,19 +553,18 @@ export const ManageSchedules = () => {
                 <tr>
                   <td colSpan={colCount} className="text-center py-5 fw-semibold" style={{ color: "#92400e" }}>
                     <i className="bi bi-exclamation-triangle fs-2 d-block text-warning mb-1" aria-hidden="true"></i>
-                    Ngành "{filterMajor}" chưa có khóa tuyển sinh nào trong Quản Lý Ngành. Vui lòng tạo khóa trước!
+                    Ngành "{filterMajor}" chưa có khóa tuyển sinh nào trong mục Ngành đào tạo. Hãy thêm khóa trước.
                   </td>
                 </tr>
               ) : paginatedData.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className="text-center py-5 text-muted">
                     <i className="bi bi-calendar-x fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>
-                    Chưa có lịch cho tiêu chí này. Bấm <b>"Nhập Excel TKB"</b> hoặc <b>"Xếp Lịch Mới"</b>.
+                    Chưa có lịch cho tiêu chí này. Bấm <b>Nhập Excel</b> hoặc <b>Thêm lịch</b>.
                   </td>
                 </tr>
               ) : (
-                paginatedData.map((item, index) => {
-                  const virtualIndex = (currentPage - 1) * itemsPerPage + index + 1;
+                paginatedData.map((item) => {
                   return (
                     <tr
                       key={item.id}
@@ -612,48 +572,33 @@ export const ManageSchedules = () => {
                       style={{ cursor: "pointer" }}
                       title="Bấm để sửa ngày, tiết, phòng, giảng viên"
                     >
-                      <td className="fw-bold text-muted text-center" style={{ fontSize: "12px" }}>
-                        #{virtualIndex}
-                      </td>
-                      <td>
-                        <span className="fw-bold text-dark d-block">{item.subjectName}</span>
-                        <div className="d-flex align-items-center gap-1">
-                          <code className="text-primary font-monospace fw-bold" style={{ fontSize: "11px" }}>
-                            {item.subjectCode}
-                          </code>
-                          <span className="badge bg-light text-secondary border px-1.5 py-0 font-monospace" style={{ fontSize: "11px" }}>
-                            {item.credits} TC
+                      <td className="td-main">
+                        <span className="cell-title">{item.subjectName}</span>
+                        <span className="cell-sub">
+                          {item.subjectCode}
+                          <span
+                            className={`badge rounded-pill ms-2 ${
+                              item.scheduleType === "exam"
+                                ? "bg-danger-subtle text-danger-emphasis"
+                                : item.scheduleType === "practice"
+                                ? "bg-success-subtle text-success-emphasis"
+                                : "bg-primary-subtle text-primary-emphasis"
+                            }`}
+                          >
+                            {item.scheduleType === "exam" ? "Thi" : item.scheduleType === "practice" ? "Thực hành" : "Lý thuyết"}
                           </span>
-                        </div>
-                      </td>
-                      {showClassCol && (
-                        <td>
-                          {item.className ? (
-                            <span className="badge bg-light text-dark border font-monospace fw-semibold" style={{ fontSize: "11px" }}>{item.className}</span>
-                          ) : (
-                            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold" style={{ fontSize: "11px" }} title="Lịch chung cho mọi lớp của ngành + khóa">Chung khóa</span>
-                          )}
-                        </td>
-                      )}
-                      <td>
-                        <span
-                          className={`badge rounded-pill px-2.5 py-1 fw-bold ${
-                            item.scheduleType === "exam"
-                              ? "bg-danger-subtle text-danger"
-                              : item.scheduleType === "practice"
-                              ? "bg-success-subtle text-success"
-                              : "bg-primary-subtle text-primary"
-                          }`}
-                          style={{ fontSize: "11px" }}
-                        >
-                          {item.scheduleType === "exam" ? "Lịch Thi" : item.scheduleType === "practice" ? "Thực Hành" : "Lý Thuyết"}
                         </span>
                       </td>
-                      <td>{item.specificDate} ({Number(item.dayOfWeek) === 8 ? "CN" : `Thứ ${item.dayOfWeek}`})</td>
-                      <td>Tiết {item.startPeriod} - {item.endPeriod}</td>
-                      <td><span className="badge bg-light text-dark border px-2 py-1 fw-bold">{item.room}</span></td>
+                      <td className="td-full">
+                        <span className="fw-semibold">{Number(item.dayOfWeek) === 8 ? "Chủ nhật" : `Thứ ${item.dayOfWeek}`}, {viDate(item.specificDate)}</span>
+                        <span className="cell-sub">Tiết {item.startPeriod} - {item.endPeriod}</span>
+                      </td>
+                      <td>{item.room}</td>
+                      {showClassCol && (
+                        <td title={item.className ? undefined : "Lịch chung cho mọi lớp của ngành và khóa"}>{item.className || "Chung khóa"}</td>
+                      )}
                       <td className="text-secondary">{item.teacherName}</td>
-                      <td className="text-end pe-3">
+                      <td className="td-act">
                         <div className="d-inline-flex gap-1">
                           <button
                             type="button"
@@ -730,15 +675,15 @@ export const ManageSchedules = () => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "500px" }}>
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white">
               <div className="d-flex align-items-center justify-content-between px-4 pt-4 pb-2 border-bottom">
-                <h6 className="fw-bold mb-0 text-dark">{editingItem ? "Sửa lịch" : "Xếp Lịch Học / Thi"}</h6>
+                <h6 className="fw-bold mb-0 text-dark">{editingItem ? "Sửa lịch" : "Thêm lịch học, lịch thi"}</h6>
                 <button type="button" onClick={() => setShowScheduleModal(false)} className="btn-close" aria-label="Đóng"></button>
               </div>
 
               <form onSubmit={handleSubmit}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-3">
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>
-                      Môn học trong Khung CTĐT ban hành *
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>
+                      Môn học *
                     </label>
                     {editingItem ? (
                       <div className="rounded-3 border px-3 py-2 bg-light">
@@ -757,11 +702,11 @@ export const ManageSchedules = () => {
                       <select
                         value={selectedPlanId}
                         onChange={handleSelectCurriculumSubject}
-                        className="form-select form-select-sm fw-bold text-primary shadow-none"
+                        className="form-select form-select-sm shadow-none"
                       >
                         {curriculumSubjects.map((s) => (
                           <option key={s.curriculum_plan_id} value={s.curriculum_plan_id}>
-                            [{s.subject_code}] {s.subject_name} ({s.credits} TC){s.is_scheduled ? " • đã xếp lịch" : ""}
+                            {s.subject_name} ({s.subject_code}){s.is_scheduled ? ", đã có lịch" : ""}
                           </option>
                         ))}
                       </select>
@@ -770,7 +715,7 @@ export const ManageSchedules = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Ngày học *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Ngày học *</label>
                       <input
                         type="date"
                         required
@@ -780,7 +725,7 @@ export const ManageSchedules = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Phòng học *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Phòng học *</label>
                       <input
                         type="text"
                         required
@@ -794,7 +739,7 @@ export const ManageSchedules = () => {
 
                   <div className="row g-2">
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết bắt đầu *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Tiết bắt đầu *</label>
                       <input
                         type="number" min="1" max="12" required
                         value={formData.startPeriod}
@@ -803,7 +748,7 @@ export const ManageSchedules = () => {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Tiết kết thúc *</label>
+                      <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Tiết kết thúc *</label>
                       <input
                         type="number" min="1" max="12" required
                         value={formData.endPeriod}
@@ -814,7 +759,7 @@ export const ManageSchedules = () => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Giảng viên giảng dạy</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Giảng viên giảng dạy</label>
                     <input
                       type="text"
                       placeholder="VD: ThS. Nguyễn Văn A"
@@ -826,7 +771,7 @@ export const ManageSchedules = () => {
 
                   {/* [S3] Loại lịch và ghi chú (trước đây mọi lịch đều thành "Lý thuyết") */}
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Loại lịch</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Loại lịch</label>
                     <select
                       value={formData.scheduleType}
                       onChange={(e) => setFormData({ ...formData, scheduleType: e.target.value })}
@@ -839,7 +784,7 @@ export const ManageSchedules = () => {
                   </div>
 
                   <div>
-                    <label className="form-label text-uppercase text-secondary fw-bold mb-1" style={{ fontSize: "11px" }}>Ghi chú</label>
+                    <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Ghi chú</label>
                     <textarea
                       rows={2}
                       maxLength={500}
@@ -859,7 +804,7 @@ export const ManageSchedules = () => {
                     className="btn btn-primary rounded-pill px-4 py-1.5 small border-0 text-white"
                     style={{ background: "#185bf0" }}
                   >
-                    {isBusy("handleSubmit") ? "Đang lưu..." : editingItem ? "Lưu thay đổi" : "Lưu vào CSDL"}
+                    {isBusy("handleSubmit") ? "Đang lưu..." : editingItem ? "Lưu thay đổi" : "Lưu lịch"}
                   </button>
                 </div>
               </form>

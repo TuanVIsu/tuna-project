@@ -452,7 +452,7 @@ YÊU CẦU: Trả về duy nhất một chuỗi JSON hợp lệ không bọc tro
               // [Q1] Câu AI sinh theo môn (không từ tài liệu riêng): công khai nhưng CHƯA duyệt
               `INSERT INTO questions (subject, difficulty, question, options, answer, explain, flashcard_data, is_verified, usage_count, origin, visibility)
                VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, 1, 'ai', 'public')
-               ON CONFLICT (subject, question) DO NOTHING
+               ON CONFLICT (school_id, subject, question) DO NOTHING
                RETURNING id`,
               [
                 cleanSubject, 

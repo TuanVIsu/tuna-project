@@ -79,7 +79,7 @@ export const BottomBar = ({ activeTab, setActiveTab }) => {
             >
               {tab.icon}
             </span>
-            <span className={`text-[11px] whitespace-nowrap leading-none ${isActive ? "text-[#0045ce] font-bold" : "text-slate-500 font-semibold"}`}>
+            <span className={`text-[12px] whitespace-nowrap leading-none ${isActive ? "text-[#0045ce] font-bold" : "text-slate-500 font-semibold"}`}>
               {tab.label}
             </span>
             <span

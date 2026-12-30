@@ -12,6 +12,19 @@ const DEFAULT_MAJORS = [
   { major_name: "An Ninh Mạng", icon: "bi-shield-lock", semesters_per_year: 3, total_years: 4 },
 ];
 
+const STEP_TITLES = ["Bạn đang học gì?", "Bạn nắm môn nào tới đâu?", "Mục tiêu của bạn"];
+const LEVELS = [
+  { id: "weak", label: "Còn yếu", on: "bg-rose-600 text-white border-rose-600" },
+  { id: "medium", label: "Tạm ổn", on: "bg-amber-400 text-slate-900 border-amber-400" },
+  { id: "good", label: "Nắm tốt", on: "bg-emerald-700 text-white border-emerald-700" },
+];
+const LABEL = "m-0 mb-2 text-sm font-bold text-slate-800";
+const INPUT = "w-full h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#0045ce]";
+const choice = (active) =>
+  `press min-h-[44px] px-1 py-2 rounded-xl border text-[13px] font-bold text-center ${
+    active ? "bg-[#0045ce] text-white border-[#0045ce]" : "bg-white text-slate-700 border-slate-200"
+  }`;
+
 const safeParseJSON = (raw, fallback = {}) => {
   if (!raw || raw === "undefined" || raw === "null") return fallback;
   try {
@@ -83,6 +96,10 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
   const [dailyPace, setDailyPace] = useState(15);
   const [reminderTime, setReminderTime] = useState("20:00");
   const [toastMessage, setToastMessage] = useState(null);
+  // [UX-SV1] Khảo sát chia 3 bước ngắn: ngành và học kỳ -> môn học -> mục tiêu
+  const [step, setStep] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const scrollRef = useRef(null);
 
   // State điều khiển Custom Dropdowns 
   const [openDropdown, setOpenDropdown] = useState(null); // 'major'
@@ -208,6 +225,8 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
 
   useEffect(() => {
     if (!isOpen) return;
+    setStep(1);
+    setSaving(false);
 
     let initMajor = detectedMajor;
     let initYear = detectedYear;
@@ -293,15 +312,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
     const count = Math.max(1, Number(semestersPerYear) || 3);
     const list = [];
     for (let i = 1; i <= count; i++) {
-      let label = `Học kỳ ${i}`;
-      let subText = "Kỳ chính";
-      if (i === 3) {
-        label = "Học kỳ 3";
-        subText = "Kỳ hè / Phụ";
-      } else if (i > 3) {
-        subText = "Kỳ phụ";
-      }
-      list.push({ id: i, label, subText });
+      list.push({ id: i });
     }
     return list;
   }, [semestersPerYear]);
@@ -361,17 +372,32 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
     if (!trimmed || trimmed === "undefined") return;
     setSubjectLevels((prev) => ({ ...prev, [trimmed]: "medium" }));
     setCustomSubjectInput("");
-    showToast(`Đã thêm môn "${trimmed}" vào danh sách!`);
+    showToast(`Đã thêm môn ${trimmed}`);
   };
 
   // ĐÃ SỬA: Lưu đúng biến major, year, semester và chuyển thẳng các môn học qua để Python xếp lịch
+  const goStep = (n) => {
+    setStep(n);
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+
+  const handleNext = () => {
+    if (step === 2 && selectedCount === 0) {
+      showToast("Chọn ít nhất 1 môn để tiếp tục", "error");
+      return;
+    }
+    goStep(step + 1);
+  };
+
   const handleConfirm = async () => {
+    if (saving) return;
     const selectedSubs = Object.keys(subjectLevels).filter(
       (s) => s && s.trim() !== "" && s !== "undefined"
     );
 
     if (selectedSubs.length === 0) {
-      showToast("Vui lòng chọn ít nhất 1 môn học để tạo lộ trình!", "error");
+      showToast("Chọn ít nhất 1 môn để tạo lộ trình", "error");
+      goStep(2);
       return;
     }
 
@@ -397,8 +423,9 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
       updatedAt: new Date().toISOString(),
     };
 
+    setSaving(true);
     localStorage.setItem("user_academic_profile", JSON.stringify(studyPlan));
-    showToast("Đã lưu kế hoạch và lộ trình học tập cá nhân!");
+    showToast("Đã lưu lộ trình của bạn");
 
     if (onSave) {
       // Đóng modal sau 500ms và kích hoạt lại hàm fetch phía bên ngoài với data mới nhất
@@ -413,6 +440,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
 
   return (
     <div
+      ref={scrollRef}
       className="animate-in slide-in-from-bottom fixed inset-0 w-full h-full bg-[#F4F7FE] flex flex-col z-[1200] overflow-y-auto overflow-x-hidden select-none"
     >
       {toastMessage && (
@@ -437,7 +465,7 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
                 } text-base`}
               ></i>
             </span>
-            <span className="text-xs font-black truncate leading-snug">
+            <span className="text-xs font-black break-words leading-snug">
               {toastMessage.message}
             </span>
           </div>
@@ -452,463 +480,222 @@ export const AcademicSurveyModal = ({ isOpen, onSave, onDismiss }) => {
       )}
 
       {/* [N7] Thanh trên dùng chung */}
-      <ScreenBar title="Lộ trình học tập" subtitle="Chọn ngành, học kỳ và mục tiêu" onBack={onDismiss} />
+      <ScreenBar
+        title={STEP_TITLES[step - 1]}
+        subtitle={`Bước ${step}/3`}
+        onBack={step > 1 ? () => goStep(step - 1) : onDismiss}
+      />
 
-      {/* Nội dung chính */}
-      <div className="p-3.5 space-y-3.5 flex-1 pb-28 max-w-lg mx-auto w-full overflow-x-hidden relative">
-        
-        {/* Thanh trạng thái + Nút Lưu nhanh */}
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-extrabold text-slate-600">
-              Thông số lộ trình
-            </span>
-            <span className="text-[11px] font-bold text-[#0045ce] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
-              Năm {year} • HK{semester}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="px-3.5 py-1.5 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs border-0 shadow-xs active:scale-95 transition cursor-pointer flex items-center gap-1"
-          >
-            <i className="bi bi-check-lg"></i>
-            <span>Lưu lại</span>
-          </button>
-        </div>
+      <div className="px-4 pt-3 flex gap-1.5 max-w-lg mx-auto w-full" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-amber-400" : "bg-slate-200"}`} />
+        ))}
+      </div>
 
-        {/* Khối 1: Chuyên ngành đào tạo */}
-        <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-2.5 z-20 relative" ref={dropdownRef}>
-          <div className="flex items-center justify-between">
-            <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
-                1
-              </span>
-              Chuyên ngành đào tạo:
-            </label>
-            <span className="text-[11px] font-bold text-slate-500">Khoa CNTT</span>
-          </div>
-
-          <div className="relative w-full mt-1.5">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpenDropdown((prev) => (prev === "major" ? null : "major"));
-              }}
-              className={`w-full flex items-center justify-between bg-slate-50 border rounded-2xl px-3.5 py-2.5 text-xs font-bold text-slate-800 transition cursor-pointer ${
-                openDropdown === "major" ? "border-[#0045ce] bg-white ring-2 ring-blue-100" : "border-slate-200 hover:bg-slate-100/80"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                 <i className={`bi ${getMajorIcon(major)} text-[#0045ce] text-sm`}></i>
-                 <span className="truncate">{major || "Chọn chuyên ngành..."}</span>
-              </div>
-              <i className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${openDropdown === "major" ? "rotate-180 text-[#0045ce]" : ""}`}></i>
-            </button>
-
-            {openDropdown === "major" && (
-              <div 
-                className="absolute left-0 top-full mt-1.5 w-full max-h-60 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {majorsListToRender.map((item, idx) => {
-                  const name = item.major_name || item.name;
-                  const iconCls = item.icon || getMajorIcon(name);
-                  const isSelected = major === name;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleSelectMajor(name)}
-                      className={`w-full text-left px-4 py-2.5 text-xs font-bold transition flex items-center justify-between border-0 cursor-pointer ${
-                        isSelected ? "bg-blue-50 text-[#0045ce]" : "bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 truncate pr-2">
-                        <i className={`bi ${iconCls} text-sm ${isSelected ? "text-amber-500" : "text-slate-500"}`}></i>
-                        <span className="truncate">{name}</span>
-                      </div>
-                      {isSelected && <i className="bi bi-check2 text-sm shrink-0"></i>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Khối 2: Thời điểm học hiện tại */}
-        <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-3 z-10 relative">
-          <div className="flex items-center justify-between">
-            <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
-                2
-              </span>
-              Thời điểm học hiện tại:
-            </label>
-            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-              Khóa: {detectedCohort}
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-500 block text-[11px] m-0">
-              Năm học
-            </label>
-            <div
-              className="grid gap-1.5"
-              style={{
-                gridTemplateColumns: `repeat(${totalYears || 4}, minmax(0, 1fr))`,
-              }}
-            >
-              {Array.from({ length: totalYears || 4 }, (_, idx) => idx + 1).map((y) => {
-                const active = Number(year) === y;
-                const isCurrentCohortYear = y === detectedYear;
-                return (
-                  <button
-                    type="button"
-                    key={y}
-                    onClick={() => handleSelectYear(y)}
-                    className={`py-2 px-1 rounded-xl border text-center transition cursor-pointer ${
-                      active
-                        ? "bg-[#0045ce] text-white border-[#0045ce] font-black shadow-2xs"
-                        : "bg-slate-50 text-slate-700 border-slate-200 font-bold hover:bg-slate-100"
-                    }`}
-                  >
-                    <div className="text-xs">Năm {y}</div>
-                    {isCurrentCohortYear && (
-                      <div
-                        className={`text-[11px] font-bold leading-none mt-0.5 ${
-                          active ? "text-amber-300" : "text-[#0045ce]"
-                        }`}
-                      >
-                        Hiện tại
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="font-bold text-slate-500 block text-[11px] m-0">
-                Học kỳ
-              </label>
-              <span className="text-[11px] text-slate-500 font-semibold">
-                {semestersPerYear} học kỳ / năm
-              </span>
-            </div>
-            <div
-              className="grid gap-1.5"
-              style={{
-                gridTemplateColumns: `repeat(${semesterButtons.length}, minmax(0, 1fr))`,
-              }}
-            >
-              {semesterButtons.map((sem) => {
-                const active = Number(semester) === sem.id;
-                return (
-                  <button
-                    type="button"
-                    key={sem.id}
-                    onClick={() => handleSelectSemester(sem.id)}
-                    className={`py-2 px-1.5 rounded-xl border text-center transition cursor-pointer ${
-                      active
-                        ? "bg-[#0045ce] text-white border-[#0045ce] font-black shadow-2xs"
-                        : "bg-slate-50 text-slate-700 border-slate-200 font-bold hover:bg-slate-100"
-                    }`}
-                  >
-                    <div className="text-xs">{sem.label}</div>
-                    <div
-                      className={`text-[11px] font-semibold mt-0.5 leading-none ${
-                        active ? "text-blue-100" : "text-slate-500"
-                      }`}
-                    >
-                      {sem.subText}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Khối 3: Danh sách môn học cần ôn tập */}
-        <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-2.5 z-0 relative">
-          <div className="flex items-center justify-between gap-2">
-            <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black shrink-0">
-                3
-              </span>
-              <span>
-                Môn học cần ôn tập ({selectedCount} môn đã chọn):
-              </span>
-            </label>
-
-            {allDisplaySubjects.length > 0 && (
+      <div className="p-4 flex-1 max-w-lg mx-auto w-full flex flex-col gap-4">
+        {/* Bước 1: ngành, năm, học kỳ */}
+        {step === 1 && (
+          <>
+            <div className="card-soft p-4 relative z-20" ref={dropdownRef}>
+              <p className={LABEL}>Ngành học</p>
               <button
                 type="button"
-                onClick={toggleAllSubjects}
-                className="text-[11px] font-extrabold text-[#0045ce] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg border-0 cursor-pointer transition shrink-0"
+                aria-expanded={openDropdown === "major"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenDropdown((prev) => (prev === "major" ? null : "major"));
+                }}
+                className="press w-full min-h-[48px] flex items-center justify-between gap-2 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-900 text-left"
               >
-                {selectedCount === allDisplaySubjects.length
-                  ? "Bỏ chọn hết"
-                  : "Chọn tất cả"}
+                <span className="wrap-name min-w-0">{major || "Chọn ngành"}</span>
+                <i className={`bi bi-chevron-down text-xs text-slate-500 shrink-0 transition-transform duration-200 ${openDropdown === "major" ? "rotate-180" : ""}`} aria-hidden="true"></i>
               </button>
-            )}
-          </div>
+              {openDropdown === "major" && (
+                <div className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-slate-200 py-1 animate-in fade-in" onClick={(e) => e.stopPropagation()}>
+                  {majorsListToRender.map((item, idx) => {
+                    const name = item.major_name || item.name;
+                    const isSelected = major === name;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectMajor(name)}
+                        className={`w-full min-h-[44px] text-left px-3.5 py-2 text-sm font-semibold flex items-center justify-between gap-2 border-0 ${
+                          isSelected ? "bg-blue-50 text-[#0045ce]" : "bg-white text-slate-800"
+                        }`}
+                      >
+                        <span className="wrap-name min-w-0">{name}</span>
+                        {isSelected && <i className="bi bi-check-lg shrink-0" aria-hidden="true"></i>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-          {isLoadingSubjects ? (
-            <div className="py-7 text-center text-xs font-bold text-slate-500 bg-slate-50 rounded-2xl border border-slate-100">
-              <span className="spinner-border spinner-border-sm text-[#0045ce] me-2"></span>
-              Đang tải môn học từ CSDL...
+            <div className="card-soft p-4">
+              <p className={LABEL}>Bạn đang học năm mấy?</p>
+              <div className={totalYears > 4 ? "grid grid-cols-3 gap-2" : "grid grid-cols-4 gap-2"}>
+                {Array.from({ length: totalYears || 4 }, (_, idx) => idx + 1).map((y) => (
+                  <button type="button" key={y} aria-pressed={Number(year) === y} onClick={() => handleSelectYear(y)} className={choice(Number(year) === y)}>
+                    Năm {y}
+                  </button>
+                ))}
+              </div>
+              <p className={`${LABEL} mt-4`}>Học kỳ</p>
+              <div className={semesterButtons.length > 3 ? "grid grid-cols-2 gap-2" : "grid grid-cols-3 gap-2"}>
+                {semesterButtons.map((sem) => (
+                  <button type="button" key={sem.id} aria-pressed={Number(semester) === sem.id} onClick={() => handleSelectSemester(sem.id)} className={choice(Number(semester) === sem.id)}>
+                    {sem.id === 3 ? "Kỳ 3 (hè)" : `Kỳ ${sem.id}`}
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : allDisplaySubjects.length === 0 ? (
-            <div className="p-4 text-center text-xs text-slate-500 font-bold bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-              Chưa có môn học trong CSDL cho học kỳ này. Bạn có thể tự thêm môn bên dưới.
+          </>
+        )}
+
+        {/* Bước 2: môn học và mức nắm bài */}
+        {step === 2 && (
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="m-0 text-sm font-semibold text-slate-700">Đã chọn {selectedCount} môn</p>
+              {allDisplaySubjects.length > 0 && (
+                <button type="button" onClick={toggleAllSubjects} className="press h-10 px-2 border-0 bg-transparent text-[13px] font-bold text-[#0045ce]">
+                  {selectedCount === allDisplaySubjects.length ? "Bỏ chọn hết" : "Chọn tất cả"}
+                </button>
+              )}
             </div>
-          ) : (
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-              {allDisplaySubjects.map((sub, idx) => {
+
+            {isLoadingSubjects ? (
+              <div className="card-soft py-8 text-center text-sm font-semibold text-slate-600">
+                <span className="spinner-border spinner-border-sm text-[#0045ce] me-2"></span>Đang tải môn học…
+              </div>
+            ) : allDisplaySubjects.length === 0 ? (
+              <div className="card-soft p-4 text-center text-sm text-slate-600">
+                Học kỳ này chưa có danh sách môn. Bạn thêm môn ở ô bên dưới nhé.
+              </div>
+            ) : (
+              allDisplaySubjects.map((sub, idx) => {
                 const subName = sub.subjectName;
                 if (!subName || subName === "undefined") return null;
-
                 const isChecked = !!subjectLevels[subName];
                 const currentLvl = subjectLevels[subName] || "medium";
-
                 return (
-                  <div
-                    key={`${subName}-${idx}`}
-                    onClick={() => toggleSubject(subName)}
-                    className={`p-2.5 rounded-2xl border transition cursor-pointer ${
-                      isChecked
-                        ? "bg-blue-50/70 border-blue-300 shadow-2xs"
-                        : "bg-slate-50 border-slate-200 opacity-65 hover:opacity-95"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <span className="font-bold text-xs text-slate-800 break-words leading-snug block">
-                          {subName}
-                        </span>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[11px] text-slate-500 font-semibold bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
-                            {typeof sub.credits === "number"
-                              ? `${sub.credits} tín chỉ`
-                              : sub.credits}
-                          </span>
-                          {sub.isCustom && (
-                            <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                              Ngoài khung
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <i
-                        className={`bi text-base shrink-0 ${
-                          isChecked
-                            ? "bi-check-circle-fill text-[#0045ce]"
-                            : "bi-circle text-slate-300"
-                        }`}
-                      ></i>
-                    </div>
-
+                  <div key={`${subName}-${idx}`} className={`rounded-2xl border bg-white p-3 ${isChecked ? "border-[#0045ce]" : "border-slate-200"}`}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isChecked}
+                      onClick={() => toggleSubject(subName)}
+                      className="w-full min-h-[40px] flex items-center justify-between gap-3 border-0 bg-transparent p-0 text-left"
+                    >
+                      <span className={`text-[15px] font-semibold leading-snug wrap-name min-w-0 ${isChecked ? "text-slate-900" : "text-slate-600"}`}>{subName}</span>
+                      <i className={`bi text-xl shrink-0 ${isChecked ? "bi-check-circle-fill text-[#0045ce]" : "bi-circle text-slate-400"}`} aria-hidden="true"></i>
+                    </button>
                     {isChecked && (
-                      <div
-                        className="flex items-center justify-between gap-1.5 mt-2 pt-2 border-t border-blue-100/90"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span className="text-[11px] font-extrabold text-slate-500">
-                          Độ tự tin:
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {[
-                            {
-                              id: "weak",
-                              label: "Yếu",
-                              color:
-                                currentLvl === "weak"
-                                  ? "bg-rose-600 text-white border-rose-600"
-                                  : "bg-white text-rose-600 border-rose-200",
-                            },
-                            {
-                              id: "medium",
-                              label: "Vừa",
-                              color:
-                                currentLvl === "medium"
-                                  ? "bg-amber-500 text-slate-900 border-amber-500"
-                                  : "bg-white text-amber-700 border-amber-200",
-                            },
-                            {
-                              id: "good",
-                              label: "Tốt",
-                              color:
-                                currentLvl === "good"
-                                  ? "bg-emerald-600 text-white border-emerald-600"
-                                  : "bg-white text-emerald-700 border-emerald-200",
-                            },
-                          ].map((btn) => (
-                            <button
-                              key={btn.id}
-                              type="button"
-                              onClick={(e) => changeLevel(subName, btn.id, e)}
-                              className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-black transition cursor-pointer ${btn.color}`}
-                            >
-                              {btn.label}
-                            </button>
-                          ))}
-                        </div>
+                      <div className="grid grid-cols-3 gap-1.5 mt-2" role="radiogroup" aria-label={`Mức nắm môn ${subName}`}>
+                        {LEVELS.map((lv) => (
+                          <button
+                            key={lv.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={currentLvl === lv.id}
+                            onClick={(e) => changeLevel(subName, lv.id, e)}
+                            className={`h-10 rounded-xl border text-[13px] font-bold ${currentLvl === lv.id ? lv.on : "bg-white text-slate-700 border-slate-200"}`}
+                          >
+                            {lv.label}
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
                 );
-              })}
-            </div>
-          )}
+              })
+            )}
 
-          <div className="flex gap-1.5 pt-1">
-            <input
-              type="text"
-              value={customSubjectInput}
-              onChange={(e) => setCustomSubjectInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAddCustomSubject();
-                }
-              }}
-              placeholder="Thêm môn học ngoài khung..."
-              className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-[#0045ce]"
-            />
-            <button
-              type="button"
-              onClick={handleAddCustomSubject}
-              className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-black text-xs border-0 cursor-pointer shrink-0 transition"
-            >
-              + Thêm
-            </button>
-          </div>
-        </div>
-
-        {/* Khối 4: Điểm GPA */}
-        <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-3 z-0 relative">
-          <div className="flex items-center justify-between">
-            <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-              <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
-                4
-              </span>
-              Điểm GPA hiện tại & Mục tiêu:
-            </label>
-            <span className="text-[11px] text-slate-500 font-bold">
-              Thang điểm 4.0
-            </span>
-          </div>
-
-          <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-black text-slate-800 block">
-                GPA tích lũy hiện tại:
-              </span>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Bù trừ trọng số theo khoảng cách điểm mục tiêu
-              </span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex gap-2 pt-1">
               <input
+                type="text"
+                value={customSubjectInput}
+                onChange={(e) => setCustomSubjectInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddCustomSubject();
+                  }
+                }}
+                placeholder="Thêm môn khác"
+                aria-label="Thêm môn khác"
+                className="flex-1 min-w-0 h-11 px-3 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:border-[#0045ce]"
+              />
+              <button type="button" onClick={handleAddCustomSubject} className="press h-11 px-4 bg-white text-[#0045ce] rounded-xl font-bold text-sm border border-[#0045ce] shrink-0">
+                Thêm
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Bước 3: mục tiêu, điểm, thời gian học */}
+        {step === 3 && (
+          <>
+            <div className="card-soft p-4">
+              <p className={LABEL}>Mục tiêu của bạn</p>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: "QuaMon", label: "Qua môn", gpa: "2.0 – 2.5" },
+                  { id: "KhaGioi", label: "Khá, giỏi", gpa: "3.0 – 3.5" },
+                  { id: "HocBong", label: "Học bổng", gpa: "Từ 3.6" },
+                ].map((g) => (
+                  <button type="button" key={g.id} aria-pressed={targetGoal === g.id} onClick={() => setTargetGoal(g.id)} className={choice(targetGoal === g.id)}>
+                    {g.label}
+                    <span className={`block text-xs font-medium mt-0.5 ${targetGoal === g.id ? "text-blue-100" : "text-slate-500"}`}>{g.gpa}</span>
+                  </button>
+                ))}
+              </div>
+              <label htmlFor="sv-gpa" className={`${LABEL} mt-4 block`}>Điểm trung bình hiện tại (thang 4)</label>
+              <input
+                id="sv-gpa"
                 type="number"
                 step="0.05"
                 min="0.0"
                 max="4.0"
                 value={currentGpa}
                 onChange={(e) => setCurrentGpa(e.target.value)}
-                className="w-16 p-1.5 bg-white rounded-xl border border-blue-300 font-black text-center text-sm text-[#0045ce] focus:outline-none shadow-2xs"
                 placeholder="3.0"
+                className={INPUT}
               />
-              <span className="text-xs font-black text-slate-500">/ 4.0</span>
             </div>
-          </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-0.5">
-            {[
-              { id: "QuaMon", label: "Qua môn", gpa: "GPA 2.0 - 2.5" },
-              { id: "KhaGioi", label: "Khá / Giỏi", gpa: "GPA 3.0 - 3.5" },
-              { id: "HocBong", label: "Học bổng", gpa: "GPA 3.6+" },
-            ].map((g) => (
-              <button
-                type="button"
-                key={g.id}
-                onClick={() => setTargetGoal(g.id)}
-                className={`p-2.5 rounded-2xl border text-center transition cursor-pointer ${
-                  targetGoal === g.id
-                    ? "bg-[#0045ce] text-white border-[#0045ce] shadow-sm"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                <div className="font-black text-xs">{g.label}</div>
-                <div className="text-[11px] font-bold mt-0.5 opacity-80">
-                  {g.gpa}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Khối 5: Kế hoạch */}
-        <div className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs space-y-2 z-0 relative">
-          <label className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 m-0">
-            <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0045ce] flex items-center justify-center text-[11px] font-black">
-              5
-            </span>
-            Kế hoạch tự học mỗi ngày:
-          </label>
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <div>
-              <label className="font-bold text-slate-600 mb-1 block text-xs">
-                Thời lượng
-              </label>
-              <div className="flex gap-1">
+            <div className="card-soft p-4">
+              <p className={LABEL}>Mỗi ngày học bao lâu?</p>
+              <div className="grid grid-cols-3 gap-2">
                 {[15, 30, 45].map((pace) => (
-                  <button
-                    type="button"
-                    key={pace}
-                    onClick={() => setDailyPace(pace)}
-                    className={`flex-1 py-2 rounded-xl border font-black text-xs transition cursor-pointer ${
-                      dailyPace === pace
-                        ? "bg-[#0045ce] text-white border-[#0045ce] shadow-xs"
-                        : "bg-slate-50 text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {pace}p
+                  <button type="button" key={pace} aria-pressed={dailyPace === pace} onClick={() => setDailyPace(pace)} className={choice(dailyPace === pace)}>
+                    {pace} phút
                   </button>
                 ))}
               </div>
+              <label htmlFor="sv-remind" className={`${LABEL} mt-4 block`}>Giờ nhắc học</label>
+              <input id="sv-remind" type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} className={INPUT} />
             </div>
-            <div>
-              <label className="font-bold text-slate-600 mb-1 block text-xs">
-                Giờ nhắc học
-              </label>
-              <input
-                type="time"
-                value={reminderTime}
-                onChange={(e) => setReminderTime(e.target.value)}
-                className="w-full p-2 bg-slate-50 rounded-xl border border-slate-200 font-bold text-xs text-slate-800 focus:outline-none focus:border-[#0045ce]"
-              />
-            </div>
-          </div>
-        </div>
+          </>
+        )}
+      </div>
 
+      <div
+        className="sticky bottom-0 z-20 bg-white border-t border-slate-200 px-4 pt-3 shrink-0"
+        style={{ paddingBottom: "calc(var(--sab, 0px) + 12px)" }}
+      >
         <button
           type="button"
-          onClick={handleConfirm}
-          className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-black text-sm rounded-2xl shadow-lg shadow-emerald-500/25 active:scale-95 transition border-0 cursor-pointer"
+          disabled={saving || (step === 2 && isLoadingSubjects)}
+          onClick={step < 3 ? handleNext : handleConfirm}
+          className="press btn-accent w-full max-w-lg mx-auto !flex !h-12"
         >
-          Lập lịch tối ưu với WRR 🚀
+          {saving && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+          {step < 3 ? "Tiếp tục" : saving ? "Đang tạo lộ trình…" : "Tạo lộ trình"}
         </button>
       </div>
     </div>
   );
 };
-
-export default AcademicSurveyModal;

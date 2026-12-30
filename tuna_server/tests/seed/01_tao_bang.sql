@@ -1,5 +1,5 @@
 -- =====================================================================
--- TUNA - TẠO CẤU TRÚC CSDL (23 bảng, khóa ngoại, ràng buộc, chỉ mục)
+-- TUNA - TẠO CẤU TRÚC CSDL (26 bảng, khóa ngoại, ràng buộc, chỉ mục)
 -- Xuất từ CSDL kiểm thử đã đồng bộ với CSDL thật (04/12/2026).
 -- Chạy trên một CSDL/Supabase project TRỐNG (chưa có các bảng này).
 -- =====================================================================
@@ -206,6 +206,7 @@ CREATE TABLE public.community_messages (
     is_ai boolean DEFAULT false,
     reply_to jsonb,
     is_recalled boolean DEFAULT false,
+    is_anonymous boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -1362,5 +1363,354 @@ ALTER TABLE ONLY public.user_documents
 --
 -- PostgreSQL database dump complete
 --
+
+-- =====================================================================
+-- [MT-A1] Nhiều trường: giống scripts/a1_nhieu_truong.sql
+-- =====================================================================
+-- 1. Bảng mới
+CREATE TABLE IF NOT EXISTS public.schools (
+  id SERIAL PRIMARY KEY,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(255) NOT NULL,
+  short_name VARCHAR(50),
+  logo_url TEXT,
+  primary_color VARCHAR(20),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS public.campuses (
+  id SERIAL PRIMARY KEY,
+  school_id INTEGER NOT NULL REFERENCES public.schools(id) ON DELETE RESTRICT,
+  code VARCHAR(20) NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  address TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  CONSTRAINT campuses_school_code_key UNIQUE (school_id, code),
+  CONSTRAINT campuses_id_school_key UNIQUE (id, school_id)
+);
+CREATE TABLE IF NOT EXISTS public.school_email_domains (
+  id SERIAL PRIMARY KEY,
+  school_id INTEGER NOT NULL REFERENCES public.schools(id) ON DELETE RESTRICT,
+  domain VARCHAR(255) NOT NULL UNIQUE CHECK (domain = LOWER(domain)),
+  include_subdomains BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- 2. Trường số 1
+INSERT INTO public.schools (id, code, name, short_name)
+VALUES (1, 'CTUT', 'Trường Đại học Kỹ thuật - Công nghệ Cần Thơ', 'CTUT') ON CONFLICT (id) DO NOTHING;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.schools WHERE id = 1 AND code = 'CTUT') THEN
+    RAISE EXCEPTION 'Trường số 1 không phải CTUT, dừng để không gán nhầm dữ liệu';
+  END IF;
+END $$;
+SELECT setval(pg_get_serial_sequence('public.schools', 'id'), (SELECT MAX(id) FROM public.schools));
+INSERT INTO public.school_email_domains (school_id, domain, include_subdomains)
+VALUES (1, 'ctuet.edu.vn', TRUE) ON CONFLICT (domain) DO NOTHING;
+
+-- 3. Mã trường cho 14 bảng
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT users_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.faculty_majors ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT faculty_majors_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.academic_cohorts ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT academic_cohorts_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.curriculum_plans ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT curriculum_plans_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.schedules ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT schedules_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.admin_library_resources ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT admin_library_resources_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT questions_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.exam_tests ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT exam_tests_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.doc_index ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT doc_index_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.chunk_texts ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT chunk_texts_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.community_messages ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT community_messages_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.admin_audit_logs ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT admin_audit_logs_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.system_ai_settings ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT system_ai_settings_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+ALTER TABLE public.ai_tasks ADD COLUMN IF NOT EXISTS school_id INTEGER NOT NULL DEFAULT 1
+  CONSTRAINT ai_tasks_school_id_fkey REFERENCES public.schools(id) ON DELETE RESTRICT;
+
+-- 4. Cơ sở (để trống được; phải thuộc đúng trường)
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS campus_id INTEGER;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_campus_school_fkey' AND conrelid = 'public.users'::regclass) THEN
+    ALTER TABLE public.users ADD CONSTRAINT users_campus_school_fkey
+      FOREIGN KEY (campus_id, school_id) REFERENCES public.campuses (id, school_id) ON DELETE RESTRICT;
+  END IF;
+END $$;
+ALTER TABLE public.schedules ADD COLUMN IF NOT EXISTS campus_id INTEGER;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'schedules_campus_school_fkey' AND conrelid = 'public.schedules'::regclass) THEN
+    ALTER TABLE public.schedules ADD CONSTRAINT schedules_campus_school_fkey
+      FOREIGN KEY (campus_id, school_id) REFERENCES public.campuses (id, school_id) ON DELETE RESTRICT;
+  END IF;
+END $$;
+
+-- 5. Không trùng trong cùng một trường
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_school_student_code_key' AND conrelid = 'public.users'::regclass) THEN
+    ALTER TABLE public.users ADD CONSTRAINT users_school_student_code_key
+      UNIQUE (school_id, student_code);
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'faculty_majors_school_code_key' AND conrelid = 'public.faculty_majors'::regclass) THEN
+    ALTER TABLE public.faculty_majors ADD CONSTRAINT faculty_majors_school_code_key
+      UNIQUE (school_id, major_code);
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'faculty_majors_school_name_key' AND conrelid = 'public.faculty_majors'::regclass) THEN
+    ALTER TABLE public.faculty_majors ADD CONSTRAINT faculty_majors_school_name_key
+      UNIQUE (school_id, major_name);
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'academic_cohorts_school_code_key' AND conrelid = 'public.academic_cohorts'::regclass) THEN
+    ALTER TABLE public.academic_cohorts ADD CONSTRAINT academic_cohorts_school_code_key
+      UNIQUE (school_id, cohort_code);
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'curriculum_plans_school_record_key' AND conrelid = 'public.curriculum_plans'::regclass) THEN
+    ALTER TABLE public.curriculum_plans ADD CONSTRAINT curriculum_plans_school_record_key
+      UNIQUE (school_id, class_name, cohort, semester_index, subject_code);
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'questions_school_content_key' AND conrelid = 'public.questions'::regclass) THEN
+    ALTER TABLE public.questions ADD CONSTRAINT questions_school_content_key
+      UNIQUE (school_id, subject, question);
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chunk_texts_school_hash_key' AND conrelid = 'public.chunk_texts'::regclass) THEN
+    ALTER TABLE public.chunk_texts ADD CONSTRAINT chunk_texts_school_hash_key
+      UNIQUE (school_id, chunk_hash);
+  END IF;
+END $$;
+
+-- =====================================================================
+-- [MT-A2] Chặn theo trường: giống scripts/a2_tach_du_lieu.sql + a2_truoc_khi_them_truong.sql
+-- =====================================================================
+-- 1. Vai trò quyền thấp cho server
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tuna_app') THEN
+    CREATE ROLE tuna_app NOLOGIN;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tuna_app' AND (rolsuper OR rolbypassrls OR rolcanlogin)) THEN
+    RAISE EXCEPTION 'Vai trò tuna_app đang có quyền quá cao, dừng lại';
+  END IF;
+  EXECUTE format('GRANT tuna_app TO %I', current_user);
+END $$;
+GRANT USAGE ON SCHEMA public TO tuna_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.faculty_majors, public.academic_cohorts, public.curriculum_plans, public.admin_library_resources, public.questions, public.exam_tests, public.chunk_texts, public.system_ai_settings, public.users, public.admin_audit_logs, public.schedules, public.doc_index, public.community_messages, public.ai_tasks, public.student_course_grades, public.learning_timelines, public.streak_logs, public.ai_token_logs, public.user_documents, public.user_avatars, public.quiz_answer_attempts, public.exam_test_items, public.doc_chunks
+  TO tuna_app;
+GRANT SELECT ON public.schools, public.campuses TO tuna_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tuna_app;
+
+-- 2. Trường của truy vấn đang chạy
+CREATE OR REPLACE FUNCTION public.app_school_id() RETURNS INTEGER
+  LANGUAGE sql STABLE SET search_path = ''
+  AS $$ SELECT NULLIF(current_setting('app.school_id', true), '')::integer $$;
+
+-- Mã trường mặc định khi thêm dòng: trường của truy vấn; chạy tay trong SQL Editor thì lấy trường duy nhất.
+-- Có từ 2 trường trở lên mà không nói rõ trường nào -> NULL -> bị từ chối, không âm thầm ghi vào CTUT.
+CREATE OR REPLACE FUNCTION public.app_default_school() RETURNS INTEGER
+  LANGUAGE sql STABLE SET search_path = ''
+  AS $$ SELECT COALESCE(public.app_school_id(),
+    (SELECT MIN(id) FROM public.schools HAVING COUNT(*) = 1)) $$;
+
+ALTER TABLE public.users ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.faculty_majors ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.academic_cohorts ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.curriculum_plans ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.schedules ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.admin_library_resources ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.questions ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.exam_tests ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.doc_index ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.chunk_texts ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.community_messages ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.admin_audit_logs ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.system_ai_settings ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+ALTER TABLE public.ai_tasks ALTER COLUMN school_id SET DEFAULT public.app_default_school();
+
+-- 3. Quy tắc chặn
+ALTER TABLE public.schools ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.campuses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.school_email_domains ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.schools;
+CREATE POLICY tuna_school ON public.schools FOR SELECT TO tuna_app USING (id = (SELECT public.app_school_id()));
+DROP POLICY IF EXISTS tuna_school ON public.campuses;
+CREATE POLICY tuna_school ON public.campuses FOR SELECT TO tuna_app USING (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.faculty_majors ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.faculty_majors;
+CREATE POLICY tuna_school ON public.faculty_majors FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.academic_cohorts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.academic_cohorts;
+CREATE POLICY tuna_school ON public.academic_cohorts FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.curriculum_plans ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.curriculum_plans;
+CREATE POLICY tuna_school ON public.curriculum_plans FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.admin_library_resources ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.admin_library_resources;
+CREATE POLICY tuna_school ON public.admin_library_resources FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.questions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.questions;
+CREATE POLICY tuna_school ON public.questions FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.exam_tests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.exam_tests;
+CREATE POLICY tuna_school ON public.exam_tests FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.chunk_texts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.chunk_texts;
+CREATE POLICY tuna_school ON public.chunk_texts FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.system_ai_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.system_ai_settings;
+CREATE POLICY tuna_school ON public.system_ai_settings FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.users;
+CREATE POLICY tuna_school ON public.users FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.admin_audit_logs;
+CREATE POLICY tuna_school ON public.admin_audit_logs FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id()));
+
+ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.schedules;
+CREATE POLICY tuna_school ON public.schedules FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id())
+    AND (schedules.user_id IS NULL OR EXISTS (SELECT 1 FROM public.users p WHERE p.id = schedules.user_id))
+    AND (schedules.curriculum_plan_id IS NULL OR EXISTS (SELECT 1 FROM public.curriculum_plans p WHERE p.id = schedules.curriculum_plan_id)));
+
+ALTER TABLE public.doc_index ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.doc_index;
+CREATE POLICY tuna_school ON public.doc_index FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id())
+    AND (doc_index.owner_user_id IS NULL OR EXISTS (SELECT 1 FROM public.users p WHERE p.id = doc_index.owner_user_id)));
+
+ALTER TABLE public.community_messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.community_messages;
+CREATE POLICY tuna_school ON public.community_messages FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id())
+    AND EXISTS (SELECT 1 FROM public.users p WHERE p.id = community_messages.user_id));
+
+ALTER TABLE public.ai_tasks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.ai_tasks;
+CREATE POLICY tuna_school ON public.ai_tasks FOR ALL TO tuna_app
+  USING (school_id = (SELECT public.app_school_id()))
+  WITH CHECK (school_id = (SELECT public.app_school_id())
+    AND (ai_tasks.user_id IS NULL OR EXISTS (SELECT 1 FROM public.users p WHERE p.id = ai_tasks.user_id)));
+
+ALTER TABLE public.student_course_grades ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.student_course_grades;
+CREATE POLICY tuna_school ON public.student_course_grades FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = student_course_grades.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = student_course_grades.user_id));
+
+ALTER TABLE public.learning_timelines ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.learning_timelines;
+CREATE POLICY tuna_school ON public.learning_timelines FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = learning_timelines.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = learning_timelines.user_id));
+
+ALTER TABLE public.streak_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.streak_logs;
+CREATE POLICY tuna_school ON public.streak_logs FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = streak_logs.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = streak_logs.user_id));
+
+ALTER TABLE public.ai_token_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.ai_token_logs;
+CREATE POLICY tuna_school ON public.ai_token_logs FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = ai_token_logs.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = ai_token_logs.user_id));
+
+ALTER TABLE public.user_documents ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.user_documents;
+CREATE POLICY tuna_school ON public.user_documents FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = user_documents.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = user_documents.user_id));
+
+ALTER TABLE public.user_avatars ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.user_avatars;
+CREATE POLICY tuna_school ON public.user_avatars FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = user_avatars.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = user_avatars.user_id));
+
+ALTER TABLE public.quiz_answer_attempts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.quiz_answer_attempts;
+CREATE POLICY tuna_school ON public.quiz_answer_attempts FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.users p WHERE p.id = quiz_answer_attempts.user_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.users p WHERE p.id = quiz_answer_attempts.user_id)
+    AND (quiz_answer_attempts.question_id IS NULL OR EXISTS (SELECT 1 FROM public.questions p WHERE p.id = quiz_answer_attempts.question_id)));
+
+ALTER TABLE public.exam_test_items ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.exam_test_items;
+CREATE POLICY tuna_school ON public.exam_test_items FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.exam_tests p WHERE p.id = exam_test_items.exam_id))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.exam_tests p WHERE p.id = exam_test_items.exam_id)
+    AND EXISTS (SELECT 1 FROM public.questions p WHERE p.id = exam_test_items.question_id));
+
+ALTER TABLE public.doc_chunks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tuna_school ON public.doc_chunks;
+CREATE POLICY tuna_school ON public.doc_chunks FOR ALL TO tuna_app
+  USING (EXISTS (SELECT 1 FROM public.doc_index p WHERE p.doc_key = doc_chunks.doc_key))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.doc_index p WHERE p.doc_key = doc_chunks.doc_key));
+
+ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_student_code_key;
+ALTER TABLE public.faculty_majors DROP CONSTRAINT IF EXISTS faculty_majors_major_code_key;
+ALTER TABLE public.faculty_majors DROP CONSTRAINT IF EXISTS faculty_majors_major_name_key;
+ALTER TABLE public.academic_cohorts DROP CONSTRAINT IF EXISTS academic_cohorts_cohort_code_key;
+ALTER TABLE public.curriculum_plans DROP CONSTRAINT IF EXISTS unique_curriculum_record;
+ALTER TABLE public.questions DROP CONSTRAINT IF EXISTS unique_subject_question_content;
+DO $$ BEGIN
+  IF (SELECT array_length(conkey, 1) FROM pg_constraint WHERE conrelid = 'public.chunk_texts'::regclass AND contype = 'p') = 1 THEN
+    ALTER TABLE public.chunk_texts DROP CONSTRAINT chunk_texts_pkey;
+    ALTER TABLE public.chunk_texts ADD CONSTRAINT chunk_texts_pkey PRIMARY KEY (school_id, chunk_hash);
+  END IF;
+END $$;
 
 COMMIT;

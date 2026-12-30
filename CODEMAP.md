@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập trên Zalo Mini App)
 
-> Cập nhật lần cuối: 09/12/2026 · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 29/12/2026 · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -22,6 +22,7 @@
   - **Server:** cài bằng `cd tuna_server && npm install`; chạy dev bằng `npm run dev`; chạy thật bằng `npm start`.
   - **Kiểm thử:** `npm run test:qa`. Lệnh cần các biến `QA_DB_USER`, `QA_DB_NAME` (tên phải chứa "test"), `QA_DB_PORT`, và chỉ chạy trên CSDL kiểm thử riêng.
   - **Mini App:** `cd tuna_zalo && npm run dev`, triển khai bằng `npm run deploy`. Build thử: `npx vite build`.
+  - **Bản web:** `cd tuna_zalo && npm run dev:web` (cổng 3001), build bằng `npm run build:web` ra `dist-web/`.
   - **Admin:** `cd tuna_admin && npm run dev`, build bằng `npm run build`.
   - **Python:** `pip install -r tuna_python/requirements.txt`, rồi `python tuna_python/wrr_service.py`.
 
@@ -36,7 +37,8 @@ TUNA/
 │   ├── rules/             # hệ dựa trên luật: facts.js, studyRules.js, engine.js
 │   ├── sockets/           # chat.socket.js (kênh cộng đồng thời gian thực)
 │   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError
-│   └── tests/             # qa.harness.js (142 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
+│   └── tests/             # qa.harness.js (243 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
+├── tuna_zalo/              # bản web: vite.config.web.js, index.web.html, src/main.web.jsx, public-web/ (manifest, icon); CSS riêng dưới .tuna-web
 ├── tuna_zalo/src/
 │   ├── app.jsx, config.js # API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
 │   ├── pages/index/       # index.jsx (đăng nhập + điều hướng tab) và các Section
@@ -58,8 +60,8 @@ TUNA/
 | File | Vai trò | Hàm / export chính | Phụ thuộc |
 |---|---|---|---|
 | server.js | Khởi động HTTP + Socket.IO, CORS, `/uploads`, gắn route, gọi migration; DNS ưu tiên IPv4; production che lỗi 5xx trừ 503 | — | routes/*, sockets/chat.socket, config/migrations |
-| config/db.js | Pool PostgreSQL (`DATABASE_URL` hoặc `DB_*`), `pool.on("error")` chống sập khi DB ngắt | pool | pg |
-| config/migrations.js | Tạo bảng/cột/chỉ mục bổ sung khi khởi động | `ensureAvatarSchema`, `ensureQuestionBankSchema`, `ensurePerformanceIndexes` (attempts(user_id, question_id), ai_token_logs(user_id, created_at)) | db |
+| config/db.js | Pool PostgreSQL (`DATABASE_URL` hoặc `DB_*`), `pool.on("error")` chống sập khi DB ngắt. [MT-A2] Mọi truy vấn chạy bằng vai trò `tuna_app` trong phạm vi một trường; ngoài phạm vi thì báo lỗi | `query`, `connect`, `platform` (pool gốc: chỉ migration/test), `runAsUser`, `runAsSchool`, `runAsPlatform`, `keepScope` (bọc multer), `currentSchoolId`, `clearSchoolCache`, `schoolSetupProblem` | pg |
+| config/migrations.js | Tạo bảng/cột/chỉ mục bổ sung khi khởi động | `inspectSchoolSchema`/`ensureSchoolSchema`/`revertSchoolSchema` ([MT-A1] nhiều trường, KHÔNG chạy khi khởi động: `scripts/migrate-schools.js` hoặc dán `scripts/a1_nhieu_truong.sql`), `ensureAvatarSchema`, `ensureQuestionBankSchema`, `ensurePerformanceIndexes` (attempts(user_id, question_id), ai_token_logs(user_id, created_at)) | db |
 | config/streak.js | Hằng số XP điểm danh, biểu thức "hôm nay" giờ VN | `DAILY_CHECKIN_XP` (10), `TODAY_VN` | — |
 | middlewares/auth.js | Ký/kiểm JWT; SV 30 ngày, còn < 7 ngày thì trả `X-Renewed-Token`; 401 `SESSION_EXPIRED` | `signStudentToken`, `verifyToken`, `optionalAuth`, `requireUser`, `requireAdmin`, `requireSuperAdmin`, `requireRole`, `getAuthUserId`, `isAdminToken` | jsonwebtoken, db |
 | middlewares/rateLimit.js | Giới hạn tần suất trong bộ nhớ | `createRateLimiter`, `byUserOrIp` | — |
@@ -82,15 +84,15 @@ TUNA/
 | rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung cho /student-schedule, luật, WRR), `resolveClassInfo` (lớp -> ngành/khóa từ CTĐT + lịch), `cohortKey` | db |
 | rules/studyRules.js | Cơ sở tri thức R1–R6 | mảng luật | — |
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
-| sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user | (hàm nhận `io`) | db, auth |
+| sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user; phòng theo trường `sys:members:<trường>`, `sys:admins:<trường>`, `chat:<trường>:<nhóm>`, và `sys:user:<id>`, che danh tính tin ẩn danh | (hàm nhận `io`), `toPublicMessage`, `broadcastMessage`, `notifyPenalty`, `notifyMembers`, `notifyProfile` | db, auth |
 | utils/chunker.js | Chuẩn hóa chữ, chia đoạn theo nội dung (600/2000/2600 ký tự), SHA-256 | `normalizeText`, `chunkText`, `hashChunk`, `analyzeDocument`, `canonical`, `sha256` | crypto |
 | utils/questionBank.js | Đồng bộ chỉ mục tài liệu (chuyển câu sang đoạn sửa nhẹ, Jaccard cụm 3 từ ≥ 0.85), chọn câu chưa làm (rải đều hoặc theo lộ trình), thang độ khó, gọi AI theo lô, sinh sẵn cho học liệu | `syncDocument` (`carryQuestions`), `suggestLevel`, `LEVELS`, `planPath`/`chunkMastery` (nội bộ), `removeDocument`, `pickQuestions`, `pregenerateForLibrary`, `aiAvailable`, `KINDS`, `PUBLIC_BANK_SQL` | chunker, gemini |
 | utils/gemini.js | Gọi Gemini theo danh sách `GEMINI_MODELS` (mặc định `gemini-3.6-flash`, `gemini-3.5-flash-lite`); lỗi tạm thời (503/429) thử lại 2 lần có backoff rồi mới đổi model | `generateContentWithFallback` | @google/genai |
 | utils/aiQuota.js | Cấu hình AI, hạn mức token/ngày, ghi `ai_token_logs` | `getOrCreateAiSettings`, `checkUserTokenLimit`, `normalizeOptions`, `logAiTokens` | db |
 | utils/extractText.js | Trích chữ PDF/DOCX/TXT (tối đa 400.000 ký tự) | `extractText` | pdf-parse, mammoth |
 | utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
-| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 142 ca | `runQa` | toàn bộ routes |
-| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 23 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 53 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
+| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 243 ca | `runQa` | toàn bộ routes |
+| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 26 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 53 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
 
 ### 3.2 tuna_zalo/src
 | File | Vai trò |
@@ -98,7 +100,7 @@ TUNA/
 | config.js | `API_BASE` (`VITE_API_BASE`), `installAuthFetch`: gắn `Authorization` cho mọi fetch tới backend, lưu `X-Renewed-Token`, phát sự kiện hết phiên |
 | app.jsx | Gốc ứng dụng ZMP, cài auth fetch |
 | pages/index/index.jsx | Màn đăng nhập OTP (bước 1 chỉ email; ô MSSV + họ tên chỉ hiện ở bước OTP khi `needsProfile`); sau đăng nhập: điều hướng tab (`home`, `aihub`, `docs`, `community`, `profile`, cùng `timeline`, `tasks`, `streak`) và modal (`schedule`, `library`) |
-| pages/index/HomeSection.jsx | Trang chủ: 3 nhiệm vụ/ngày từ `/student/recommendations`, dòng "Vì sao", trọng tâm lưu theo ngày |
+| pages/index/HomeSection.jsx | Trang chủ: 3 nhiệm vụ/ngày từ `/student/recommendations`, mục gập "Vì sao học môn này?", trọng tâm lưu theo ngày; chưa làm khảo sát thì hiện thẻ nhắc (cờ `tuna_survey_asked`) |
 | pages/index/AIHubSection.jsx | Chọn tài liệu nguồn, tạo trắc nghiệm / thẻ ghi nhớ / tóm tắt, lịch sử tác vụ (tác vụ lỗi bỏ cờ lưu; `isKeptTask` khi xóa/dọn lịch sử) |
 | pages/index/TasksSection.jsx | Làm bài trắc nghiệm, lật thẻ; gửi lượt trả lời kèm `questionId`; "Bài tập đã lưu" bỏ bài đang tạo/lỗi |
 | pages/index/DocsSection.jsx | Kho tài liệu cá nhân; mở mục này đánh dấu nhiệm vụ 3 |
@@ -110,7 +112,7 @@ TUNA/
 | components/NotificationModal.jsx | Ngăn trượt thông báo (`/student/notifications`) |
 | components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân; export `syncStudentSchedules`, `clearScheduleCache` (lịch lưu `user_custom_schedules` cho Trang chủ/Lộ trình) |
 | components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu; `matchesMajor`, `priorityOf` (đúng ngành + năm/kỳ hồ sơ lên đầu, không ẩn) |
-| components/AcademicSurveyModal.jsx | Khảo sát hồ sơ học tập (ngành, năm, môn, mục tiêu), lưu `user_academic_profile` |
+| components/AcademicSurveyModal.jsx | Khảo sát 3 bước (ngành và học kỳ → môn → mục tiêu), lưu `user_academic_profile` |
 | components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ; cache chỉ theo tài khoản (`readCachedTasks`, `readCachedDocs`) |
 | services/session.js, authService.js | Xóa phiên, sự kiện hết phiên; đọc người dùng đã lưu (`getInitialUser`, `getCurrentUser`). Luồng đăng nhập Zalo cũ đã bỏ |
@@ -121,10 +123,11 @@ TUNA/
 ### 3.3 tuna_admin/src/admin
 | File | Vai trò |
 |---|---|
-| AdminLogin.jsx | Đăng nhập mật khẩu/Google (`VITE_GOOGLE_CLIENT_ID`), xin quyền, quên mật khẩu |
+| AdminLogin.jsx | Giao diện `lg-*` (admin.css), hình `LoginArt`; đăng nhập mật khẩu/Google (`VITE_GOOGLE_CLIENT_ID`), xin quyền, quên mật khẩu |
 | AdminLayout.jsx | Khung, menu, chuông thông báo; lưu `admin_token`, `admin_profile` |
 | AdminDashboard.jsx | Thống kê tổng quan |
 | ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`); ô MSSV `searchCode` lọc trên trình duyệt (UI-US1) |
+| admin.css, components/MoreFilters.jsx | CSS chung admin (chữ ≥12px, `.table-cards`, `.td-act`, `.panel`); nút "Lọc" gập, ô chọn, ô tìm |
 | ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình (lọc Ngành + Khóa, không có ô Lớp; nhãn "N lớp", sửa/xóa áp dụng mọi lớp), ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts`, `currentTermOf` (năm/kỳ hiện tại của khóa), `compactCohorts` (gọn danh sách khóa 1 dòng: list/range/more — UI-MJ2) |
 | ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel; `applyCohort` tự chọn Năm/Kỳ hiện tại theo `cohortYears`; nhãn khóa dùng `cohortLabel`; ô Lớp lọc theo `classInfo` (ngành + khóa), cột Lớp khi xem tất cả lớp (SC6); chuyển trang kiểu trang Người dùng (UI-SC6) |
 | ManageLibrary.jsx | Học liệu, đề thi Excel |
@@ -194,7 +197,7 @@ Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng
 | /api/questions | POST /from-document [U] | questions.routes |
 | /api/exams | GET /admin/list, GET /admin/:id, POST /admin/create, PATCH /admin/:id/toggle, DELETE /admin/:id [A]; POST /attempt, GET /:id [U] | exams.routes |
 | /api/library | GET /, GET /curriculum-sync-subjects, GET /majors [—]; POST /batch, PUT /:id, PATCH /:id/toggle-status, DELETE /:id, POST /exams/upload-excel [A] | library.routes |
-| /api/community (+ /api/admin/community) | GET /messages/:category, GET /categories [—]; POST /messages, POST /messages/recall, GET /user-status/:userId [U]; GET /messages, DELETE /messages/:id, POST /messages/bulk-delete, POST /user/warn, /user/lock, /user/unlock [A] | community.routes |
+| /api/community (+ /api/admin/community) | GET /categories [—]; GET /messages/:category, POST /messages, POST /messages/recall, GET /user-status/:userId [U]; GET /messages, DELETE /messages/:id, POST /messages/bulk-delete, POST /user/warn, /user/lock, /user/unlock [A] | community.routes |
 | /api/users (+ /api/admin/users) | GET /, GET /pending, POST /verify, PUT /:id, DELETE /:id [A]; GET /class-info, GET /profile-options, POST /sync (bắt buộc cohort), /student/link, PUT·DELETE /me/avatar [U]; GET /avatar/:id [—] | users.routes |
 | /api/admin/staff | GET·POST /, PUT·DELETE /:id, PATCH /:id/toggle, GET /access-requests, /password-resets, /notifications, POST /approve-access, /approve-reset-password [SA] | staff.routes |
 | /api/admin | GET /stats, POST /toggle-ai [A] | admin.routes |
@@ -232,7 +235,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 | exam_tests, exam_test_items | đề thi; (exam_id, question_id) UNIQUE | n–n questions |
 | ai_tasks | id, user_id, feature_id, content_hash (bộ đệm), status, result_data, is_daily, daily_date, hidden_in_history | n–1 users |
 | ai_token_logs, system_ai_settings | token theo lần gọi; hạn mức 15000/ngày, cache_ttl_hours 24 | |
-| community_messages | user_id, category, content, image_url, reply_to, is_recalled | n–1 users |
+| community_messages | user_id, category, content, image_url, reply_to, is_anonymous, is_recalled | n–1 users |
 | faculty_majors, academic_cohorts, curriculum_plans, student_course_grades | ngành (applied_cohort VARCHAR(255): danh sách khóa hoặc ALL), khóa + năm nhập học, khung CTĐT, điểm | |
 | admin_audit_logs | nhật ký quản trị | |
 
@@ -288,6 +291,7 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 
 ## 9. Tra cứu nhanh: "muốn sửa X thì mở file nào"
 - **Đăng nhập OTP, email gửi mã** → `tuna_server/routes/auth.routes.js`, `tuna_zalo/src/pages/index/index.jsx`
+- **Tách dữ liệu theo trường, thêm bảng mới** → `config/db.js`, `scripts/a2_tach_du_lieu.sql`: bảng mới phải bật RLS + cấp quyền `tuna_app` (TC-IS04 bắt nếu quên); việc chạy nền ngoài request phải bọc `runAsSchool`/`runAsUser`
 - **Hết phiên / gia hạn token** → `tuna_server/middlewares/auth.js`, `tuna_zalo/src/config.js`, `services/session.js`
 - **Nhiệm vụ Trang chủ, dòng "Vì sao"** → `HomeSection.jsx`, `tuna_server/routes/student.routes.js` (recommendations)
 - **Thêm hoặc đổi luật gợi ý** → `tuna_server/rules/studyRules.js` (không cần sửa `engine.js`); sự kiện đầu vào nằm trong `rules/facts.js`
@@ -305,6 +309,8 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 - **Ảnh đại diện** → `services/avatar.js`, `ProfileSection.jsx`, `routes/users.routes.js` (`/me/avatar`), bảng `user_avatars`
 - **Duyệt sinh viên, quản lý người dùng** → `ManageUsers.jsx`, `routes/users.routes.js`
 - **Nhân sự, phân quyền admin** → `ManageStaff.jsx`, `routes/staff.routes.js`, `middlewares/auth.js` (`requireRole`)
+- **Giao diện trang đăng nhập** → sinh viên: `pages/index/index.jsx` (`LoginRoute`) + `app.scss` (`.login-*`); admin: `AdminLogin.jsx` + `admin.css` (`.lg-*`)
+- **Cỡ chữ, tên dài, chiều cao nút (web sinh viên)** → `tuna_zalo/src/css/app.scss` (`.wrap-name`, `.more-info`, quy tắc 40px)
 - **Khung CTĐT, ngành** → `ManageCurriculum.jsx`, `ManageMajors.jsx`, `routes/curriculum.routes.js`, `routes/major.routes.js`
 - **Thêm bảng hoặc cột** → `config/migrations.js` (tạo khi khởi động) và `tests/schema.sql` (cho bộ kiểm thử)
 - **Thêm test API** → `tuna_server/tests/qa.harness.js` (hàm `check('TC-xx', …)`)

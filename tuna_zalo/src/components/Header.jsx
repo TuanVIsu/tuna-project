@@ -21,7 +21,7 @@ export const Header = ({
     <header className="hero-surface sticky top-0 z-50 w-full select-none text-white">
       <div className="safe-top-spacer" style={{ height: "var(--top-inset)" }} />
 
-      <div className="relative flex items-center gap-3 pl-3 pr-2 h-[60px]">
+      <div className="relative flex items-center gap-3 pl-3 pr-2 min-h-[60px]">
         <div
           className="relative w-[52px] h-[52px] shrink-0"
           role={progress ? "img" : undefined}
@@ -57,15 +57,15 @@ export const Header = ({
             }}
           />
           {progress && progress.total > 0 && (
-            <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 px-1.5 rounded-full bg-amber-400 text-[10px] font-bold text-slate-900 leading-[15px] border-2 border-[#0a2a7a] whitespace-nowrap">
+            <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 px-1.5 rounded-full bg-amber-400 text-[12px] font-bold text-slate-900 leading-[15px] border-2 border-[#0a2a7a] whitespace-nowrap">
               {progress.done}/{progress.total}
             </span>
           )}
         </div>
 
         <div className="min-w-0 flex-1 leading-tight">
-          <span className="block text-xs text-blue-100/80 truncate">{greeting}</span>
-          <b className="block text-[17px] font-bold text-white truncate tracking-tight">{userName}</b>
+          <span className="block text-xs text-blue-100/80">{greeting}</span>
+          <b className="block text-[16px] leading-[1.2] font-bold text-white wrap-name tracking-tight">{userName}</b>
         </div>
 
         {onSearchClick && (

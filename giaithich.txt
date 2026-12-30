@@ -829,3 +829,68 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
     đúng ngành + khóa > đúng ngành > bất kỳ. Không tìm thấy thì giữ 3 như cũ để lộ trình không bị lỗi.
   - Lọc sơ bộ bằng SQL tham số hóa (= ANY($1)) rồi so khớp lại bằng sameSubject cho thống nhất với luật cố vấn;
     không ghép chuỗi tên môn vào câu SQL.
+
+[29/12/2026] CHAT-PRIV1 — Vì sao tin "ẩn danh" vẫn lộ người gửi?
+  - Nguyên nhân gốc: bản cũ chỉ đổi tên hiển thị trong bản tin phát trực tiếp, KHÔNG lưu lại việc tin đó là ẩn danh.
+    Tải lại lịch sử thì server ghép với bảng users nên hiện tên thật, MSSV, lớp. Bản tin trực tiếp cũng kèm user_id,
+    và sự kiện "đang soạn tin" gửi MSSV cùng biệt danh, đủ để đối chiếu ra người gửi. Ngoài ra API lịch sử không
+    kiểm đăng nhập nên người ngoài trường cũng đọc được.
+  - Che ở server, không che ở app: dữ liệu đã gửi xuống máy thì ai mở công cụ mạng cũng xem được.
+  - Vẫn lưu user_id trong CSDL (không ẩn danh tuyệt đối) để quản trị viên xử lý vi phạm và chính chủ thu hồi được tin.
+  - Bỏ user_id thì app không biết tin nào của mình, nên server tính sẵn isMine cho từng người nhận: tác giả nhận bản
+    isMine=true qua phòng riêng, người khác nhận bản isMine=false. Cách so tên cũ còn nhận nhầm hai SV trùng tên.
+  - Kết nối socket không token vẫn được giữ vì màn Hồ sơ và trang Admin dùng nó để nghe duyệt hồ sơ; chỉ chặn phần chat.
+  - Tin ẩn danh cũ không có dấu hiệu nào để nhận ra, nên không tự sửa được.
+
+[29/12/2026] WEB1 — Vì sao làm bản web bằng một điểm vào riêng thay vì tách dự án mới?
+  - App gần như không dùng Zalo SDK (chỉ nạp zmp-ui/zaui.css), nên chỉ cần đường build khác là chạy được trên trình duyệt.
+    Hai bản dùng chung màn hình, sửa một chỗ được cả hai; sau này bọc Capacitor lên CH Play cũng dùng lại bản web.
+  - Mọi CSS riêng của web nằm dưới class .tuna-web (chỉ index.web.html có), nên không thể làm đổi giao diện Zalo.
+  - Máy tính: đặt "transform" cho #app để các lớp position: fixed bám theo cột 480px. Nhờ vậy không phải sửa hơn 20 hộp
+    thoại/màn toàn trang đang dùng fixed.
+  - Chưa dùng service worker: lưu trang ngoại tuyến dễ khiến người dùng kẹt bản cũ sau khi cập nhật, mà app cần mạng.
+
+[29/12/2026] CHAT-PRIV2 — Vì sao cảnh cáo/khóa bị lộ cho người khác?
+  - Server dùng io.emit (phát cho tất cả) rồi để app tự lọc theo userId, nên dữ liệu vẫn tới máy người khác. Sửa bằng cách
+    gửi vào phòng riêng của người bị xử lý.
+  - App so userId với MSSV còn server gửi id số, nên hộp thoại khóa trước đây không hiện ngay mà phải chờ lần hỏi lại
+    10 giây/lần. Server nay gửi MSSV để app đang cài cũng nhận ra, không phải sửa app.
+
+[29/12/2026] WEB2 — Vì sao icon thành ô vuông khi chạy dev:web?
+  - bootstrap-icons cài ở node_modules của thư mục gốc, còn Vite dev chỉ cho đọc file trong tuna_zalo nên trả 403 cho font.
+    Bản build chép font vào dist-web nên không lỗi; lần kiểm tra WEB1 chỉ xem bản build nên bỏ sót.
+  - Chỉ mở thêm ../node_modules, không mở cả thư mục gốc, để dev server không đọc được mã nguồn và .env của server.
+
+[29/12/2026] MT-A1 — Vì sao thêm mã trường theo cách này?
+  - Một CSDL chung, mỗi dòng có school_id: sửa lỗi một lần cho mọi trường, và PostgreSQL có thể tự chặn theo trường ở A2.
+    Mỗi trường một bản code/CSDL riêng thì phải sửa và nâng cấp lặp lại từng nơi.
+  - Chỉ 14 bảng có school_id. Bảng đi theo sinh viên (điểm, lộ trình, chuỗi ngày...) hoặc theo bảng cha (câu trong đề,
+    đoạn tài liệu) suy ra trường từ đó, tránh lưu hai nơi rồi lệch nhau.
+  - Ràng buộc cũ chưa bỏ: 5 câu ON CONFLICT trong code cần đúng các ràng buộc đó, bỏ trước khi sửa code là API báo lỗi.
+  - Cơ sở dùng khóa ngoại 2 cột (campus_id, school_id), nên CSDL tự chặn việc gán cơ sở của trường khác.
+  - Không chạy lúc khởi động: thay đổi 14 bảng cần sao lưu và chọn giờ ít người, không nên xảy ra ngầm khi deploy.
+
+[29/12/2026] MT-A2 — Vì sao để PostgreSQL chặn thay vì thêm "WHERE school_id" vào từng câu?
+  - Có hàng trăm câu SQL; chỉ quên một câu là lộ dữ liệu trường khác. Đặt luật ở CSDL thì câu nào cũng bị lọc, kể cả code viết sau này.
+  - Tài khoản postgres của Supabase bỏ qua luật này, nên mỗi truy vấn hạ xuống vai trò tuna_app. SET LOCAL hết hiệu lực khi
+    xong giao dịch, nên kết nối dùng lại không mang nhầm trường.
+  - Quên gắn trường thì báo lỗi, không trả dữ liệu: thà hỏng một chức năng còn hơn lộ dữ liệu.
+  - Mã trường lấy từ tài khoản trong CSDL, không nhận từ app gửi lên, nên không giả được.
+  - Đăng nhập là chỗ duy nhất phải tra trên mọi trường (chưa biết người dùng là ai). Ảnh đại diện cũng vậy vì thẻ <img> không gửi token.
+  - Chia 2 file SQL: bước 1 không ảnh hưởng server cũ nên không phải tắt app; bước 2 bỏ ràng buộc cũ, server cũ sẽ lỗi nên để tới khi cần.
+
+[29/12/2026] MT-A3 — Vì sao phòng chat có mã trường?
+  - Socket.IO không đi qua CSDL khi phát tin, nên luật ở PostgreSQL không chặn được. Tên phòng do server tạo từ mã trường của tài khoản;
+    app gửi tên phòng nào cũng chỉ vào được phòng của trường mình.
+
+[30/12/2026] UX-ADM1, UX-SV1 — Vì sao cho chữ xuống dòng thay vì thu nhỏ hoặc cắt "…"?
+  - Tên môn là thông tin chính, cắt đi thì hai môn gần giống nhau không phân biệt được. Bớt dòng phụ lặp lại thì đủ chỗ cho tên hiện hết.
+  - Thông tin ít dùng không xóa mà nằm sau một lần bấm (Chi tiết, Lọc, Vì sao học môn này?).
+  - Khảo sát trước đây bật lại mỗi lần tải trang nếu chưa làm. Cờ lưu theo tài khoản nên máy dùng chung vẫn hỏi đúng người mới.
+  - Quy tắc 40px đặt một chỗ trong CSS, nút thêm sau này cũng theo, không phải sửa từng nút.
+[30/12/2026] EX-OPT1 — Server lưu đáp án trong một cột options, web lại đọc optionA…optionD nên hiện trống. Sửa ở web để không đổi API đang chạy.
+
+[30/12/2026] UI-LOGIN2 — Vì sao dùng đường lộ trình làm hình chính?
+  - Nét nối và chấm cam có sẵn trong logo và Trang chủ, nên trang đăng nhập nhận ra ngay là TUNA mà không cần ảnh ngoài.
+  - Đường sáng dài thêm khi sang bước nhập mã: hiệu ứng báo tiến độ, không chỉ trang trí.
+  - Chuyển động viết bằng CSS nên không thêm thư viện. Logo gốc 666 KB quá nặng cho trang mở đầu tiên nên dùng bản 144px (5 KB).

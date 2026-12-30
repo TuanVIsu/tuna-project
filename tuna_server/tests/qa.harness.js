@@ -30,13 +30,22 @@ const req = (m) => require(m);
 const express = req('express');
 const jwt = req('jsonwebtoken');
 const { optionalAuth } = require(path.join(SERVER, 'middlewares', 'auth'));
-const pool = require(path.join(SERVER, 'config', 'db'));
+const db = require(path.join(SERVER, 'config', 'db'));
+const pool = db.platform; // bộ test chuẩn bị/đối chiếu dữ liệu trên mọi trường; API vẫn chạy qua lớp chặn theo trường
 const R = (n) => require(path.join(SERVER, 'routes', n));
+
+// Bắt mọi lỗi "chưa gắn với trường" kể cả khi route tự nuốt lỗi
+const scopeErrors = [];
+for (const k of ['error', 'warn']) {
+  const original = console[k].bind(console);
+  console[k] = (...a) => { const t = a.map((x) => x?.message || String(x)).join(' '); if (t.includes('chưa gắn với trường')) scopeErrors.push(t); original(...a); };
+}
+const outsideScope = require('async_hooks').AsyncLocalStorage.snapshot();
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 app.use(optionalAuth);
-app.set('io', { to: () => ({ emit() {} }), emit() {} });
+app.set('io', { to() { return this; }, except() { return this; }, emit() {} });
 const streakRouter = R('streak.routes'), schedulesRouter = R('schedules.routes'), aiRouter = R('ai.routes'), usersRoutes = R('users.routes');
 app.use('/api/admin', R('admin.routes'));
 app.use('/api/auth', R('auth.routes'));
@@ -57,6 +66,10 @@ app.use('/api/timelines', R('timelines.routes'));
 app.use('/api/streak', streakRouter); app.use('/api', streakRouter);
 app.use('/api/schedules', schedulesRouter); app.use('/api', schedulesRouter);
 app.use('/api/admin/ai', aiRouter); app.use('/api/ai', aiRouter); app.use('/api', aiRouter);
+const API = [['/api/admin', R('admin.routes')], ['/api/student', R('student.routes')], ['/api/documents', R('documents.routes')], ['/api/tasks', R('tasks.routes')],
+  ['/api/library', R('library.routes')], ['/api/exams', R('exams.routes')], ['/api/questions', R('questions.routes')], ['/api/community', R('community.routes')], ['/api/admin/users', usersRoutes],
+  ['/api/admin/staff', R('staff.routes')], ['/api/curriculum', R('curriculum.routes')], ['/api/majors', R('major.routes')], ['/api/timelines', R('timelines.routes')], ['/api/streak', streakRouter],
+  ['/api/schedules', schedulesRouter], ['/api/ai', aiRouter]];
 app.use((err, _req, res, _next) => res.status(err.status || 500).json({ success: false, message: 'Lỗi hệ thống', _handler: true }));
 
 const tok = (id, role = 'student', secret = process.env.JWT_SECRET) => jwt.sign({ id, role }, secret, { expiresIn: '10m' });
@@ -943,14 +956,449 @@ async function run() {
   check('TC-KH14', 'Phân quyền', 'Sinh viên tạo ngành', 'token SV', '401/403', r.status === 401 || r.status === 403, r.status);
   await q(`DELETE FROM faculty_majors WHERE id = $1`, [mkId]);
   await q(`DELETE FROM academic_cohorts WHERE cohort_code IN ('K17', 'K18', 'Khóa 2016')`);
+  await runChatPrivacy({ ADM, A, B });
+  await runSchoolIsolation({ ADM, A, B });
+  await runSchoolSchema();
+}
 
+// [CHAT-PRIV1] Tin ẩn danh + bắt đăng nhập, chạy với Socket.IO thật (chat.socket.js)
+async function runChatPrivacy({ ADM, A, B }) {
+  const http = require('http');
+  const { Server } = require('socket.io');
+  const { io: connect } = require('socket.io-client');
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const hs = http.createServer();
+  const io = new Server(hs);
+  require(path.join(SERVER, 'sockets', 'chat.socket'))(io);
+  await new Promise((ok) => hs.listen(0, '127.0.0.1', ok));
+  const oldIo = app.get('io');
+  app.set('io', io);
+  const clients = [];
+  const open = async (token) => {
+    const s = connect(`http://127.0.0.1:${hs.address().port}`, { auth: { token }, transports: ['websocket'], forceNew: true });
+    const c = { s, got: [] };
+    clients.push(c);
+    s.onAny((ev, data) => c.got.push({ ev, data }));
+    await new Promise((ok, fail) => { s.on('connect', ok); s.on('connect_error', fail); });
+    s.emit('join_room', { category: 'all' });
+    s.emit('join_room', { category: 'sys:admins' });
+    return c;
+  };
+  const find = (c, ev, text) => c.got.filter((x) => x.ev === ev && (!text || x.data.content === text)).map((x) => x.data);
+  const leaks = (x) => /SVA001|QA Student A|HTTT2311|client_user_id/.test(JSON.stringify(x)) || x.user_id !== null;
+  try {
+    const guest = await open(undefined), a = await open(A), b = await open(B), adm = await open(ADM);
+    await wait(200);
+
+    let r = await call('GET', '/api/community/messages/all');
+    check('TC-CP01', 'Phân quyền', 'Khách đọc lịch sử chat', 'GET /community/messages/all không token', '401, không có tin', r.status === 401 && !r.data.messages, r.status);
+
+    // Tài khoản C (id 6) đang khóa và A/B có thể còn trong cửa sổ chống gửi dồn -> gửi qua HTTP sau khi cửa sổ trôi qua nếu bị 429
+    const post = async (body) => {
+      let x = await call('POST', '/api/community/messages', { token: A, body });
+      if (x.status === 429) { await wait(10500); x = await call('POST', '/api/community/messages', { token: A, body }); }
+      return x;
+    };
+    r = await post({ content: 'cp-anon-http', isAnonymous: true, userName: 'QA Student A', avatar: 'x', userId: 'SVA001' });
+    check('TC-CP02', 'Rò rỉ', 'Người gửi nhận phản hồi tin ẩn danh', 'POST isAnonymous=true', '200, isMine=true, không kèm danh tính', r.status === 200 && r.data.message.isMine === true && !leaks(r.data.message), short(r.data));
+    a.s.emit('send_message', { content: 'cp-anon-socket', isAnonymous: true, userName: 'QA Student A', userId: 'SVA001' });
+    a.s.emit('send_message', { content: 'cp-named', isAnonymous: false, userName: 'QA Student A', userId: 'SVA001' });
+    a.s.emit('typing', { category: 'all', userId: 'SVA001', userName: 'IT_Student_1' });
+    await wait(500);
+
+    const bAnon = [...find(b, 'receive_message', 'cp-anon-http'), ...find(b, 'receive_message', 'cp-anon-socket')];
+    check('TC-CP03', 'Rò rỉ', 'SV khác nhận tin ẩn danh trực tiếp (HTTP + socket)', 'socket B', '2 tin, không kèm danh tính, isMine=false', bAnon.length === 2 && bAnon.every((m) => !leaks(m) && m.isMine === false), short(bAnon));
+    const aAnon = [...find(a, 'receive_message', 'cp-anon-http'), ...find(a, 'receive_message', 'cp-anon-socket')];
+    check('TC-CP04', 'Chuẩn', 'Tác giả nhận mỗi tin đúng 1 lần, isMine=true', 'socket A', '2 tin isMine', aAnon.length === 2 && aAnon.every((m) => m.isMine === true), short(aAnon));
+    const guestChat = guest.got.filter((x) => /message|typing/.test(x.ev));
+    check('TC-CP05', 'Phân quyền', 'Kết nối không token không nghe được chat', 'socket khách', '0 sự kiện chat', guestChat.length === 0, short(guestChat));
+    check('TC-CP06', 'Phân quyền', 'SV không tự vào được kênh quản trị', "join_room 'sys:admins'", 'B không nhận admin_new_message; admin nhận đủ danh tính', find(b, 'admin_new_message').length === 0 && find(adm, 'admin_new_message', 'cp-anon-http')[0]?.user_id === 3, `B=${find(b, 'admin_new_message').length}, ADM=${find(adm, 'admin_new_message').length}`);
+    const typing = find(b, 'user_typing');
+    check('TC-CP07', 'Rò rỉ', 'Sự kiện đang soạn tin', 'typing kèm MSSV + biệt danh', 'Có sự kiện, không lộ MSSV/biệt danh', typing.length === 1 && !/SVA001|IT_Student/.test(JSON.stringify(typing)), short(typing));
+
+    r = await call('GET', '/api/community/messages/all', { token: B });
+    const hist = (r.data.messages || []).filter((m) => /^cp-anon/.test(m.content));
+    check('TC-CP08', 'Rò rỉ', 'SV khác tải lại lịch sử có tin ẩn danh', 'GET /messages/all (B)', '2 tin, vẫn ẩn danh', hist.length === 2 && hist.every((m) => !leaks(m) && m.isMine === false && m.user_name === 'Sinh viên ẩn danh'), short(hist));
+    const named = (r.data.messages || []).find((m) => m.content === 'cp-named');
+    check('TC-CP09', 'Chuẩn', 'Tin thường vẫn hiện tên', 'GET /messages/all (B)', 'Tên thật, isMine=false', named?.user_name === 'QA Student A' && named?.isMine === false, short(named));
+    r = await call('GET', '/api/community/messages/all', { token: A });
+    const own = (r.data.messages || []).filter((m) => /^cp-/.test(m.content));
+    check('TC-CP10', 'Chuẩn', 'Tác giả tải lại vẫn nhận ra tin của mình', 'GET /messages/all (A)', '3 tin isMine=true', own.length === 3 && own.every((m) => m.isMine === true), short(own));
+    r = await call('GET', '/api/admin/community/messages?search=cp-anon-http', { token: ADM });
+    const adminRow = r.data.messages?.[0];
+    check('TC-CP11', 'Chuẩn', 'Admin vẫn thấy người gửi tin ẩn danh để kiểm duyệt', 'GET /admin/community/messages', 'Có MSSV + cờ is_anonymous', adminRow?.student_code === 'SVA001' && adminRow?.is_anonymous === true, short(adminRow));
+    r = await call('POST', '/api/community/messages/recall', { token: A, body: { messageId: hist[0]?.id } });
+    const r2 = await call('POST', '/api/community/messages/recall', { token: B, body: { messageId: hist[1]?.id } });
+    check('TC-CP12', 'IDOR', 'Thu hồi tin ẩn danh: chính chủ được, người khác không', 'A rồi B', '200 / 403', r.status === 200 && r2.status === 403, `${r.status}/${r2.status}`);
+
+    // [CHAT-PRIV2] Cảnh cáo / khóa / mở khóa chỉ tới đúng người
+    const PENALTY = /warn|lock/;
+    const reset = () => clients.forEach((c) => { c.got.length = 0; });
+    const others = () => [guest, b, adm].flatMap((c) => c.got.filter((x) => PENALTY.test(x.ev)));
+    reset();
+    r = await call('POST', '/api/community/user/warn', { token: ADM, body: { userId: 3, userName: 'QA Student A', reason: 'cp-ly-do' } });
+    await wait(200);
+    check('TC-CP13', 'Rò rỉ', 'Cảnh cáo A: người khác không nhận tên/lý do', 'POST /user/warn', 'Khách, B, admin: 0 sự kiện', r.status === 200 && others().length === 0, short(others()));
+    check('TC-CP14', 'Chuẩn', 'A nhận cảnh cáo, userId là MSSV để app nhận ra', 'socket A', 'admin_warning_received + user_warned', find(a, 'admin_warning_received')[0]?.userId === 'SVA001' && find(a, 'user_warned')[0]?.reason === 'cp-ly-do', short(a.got));
+    reset();
+    r = await call('POST', '/api/community/user/lock', { token: ADM, body: { userId: 3, userName: 'QA Student A', duration: '1h', reason: 'cp-khoa' } });
+    r = await call('POST', '/api/community/user/unlock', { token: ADM, body: { userId: 3, userName: 'QA Student A' } });
+    await wait(200);
+    check('TC-CP15', 'Rò rỉ', 'Khóa rồi mở khóa A: chỉ A nhận', 'POST /user/lock, /user/unlock', 'A nhận user_locked + user_unlocked, người khác 0', others().length === 0 && find(a, 'user_locked')[0]?.userId === 'SVA001' && find(a, 'user_unlocked').length === 1, short({ a: a.got, others: others() }));
+    reset();
+    b.s.emit('admin_warn_user', { targetUserId: 3, reason: 'giả mạo' });
+    adm.s.emit('admin_warn_user', { targetUserId: 'SVA001', reason: 'cp-socket' });
+    await wait(300);
+    const viaSocket = find(a, 'admin_warning_received');
+    check('TC-CP16', 'Phân quyền', 'Cảnh cáo qua socket: SV giả mạo bị bỏ qua, admin tới đúng A', 'admin_warn_user', 'A nhận 1 (của admin), người khác 0', viaSocket.length === 1 && viaSocket[0].reason === 'cp-socket' && others().length === 0, short(viaSocket));
+    await q(`UPDATE users SET warning_count = 0, warning_reason = NULL, last_warning_reason = NULL WHERE id = 3`);
+  } finally {
+    clients.forEach((c) => c.s.disconnect());
+    app.set('io', oldIo);
+    io.close();
+    await q(`DELETE FROM community_messages WHERE content LIKE 'cp-%'`);
+  }
+}
+
+// [MT-A2][MT-A3] Hai trường: tài khoản trường 1 không đọc, không sửa, không nhận được gì của trường 2 và ngược lại
+const MARK = 'ZZT2'; // có trong mọi dòng dữ liệu của trường 2; API trả về chuỗi này cho trường 1 là lộ
+async function runSchoolIsolation({ ADM, A, B }) {
+  const { SCHOOL_TABLES } = require(path.join(SERVER, 'config', 'migrations'));
+  const hash = MARK.padEnd(64, '0');
+  const one = async (sql, p) => (await q(sql, p))[0].id;
+  // Id của trường 2 bắt đầu từ 900001 để không trùng số với dòng nào của trường 1 (trùng thì lệnh xóa hợp lệ sẽ xóa nhầm dữ liệu mẫu)
+  const seqs = await q(`SELECT s.relname AS seq, t.relname AS tbl, a.attname AS col FROM pg_class s JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i') JOIN pg_class t ON t.oid = d.refobjid JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid WHERE s.relkind = 'S' AND t.relnamespace = 'public'::regnamespace`);
+  for (const x of seqs) await q(`SELECT setval('public.${x.seq}', 900000)`);
+  // Khóa/ngành/môn trùng hẳn với trường 1 để thử trường hợp dễ lẫn nhất
+  await q(`INSERT INTO faculty_majors (major_code, major_name, school_id) VALUES ('MTCHUNG', 'Ngành trùng tên', 1) ON CONFLICT DO NOTHING`);
+  const s = await one(`INSERT INTO schools (code, name) VALUES ('MTB', 'Trường ${MARK}') RETURNING id`);
+  await q(`INSERT INTO school_email_domains (school_id, domain) VALUES ($1, 'sv.truong2.edu.vn')`, [s]);
+  const user = (email, role, code) => one(
+    `INSERT INTO users (email, name, role, student_code, class_name, cohort, faculty, zalo_id, xp_points, is_active, is_verified, verification_status, school_id)
+     VALUES ($1, '${MARK} ' || $2::text, $2, $3, 'HTTT2311', 'K23', 'Hệ Thống Thông Tin', $1, 999999, true, true, 'approved', $4) RETURNING id`, [email, role, code, s]);
+  const sv = await user('mt-sv@sv.truong2.edu.vn', 'student', 'SVA001'); // trùng MSSV với SV A của trường 1
+  const ad = await user('mt-ad@sv.truong2.edu.vn', 'super_admin', 'MTAD');
+  const pend = await one(`INSERT INTO users (email, name, role, is_active, verification_status, school_id) VALUES ('mt-gv@sv.truong2.edu.vn', '${MARK} gv', 'teacher', false, 'pending', $1) RETURNING id`, [s]);
+  const major = await one(`INSERT INTO faculty_majors (major_code, major_name, school_id) VALUES ('MTCHUNG', 'Ngành trùng tên', $1) RETURNING id`, [s]);
+  await q(`INSERT INTO faculty_majors (major_code, major_name, school_id) VALUES ('${MARK}', '${MARK}', $1)`, [s]);
+  const cohort = await one(`INSERT INTO academic_cohorts (cohort_code, admission_year, school_id) VALUES ('${MARK}', 2023, $1) RETURNING id`, [s]);
+  const plan = await one(`INSERT INTO curriculum_plans (cohort, class_name, academic_year, semester_index, semester_name, subject_code, subject_name, school_id) VALUES ('K23', 'HTTT2311', '2025-2026', 1, 'HK1', 'MT1', '${MARK} mon', $1) RETURNING id`, [s]);
+  const sched = await one(`INSERT INTO schedules (schedule_scope, class_name, cohort, faculty_major, title, day_of_week, start_period, end_period, curriculum_plan_id, school_id) VALUES ('academic', 'HTTT2311', 'K23', 'Hệ Thống Thông Tin', '${MARK} lich', 2, 1, 3, $1, $2) RETURNING id`, [plan, s]);
+  await q(`INSERT INTO schedules (schedule_scope, user_id, title, specific_date, school_id) VALUES ('personal', $1, '${MARK} rieng', CURRENT_DATE, $2)`, [sv, s]);
+  const lib = await one(`INSERT INTO admin_library_resources (faculty_majors, subject_name, resource_type, title, school_id) VALUES (ARRAY['Hệ Thống Thông Tin'], '${MARK} mon', 'doc', '${MARK} tai lieu', $1) RETURNING id`, [s]);
+  const ques = await one(`INSERT INTO questions (subject, question, options, answer, chunk_hash, school_id) VALUES ('Cơ sở dữ liệu', '${MARK} cau hoi', '["A. ${MARK}","B. b","C. c","D. d"]', 'A', $2, $1) RETURNING id`, [s, hash]);
+  await q(`INSERT INTO questions (subject, question, options, answer, school_id) VALUES ('Cơ sở dữ liệu', '${MARK} cau hoi 2', '["A. ${MARK}","B. b","C. c","D. d"]', 'A', $1)`, [s]);
+  const exam = await one(`INSERT INTO exam_tests (title, subject_name, school_id) VALUES ('${MARK} de', 'Cơ sở dữ liệu', $1) RETURNING id`, [s]);
+  await q(`INSERT INTO exam_test_items (exam_id, question_id) VALUES ($1, $2)`, [exam, ques]);
+  await q(`INSERT INTO doc_index (doc_key, visibility, title, doc_hash, school_id) VALUES ('lib:' || $1::int, 'public', '${MARK}', $2, $3)`, [lib, hash, s]);
+  await q(`INSERT INTO doc_chunks (doc_key, position, chunk_hash) VALUES ('lib:' || $1::int, 0, $2)`, [lib, hash]);
+  await q(`INSERT INTO chunk_texts (chunk_hash, text, school_id) VALUES ($1, '${MARK} doan', $2)`, [hash, s]);
+  const msg = await one(`INSERT INTO community_messages (user_id, content, school_id) VALUES ($1, '${MARK} tin', $2) RETURNING id`, [sv, s]);
+  await q(`INSERT INTO admin_audit_logs (actor_id, actor_name, actor_role, action, school_id) VALUES ($1, '${MARK}', 'super_admin', '${MARK}', $2)`, [ad, s]);
+  await q(`INSERT INTO system_ai_settings (daily_token_limit_per_user, enable_ai_global, school_id) VALUES (777, true, $1)`, [s]);
+  await q(`INSERT INTO ai_tasks (id, user_id, feature_id, content_hash, doc_name, status, result_data, school_id) VALUES ('mt-task', $1, 'summary', $2, '${MARK}', 'done', '"${MARK}"', $3)`, [sv, hash, s]);
+  await q(`INSERT INTO user_documents (id, user_id, name, content) VALUES ('mt-doc', $1, '${MARK}', '${MARK} noi dung')`, [sv]);
+  await q(`INSERT INTO student_course_grades (user_id, subject_code, subject_name) VALUES ($1, 'MT1', '${MARK}')`, [sv]);
+  const tl = await one(`INSERT INTO learning_timelines (user_id, subject, goal_level, timeline_date, time_slot, task_type, title) VALUES ($1, '${MARK}', 'kha', CURRENT_DATE, '08:00', 'quiz', '${MARK}') RETURNING id`, [sv]);
+  await q(`INSERT INTO streak_logs (user_id, activity_date) VALUES ($1, CURRENT_DATE)`, [sv]);
+  await q(`INSERT INTO quiz_answer_attempts (user_id, question_id, subject, is_correct) VALUES ($1, $2, '${MARK}', true)`, [sv, ques]);
+  await q(`INSERT INTO ai_token_logs (user_id, feature_type, total_tokens) VALUES ($1, '${MARK}', 123456)`, [sv]);
+  await q(`INSERT INTO user_avatars (user_id, mime, data) VALUES ($1, 'image/png', '\\x00')`, [sv]);
+  db.clearSchoolCache();
+  const SV2 = tok(sv), AD2 = tok(ad, 'super_admin');
+
+  // --- 1. Thẳng ở PostgreSQL: từng bảng ---
+  const byUser = ['student_course_grades', 'learning_timelines', 'streak_logs', 'quiz_answer_attempts', 'ai_token_logs', 'user_documents', 'user_avatars'];
+  const foreign = {
+    ...Object.fromEntries(SCHOOL_TABLES.map((t) => [t, `school_id = ${s}`])),
+    ...Object.fromEntries(byUser.map((t) => [t, `user_id = ${sv}`])),
+    exam_test_items: `exam_id = ${exam}`, doc_chunks: `doc_key = 'lib:${lib}'`,
+  };
+  const count = async (school, t) => Number((await db.runAsSchool(school, () => db.query(`SELECT COUNT(*) AS n FROM ${t} WHERE ${foreign[t]}`))).rows[0].n);
+  const seen = [], hidden = [], touched = [];
+  for (const t of Object.keys(foreign)) {
+    if (await count(1, t)) seen.push(t);
+    if (!(await count(s, t))) hidden.push(t);
+    const del = await db.runAsSchool(1, () => db.query(`DELETE FROM ${t} WHERE ${foreign[t]}`));
+    if (del.rowCount) touched.push(t);
+  }
+  check('TC-IS01', 'Phân quyền', 'PostgreSQL: trường 1 đọc/xóa dòng của trường 2', '23 bảng', 'Không thấy, không xóa được; trường 2 thấy đủ', Object.keys(foreign).length === 23 && !seen.length && !hidden.length && !touched.length, short({ seen, hidden, touched }));
+  const code = (school, sql, p) => db.runAsSchool(school, () => db.query(sql, p)).then(() => null, (e) => e.code);
+  const forged = [
+    await code(1, `INSERT INTO faculty_majors (major_code, major_name, school_id) VALUES ('X', 'X', $1)`, [s]),
+    await code(1, `UPDATE faculty_majors SET school_id = $1 WHERE major_code = 'MTCHUNG'`, [s]),
+    await code(1, `INSERT INTO streak_logs (user_id, activity_date) VALUES ($1, '2020-01-01')`, [sv]),
+    await code(1, `INSERT INTO schedules (user_id, title) VALUES ($1, 'x')`, [sv]),
+    await code(1, `INSERT INTO community_messages (user_id, content) VALUES ($1, 'x')`, [sv]),
+    await code(1, `UPDATE schools SET name = 'x'`),
+    await code(1, `SELECT * FROM school_email_domains`),
+  ];
+  check('TC-IS02', 'Phân quyền', 'PostgreSQL: trường 1 ghi dòng mang mã trường 2 / gắn vào SV trường 2 / sửa bảng trường', '7 câu lệnh', 'Đều bị chặn (42501)', forged.every((c) => c === '42501'), short(forged));
+  const none = await db.runAsSchool(0, () => db.query(`SELECT (SELECT COUNT(*) FROM users)::int + (SELECT COUNT(*) FROM questions)::int AS n`));
+  // Chạy ngoài mọi request: async context mới, không có phạm vi
+  const noScope = await new Promise((ok) => { outsideScope(() => db.query('SELECT 1').then(() => ok('đã chạy'), (e) => ok(e.message))); });
+  check('TC-IS03', 'Biên', 'Truy vấn quên gắn trường / không xác định được trường', 'db.query', 'Báo lỗi / 0 dòng', /chưa gắn với trường/.test(noScope) && none.rows[0].n === 0, `${noScope} / ${none.rows[0].n}`);
+  const open = await q(`SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND NOT relrowsecurity`);
+  check('TC-IS04', 'Phân quyền', 'Mọi bảng đều bật chặn theo trường (bắt bảng mới bị bỏ quên)', 'pg_class', '0 bảng', open.length === 0, short(open));
+  // Nhiều truy vấn đan xen trên cùng nhóm kết nối: mã trường không được lẫn
+  const mixed = await Promise.all(Array.from({ length: 200 }, (_, i) => {
+    const id = i % 2 ? 1 : s;
+    return db.runAsSchool(id, async () => {
+      const r = await db.query(`SELECT public.app_school_id() AS id, (SELECT COUNT(*) FROM users WHERE school_id <> $1)::int AS other, current_user AS u`, [id]);
+      return r.rows[0].id === id && r.rows[0].other === 0 && r.rows[0].u === 'tuna_app';
+    });
+  }));
+  const after = await pool.query(`SELECT current_user AS u, current_setting('app.school_id', true) AS s`);
+  check('TC-IS05', 'Bấm trùng', '200 truy vấn đan xen của 2 trường', 'runAsSchool x200', 'Đúng trường, trả kết nối sạch', mixed.every(Boolean) && after.rows[0].u !== 'tuna_app' && !after.rows[0].s, short({ sai: mixed.filter((x) => !x).length, after: after.rows[0] }));
+
+  // --- 2. Mọi API, bằng tài khoản trường 1 với id của trường 2 ---
+  const routes = [];
+  for (const [base, router] of API) for (const l of router.stack) if (l.route) {
+    for (const p of [].concat(l.route.path)) for (const m of Object.keys(l.route.methods)) routes.push({ m: m.toUpperCase(), p: base + p });
+  }
+  const snapshot = async () => {
+    const out = {};
+    for (const t of Object.keys(foreign)) out[t] = (await q(`SELECT md5(string_agg(x::text, '|' ORDER BY x::text)) AS h FROM ${t} x WHERE ${foreign[t]}`))[0].h;
+    return out;
+  };
+  const ids = [...new Set([sv, pend, major, cohort, plan, sched, lib, ques, exam, msg, tl, 'mt-doc', 'mt-task', 'SVA001', 'HTTT2311'])];
+  const fill = (p, id) => p.replace(/\{[^}]*\}/g, '').replace(/:([A-Za-z]+)/g, (_, k) => encodeURIComponent(/category/i.test(k) ? 'all' : /userId/i.test(k) ? sv : id));
+  const query = `search=zzt2&userId=${sv}&user_id=${sv}&libraryId=${lib}&examId=${exam}&class_name=HTTT2311&className=HTTT2311&cohort=K23&limit=200`;
+  const leaks = [], five = [];
+  let reads = 0;
+  for (const { m, p } of routes.filter((r) => r.m === 'GET')) {
+    for (const id of /:(?!category|userId)/.test(p) ? ids : [0]) for (const token of [ADM, A, undefined]) for (const qs of [query, '']) {
+      const r = await call('GET', `${fill(p, id)}?${qs}`, { token });
+      reads += 1;
+      if (JSON.stringify(r.data).includes(MARK)) leaks.push(`${p} ${id}`);
+      if (r.status >= 500) five.push(`${p} ${r.status}`);
+    }
+  }
+  check('TC-IS06', 'Rò rỉ', 'Mọi API đọc, bằng admin/SV trường 1 và khách, với id của trường 2', `${reads} lượt GET`, 'Không có dữ liệu trường 2, không lỗi 500', reads > 100 && !leaks.length && !five.length, short({ reads, leaks: [...new Set(leaks)], five: [...new Set(five)] }));
+
+  const before = await snapshot();
+  const leaks2 = [];
+  let writes = 0;
+  for (const { m, p } of routes.filter((r) => r.m !== 'GET')) {
+    for (const id of /:(?!category|userId)/.test(p) ? ids : [sv, msg, major]) for (const token of [ADM, A]) {
+      const body = {
+        id, ids: [id, msg], userId: sv, user_id: sv, targetUserId: sv, studentId: sv, userIds: [sv], messageId: msg, deleteMessageId: msg, messageIds: [msg], libraryId: lib, examId: exam,
+        docId: 'mt-doc', questionId: ques, questionIds: [ques], question_ids: [ques], results: [{ questionId: ques, isCorrect: true, selected: 'A' }], email: 'mt-gv@sv.truong2.edu.vn',
+        fullName: 'x', name: 'x', studentCode: 'SVA001', className: 'HTTT2311', class_name: 'HTTT2311', cohort: 'K23', faculty: 'Hệ Thống Thông Tin', major_code: 'MTCHUNG', major_name: 'Ngành trùng tên',
+        title: 'x', subject: 'x', status: 'approved', action: 'approve', isApprove: true, role: 'teacher', reason: 'x', duration: '1h', newPassword: 'matkhau-thu-123', enabled: false, content: 'x', scope: 'group',
+      };
+      const r = await call(m, fill(p, id), { token, body });
+      writes += 1;
+      if (JSON.stringify(r.data).includes(MARK)) leaks2.push(`${m} ${p}`);
+    }
+  }
+  const now = await snapshot();
+  const changed = Object.keys(before).filter((t) => before[t] !== now[t]);
+  check('TC-IS07', 'IDOR', 'Mọi API ghi, bằng admin/SV trường 1 với id của trường 2', `${writes} lượt ghi`, '23 bảng của trường 2 không đổi, không lộ', writes > 100 && !changed.length && !leaks2.length, short({ writes, changed, leaks: [...new Set(leaks2)] }));
+
+  // --- 3. Trường 2 vẫn dùng được bình thường, không thấy trường 1 ---
+  let r = await call('GET', '/api/community/messages/all', { token: SV2 });
+  check('TC-IS08', 'Chuẩn', 'SV trường 2 đọc chat', 'GET /messages/all', 'Chỉ 1 tin của trường mình', r.data.messages?.length === 1 && r.data.messages[0].isMine, short(r.data.messages?.map((x) => x.content)));
+  r = await call('GET', '/api/majors', { token: AD2 });
+  const codes = (r.data.data || r.data.majors || r.data || []).map((x) => x.major_code || x.code);
+  check('TC-IS09', 'Chuẩn', 'Admin trường 2 xem ngành', 'GET /majors', 'Đúng 2 ngành của mình', codes.length === 2 && codes.includes(MARK), short(codes));
+  r = await call('GET', '/api/admin/users?limit=200', { token: AD2 });
+  check('TC-IS10', 'Rò rỉ', 'Super admin trường 2 xem người dùng', 'GET /admin/users', 'Không có SV trường 1', r.status === 200 && JSON.stringify(r.data).includes(MARK) && !/QA Student|@student\.ctuet/.test(JSON.stringify(r.data)), short(r.data));
+  const syncBoth = await Promise.all([[A, 1], [SV2, s]].map(([token]) => call('POST', '/api/questions/from-document', { token, body: { kind: 'quiz', content: 'Cùng một nội dung ôn tập về khóa ngoại. '.repeat(20), count: 1 } })));
+  const keys = await q(`SELECT school_id FROM doc_index WHERE doc_key LIKE 'content:%' AND doc_hash = (SELECT doc_hash FROM doc_index WHERE doc_key LIKE 'content:${s}:%' LIMIT 1)`);
+  check('TC-IS11', 'Bấm trùng', 'Hai trường gửi cùng một nội dung tài liệu', 'POST /questions/from-document x2', 'Mỗi trường một bản, không đụng khóa', keys.length === 2 && syncBoth.every((x) => x.status !== 500), short({ keys, st: syncBoth.map((x) => x.status) }));
+  const upsert = async (school) => db.runAsSchool(school, async () => {
+    const run = (sql) => db.query(sql).then(() => null, (e) => e.code);
+    return [await run(`INSERT INTO chunk_texts (chunk_hash, text) VALUES ('${'c'.repeat(64)}', 'x') ON CONFLICT (school_id, chunk_hash) DO NOTHING`),
+      await run(`INSERT INTO questions (subject, question, options, answer) VALUES ('MT', 'mt-chung', '[]', 'A') ON CONFLICT (school_id, subject, question) DO NOTHING`),
+      await run(`INSERT INTO academic_cohorts (cohort_code, admission_year) VALUES ('MTK', 2023) ON CONFLICT (school_id, cohort_code) DO NOTHING`)];
+  });
+  const ups = [...(await upsert(1)), ...(await upsert(s)), ...(await upsert(s))];
+  const [rowsBoth] = await q(`SELECT COUNT(*)::int AS n FROM academic_cohorts WHERE cohort_code = 'MTK'`);
+  check('TC-IS12', 'Biên', 'Hai trường trùng khóa/câu hỏi/đoạn tài liệu', 'INSERT ... ON CONFLICT', 'Không lỗi, mỗi trường một dòng', ups.every((x) => x === null) && rowsBoth.n === 2, short({ ups, n: rowsBoth.n }));
+  // Tải file: thư viện multer từng làm mất phạm vi trường
+  const form = new FormData();
+  form.append('file', new Blob([Buffer.alloc(400 * 1024, 65)]), 'thu.xlsx');
+  form.append('target_major', 'Ngành trùng tên'); form.append('target_cohort', 'K23');
+  const lost = scopeErrors.length;
+  for (const p of ['/api/curriculum/upload-excel', '/api/schedules/admin/upload-excel']) await fetch(`http://127.0.0.1:${PORT}${p}`, { method: 'POST', headers: { Authorization: 'Bearer ' + ADM }, body: form });
+  const afterUpload = await new Promise((ok) => {
+    const probe = express();
+    probe.use(optionalAuth);
+    probe.post('/', db.keepScope(require('multer')().single('file')), async (_req, res) => res.json({ id: await db.currentSchoolId().catch((e) => e.message) }));
+    const srv = probe.listen(0, '127.0.0.1', async () => {
+      const x = await fetch(`http://127.0.0.1:${srv.address().port}/`, { method: 'POST', headers: { Authorization: 'Bearer ' + ADM }, body: form });
+      ok((await x.json()).id); srv.close();
+    });
+  });
+  check('TC-IS13', 'Biên', 'Tải tệp 400KB lên xong vẫn đúng trường', 'multer + keepScope', 'Trường 1, không lỗi mất phạm vi', afterUpload === 1 && scopeErrors.length === lost, short({ afterUpload, loi: scopeErrors.slice(lost) }));
+
+  // --- 4. Đăng nhập ---
+  r = await call('GET', '/api/majors');
+  const guestRows = JSON.stringify(r.data).includes('Ngành trùng tên');
+  check('TC-IS14', 'Biên', 'Khách khi có 2 trường', 'GET /majors không token', 'Không đoán trường, danh sách rỗng', r.status === 200 && !guestRows, short(r.data));
+  const mail = async (email) => {
+    process.env.SMTP_USER = 'x@x.test'; process.env.BREVO_API_KEY = 'x';
+    const realFetch = global.fetch; const sent = [];
+    global.fetch = (url, o) => (String(url).includes('brevo.com') ? (sent.push(JSON.parse(o.body)), Promise.resolve({ ok: true })) : realFetch(url, o));
+    try { const x = await call('POST', '/api/auth/send-otp', { body: { email } }); return { ...x, html: sent[0]?.htmlContent || '' }; }
+    finally { global.fetch = realFetch; delete process.env.SMTP_USER; delete process.env.BREVO_API_KEY; }
+  };
+  const m2 = await mail('mt-moi@sv.truong2.edu.vn');
+  const [u2] = await q(`SELECT school_id, zalo_id, otp_code FROM users WHERE email = 'mt-moi@sv.truong2.edu.vn'`);
+  check('TC-IS15', 'Chuẩn', 'SV mới của trường 2 xin OTP', 'POST /send-otp', 'Tài khoản thuộc trường 2, thư ghi tên trường 2', m2.status === 200 && u2?.school_id === s && m2.html.includes(MARK), short({ st: m2.status, u: { ...u2, otp_code: undefined } }));
+  r = await call('POST', '/api/auth/verify-otp', { body: { email: 'mt-moi@sv.truong2.edu.vn', otp: u2?.otp_code, userCode: 'SVB002', name: 'MT' } });
+  check('TC-IS16', 'Biên', 'SV trường 2 có MSSV trùng SV trường 1', 'POST /verify-otp', '200 (MSSV chỉ cần không trùng trong trường)', r.status === 200 && r.data.user.student_code === 'SVB002', short(r.data.message));
+  const bad = [];
+  for (const e of ['mt-x@la.edu.vn', 'mt-x@ctuet.edu.vn', 'mt-x@fakectuet.edu.vn', 'mt-x@ctuet.edu.vn.evil.com']) bad.push((await mail(e)).status);
+  check('TC-IS17', 'Phân quyền', 'Email lạ hoặc giả đuôi trường', '4 email', 'Đều 400 hoặc 429 (giới hạn), không tạo tài khoản', bad[0] === 400 && bad.every((x) => x === 400 || x === 429) && !(await q(`SELECT 1 FROM users WHERE email LIKE 'mt-x@%'`)).length, short(bad));
+  await q(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await require('bcryptjs').hash('matkhau-t2', 4), ad]);
+  await q(`UPDATE users SET student_code = 'MTAD' WHERE id = 2`); // cùng tên tài khoản ở trường 1
+  const amb = await call('POST', '/api/auth/admin-password-login', { body: { account: 'MTAD', password: 'matkhau-t2' } });
+  const byMail = await call('POST', '/api/auth/admin-password-login', { body: { account: 'mt-ad@sv.truong2.edu.vn', password: 'matkhau-t2' } });
+  check('TC-IS18', 'Phân quyền', 'Hai trường trùng tên tài khoản quản trị', 'admin-password-login', 'Tên: yêu cầu dùng email; email: vào được', amb.status === 400 && byMail.status === 200, `${amb.status}/${byMail.status}`);
+
+  // --- 5. Chat trực tiếp ---
+  const { Server } = require('socket.io');
+  const { io: connect } = require('socket.io-client');
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const hs = require('http').createServer();
+  const io = new Server(hs);
+  require(path.join(SERVER, 'sockets', 'chat.socket'))(io);
+  await new Promise((ok) => hs.listen(0, '127.0.0.1', ok));
+  const oldIo = app.get('io'); app.set('io', io);
+  const clients = [];
+  const join = async (token) => {
+    const c = { got: [], s: connect(`http://127.0.0.1:${hs.address().port}`, { auth: { token }, transports: ['websocket'], forceNew: true }) };
+    clients.push(c);
+    c.s.onAny((ev, data) => c.got.push({ ev, data }));
+    await new Promise((ok, fail) => { c.s.on('connect', ok); c.s.on('connect_error', fail); });
+    for (const cat of ['all', `sys:members:${s}`, `sys:admins:${s}`, `chat:${s}:all`]) c.s.emit('join_room', { category: cat });
+    return c;
+  };
+  try {
+    const guest = await join(), b = await join(B), adm = await join(ADM), sv2 = await join(SV2), ad2 = await join(AD2);
+    await wait(300);
+    const reset = () => clients.forEach((c) => { c.got.length = 0; });
+    const total = (...cs) => cs.reduce((n, c) => n + c.got.length, 0);
+    const has = (c, ev) => c.got.some((x) => x.ev === ev);
+    reset();
+    sv2.s.emit('typing', { category: 'all' });
+    sv2.s.emit('send_message', { category: 'all', content: 'mt-live', userName: 'x' });
+    await wait(400);
+    check('TC-IS19', 'Rò rỉ', 'SV trường 2 nhắn tin trực tiếp', 'socket send_message + typing', 'Trường 2 nhận; trường 1 và khách: 0 sự kiện', has(sv2, 'receive_message') && has(ad2, 'admin_new_message') && has(ad2, 'user_typing') && total(guest, b, adm) === 0, short({ b: b.got, adm: adm.got }));
+    const [live] = await q(`SELECT id, school_id FROM community_messages WHERE content = 'mt-live'`);
+    reset();
+    sv2.s.emit('recall_message', { messageId: live?.id });
+    await wait(300);
+    check('TC-IS20', 'Rò rỉ', 'Thu hồi tin ở trường 2', 'socket recall_message', 'Chỉ trường 2 nhận', live?.school_id === s && has(ad2, 'message_recalled') && total(guest, b, adm) === 0, short(b.got));
+    reset();
+    adm.s.emit('admin_warn_user', { targetUserId: sv, reason: 'x' });
+    await call('POST', '/api/community/user/warn', { token: ADM, body: { userId: sv, reason: 'x' } });
+    await wait(300);
+    const [w] = await q(`SELECT warning_count FROM users WHERE id = $1`, [sv]);
+    check('TC-IS21', 'IDOR', 'Admin trường 1 cảnh cáo SV trường 2', 'socket + POST /user/warn', 'Không tác dụng, SV không nhận gì', !w.warning_count && total(sv2) === 0, short({ w, got: sv2.got }));
+    reset();
+    const { notifyProfile } = require(path.join(SERVER, 'sockets', 'chat.socket'));
+    await db.runAsSchool(1, () => notifyProfile(io, 4, { status: 'approved', isVerified: true }));
+    await wait(200);
+    check('TC-IS22', 'Rò rỉ', 'Duyệt hồ sơ SV B', 'notifyProfile', 'B + admin trường 1 nhận; khách và trường 2 không', has(b, 'user_verify_status_4') && !has(b, 'student_profile_updated') && has(adm, 'student_profile_updated') && !has(adm, 'user_verify_status_4') && total(guest, sv2, ad2) === 0, short({ b: b.got, adm: adm.got }));
+  } finally {
+    clients.forEach((c) => c.s.disconnect());
+    app.set('io', oldIo); io.close();
+  }
+
+  // --- 6. Tạm ngưng trường ---
+  await q(`UPDATE schools SET is_active = false WHERE id = $1`, [s]);
+  db.clearSchoolCache();
+  const off = await call('GET', '/api/community/messages/all', { token: SV2 });
+  const on = await call('GET', '/api/community/messages/all', { token: A });
+  check('TC-IS23', 'Phân quyền', 'Tạm ngưng trường 2', 'schools.is_active = false', 'SV trường 2: 401; trường 1 bình thường', off.status === 401 && on.status === 200, `${off.status}/${on.status}`);
+
+  // Dọn: xóa hẳn trường 2
+  await q(`DELETE FROM quiz_answer_attempts WHERE user_id IN (SELECT id FROM users WHERE school_id = $1)`, [s]);
+  for (const t of ['admin_audit_logs', 'community_messages', 'ai_tasks', 'schedules', 'exam_tests', 'doc_index', 'chunk_texts', 'questions', 'admin_library_resources', 'curriculum_plans', 'academic_cohorts', 'faculty_majors', 'system_ai_settings', 'users']) await q(`DELETE FROM ${t} WHERE school_id = $1`, [s]);
+  await q(`DELETE FROM academic_cohorts WHERE cohort_code = 'MTK'`); await q(`DELETE FROM questions WHERE question = 'mt-chung'`);
+  await q(`DELETE FROM school_email_domains WHERE school_id = $1`, [s]); await q(`DELETE FROM schools WHERE id = $1`, [s]);
+  for (const x of seqs) await q(`SELECT setval('public.${x.seq}', (SELECT COALESCE(MAX(${x.col}), 1) FROM public.${x.tbl}))`);
+  db.clearSchoolCache();
+  check('TC-IS24', 'Biên', 'Cả bộ test không có truy vấn nào quên gắn trường', 'console.error', '0 lỗi', scopeErrors.length === 0, short(scopeErrors));
+}
+
+// [MT-A1] Cấu trúc nhiều trường: áp dụng, chạy lại, chặn sai trường, hoàn tác khi lỗi, gỡ ra
+async function runSchoolSchema() {
+  const { inspectSchoolSchema, ensureSchoolSchema, revertSchoolSchema, SCHOOL_TABLES } = require(path.join(SERVER, 'config', 'migrations'));
+  const fails = async (sql, p) => { try { await q(sql, p); return null; } catch (e) { return e.code; } };
+  const newCols = async () => (await q(`SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('school_id', 'campus_id')`))[0].n;
+  const counts = async () => {
+    const out = {};
+    for (const t of SCHOOL_TABLES) out[t] = (await q(`SELECT COUNT(*)::int AS n FROM ${t}`))[0].n;
+    return JSON.stringify(out);
+  };
+  const clean = async () => {
+    await q(`DELETE FROM users WHERE email LIKE 'mt-%'`);
+    await q(`DELETE FROM campuses`);
+    await q(`DELETE FROM schools WHERE id <> 1`);
+  };
+  await runSqlFile('a2_go_bo.sql'); // thử A1 trên cấu trúc chưa có A2
+  try {
+    const st = await inspectSchoolSchema(pool);
+    const wrong = [];
+    for (const t of SCHOOL_TABLES) if ((await q(`SELECT 1 FROM ${t} WHERE school_id <> 1 LIMIT 1`)).length) wrong.push(t);
+    check('TC-MT01', 'Chuẩn', 'A1 đủ, mọi dòng do API hiện tại ghi thuộc CTUT', '14 bảng', 'applied, 0 dòng sai trường', st.applied && !wrong.length, short({ todo: st.todo, wrong }));
+    const again = await ensureSchoolSchema(pool);
+    check('TC-MT02', 'Bấm trùng', 'Chạy A1 lần hai', 'ensureSchoolSchema', 'Không đổi gì', again.changes.length === 0, short(again));
+
+    const [s2] = await q(`INSERT INTO schools (code, name) VALUES ('MT2', 'Trường thử 2') RETURNING id`);
+    const [c2] = await q(`INSERT INTO campuses (school_id, code, name) VALUES ($1, 'CS1', 'Cơ sở 1') RETURNING id`, [s2.id]);
+    const wrongCampus = await fails(`UPDATE users SET campus_id = $1 WHERE id = 3`, [c2.id]);
+    check('TC-MT03', 'Phân quyền', 'Gán SV trường 1 vào cơ sở của trường 2', 'UPDATE campus_id', 'Bị chặn (23503)', wrongCampus === '23503', wrongCampus);
+    const okCampus = await fails(`INSERT INTO users (email, name, school_id, campus_id) VALUES ('mt-1@truong2.test', 'MT', $1, $2)`, [s2.id, c2.id]);
+    check('TC-MT04', 'Chuẩn', 'SV trường 2 vào cơ sở của trường 2', 'INSERT users', 'Được', okCampus === null, okCampus);
+    const noSchool = await fails(`INSERT INTO users (email, name, school_id) VALUES ('mt-2@x.test', 'MT', 999999)`);
+    const delSchool = await fails(`DELETE FROM schools WHERE id = 1`);
+    check('TC-MT05', 'Biên', 'Trường không tồn tại / xóa trường còn dữ liệu', 'school_id 999999; DELETE schools 1', 'Cả hai bị chặn', noSchool === '23503' && !!delSchool, `${noSchool}/${delSchool}`);
+    const dupDomain = await fails(`INSERT INTO school_email_domains (school_id, domain) VALUES ($1, 'ctuet.edu.vn')`, [s2.id]);
+    check('TC-MT06', 'Phân quyền', 'Trường 2 khai lại đuôi email của CTUT', 'INSERT domain', 'Bị chặn (23505)', dupDomain === '23505', dupDomain);
+    const refuse = await revertSchoolSchema(pool).then(() => null, (e) => e.message);
+    check('TC-MT07', 'Biên', 'Gỡ A1 khi đã có trường 2', 'revertSchoolSchema', 'Từ chối', /Không gỡ được/.test(refuse || ''), refuse);
+
+    await clean();
+    const before = await counts();
+    await revertSchoolSchema(pool);
+    const left = await newCols();
+    check('TC-MT08', 'Chuẩn', 'Gỡ A1: hết cột mới, dữ liệu cũ còn nguyên', 'revertSchoolSchema', '0 cột, số dòng không đổi', left === 0 && (await counts()) === before, left);
+    // Tạo dữ liệu trùng (CSDL lệch chuẩn) -> phải báo trước và không để lại gì
+    await q(`ALTER TABLE academic_cohorts DROP CONSTRAINT academic_cohorts_cohort_code_key`);
+    await q(`INSERT INTO academic_cohorts (cohort_code, admission_year) VALUES ('MTX', 2099), ('MTX', 2099)`);
+    const dup = await ensureSchoolSchema(pool).then(() => null, (e) => e.message);
+    check('TC-MT09', 'Biên', 'CSDL có dữ liệu trùng', 'ensureSchoolSchema', 'Báo bảng bị trùng, không ghi gì', /academic_cohorts có 1 nhóm/.test(dup || '') && (await newCols()) === 0, dup);
+    await q(`DELETE FROM academic_cohorts WHERE cohort_code = 'MTX'`);
+    await q(`ALTER TABLE academic_cohorts ADD CONSTRAINT academic_cohorts_cohort_code_key UNIQUE (cohort_code)`);
+    // Lỗi giữa chừng (tên ràng buộc đã bị một chỉ mục khác chiếm) -> hoàn tác toàn bộ
+    await q(`CREATE INDEX chunk_texts_school_hash_key ON chunk_texts (created_at)`);
+    const mid = await ensureSchoolSchema(pool).then(() => null, (e) => e.code);
+    const [sch] = await q(`SELECT to_regclass('public.schools') AS t`);
+    check('TC-MT10', 'Biên', 'Lỗi ở bước cuối cùng', 'ensureSchoolSchema', 'Hoàn tác: không còn bảng/cột mới', !!mid && sch.t === null && (await newCols()) === 0, `${mid}, ${await newCols()} cột`);
+    await q(`DROP INDEX chunk_texts_school_hash_key`);
+    const both = await Promise.all([ensureSchoolSchema(pool), ensureSchoolSchema(pool)]).then((x) => x.map((y) => y.changes.length), (e) => e.message);
+    check('TC-MT11', 'Bấm trùng', 'Hai người chạy A1 cùng lúc', 'ensureSchoolSchema x2', 'Một lần đổi, một lần không', Array.isArray(both) && both.filter((n) => n === 0).length === 1 && (await counts()) === before, short(both));
+  } finally {
+    await q(`DROP INDEX IF EXISTS chunk_texts_school_hash_key`).catch(() => {});
+    await ensureSchoolSchema(pool);
+    await clean();
+    await runSqlFile('a2_tach_du_lieu.sql');
+    await runSqlFile('a2_truoc_khi_them_truong.sql');
+  }
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
+const runSqlFile = (name) => pool.query(require('fs').readFileSync(path.join(SERVER, 'scripts', name), 'utf8'));
+const ensureSchoolSplit = async () => { await runSqlFile('a2_tach_du_lieu.sql'); await runSqlFile('a2_truoc_khi_them_truong.sql'); };
 async function ensureSchema() {
-  const { ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes } = require(path.join(SERVER, 'config', 'migrations'));
+  const { ensureCommunitySchema, ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes, ensureSchoolSchema } = require(path.join(SERVER, 'config', 'migrations'));
   const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);
-  if (rows[0].t) { await ensureAvatarSchema(pool); await ensureQuestionBankSchema(pool); return ensurePerformanceIndexes(pool); }
+  if (rows[0].t) { await ensureCommunitySchema(pool); await ensureAvatarSchema(pool); await ensureQuestionBankSchema(pool); await ensurePerformanceIndexes(pool); await ensureSchoolSchema(pool); return ensureSchoolSplit(); }
   const fs = require('fs');
   let pending = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8')
     .split(/;\s*\n/)
@@ -964,9 +1412,12 @@ async function ensureSchema() {
     pending = failed;
   }
   if (pending.length) throw new Error(`Không dựng được ${pending.length} câu lệnh trong tests/schema.sql`);
+  await ensureCommunitySchema(pool);
   await ensureAvatarSchema(pool);
   await ensureQuestionBankSchema(pool);
   await ensurePerformanceIndexes(pool);
+  await ensureSchoolSchema(pool);
+  await ensureSchoolSplit();
 }
 
 // Chạy toàn bộ kịch bản, trả về mảng { id, group, name, input, expected, status, actual }
