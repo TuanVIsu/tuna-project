@@ -21,6 +21,14 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [30/12/2026 +07:00] Báo cáo học tập + xuất Excel (RP1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| RP1 | Mục menu **Báo cáo học tập** (admin và giảng viên): lọc theo 7–180 ngày, ngành, khóa, lớp; số SV đã duyệt, SV hoạt động (làm bài / điểm danh / dùng AI), lượt làm, tỉ lệ đúng, chuỗi ngày học trung bình; bảng theo lớp, theo môn, danh sách SV ít hoạt động (lâu nhất lên đầu). **Xuất Excel** 4 trang theo đúng bộ lọc. Chỉ đọc dữ liệu, không đổi CSDL; chỉ thấy SV trường mình | `tuna_server/routes/reports.routes.js` (mới), `server.js`; `tuna_admin/src/admin/ManageReports.jsx` (mới), `AdminLayout.jsx` |
+
+Test: 274/274 (thêm TC-RP01–05).
+
 ### [30/12/2026 +07:00] Menu admin mới, quản lý trường, nhật ký quản trị, duyệt câu hỏi bị nghi sai (UI-NAV1, PF1, AUD1, QR1)
 
 | Mã | Thay đổi | Nơi áp dụng |

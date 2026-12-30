@@ -65,6 +65,7 @@ app.use('/api/admin/users', usersRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/admin/staff', R('staff.routes'));
 app.use('/api/admin/questions', R('questionReview.routes'));
+app.use('/api/admin/reports', R('reports.routes'));
 app.use('/api/platform', R('platform.routes'));
 app.use('/api/curriculum', R('curriculum.routes'));
 app.use('/api/majors', R('major.routes'));
@@ -75,7 +76,7 @@ app.use('/api/admin/ai', aiRouter); app.use('/api/ai', aiRouter); app.use('/api'
 const API = [['/api/admin', R('admin.routes')], ['/api/student', R('student.routes')], ['/api/documents', R('documents.routes')], ['/api/tasks', R('tasks.routes')],
   ['/api/library', R('library.routes')], ['/api/exams', R('exams.routes')], ['/api/questions', R('questions.routes')], ['/api/community', R('community.routes')], ['/api/admin/users', usersRoutes],
   ['/api/admin/staff', R('staff.routes')], ['/api/curriculum', R('curriculum.routes')], ['/api/majors', R('major.routes')], ['/api/timelines', R('timelines.routes')], ['/api/streak', streakRouter],
-  ['/api/schedules', schedulesRouter], ['/api/ai', aiRouter], ['/api/admin/questions', R('questionReview.routes')], ['/api/platform', R('platform.routes')]];
+  ['/api/schedules', schedulesRouter], ['/api/ai', aiRouter], ['/api/admin/questions', R('questionReview.routes')], ['/api/admin/reports', R('reports.routes')], ['/api/platform', R('platform.routes')]];
 app.use((err, _req, res, _next) => res.status(err.status || 500).json({ success: false, message: 'Lỗi hệ thống', _handler: true }));
 
 const tok = (id, role = 'student', secret = process.env.JWT_SECRET) => jwt.sign({ id, role }, secret, { expiresIn: '10m' });
@@ -999,6 +1000,7 @@ async function run() {
   await runPlatformAdmin({ ADM, GV, A });
   await runQuestionReview({ ADM, GV, A });
   await runAuditLogs({ ADM, GV, A });
+  await runReports({ ADM, GV, A });
   await runSchoolSchema();
 }
 
@@ -1146,6 +1148,40 @@ async function runQuestionReview({ ADM, GV, A }) {
   } finally {
     await q(`DELETE FROM quiz_answer_attempts WHERE question_id = ANY($1)`, [[pub.id, priv.id]]);
     await q(`DELETE FROM questions WHERE id = ANY($1)`, [[pub.id, priv.id]]);
+  }
+}
+
+// [RP1] Báo cáo học tập: chỉ admin; số liệu khớp dữ liệu; lọc; xuất Excel chặn chèn công thức
+async function runReports({ ADM, GV, A }) {
+  const [u] = await q(`INSERT INTO users (email, name, role, student_code, class_name, cohort, faculty, is_active, is_verified, verification_status, current_streak, school_id)
+    VALUES ('rp1@student.ctuet.edu.vn', '=HYPERLINK("http://x")', 'student', 'RP001', 'RPLOP1', 'K25', 'QA Ngành RP', true, true, 'approved', 4, 1) RETURNING id`);
+  const [v] = await q(`INSERT INTO users (email, name, role, student_code, class_name, cohort, faculty, is_active, is_verified, verification_status, school_id)
+    VALUES ('rp2@student.ctuet.edu.vn', 'RP Ngủ Đông', 'student', 'RP002', 'RPLOP1', 'K25', 'QA Ngành RP', true, true, 'approved', 1) RETURNING id`);
+  await q(`INSERT INTO quiz_answer_attempts (user_id, subject, is_correct) SELECT $1, 'RP Môn', g <= 3 FROM generate_series(1, 4) g`, [u.id]);
+  await q(`INSERT INTO quiz_answer_attempts (user_id, subject, is_correct, created_at) VALUES ($1, 'RP Môn', true, NOW() - INTERVAL '100 days')`, [v.id]);
+  try {
+    const deny = [(await call('GET', '/api/admin/reports', { token: A })).status, (await call('GET', '/api/admin/reports')).status, (await call('GET', '/api/admin/reports/export', { token: A })).status];
+    check('TC-RP01', 'Phân quyền', 'SV / khách xem hoặc xuất báo cáo', '3 lượt', '401/403', deny.every((x) => x === 401 || x === 403), short(deny));
+    const r = await call('GET', `/api/admin/reports?days=30&faculty=${encodeURIComponent('QA Ngành RP')}&className=rplop1`, { token: GV });
+    const cls = (r.data.byClass || [])[0], sub = (r.data.bySubject || [])[0];
+    const idle = (r.data.inactive || []).map((x) => x.student_code);
+    check('TC-RP02', 'Chuẩn', 'Giảng viên xem báo cáo một lớp 30 ngày', 'GET /admin/reports', '2 SV, 1 hoạt động, 4 lượt, 75% đúng (lượt 100 ngày trước không tính); RP002 trong danh sách ít hoạt động', r.status === 200 && r.data.summary.students === 2 && r.data.summary.active === 1 && r.data.summary.attempts === 4 && r.data.summary.correctRate === 75 && sub?.subject === 'RP Môn' && cls?.class_name === 'RPLOP1' && cls.active === 1 && idle.join() === 'RP002' && r.data.options.classes.includes('RPLOP1'), short({ s: r.data.summary, cls, idle }));
+    const r180 = await call('GET', `/api/admin/reports?days=180&className=RPLOP1`, { token: ADM });
+    const bad = await call('GET', `/api/admin/reports?days=99999&faculty=${encodeURIComponent("x' OR 1=1 --")}`, { token: ADM });
+    check('TC-RP03', 'Biên', 'Kỳ 180 ngày / số ngày lạ / lọc chèn SQL', '2 lượt', '180 ngày: 5 lượt, 2 SV hoạt động; số ngày lạ về 30; chèn SQL ra 0 SV', r180.data.summary.attempts === 5 && r180.data.summary.active === 2 && bad.status === 200 && bad.data.filters.days === 30 && bad.data.summary.students === 0, short({ a: r180.data.summary, b: bad.data.summary }));
+    const ex = await fetch(`http://127.0.0.1:${PORT}/api/admin/reports/export?className=RPLOP1`, { headers: { Authorization: 'Bearer ' + GV } });
+    const buf = Buffer.from(await ex.arrayBuffer());
+    const XL = require('xlsx');
+    const wb = XL.read(buf, { type: 'buffer' });
+    const idleSheet = XL.utils.sheet_to_json(wb.Sheets['SV ít hoạt động'], { header: 1 });
+    const classSheet = XL.utils.sheet_to_json(wb.Sheets['Theo lớp'], { header: 1 });
+    const cell = wb.Sheets['Theo lớp'] && Object.values(wb.Sheets['SV ít hoạt động']).some((c) => c && c.f);
+    check('TC-RP04', 'Bảo mật', 'Xuất Excel; tên SV bắt đầu bằng "="', 'GET /admin/reports/export', 'File .xlsx 4 trang; không ô nào thành công thức', ex.status === 200 && /spreadsheetml/.test(ex.headers.get('content-type') || '') && wb.SheetNames.length === 4 && classSheet[1]?.[0] === 'RPLOP1' && idleSheet[1]?.[1] === 'RP002' && !cell, short({ st: ex.status, sheets: wb.SheetNames, row: classSheet[1] }));
+    const tName = await call('GET', `/api/admin/reports?days=7&className=RPLOP1`, { token: ADM });
+    check('TC-RP05', 'Rò rỉ', 'Báo cáo không trả email, mật khẩu băm', 'GET /admin/reports', 'Không có email, password_hash', !/@student\.ctuet|password_hash|otp_code/.test(JSON.stringify(tName.data)), '');
+  } finally {
+    await q(`DELETE FROM quiz_answer_attempts WHERE user_id = ANY($1)`, [[u.id, v.id]]);
+    await q(`DELETE FROM users WHERE id = ANY($1)`, [[u.id, v.id]]);
   }
 }
 

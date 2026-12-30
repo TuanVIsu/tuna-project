@@ -13,6 +13,7 @@ import { ManageMajors } from "./ManageMajors";
 import { ManageSchools } from "./ManageSchools";
 import { ManageAuditLogs } from "./ManageAuditLogs";
 import { ManageQuestionReview } from "./ManageQuestionReview";
+import { ManageReports } from "./ManageReports";
 import logoImg from "../assets/logo.png";
 import "bootstrap-icons/font/bootstrap-icons.css";
 
@@ -233,6 +234,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
       ],
     },
     { id: "users", label: "Sinh viên", icon: "bi-people", roles: BOTH, badge: studentPendingCount },
+    { id: "reports", label: "Báo cáo học tập", icon: "bi-bar-chart-line", roles: BOTH },
     {
       id: "g-content", label: "Học liệu & câu hỏi", icon: "bi-journal-text", roles: BOTH,
       children: [
@@ -565,6 +567,7 @@ export const AdminLayout = ({ onExitAdmin }) => {
           {activeTab === "staff" && currentAdmin.role === "super_admin" && <ManageStaff />}
           {activeTab === "ai" && currentAdmin.role === "super_admin" && <ManageAI />}
           {activeTab === "audit" && currentAdmin.role === "super_admin" && <ManageAuditLogs />}
+          {activeTab === "reports" && <ManageReports />}
           {activeTab === "questions" && <ManageQuestionReview onCountChange={setSuspectCount} />}
           {activeTab === "schools" && platformInfo.isPlatformAdmin && <ManageSchools />}
         </main>
