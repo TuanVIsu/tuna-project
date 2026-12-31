@@ -4,6 +4,7 @@ import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 import { cohortLabel, currentTermOf } from "./cohort";
 import { ClassPicker } from "./components/ClassPicker"; // [LC1]
+import { CancelSessionModal } from "./components/CancelSessionModal"; // [NGHI1]
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -38,6 +39,7 @@ export const ManageSchedules = () => {
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null); // [NGHI1] { item, mode: "cancel" | "makeup" }
 
   const [curriculumSubjects, setCurriculumSubjects] = useState([]);
   const [loadingCurriculum, setLoadingCurriculum] = useState(false);
@@ -378,6 +380,42 @@ export const ManageSchedules = () => {
     }
   };
 
+  // [NGHI1] Báo nghỉ / xếp buổi bù. Trả về câu lỗi để hộp thoại hiện, null khi thành công.
+  const submitCancel = (body) => runBusy("cancel", async () => {
+    const { item, mode } = cancelTarget;
+    try {
+      const res = await fetch(`${API_BASE}/schedules/admin/${item.id}/${mode}`, { method: "POST", headers: getHeaders(), body: JSON.stringify(body) });
+      const d = await res.json().catch(() => ({}));
+      if (!d.success) return d.message || "Chưa lưu được, vui lòng thử lại!";
+      setCancelTarget(null);
+      showToast("✅ " + d.message);
+      fetchSchedules();
+      return null;
+    } catch {
+      return "Lỗi kết nối máy chủ";
+    }
+  });
+
+  const handleReopen = (item) => runBusy("cancel", async () => {
+    const makeupNote = item.makeup ? `\n\nBuổi học bù ngày ${viDate(item.makeup.specificDate)} sẽ bị gỡ.` : "";
+    if (!window.confirm(`Mở lại buổi "${item.subjectName}" ngày ${viDate(item.specificDate)}? Sinh viên sẽ nhận tin "Vẫn học như cũ".${makeupNote}`)) return;
+    const send = async (force) => {
+      const res = await fetch(`${API_BASE}/schedules/admin/${item.id}/cancel${force ? "?force=1" : ""}`, { method: "DELETE", headers: getHeaders() });
+      return res.json().catch(() => ({}));
+    };
+    try {
+      let d = await send(false);
+      if (d.requireConfirmation) {
+        if (!window.confirm(`${d.message}\n\nVẫn mở lại buổi học này?`)) return;
+        d = await send(true);
+      }
+      showToast(d.success ? "✅ " + d.message : "Lỗi: " + (d.message || "Không mở lại được, thử lại sau."));
+      fetchSchedules();
+    } catch {
+      showToast("Lỗi kết nối máy chủ");
+    }
+  });
+
   // [SC6] Ô Lớp chỉ hiện lớp thuộc ngành + khóa đang chọn (trước đây hiện mọi lớp của trường, vd ANM2611 khi đang xem HTTT K23)
   const classOptions = useMemo(() => {
     const key = String(filterCohort || "").replace(/\D/g, "").slice(-2);
@@ -560,12 +598,12 @@ export const ManageSchedules = () => {
                   return (
                     <tr
                       key={item.id}
-                      onClick={() => handleOpenEditModal(item)}
-                      style={{ cursor: "pointer" }}
-                      title="Bấm để sửa ngày, tiết, phòng, giảng viên"
+                      onClick={item.cancelled ? undefined : () => handleOpenEditModal(item)}
+                      style={{ cursor: item.cancelled ? "default" : "pointer" }}
+                      title={item.cancelled ? "Buổi đang báo nghỉ, mở lại buổi học để sửa" : "Bấm để sửa ngày, tiết, phòng, giảng viên"}
                     >
                       <td className="td-main">
-                        <span className="cell-title">{item.subjectName}</span>
+                        <span className={`cell-title ${item.cancelled ? "text-decoration-line-through text-secondary" : ""}`}>{item.subjectName}</span>
                         <span className="cell-sub">
                           {item.subjectCode}
                           <span
@@ -579,7 +617,16 @@ export const ManageSchedules = () => {
                           >
                             {item.scheduleType === "exam" ? "Thi" : item.scheduleType === "practice" ? "Thực hành" : "Lý thuyết"}
                           </span>
+                          {item.cancelled && <span className="badge rounded-pill ms-1 text-bg-danger" title={`Báo nghỉ lúc ${item.cancelledAt}${item.cancelledBy ? ` bởi ${item.cancelledBy}` : ""}`}>Nghỉ</span>}
+                          {item.makeupFor && <span className="badge rounded-pill ms-1 bg-info-subtle text-info-emphasis" title={`Học bù cho buổi nghỉ ngày ${viDate(item.makeupFor)}`}>Học bù</span>}
                         </span>
+                        {item.cancelled && (
+                          <span className="cell-sub" style={{ maxWidth: "300px" }}>
+                            Lý do: {item.cancelReason}. {item.makeup
+                              ? `Học bù: ${viDate(item.makeup.specificDate)}, tiết ${item.makeup.startPeriod} - ${item.makeup.endPeriod}, phòng ${item.makeup.room}${item.makeup.cancelled ? " (buổi bù cũng đã nghỉ)" : ""}`
+                              : "Chưa có lịch bù"}
+                          </span>
+                        )}
                       </td>
                       <td className="td-full">
                         <span className="fw-semibold">{Number(item.dayOfWeek) === 8 ? "Chủ nhật" : `Thứ ${item.dayOfWeek}`}, {viDate(item.specificDate)}</span>
@@ -596,8 +643,23 @@ export const ManageSchedules = () => {
                       )}
                       <td className="text-secondary">{item.teacherName}</td>
                       <td className="td-act">
-                        <div className="d-inline-flex gap-1">
-                          <button
+                        <div className="d-inline-flex gap-1 align-items-center">
+                          {!item.cancelled && !item.isPast && (
+                            <button type="button" onClick={(e) => { e.stopPropagation(); setCancelTarget({ item, mode: "cancel" }); }} aria-label={`Báo nghỉ buổi ${item.subjectName} ngày ${viDate(item.specificDate)}`} className="btn btn-sm btn-light border rounded-pill px-2 fw-semibold text-danger-emphasis" style={{ height: "30px", fontSize: "12px" }}>
+                              Báo nghỉ
+                            </button>
+                          )}
+                          {item.cancelled && !item.makeup && (
+                            <button type="button" onClick={(e) => { e.stopPropagation(); setCancelTarget({ item, mode: "makeup" }); }} aria-label={`Xếp lịch bù cho ${item.subjectName}`} className="btn btn-sm btn-light border rounded-pill px-2 fw-semibold text-primary" style={{ height: "30px", fontSize: "12px" }}>
+                              Xếp lịch bù
+                            </button>
+                          )}
+                          {item.cancelled && !item.isPast && (
+                            <button type="button" onClick={(e) => { e.stopPropagation(); handleReopen(item); }} disabled={isBusy("cancel")} aria-label={`Mở lại buổi ${item.subjectName}`} className="btn btn-sm btn-light border rounded-pill px-2 fw-semibold text-secondary-emphasis" style={{ height: "30px", fontSize: "12px" }}>
+                              Mở lại
+                            </button>
+                          )}
+                          {!item.cancelled && <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); handleOpenEditModal(item); }}
                             aria-label={`Sửa lịch môn ${item.subjectName}`}
@@ -606,7 +668,7 @@ export const ManageSchedules = () => {
                             style={{ width: "30px", height: "30px" }}
                           >
                             <i className="bi bi-pencil-fill" aria-hidden="true"></i>
-                          </button>
+                          </button>}
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); handleDelete(item); }}
@@ -665,6 +727,10 @@ export const ManageSchedules = () => {
           </div>
         )}
       </div>
+
+      {cancelTarget && (
+        <CancelSessionModal key={`${cancelTarget.mode}-${cancelTarget.item.id}`} item={cancelTarget.item} mode={cancelTarget.mode} busy={isBusy("cancel")} onClose={() => setCancelTarget(null)} onSubmit={submitCancel} />
+      )}
 
       {/* 3. MODAL XẾP LỊCH: ĐỒNG BỘ MÔN VỚI KHUNG CTĐT */}
       {showScheduleModal && (

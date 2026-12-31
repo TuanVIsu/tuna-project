@@ -10,6 +10,14 @@ import { useBackLayer } from "../../services/backStack";
 // [UX-SV1] "Phòng máy A3" giữ nguyên, "C201" -> "Phòng C201" (trước đây ra "Phòng Phòng máy A3")
 const roomLabel = (r) => (!r ? "" : /^\s*phòng/i.test(r) ? r : `Phòng ${r}`);
 
+const readSavedSchedules = () => {
+  try {
+    return JSON.parse(localStorage.getItem("user_custom_schedules") || "[]") || [];
+  } catch {
+    return [];
+  }
+};
+
 export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOpenScheduleModal }) => {
   const getLocalDateString = (d = new Date()) => {
     const year = d.getFullYear();
@@ -66,13 +74,12 @@ export const TimelinePage = ({ onBack, onNavigateToTasks, onNavigateToDocs, onOp
     }
   }, []);
 
-  const rawSchedules = useMemo(() => {
-    try {
-      const s = localStorage.getItem("user_custom_schedules");
-      return s ? JSON.parse(s) : [];
-    } catch {
-      return [];
-    }
+  const [rawSchedules, setRawSchedules] = useState(readSavedSchedules);
+  // [NGHI1] Lịch trong máy vừa được cập nhật (báo nghỉ, học bù) -> vẽ lại ngay
+  useEffect(() => {
+    const reload = () => setRawSchedules(readSavedSchedules());
+    window.addEventListener("storage", reload);
+    return () => window.removeEventListener("storage", reload);
   }, []);
 
   const currentWeekDays = useMemo(() => {
@@ -340,7 +347,7 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
       const [y, m, d] = selectedDayKey.split("-").map(Number);
       const dayOfWeek = new Date(y, m - 1, d).getDay();
       matchedClasses = rawSchedules.filter((s) => {
-        if (!s.date) return false;
+        if (!s.date || s.cancelled || s.makeupFor) return false; // [NGHI1] buổi nghỉ, buổi bù chỉ thuộc đúng ngày của nó
         const [sy, sm, sd] = s.date.split("-").map(Number);
         return new Date(sy, sm - 1, sd).getDay() === dayOfWeek;
       });
@@ -542,7 +549,9 @@ const res = await fetch(`${API_BASE}/timelines/generate-wrr-plan`, {
                   >
                     <div className="min-w-0">
                       <h5 className="font-bold text-[15px] leading-snug text-slate-900 m-0 wrap-name">
-                        {item.title}
+                        <span className={item.cancelled ? "line-through text-slate-500" : ""}>{item.title}</span>
+                        {item.cancelled && <span className="ms-1.5 px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap bg-rose-600 text-white">Nghỉ</span>}
+                        {item.makeupFor && !item.cancelled && <span className="ms-1.5 px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200">Học bù</span>}
                         {item.category === "exam" && <span className="chip-tuna ms-1.5 !bg-amber-50 !text-amber-800">Thi</span>}
                       </h5>
                       <p className="text-[13px] text-slate-600 m-0 mt-0.5">

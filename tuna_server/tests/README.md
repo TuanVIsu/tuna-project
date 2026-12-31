@@ -23,13 +23,13 @@ $env:QA_DB_USER="tester"; $env:QA_DB_NAME="tunatest"; $env:QA_DB_PORT="55432"; n
 
 Biến tùy chọn: `QA_DB_HOST` (mặc định 127.0.0.1), `QA_DB_PASSWORD`, `QA_PORT` (cổng HTTP tạm, mặc định 5997).
 
-Chạy nhanh hơn: chia thành 5 phần bằng `QA_ONLY=core|chat|modules|modules2|study`. Mỗi phần phải có **CSDL riêng và cổng riêng** thì mới chạy song song được:
+Chạy nhanh hơn: chia thành 6 phần bằng `QA_ONLY=core|chat|modules|modules2|study|notices`. Mỗi phần phải có **CSDL riêng và cổng riêng** thì mới chạy song song được:
 
 ```bash
 QA_ONLY=study QA_PORT=5996 QA_DB_USER=tester QA_DB_NAME=tunatest_study QA_DB_PORT=55432 npm run test:qa
 ```
 
-## Phạm vi (324 test case)
+## Phạm vi (353 test case)
 
 | Nhóm | Ví dụ |
 |---|---|
@@ -40,4 +40,5 @@ QA_ONLY=study QA_PORT=5996 QA_DB_USER=tester QA_DB_NAME=tunatest_study QA_DB_POR
 | Bảo mật | SQL Injection, XSS trong chat, ảnh `javascript:`, email Google ngoài trường hoặc của admin |
 | Rò rỉ | Không trả mật khẩu băm/otp_code, không lộ câu lỗi PostgreSQL, che MSSV trên bảng xếp hạng |
 | Bấm trùng | Đăng nhập Google lần đầu 3 lần đồng thời, điểm danh 5 lần/giây, thêm ca học ×3, gửi 6 tin/giây |
+| Báo nghỉ & thông báo (`qa.notices.js`) | Báo nghỉ, học bù, mở lại, đúng người nhận, không lẫn trường, bấm trùng, thiết bị nhận tin đẩy (không gửi ra ngoài) |
 | Đào tạo & học ghép (`qa.study.js`) | Nạp lại khung không mất lịch, đổi tên ngành, đề trùng câu, buổi nhiều lớp, học liệu nhiều ngành, học vượt/học lại |

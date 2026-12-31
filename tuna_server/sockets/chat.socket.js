@@ -68,6 +68,11 @@ const notifyProfile = async (io, userId, data) => {
   io.to(adminsRoom(schoolId)).emit('student_profile_updated');
 };
 
+// [NGHI1] Tin báo nghỉ / học bù: chỉ tới đúng các sinh viên của buổi học (phòng riêng của từng tài khoản)
+const notifyStudents = (io, userIds, data) => {
+  if (io && userIds.length) io.to(userIds.map(userRoom)).emit('student_notice', data);
+};
+
 // [CHAT-PRIV2] Cảnh cáo / khóa / mở khóa chỉ gửi tới đúng người bị xử lý (trước đây phát cho mọi máy đang kết nối).
 // App so userId với MSSV của mình nên gửi MSSV nếu có, thiếu thì gửi id.
 const notifyPenalty = async (io, targetId, events, payload) => {
@@ -334,3 +339,4 @@ module.exports.broadcastMessage = broadcastMessage;
 module.exports.notifyPenalty = notifyPenalty;
 module.exports.notifyMembers = notifyMembers;
 module.exports.notifyProfile = notifyProfile;
+module.exports.notifyStudents = notifyStudents;

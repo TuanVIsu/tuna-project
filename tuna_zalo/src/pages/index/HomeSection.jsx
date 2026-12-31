@@ -1,7 +1,7 @@
 // src/pages/index/HomeSection.jsx
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { AcademicSurveyModal } from "../../components/AcademicSurveyModal";
-import { ScheduleModal } from "../../components/ScheduleModal";
+import { ScheduleModal, makeupText } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 
 import { API_BASE, getAuthToken } from "../../config";
@@ -323,6 +323,17 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       .slice(0, 4);
   }, [schedules, todayStr]);
 
+  // [NGHI1] Buổi nghỉ trong 7 ngày tới: nhắc ngay ở Trang chủ để không đến lớp nhầm
+  const cancelledSoon = useMemo(() => {
+    const limit = new Date();
+    limit.setDate(limit.getDate() + 7);
+    const last = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
+    return (schedules || [])
+      .filter((x) => x?.cancelled && x.date >= todayStr && x.date <= last)
+      .sort((x, y) => (x.date === y.date ? periodStart(x.period) - periodStart(y.period) : x.date < y.date ? -1 : 1))
+      .slice(0, 3);
+  }, [schedules, todayStr]);
+
   // [N2] Các điểm trên "Lộ trình hôm nay": ca học hôm nay + mục tự học, xếp theo giờ
   const toMinutes = (t) => {
     const m = String(t || "").match(/(\d{1,2})[:h](\d{2})/);
@@ -333,7 +344,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const items = [];
     (schedules || [])
-      .filter((x) => x && x.date === todayStr)
+      .filter((x) => x && x.date === todayStr && !x.cancelled) // [NGHI1] buổi nghỉ không nằm trong lộ trình hôm nay
       .forEach((c) => {
         const [startT, endT] = String(c.time || "").split("-");
         const start = toMinutes(startT);
@@ -570,6 +581,29 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
         )}
       </div>
 
+      {cancelledSoon.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowScheduleModal(true)}
+          className="press w-full text-start rounded-3xl border border-rose-200 bg-rose-50 px-4 py-3 flex gap-3 items-start"
+        >
+          <i className="bi bi-calendar-x-fill text-[20px] text-rose-700 mt-0.5" aria-hidden="true"></i>
+          <span className="min-w-0 flex-1 flex flex-col gap-2">
+            {cancelledSoon.map((c) => (
+              <span key={c.id} className="block">
+                <span className="block text-[14px] font-bold text-rose-900 leading-snug wrap-name">Nghỉ học: {c.title}</span>
+                <span className="block text-[13px] text-rose-900 leading-snug">
+                  {formatDayLabel(c.date)}, tiết {periodLabel(c.period)}
+                </span>
+                <span className="block text-[13px] text-slate-700 leading-snug wrap-name">
+                  {c.makeup ? `Học bù: ${makeupText(c.makeup)}` : "Lịch bù sẽ báo sau"}
+                </span>
+              </span>
+            ))}
+          </span>
+        </button>
+      )}
+
       {/* [UX-SV1] Chưa làm khảo sát: một thẻ nhắc, không bật hộp thoại lại */}
       {!academicProfile && (
         <div className="card-soft p-4 flex flex-col gap-3">
@@ -724,7 +758,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                 <p className="m-0 mb-1 text-xs font-bold text-slate-500">{formatDayLabel(date)}</p>
                 <div className="rail">
                   {list.map((c) => {
-                    const accent = c.category === "exam" ? "#f59e0b" : c.category === "online" ? "#7c3aed" : "#0045ce";
+                    const accent = c.cancelled ? "#e11d48" : c.category === "exam" ? "#f59e0b" : c.category === "online" ? "#7c3aed" : "#0045ce";
                     return (
                       <button
                         type="button"
@@ -738,7 +772,9 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[14px] font-semibold text-slate-900 leading-snug wrap-name">
-                            {c.title}
+                            <span className={c.cancelled ? "line-through text-slate-500" : ""}>{c.title}</span>
+                            {c.cancelled && <span className="chip-tuna ms-1.5 !bg-rose-600 !text-white">Nghỉ</span>}
+                            {c.makeupFor && !c.cancelled && <span className="chip-tuna ms-1.5 !bg-violet-50 !text-violet-800">Học bù</span>}
                             {c.category === "exam" && <span className="chip-tuna ms-1.5 !bg-amber-50 !text-amber-800">Thi</span>}
                           </span>
                           <span className="block text-xs text-slate-500 mt-0.5">

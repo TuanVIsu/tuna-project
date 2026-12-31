@@ -5,6 +5,7 @@ import { BottomBar } from "./BottomBar";
 import { avatarUrlOf } from "../services/avatar";
 import { NotificationModal } from "./NotificationModal";
 import { ConfirmHost } from "./ConfirmSheet";
+import { StudentAlerts } from "./StudentAlerts"; // [NGHI1]
 import { greetingFor } from "../services/greeting";
 
 // Avatar mặc định học sinh 3D
@@ -103,6 +104,7 @@ export const Layout = ({ children, activeTab, setActiveTab, currentUser, onNavig
         }}
       />
 
+      <StudentAlerts onNavigate={onNavigate} />
       <ConfirmHost />
     </div>
   );

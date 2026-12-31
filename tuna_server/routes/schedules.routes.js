@@ -1,13 +1,16 @@
 // routes/schedules.routes.js
 const express = require('express');
 const router = express.Router();
-const { CLASS_SESSIONS_SQL, buildFacts, sameSubject, ownScheduleFilter, splitCohorts, isAllCohorts, cohortKey, resolveClassInfo } = require('../rules/facts'); // [RB-4] [SC4] [KH2]
+const { CLASS_SESSIONS_SQL, buildFacts, sameSubject, ownScheduleFilter, studentsOfSession, splitCohorts, isAllCohorts, cohortKey, resolveClassInfo } = require('../rules/facts'); // [RB-4] [SC4] [KH2]
 const { run: runRules } = require('../rules/engine');
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 const { cleanText, isValidDate } = require('../utils/validate');
+const { TODAY_VN } = require('../config/streak');
+const { logAdmin } = require('../utils/audit');
+const { describeSlot, saveNotices, sendNotices } = require('../utils/classNotices'); // [NGHI1]
 const { MAX_SHARED, classKey, splitClasses, planForClass, describeClasses, attachClasses, applyToSiblings, scopeParams, countScope, clearScope } = require('../utils/sharedClasses'); // [LC1]
 
 // Giới hạn quét OCR bằng Gemini (tốn chi phí)
@@ -429,7 +432,12 @@ router.get('/student-schedule', requireUser, async (req, res) => {
           WHEN sch.schedule_type = 'exam' THEN 'Lịch thi'
           ELSE 'Lịch học'
         END AS category,
-        sch.schedule_scope AS "scheduleScope"
+        sch.schedule_scope AS "scheduleScope",
+        (sch.cancelled_at IS NOT NULL) AS cancelled,
+        sch.cancel_reason AS "cancelReason",
+        (SELECT json_build_object('date', TO_CHAR(m.specific_date, 'YYYY-MM-DD'), 'time', 'Tiết ' || m.start_period || ' - ' || m.end_period, 'room', m.room)
+         FROM schedules m WHERE m.makeup_of = sch.id AND m.cancelled_at IS NULL) AS makeup,
+        (SELECT TO_CHAR(o.specific_date, 'YYYY-MM-DD') FROM schedules o WHERE o.id = sch.makeup_of) AS "makeupFor"
       FROM schedules sch
       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
       WHERE ${own.sql}
@@ -444,7 +452,7 @@ router.get('/student-schedule', requireUser, async (req, res) => {
 
     scheduleQuery += ` ORDER BY sch.specific_date ASC, sch.start_period ASC`;
 
-    const { rows } = await pool.query(scheduleQuery, scheduleParams).catch(() => ({ rows: [] }));
+    const { rows } = await pool.query(scheduleQuery, scheduleParams); // [NGHI1] lỗi CSDL thì báo lỗi, không trả rỗng (app sẽ xóa lịch đang lưu)
 
     // [GHEP1] Buổi của môn học ghép: hiện đúng tên môn SV đăng ký và lớp học cùng
     rows.forEach((r) => {
@@ -587,7 +595,15 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
         sch.note,
         TO_CHAR(sch.created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt",
         COALESCE(cp.semester_index, 0) AS "semesterIndex",
-        ARRAY(SELECT sc.class_name::text FROM schedule_classes sc WHERE sc.schedule_id = sch.id ORDER BY sc.class_name) AS "sharedClasses"
+        ARRAY(SELECT sc.class_name::text FROM schedule_classes sc WHERE sc.schedule_id = sch.id ORDER BY sc.class_name) AS "sharedClasses",
+        (sch.cancelled_at IS NOT NULL) AS cancelled,
+        sch.cancel_reason AS "cancelReason",
+        TO_CHAR(sch.cancelled_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') AS "cancelledAt",
+        (SELECT COALESCE(cu.name, cu.email) FROM users cu WHERE cu.id = sch.cancelled_by) AS "cancelledBy",
+        (SELECT json_build_object('id', m.id, 'specificDate', TO_CHAR(m.specific_date, 'YYYY-MM-DD'), 'startPeriod', m.start_period, 'endPeriod', m.end_period, 'room', m.room, 'cancelled', m.cancelled_at IS NOT NULL)
+         FROM schedules m WHERE m.makeup_of = sch.id) AS makeup,
+        (SELECT TO_CHAR(o.specific_date, 'YYYY-MM-DD') FROM schedules o WHERE o.id = sch.makeup_of) AS "makeupFor",
+        COALESCE(sch.specific_date < ${TODAY_VN}, FALSE) AS "isPast"
       FROM schedules sch
       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
       WHERE sch.schedule_scope = 'academic'
@@ -686,46 +702,53 @@ const validateScheduleInput = (body) => {
 
 // [S5] Trùng lịch: cùng ngày, tiết chồng nhau và trùng phòng hoặc trùng giảng viên (bỏ qua lịch đang sửa)
 const formatViDate = (d) => d.split('-').reverse().join('/');
-const findScheduleConflict = async (v, excludeId = null) => {
+// excludeIds: các buổi không tính (buổi đang sửa). [NGHI1] Buổi đã báo nghỉ không chiếm phòng, không chiếm giờ giảng viên.
+const findScheduleConflict = async (v, excludeIds = [], withHint = true) => {
   const { rows } = await pool.query(
     `SELECT id, title, room, teacher_name, start_period, end_period, class_name,
             (LOWER(TRIM(room)) = LOWER($4)) AS same_room
      FROM schedules
-     WHERE schedule_scope = 'academic'
+     WHERE schedule_scope = 'academic' AND cancelled_at IS NULL
        AND specific_date = $1
        AND start_period <= $3 AND end_period >= $2
-       AND ($6::int IS NULL OR id <> $6)
+       AND id <> ALL($6::int[])
        AND (LOWER(TRIM(room)) = LOWER($4)
             OR ($5::text <> '${DEFAULT_TEACHER}' AND LOWER(TRIM(teacher_name)) = LOWER($5)))
      ORDER BY same_room DESC
      LIMIT 1`,
-    [v.specificDate, v.startPeriod, v.endPeriod, v.room, v.teacherName, excludeId]
+    [v.specificDate, v.startPeriod, v.endPeriod, v.room, v.teacherName, excludeIds]
   );
   const c = rows[0];
   if (!c) return null;
   const when = `tiết ${c.start_period}–${c.end_period} ngày ${formatViDate(v.specificDate)}`;
   // [LC1] Nhiều khi đây chính là buổi học chung: chỉ cho admin cách thêm lớp vào buổi có sẵn
-  const hint = ` Nếu hai lớp học chung buổi này, hãy mở lịch đó${c.class_name ? ` (lớp ${c.class_name})` : ''} và thêm lớp ở ô "Các lớp học cùng".`;
+  const hint = !withHint ? '' : ` Nếu hai lớp học chung buổi này, hãy mở lịch đó${c.class_name ? ` (lớp ${c.class_name})` : ''} và thêm lớp ở ô "Các lớp học cùng".`;
   return (c.same_room
     ? `Phòng ${c.room} đã có lịch "${c.title}" ${when}!`
     : `Giảng viên ${c.teacher_name} đã có lịch "${c.title}" ${when}!`) + hint;
 };
 
+// Lớp nào trong danh sách đang có buổi khác trùng giờ (bỏ qua buổi đã báo nghỉ) -> câu báo lỗi, không có -> null
+const findBusyClass = async (v, classNames, excludeIds = []) => {
+  const busy = (await pool.query(
+    `SELECT cs.class_name, cs.name FROM ${CLASS_SESSIONS_SQL} cs
+     WHERE cs.specific_date = $1 AND cs.start_period <= $3 AND cs.end_period >= $2 AND NOT cs.cancelled
+       AND cs.schedule_id <> ALL($5::int[]) AND UPPER(TRIM(cs.class_name)) = ANY($4::text[]) LIMIT 1`,
+    [v.specificDate, v.startPeriod, v.endPeriod, classNames.map(classKey), excludeIds]
+  )).rows[0];
+  return busy ? `Lớp ${busy.class_name} đã có lịch "${busy.name}" trùng giờ ngày ${formatViDate(v.specificDate)}!` : null;
+};
+
 // [LC1] Đọc ô "Các lớp học cùng": { rows } để ghi, hoặc { status, error }. Lớp học cùng không được có buổi khác trùng giờ.
-const readSharedClasses = async (body, v, { className, code, name }, excludeId = null) => {
+const readSharedClasses = async (body, v, { className, code, name }, excludeIds = []) => {
   if (body.sharedClasses === undefined) return { rows: null }; // app cũ không gửi -> giữ nguyên
   const names = splitClasses(body.sharedClasses).filter((c) => classKey(c) !== classKey(className));
   if (names.length > MAX_SHARED) return { status: 400, error: `Một buổi học tối đa ${MAX_SHARED} lớp học cùng!` };
   if (!names.length) return { rows: [] };
   const { rows, unknown } = await describeClasses(pool, names, { code, name });
   if (unknown.length) return { status: 400, error: `Lớp ${unknown.join(', ')} chưa có trong Khung CTĐT hoặc Thời khóa biểu!` };
-  const busy = (await pool.query(
-    `SELECT cs.class_name, cs.name FROM ${CLASS_SESSIONS_SQL} cs
-     WHERE cs.specific_date = $1 AND cs.start_period <= $3 AND cs.end_period >= $2
-       AND ($5::int IS NULL OR cs.schedule_id <> $5) AND UPPER(TRIM(cs.class_name)) = ANY($4::text[]) LIMIT 1`,
-    [v.specificDate, v.startPeriod, v.endPeriod, names.map(classKey), excludeId]
-  )).rows[0];
-  if (busy) return { status: 409, error: `Lớp ${busy.class_name} đã có lịch "${busy.name}" trùng giờ ngày ${formatViDate(v.specificDate)}!` };
+  const busy = await findBusyClass(v, names, excludeIds);
+  if (busy) return { status: 409, error: busy };
   return { rows };
 };
 
@@ -936,13 +959,14 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
 
     // 4. Đã có dữ liệu cũ thì hỏi xác nhận ghi đè
     const scope = scopeParams(major, shortCohort, fixedClass);
-    const existingCount = await countScope(pool, scope);
+    const { n: existingCount, off: offCount } = await countScope(pool, scope);
     if (existingCount > 0 && !overwrite) {
       return res.status(409).json({
         success: false,
         requireConfirmation: true,
         existingCount,
-        message: `Hệ thống đã có ${existingCount} tiết học của ngành ${major} (${cohort}${fixedClass ? ` - ${fixedClass}` : ''}).\n\nBạn có muốn XÓA DỮ LIỆU CŨ và thay bằng ${parsed.length} tiết trong file không?`,
+        message: `Hệ thống đã có ${existingCount} tiết học của ngành ${major} (${cohort}${fixedClass ? ` - ${fixedClass}` : ''}).\n\nBạn có muốn XÓA DỮ LIỆU CŨ và thay bằng ${parsed.length} tiết trong file không?${
+          offCount ? `\n\nLưu ý: ${offCount} buổi sắp tới đang báo nghỉ hoặc học bù cũng bị thay, bạn sẽ phải báo lại.` : ''}`,
       });
     }
 
@@ -966,7 +990,7 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
              AND (($5::text <> '${DEFAULT_TEACHER}' AND LOWER(TRIM(s.teacher_name)) = LOWER($5))
                   OR (($5::text = '${DEFAULT_TEACHER}' OR s.teacher_name = '${DEFAULT_TEACHER}')
                       AND (UPPER(TRIM(COALESCE(p.subject_code, s.subject_code))) = UPPER($6) OR LOWER(TRIM(COALESCE(p.subject_name, s.title))) = LOWER($7))))
-           ORDER BY s.id LIMIT 1`,
+           ORDER BY (s.cancelled_at IS NOT NULL), s.id LIMIT 1`,
           [date, startP, endP, room, teacher, code, name]
         )).rows[0] : null;
 
@@ -1108,17 +1132,28 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
   const v = checked.value;
 
   try {
-    const conflict = await findScheduleConflict(v, id);
-    if (conflict) return res.status(409).json({ success: false, message: conflict });
-
     const current = (await pool.query(
-      `SELECT s.class_name, COALESCE(p.subject_code, s.subject_code) AS code, COALESCE(p.subject_name, s.title) AS name
+      `SELECT s.class_name, COALESCE(p.subject_code, s.subject_code) AS code, COALESCE(p.subject_name, s.title) AS name,
+              (s.cancelled_at IS NOT NULL) AS cancelled, s.makeup_of, TO_CHAR(s.specific_date, 'YYYY-MM-DD') AS date, s.start_period, s.end_period, s.room,
+              (GREATEST(s.specific_date, $2::date) >= ${TODAY_VN}) AS upcoming
        FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id WHERE s.id = $1 AND s.schedule_scope = 'academic'`,
-      [id]
+      [id, v.specificDate]
     )).rows[0];
     if (!current) return res.status(404).json({ success: false, message: 'Không tìm thấy lịch cần sửa (có thể đã bị xóa)!' });
-    const shared = await readSharedClasses(req.body, v, { className: current.class_name, code: current.code, name: current.name }, id);
+    if (current.cancelled) return res.status(409).json({ success: false, message: 'Buổi này đang báo nghỉ. Hãy mở lại buổi học trước khi sửa!' });
+    const conflict = await findScheduleConflict(v, [id]);
+    if (conflict) return res.status(409).json({ success: false, message: conflict });
+    const shared = await readSharedClasses(req.body, v, { className: current.class_name, code: current.code, name: current.name }, [id]);
     if (shared.error) return res.status(shared.status).json({ success: false, message: shared.error });
+
+    // [NGHI1] Buổi học bù đã báo cho sinh viên: đổi ngày, tiết, phòng thì phải báo lại
+    const moved = current.makeup_of && current.upcoming
+      && (current.date !== v.specificDate || current.start_period !== v.startPeriod || current.end_period !== v.endPeriod || current.room !== v.room);
+    const notice = moved ? {
+      type: 'makeup', scheduleId: id, title: `Đổi lịch học bù: ${current.name}`,
+      body: `Lịch mới: ${describeSlot({ date: v.specificDate, start: v.startPeriod, end: v.endPeriod, room: v.room })}. Lịch cũ: ${describeSlot({ ...current, start: current.start_period, end: current.end_period })}.`,
+    } : null;
+    const receivers = notice ? await studentsOfSession(id) : [];
 
     let applied = null;
     const client = await pool.connect();
@@ -1136,6 +1171,7 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
         await attachClasses(client, id, shared.rows);
         if (req.body.applyShared === true) applied = await applyToSiblings(client, id, shared.rows);
       }
+      if (notice) await saveNotices(client, receivers, notice);
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK').catch(() => {});
@@ -1143,6 +1179,7 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
     } finally {
       client.release();
     }
+    if (notice) sendNotices(req, receivers, notice);
     res.json({
       success: true,
       message: applied
@@ -1155,14 +1192,204 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// =============================================================================
+// [NGHI1] BÁO NGHỈ BUỔI HỌC, BUỔI HỌC BÙ
+// Buổi nghỉ KHÔNG bị xóa: vẫn nằm trong lịch với nhãn "Nghỉ" để sinh viên thấy. Buổi bù là một buổi riêng (makeup_of = buổi đã nghỉ).
+// =============================================================================
+const SESSION_COLUMNS = `s.id, s.class_name AS "className", s.faculty_major AS major, s.cohort, s.schedule_type AS type, s.teacher_name AS teacher, s.room,
+  TO_CHAR(s.specific_date, 'YYYY-MM-DD') AS date, s.start_period AS start, s.end_period AS end, COALESCE(p.subject_name, s.title) AS name,
+  (s.cancelled_at IS NOT NULL) AS cancelled, COALESCE(s.specific_date < ${TODAY_VN}, TRUE) AS past`;
+
+const inTransaction = async (fn) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+// Lỗi nghiệp vụ trong giao dịch: hủy giao dịch rồi trả đúng mã lỗi và câu báo cho quản trị viên
+class Refused extends Error {
+  constructor(status, message) { super(message); this.httpStatus = status; }
+}
+const adminAction = (label, fn) => async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return res.status(400).json({ success: false, message: 'Mã lịch không hợp lệ!' });
+  try {
+    await fn(req, res, id);
+  } catch (err) {
+    if (err instanceof Refused) return res.status(err.httpStatus).json({ success: false, message: err.message });
+    // Hai người cùng thêm buổi bù cho một buổi nghỉ: chỉ mục schedules_makeup_once chặn người sau
+    if (err.code === '23505') return res.status(409).json({ success: false, message: 'Buổi này đã có lịch học bù!' });
+    console.error(`Lỗi ${label}:`, err);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
+  }
+};
+
+const readSession = async (db, id, lock = false) => {
+  const s = (await db.query(
+    `SELECT ${SESSION_COLUMNS} FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id
+     WHERE s.id = $1 AND s.schedule_scope = 'academic'${lock ? ' FOR UPDATE OF s' : ''}`,
+    [id]
+  )).rows[0];
+  if (!s) throw new Refused(404, 'Không tìm thấy buổi học (có thể đã bị xóa)!');
+  return s;
+};
+// Mọi lớp học buổi này; buổi chung khóa (để trống lớp) thì lấy các lớp có lịch của ngành + khóa đó
+const classesOf = async (s) => (await pool.query(
+  s.className?.trim()
+    ? 'SELECT $2::text AS c UNION SELECT class_name::text FROM schedule_classes WHERE schedule_id = $1'
+    : `SELECT DISTINCT cs.class_name::text AS c FROM ${CLASS_SESSIONS_SQL} cs
+       WHERE COALESCE(TRIM(cs.class_name), '') <> '' AND (cs.schedule_id = $1
+         OR (LOWER(TRIM(cs.faculty_major)) = LOWER(TRIM($2::text)) AND RIGHT(REGEXP_REPLACE(COALESCE(cs.cohort, ''), '[^0-9]', '', 'g'), 2) = $3))`,
+  s.className?.trim() ? [s.id, s.className] : [s.id, s.major || '', cohortKey(s.cohort)]
+)).rows.map((r) => r.c);
+const sameSlot = (v, s) => v.specificDate === s.date && v.startPeriod <= s.end && v.endPeriod >= s.start;
+
+// Kiểm tra ngày, tiết, phòng của buổi bù; mọi lớp của buổi phải rảnh, phòng và giảng viên không trùng lịch khác
+const readMakeup = async (raw, s) => {
+  const checked = validateScheduleInput({ ...raw, scheduleType: 'study', teacherName: s.teacher });
+  if (checked.error) throw new Refused(400, `Buổi học bù: ${checked.error}`);
+  const v = checked.value;
+  const { rows } = await pool.query(`SELECT ($1::date < ${TODAY_VN}) AS past`, [v.specificDate]);
+  if (rows[0].past) throw new Refused(400, 'Ngày học bù phải từ hôm nay trở đi!');
+  if (sameSlot(v, s)) throw new Refused(400, 'Buổi học bù đang trùng giờ với chính buổi nghỉ!');
+  const conflict = (await findScheduleConflict(v, [s.id], false)) || (await findBusyClass(v, await classesOf(s), [s.id]));
+  if (conflict) throw new Refused(409, `Chưa xếp được buổi học bù. ${conflict}`);
+  return v;
+};
+// Buổi bù chép môn, lớp, giảng viên và các lớp học cùng của buổi nghỉ; giữ nhãn [HKn] trong ghi chú để lọc đúng học kỳ
+const insertMakeup = async (client, s, v) => {
+  const { rows } = await client.query(
+    `INSERT INTO schedules (schedule_scope, faculty_major, cohort, class_name, curriculum_plan_id, credits, subject_code, title, schedule_type,
+                            teacher_name, campus_id, day_of_week, specific_date, start_period, end_period, room, note, makeup_of)
+     SELECT schedule_scope, faculty_major, cohort, class_name, curriculum_plan_id, credits, subject_code, title, schedule_type,
+            teacher_name, campus_id, $2::int, $3::date, $4::int, $5::int, $6::varchar,
+            TRIM(COALESCE(SUBSTRING(note FROM '\\[HK\\s*\\d+\\]'), '') || ' Học bù buổi ' || TO_CHAR(specific_date, 'DD/MM/YYYY')), id
+     FROM schedules WHERE id = $1 RETURNING id`,
+    [s.id, v.dayOfWeek, v.specificDate, v.startPeriod, v.endPeriod, v.room]
+  );
+  await client.query(
+    `INSERT INTO schedule_classes (schedule_id, class_name, faculty_major, cohort, curriculum_plan_id)
+     SELECT $2::int, class_name, faculty_major, cohort, curriculum_plan_id FROM schedule_classes WHERE schedule_id = $1`,
+    [s.id, rows[0].id]
+  );
+  return rows[0].id;
+};
+const slotOf = (v) => describeSlot({ date: v.specificDate, start: v.startPeriod, end: v.endPeriod, room: v.room });
+const auditTarget = (s) => `${s.name} (#${s.id})`;
+const auditDetails = (s, extra) => [`${s.className || `Chung khóa ${s.cohort || ''}`.trim()}, ${describeSlot(s)}`, extra].filter(Boolean).join(' | ');
+const sentText = (n) => (n ? ` Đã gửi tin tới ${n} sinh viên.` : ' Buổi này chưa có sinh viên nào để báo.');
+
+// body: { reason, makeup?: { specificDate, startPeriod, endPeriod, room } }
+router.post('/admin/:id/cancel', requireAdmin, adminAction('báo nghỉ', async (req, res, id) => {
+  const reason = cleanText(req.body?.reason, 300);
+  if (!reason) throw new Refused(400, 'Vui lòng nhập lý do nghỉ!');
+  const s = await readSession(pool, id);
+  if (s.cancelled) throw new Refused(409, 'Buổi này đã được báo nghỉ rồi!');
+  if (s.past) throw new Refused(400, 'Buổi này đã qua, không báo nghỉ được nữa!');
+  const v = req.body.makeup ? await readMakeup(req.body.makeup, s) : null;
+  const receivers = await studentsOfSession(id);
+  const notice = {
+    type: 'cancelled', scheduleId: id, title: `${s.type === 'exam' ? 'Hoãn thi' : 'Nghỉ học'}: ${s.name}`,
+    body: `${describeSlot(s)}. Lý do: ${reason}. ${v ? `${s.type === 'exam' ? 'Thi lại lịch' : 'Học bù'}: ${slotOf(v)}.` : 'Lịch bù sẽ báo sau.'}`,
+  };
+  await inTransaction(async (client) => {
+    // Khóa dòng: bấm trùng hoặc hai người cùng báo nghỉ thì chỉ một lần có hiệu lực, sinh viên chỉ nhận một tin
+    if ((await readSession(client, id, true)).cancelled) throw new Refused(409, 'Buổi này đã được báo nghỉ rồi!');
+    await client.query('UPDATE schedules SET cancelled_at = CURRENT_TIMESTAMP, cancel_reason = $2, cancelled_by = $3 WHERE id = $1', [id, reason, getAuthUserId(req)]);
+    if (v) await insertMakeup(client, s, v);
+    await saveNotices(client, receivers, notice);
+  });
+  sendNotices(req, receivers, notice);
+  await logAdmin(req, 'BÁO NGHỈ BUỔI HỌC', auditTarget(s), auditDetails(s, `Lý do: ${reason}${v ? ` | Học bù: ${slotOf(v)}` : ''} | ${receivers.length} sinh viên`));
+  res.json({ success: true, notified: receivers.length, message: `Đã báo nghỉ${v ? ' và xếp lịch bù' : ''}.${sentText(receivers.length)}` });
+}));
+
+// Thêm buổi bù cho buổi đã báo nghỉ (thường chốt ngày bù sau; buổi nghỉ đã qua vẫn thêm được)
+router.post('/admin/:id/makeup', requireAdmin, adminAction('xếp lịch bù', async (req, res, id) => {
+  const s = await readSession(pool, id);
+  if (!s.cancelled) throw new Refused(409, 'Buổi này chưa báo nghỉ nên chưa cần học bù!');
+  if ((await pool.query('SELECT 1 FROM schedules WHERE makeup_of = $1', [id])).rows.length) throw new Refused(409, 'Buổi này đã có lịch học bù!');
+  const v = await readMakeup(req.body, s);
+  const receivers = await studentsOfSession(id);
+  const makeupId = await inTransaction(async (client) => {
+    if (!(await readSession(client, id, true)).cancelled) throw new Refused(409, 'Buổi này vừa được mở lại, không cần học bù nữa!');
+    const newId = await insertMakeup(client, s, v);
+    await saveNotices(client, receivers, makeupNotice(s, v, newId));
+    return newId;
+  });
+  sendNotices(req, receivers, makeupNotice(s, v, makeupId));
+  await logAdmin(req, 'XẾP LỊCH HỌC BÙ', auditTarget(s), auditDetails(s, `Học bù: ${slotOf(v)} | ${receivers.length} sinh viên`));
+  res.json({ success: true, id: makeupId, notified: receivers.length, message: `Đã xếp lịch bù.${sentText(receivers.length)}` });
+}));
+const makeupNotice = (s, v, scheduleId) => ({
+  type: 'makeup', scheduleId, title: `${s.type === 'exam' ? 'Lịch thi mới' : 'Học bù'}: ${s.name}`, body: `${slotOf(v)}. Thay cho buổi nghỉ ngày ${formatViDate(s.date)}.`,
+});
+
+// Mở lại buổi đã báo nghỉ: buổi bù sắp tới không cần nữa nên bị gỡ; buổi bù đã dạy xong thì giữ
+router.delete('/admin/:id/cancel', requireAdmin, adminAction('mở lại buổi học', async (req, res, id) => {
+  const s = await readSession(pool, id);
+  if (!s.cancelled) throw new Refused(409, 'Buổi này không ở trạng thái nghỉ!');
+  if (s.past) throw new Refused(400, 'Buổi này đã qua, không mở lại được!');
+  // Buổi bù lại bị nghỉ và có buổi bù khác -> gỡ cả chuỗi
+  const chain = (await pool.query(
+    `WITH RECURSIVE c AS (
+       SELECT id, specific_date FROM schedules WHERE makeup_of = $1
+       UNION ALL SELECT m.id, m.specific_date FROM schedules m JOIN c ON m.makeup_of = c.id
+     ) SELECT id FROM c WHERE specific_date >= ${TODAY_VN}`,
+    [id]
+  )).rows.map((r) => r.id);
+  const v = { specificDate: s.date, startPeriod: s.start, endPeriod: s.end, room: s.room, teacherName: s.teacher || DEFAULT_TEACHER };
+  const conflict = (await findScheduleConflict(v, [id, ...chain], false)) || (await findBusyClass(v, await classesOf(s), [id, ...chain]));
+  // Lịch nhập từ Excel có thể đã trùng sẵn từ trước khi báo nghỉ, nên chỉ hỏi lại chứ không chặn hẳn
+  if (conflict && req.query.force !== '1') {
+    return res.status(409).json({ success: false, requireConfirmation: true, message: `Giờ này đang có lịch khác. ${conflict}` });
+  }
+  const receivers = await studentsOfSession(id);
+  const notice = {
+    type: 'restored', scheduleId: id, title: `${s.type === 'exam' ? 'Vẫn thi như cũ' : 'Vẫn học như cũ'}: ${s.name}`,
+    body: `${describeSlot(s)}. Tin báo nghỉ trước đó không còn hiệu lực${chain.length ? ', buổi học bù đã hủy' : ''}.`,
+  };
+  await inTransaction(async (client) => {
+    if (!(await readSession(client, id, true)).cancelled) throw new Refused(409, 'Buổi này đã được mở lại rồi!');
+    await client.query('DELETE FROM schedules WHERE id = ANY($1::int[])', [chain]);
+    await client.query('UPDATE schedules SET makeup_of = NULL WHERE makeup_of = $1', [id]);
+    await client.query('UPDATE schedules SET cancelled_at = NULL, cancel_reason = NULL, cancelled_by = NULL WHERE id = $1', [id]);
+    await saveNotices(client, receivers, notice);
+  });
+  sendNotices(req, receivers, notice);
+  await logAdmin(req, 'MỞ LẠI BUỔI HỌC', auditTarget(s), auditDetails(s, `${chain.length ? 'Đã gỡ buổi học bù | ' : ''}${receivers.length} sinh viên`));
+  res.json({ success: true, notified: receivers.length, message: `Đã mở lại buổi học${chain.length ? ' và gỡ buổi học bù' : ''}.${sentText(receivers.length)}` });
+}));
+
 router.delete('/admin/:id', requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ success: false, message: 'Mã lịch không hợp lệ!' });
   }
   try {
-    const { rowCount } = await pool.query(`DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'academic'`, [id]);
+    // [NGHI1] Xóa buổi học bù sắp tới thì báo cho sinh viên (họ đã nhận tin học bù trước đó)
+    const makeup = (await pool.query(
+      `SELECT ${SESSION_COLUMNS} FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id
+       WHERE s.id = $1 AND s.schedule_scope = 'academic' AND s.makeup_of IS NOT NULL AND s.cancelled_at IS NULL AND s.specific_date >= ${TODAY_VN}`,
+      [id]
+    )).rows[0];
+    const notice = makeup ? { type: 'makeup', scheduleId: null, title: `Hủy buổi học bù: ${makeup.name}`, body: `Buổi học bù ${describeSlot(makeup)} đã bị hủy.` } : null;
+    const receivers = notice ? await studentsOfSession(id) : [];
+    const rowCount = await inTransaction(async (client) => {
+      const r = await client.query(`DELETE FROM schedules WHERE id = $1 AND schedule_scope = 'academic'`, [id]);
+      if (r.rowCount && notice) await saveNotices(client, receivers, notice);
+      return r.rowCount;
+    });
     if (rowCount === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy lịch (có thể đã bị xóa)!' });
+    if (notice) sendNotices(req, receivers, { ...notice, scheduleId: id });
     res.json({ success: true, message: 'Đã xóa lịch khỏi hệ thống!' });
   } catch (err) {
     console.error('Lỗi schedules.routes:', err);
@@ -1397,6 +1624,7 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
       `SELECT TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS date, sch.start_period, sch.end_period 
        FROM schedules sch
        WHERE ${ownSch.sql}
+         AND sch.cancelled_at IS NULL -- [NGHI1] buổi nghỉ thì giờ đó rảnh để tự học
          AND sch.specific_date IS NOT NULL`,
       ownSch.params
     ).catch(() => ({ rows: [] }));

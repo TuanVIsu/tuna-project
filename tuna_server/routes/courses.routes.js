@@ -83,7 +83,7 @@ const countClashes = async (userId, c) => {
      JOIN schedules sch ON sch.specific_date = cs.specific_date AND sch.id <> cs.schedule_id
        AND sch.start_period <= cs.end_period AND sch.end_period >= cs.start_period
      LEFT JOIN curriculum_plans cp ON cp.id = sch.curriculum_plan_id
-     WHERE ${own.sql} AND cs.specific_date >= ${TODAY_VN}
+     WHERE ${own.sql} AND cs.specific_date >= ${TODAY_VN} AND NOT cs.cancelled AND sch.cancelled_at IS NULL
        AND UPPER(TRIM(cs.class_name)) = UPPER($${n + 1})
        AND (UPPER(TRIM(cs.code)) = UPPER($${n + 2}) OR LOWER(TRIM(cs.name)) = LOWER($${n + 3}))
        AND LOWER(TRIM(${own.titleSql})) <> LOWER($${n + 3})
@@ -146,7 +146,7 @@ router.get('/search', requireUser, handle('/courses/search', async (req, res) =>
     pool.query(`SELECT class_name AS "className", MIN(major) AS major, code AS "subjectCode", name AS "subjectName" FROM ${CLASS_SUBJECTS_SQL} x
                 WHERE COALESCE(class_name, '') <> '' AND COALESCE(name, '') <> '' GROUP BY class_name, code, name`),
     pool.query(`SELECT UPPER(TRIM(class_name)) AS c, UPPER(TRIM(COALESCE(code, ''))) AS code, TRIM(name) AS name, COUNT(*)::int AS n
-                FROM ${CLASS_SESSIONS_SQL} cs WHERE specific_date >= ${TODAY_VN} AND COALESCE(class_name, '') <> '' GROUP BY 1, 2, 3`),
+                FROM ${CLASS_SESSIONS_SQL} cs WHERE specific_date >= ${TODAY_VN} AND NOT cancelled AND COALESCE(class_name, '') <> '' GROUP BY 1, 2, 3`),
   ]);
   const byClass = new Map();
   sessions.rows.forEach((r) => byClass.set(r.c, [...(byClass.get(r.c) || []), r]));

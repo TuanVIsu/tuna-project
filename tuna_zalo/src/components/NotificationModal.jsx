@@ -8,6 +8,7 @@ import { useBackLayer } from "../services/backStack";
 import { getDaily, setDaily } from "../services/dailyProgress";
 import { confirmAction } from "./ConfirmSheet";
 import { EmptyPath } from "./PageHero";
+import { PushPrompt } from "./PushPrompt"; // [NGHI2]
 
 const READ_KEY = "tuna_noti_read";
 const DELETED_KEY = "tuna_noti_deleted";
@@ -30,6 +31,9 @@ const TONES = {
   "bi-fire": { fg: "#d97706", bg: "#fffbeb" },
   "bi-trophy-fill": { fg: "#059669", bg: "#ecfdf5" },
   "bi-journal-bookmark-fill": { fg: "#0045ce", bg: "#eff4ff" },
+  "bi-calendar-x-fill": { fg: "#be123c", bg: "#fff1f2" }, // [NGHI1] báo nghỉ
+  "bi-calendar-check-fill": { fg: "#059669", bg: "#ecfdf5" },
+  "bi-calendar-plus-fill": { fg: "#7c3aed", bg: "#f5f3ff" },
 };
 const iconOf = (item) => {
   const name = String(item.icon || "")
@@ -88,9 +92,11 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange 
       }
     };
     window.addEventListener("tuna_study_task_completed", onTaskDone);
+    window.addEventListener("tuna_student_notice", onTaskDone); // [NGHI1] vừa có tin báo nghỉ / học bù
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("tuna_study_task_completed", onTaskDone);
+      window.removeEventListener("tuna_student_notice", onTaskDone);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [fetchNotifications]);
@@ -190,6 +196,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange 
 
         {/* Danh sách */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-2" style={{ WebkitOverflowScrolling: "touch" }}>
+          <PushPrompt />
           {showSkeleton ? (
             <div aria-label="Đang tải thông báo">
               {[0, 1, 2].map((i) => (
@@ -219,7 +226,7 @@ export const NotificationModal = ({ isOpen, onClose, onNavigate, onUnreadChange 
             <div className="text-center py-10 px-6">
               <EmptyPath className="mx-auto" />
               <p className="text-[15px] font-bold text-slate-800 m-0 mt-3">Không có thông báo mới</p>
-              <p className="text-[13px] text-slate-500 m-0 mt-1">Nhắc nhở giữ chuỗi và học liệu mới sẽ hiện ở đây.</p>
+              <p className="text-[13px] text-slate-500 m-0 mt-1">Báo nghỉ, nhắc giữ chuỗi và học liệu mới sẽ hiện ở đây.</p>
             </div>
           ) : (
             <ul className="list-none m-0 p-0 space-y-1">

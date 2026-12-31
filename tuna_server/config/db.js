@@ -178,6 +178,11 @@ const schoolSetupProblem = async () => {
       `SELECT (SELECT COUNT(*) FROM public.schedule_classes) + (SELECT COUNT(*) FROM public.student_courses)
             + (SELECT COUNT(related_codes) FROM public.admin_library_resources) + (SELECT COUNT(related_codes) + COUNT(faculty_majors) FROM public.exam_tests) AS n`
     )).catch((err) => { throw Object.assign(err, { message: `${err.message} (thiếu scripts/b1_lop_ghep_mon_hoc.sql)` }); });
+    // [B4] Báo nghỉ, buổi học bù, thông báo cho sinh viên
+    await runAsSchool(NO_SCHOOL, () => scopedQuery(
+      `SELECT (SELECT COUNT(cancelled_at) + COUNT(cancel_reason) + COUNT(cancelled_by) + COUNT(makeup_of) FROM public.schedules)
+            + (SELECT COUNT(*) FROM public.student_notifications) + (SELECT COUNT(*) FROM public.push_subscriptions) AS n`
+    )).catch((err) => { throw Object.assign(err, { message: `${err.message} (thiếu scripts/b4_bao_nghi_thong_bao.sql)` }); });
     return null;
   } catch (err) {
     // 22023: chưa có vai trò; 42501: chưa cấp quyền; 42883/42P01/42703: thiếu hàm/bảng/cột

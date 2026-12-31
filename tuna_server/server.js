@@ -229,6 +229,7 @@ app.use('/api/platform', require('./routes/platform.routes')); // [PF1] quản l
 app.use('/api/curriculum', require('./routes/curriculum.routes'));
 app.use('/api/majors', require('./routes/major.routes'));
 app.use('/api/courses', require('./routes/courses.routes')); // [GHEP1] môn học ghép (học vượt, học lại, cải thiện)
+app.use('/api/notifications', require('./routes/notifications.routes')); // [NGHI2] đăng ký nhận thông báo đẩy
 // [D2] Lịch tự học cá nhân — phải khai báo TRƯỚC các router gắn ở '/api' (streak '/:userId' sẽ bắt mất request)
 app.use('/api/timelines', require('./routes/timelines.routes'));
 // Streak & Leaderboard
@@ -272,7 +273,7 @@ pool.schoolSetupProblem()
   })
   .then((problem) => {
     if (problem) {
-      console.error(`❌ [MT-A2] CSDL chưa sẵn sàng cho bản server này: ${problem}. Hãy chạy scripts/a2_tach_du_lieu.sql, rồi scripts/b1_lop_ghep_mon_hoc.sql, và khởi động lại.`);
+      console.error(`❌ [MT-A2] CSDL chưa sẵn sàng cho bản server này: ${problem}. Hãy chạy lần lượt scripts/a2_tach_du_lieu.sql, b1_lop_ghep_mon_hoc.sql, b4_bao_nghi_thong_bao.sql (bỏ qua file đã chạy), rồi khởi động lại.`);
       process.exit(1);
     }
     server.listen(PORT, () => {

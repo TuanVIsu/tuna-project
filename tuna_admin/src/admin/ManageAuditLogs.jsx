@@ -7,7 +7,7 @@ import { AdminToast, useAdminToast } from "./components/AdminToast";
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
 const tone = (action) => {
-  if (/XÓA|KHÓA|TỪ CHỐI|TẠM NGƯNG|ẨN|CẢNH BÁO/i.test(action) && !/MỞ KHÓA/i.test(action)) return { bg: "#fee2e2", fg: "#991b1b" };
+  if (/XÓA|KHÓA|TỪ CHỐI|TẠM NGƯNG|ẨN|CẢNH BÁO|BÁO NGHỈ/i.test(action) && !/MỞ KHÓA/i.test(action)) return { bg: "#fee2e2", fg: "#991b1b" };
   if (/DUYỆT|TẠO|THÊM|MỞ/i.test(action)) return { bg: "#dcfce7", fg: "#166534" };
   return { bg: "#e0e7ff", fg: "#3730a3" };
 };

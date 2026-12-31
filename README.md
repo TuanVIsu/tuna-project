@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [31/12/2026 +07:00] Báo nghỉ, học bù và thông báo đẩy ra điện thoại (NGHI1, NGHI2)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| NGHI1 | **Báo nghỉ một buổi học**: nút Báo nghỉ ở Thời khóa biểu quản trị (lý do bắt buộc, kèm ngày bù nếu đã chốt), **Xếp lịch bù** về sau, **Mở lại** khi báo nhầm. Buổi nghỉ vẫn nằm trong lịch với nhãn đỏ "Nghỉ"; buổi bù kiểm tra trùng phòng, trùng giờ. Mọi sinh viên của buổi (kể cả lớp học cùng, người học ghép) nhận tin ở chuông, thẻ đỏ trên Trang chủ và thanh báo tức thời nếu đang mở web. Nhắc học, xếp lịch tự học và kiểm tra trùng giờ đều bỏ qua buổi nghỉ. Có ghi nhật ký quản trị | Máy chủ: `utils/classNotices.js` (mới), `routes/schedules.routes.js`, `routes/student.routes.js`, `routes/courses.routes.js`, `rules/facts.js`, `utils/sharedClasses.js`, `sockets/chat.socket.js`, `config/db.js`, `server.js`. Quản trị: `components/CancelSessionModal.jsx` (mới), `ManageSchedules.jsx`, `ManageAuditLogs.jsx`. Web: `components/StudentAlerts.jsx` (mới), `ScheduleModal.jsx`, `NotificationModal.jsx`, `layout.jsx`, `HomeSection.jsx`, `TimelinePage.jsx` |
+| NGHI2 | **Thông báo đẩy**: sinh viên bấm **Bật** một lần trong ngăn Thông báo, sau đó nhận tin báo nghỉ, học bù cả khi đã đóng TUNA; bấm vào tin mở Thời khóa biểu. Đăng xuất thì máy thôi nhận tin. iPhone phải thêm TUNA vào màn hình chính trước | Máy chủ: `utils/push.js`, `routes/notifications.routes.js` (mới), thư viện `web-push` 3.6.7. Web: `public-web/sw.js`, `services/push.js`, `components/PushPrompt.jsx` (mới), `ProfileSection.jsx` |
+
+**Triển khai (đúng thứ tự):** (1) sao lưu CSDL; (2) chạy `b1_lop_ghep_mon_hoc.sql` nếu chưa chạy, rồi `tuna_server/scripts/b4_bao_nghi_thong_bao.sql` trong Supabase, kết quả phải là `2, 4, 0`; (3) tạo khóa bằng `npx web-push generate-vapid-keys` (chạy trong `tuna_server`), điền `VAPID_PUBLIC_KEY` và `VAPID_PRIVATE_KEY` trên Render; (4) đưa server mới lên, rồi admin và web. Server mới **không khởi động** nếu thiếu bước 2. Thiếu bước 3 thì báo nghỉ vẫn chạy, chỉ không có thông báo đẩy. Không đổi khóa sau khi đã dùng: máy đã bật sẽ ngừng nhận tin tới khi sinh viên mở lại TUNA.
+
+Test: 353/353 (thêm 29 ca trong `qa.notices.js`), smoke dữ liệu mẫu 55/55; đã mở thử giao diện trên máy tính và điện thoại. Chưa thử tin đẩy thật trên điện thoại (cần HTTPS và khóa thật).
+
 ### [31/12/2026 +07:00] Học vượt, lớp học ghép, học liệu dùng cho nhiều ngành; sửa liên kết Khung CTĐT – TKB – đề thi (LC1, GHEP1, ST1, CT5, MJ3, EX2, EX3)
 
 | Mã | Thay đổi | Nơi áp dụng |

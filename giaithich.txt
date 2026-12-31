@@ -1003,3 +1003,15 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Nay khớp đúng tiêu đề trước. Không tự sửa đề cũ vì phương án C thật đã mất, chỉ file Excel gốc mới có: b3_ra_soat_chi_doc.sql liệt kê đề cần nạp lại.
 [31/12/2026] B1 — Vì sao server mới dừng khi CSDL chưa có bảng mới?
   - Câu truy vấn lịch luôn đọc hai bảng mới; nếu thiếu thì mọi trang lịch báo lỗi khó hiểu. Dừng ngay lúc khởi động kèm tên file SQL cần chạy giúp phát hiện trước khi sinh viên gặp.
+[31/12/2026] NGHI1 — Vì sao báo nghỉ là đánh dấu buổi học, không phải xóa buổi?
+  - Xóa buổi thì lịch trống, sinh viên tưởng lỗi hoặc không biết vì sao, và không còn dấu vết ai cho nghỉ. Đánh dấu giữ buổi trong lịch với nhãn "Nghỉ", lý do và ngày bù, lại mở lại được khi báo nhầm.
+  - Buổi bù là một buổi riêng trỏ về buổi nghỉ (makeup_of), nên dùng lại toàn bộ kiểm tra trùng phòng, trùng giờ có sẵn. Ràng buộc duy nhất ở CSDL bảo đảm một buổi nghỉ chỉ có một buổi bù dù bấm hai lần.
+  - Người nhận tin tính bằng studentsOfSession, chiều ngược của điều kiện "lịch của chính sinh viên". Nhờ vậy ai thấy buổi đó trong lịch thì nhận tin, kể cả lớp học cùng và người học ghép.
+  - Tin được lưu cùng giao dịch với việc báo nghỉ, còn gửi tức thời và gửi đẩy chạy sau khi lưu xong. Mạng đẩy lỗi thì tin vẫn nằm ở chuông.
+[31/12/2026] NGHI2 — Vì sao cần service worker và khóa VAPID?
+  - Socket chỉ tới được khi web đang mở. Khi đã đóng, chỉ dịch vụ đẩy của trình duyệt (Google, Apple, Mozilla) đánh thức được máy, và tin phải do service worker hiện ra.
+  - Cặp khóa VAPID chứng minh tin do đúng máy chủ TUNA gửi. Khóa riêng chỉ nằm trong biến môi trường của Render, không nằm trong mã nguồn hay CSDL.
+  - sw.js cố ý không lưu trang vào bộ nhớ đệm, để bản web mới luôn hiện ngay sau khi đưa lên.
+  - Server chỉ gửi tới địa chỉ của các dịch vụ đẩy đã biết. Nếu nhận địa chỉ bất kỳ, kẻ xấu có thể mượn server gọi vào mạng nội bộ (SSRF).
+  - Đăng xuất thì hủy đăng ký trên máy; người khác đăng nhập cùng máy thì đăng ký chuyển sang người đó, nên không đọc được tin của người trước. Phiên hết hạn thì giữ đăng ký, vì vẫn là máy của sinh viên đó và họ vẫn cần biết buổi nghỉ.
+  - iPhone chỉ cho web nhận tin đẩy khi đã thêm vào màn hình chính. Đây là quy định của Apple nên TUNA hướng dẫn thay vì hiện nút không dùng được.

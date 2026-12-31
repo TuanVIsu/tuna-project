@@ -23,7 +23,7 @@ process.env.JWT_SECRET = 'qa_only_secret_value_1234567890abcdefXYZ';
 process.env.DB_USER = QA_DB.user; process.env.DB_HOST = QA_DB.host; process.env.DB_NAME = QA_DB.name;
 process.env.DB_PORT = QA_DB.port; process.env.DB_PASSWORD = QA_DB.password;
 delete process.env.DATABASE_URL; delete process.env.GOOGLE_CLIENT_ID; delete process.env.BREVO_API_KEY;
-delete process.env.SMTP_USER; delete process.env.GEMINI_API_KEY; delete process.env.NODE_ENV;
+delete process.env.SMTP_USER; delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.GEMINI_API_KEY; delete process.env.NODE_ENV;
 process.env.WRR_SERVICE_URL = 'http://127.0.0.1:9'; // [RB-4] không gọi dịch vụ WRR thật: luôn dùng lịch dự phòng
 
 const req = (m) => require(m);
@@ -70,13 +70,14 @@ app.use('/api/platform', R('platform.routes'));
 app.use('/api/curriculum', R('curriculum.routes'));
 app.use('/api/majors', R('major.routes'));
 app.use('/api/courses', R('courses.routes'));
+app.use('/api/notifications', R('notifications.routes'));
 app.use('/api/timelines', R('timelines.routes'));
 app.use('/api/streak', streakRouter); app.use('/api', streakRouter);
 app.use('/api/schedules', schedulesRouter); app.use('/api', schedulesRouter);
 app.use('/api/admin/ai', aiRouter); app.use('/api/ai', aiRouter); app.use('/api', aiRouter);
 const API = [['/api/admin', R('admin.routes')], ['/api/student', R('student.routes')], ['/api/documents', R('documents.routes')], ['/api/tasks', R('tasks.routes')],
   ['/api/library', R('library.routes')], ['/api/exams', R('exams.routes')], ['/api/questions', R('questions.routes')], ['/api/community', R('community.routes')], ['/api/admin/users', usersRoutes],
-  ['/api/admin/staff', R('staff.routes')], ['/api/curriculum', R('curriculum.routes')], ['/api/majors', R('major.routes')], ['/api/courses', R('courses.routes')], ['/api/timelines', R('timelines.routes')], ['/api/streak', streakRouter],
+  ['/api/admin/staff', R('staff.routes')], ['/api/curriculum', R('curriculum.routes')], ['/api/majors', R('major.routes')], ['/api/courses', R('courses.routes')], ['/api/notifications', R('notifications.routes')], ['/api/timelines', R('timelines.routes')], ['/api/streak', streakRouter],
   ['/api/schedules', schedulesRouter], ['/api/ai', aiRouter], ['/api/admin/questions', R('questionReview.routes')], ['/api/admin/reports', R('reports.routes')], ['/api/platform', R('platform.routes')]];
 app.use((err, _req, res, _next) => res.status(err.status || 500).json({ success: false, message: 'Lỗi hệ thống', _handler: true }));
 
@@ -1000,6 +1001,7 @@ async function run() {
   await runChat();
   await runModules();
   await runStudy({ ADM, GV, SV: A });
+  await runNotices({ ADM, GV, SV: A });
   await runModules2();
 }
 
@@ -1365,7 +1367,9 @@ async function runSchoolIsolation({ ADM, A, B }) {
   // --- 1. Thẳng ở PostgreSQL: từng bảng ---
   await q(`INSERT INTO schedule_classes (schedule_id, class_name, curriculum_plan_id) VALUES ($1, '${MARK}', $2)`, [sched, plan]);
   await q(`INSERT INTO student_courses (user_id, subject_name, class_name) VALUES ($1, '${MARK}', '${MARK}')`, [sv]);
-  const byUser = ['student_courses', 'student_course_grades', 'learning_timelines', 'streak_logs', 'quiz_answer_attempts', 'ai_token_logs', 'user_documents', 'user_avatars'];
+  await q(`INSERT INTO student_notifications (user_id, schedule_id, type, title, body) VALUES ($1, $2, 'cancelled', '${MARK}', '${MARK}')`, [sv, sched]);
+  await q(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, 'https://fcm.googleapis.com/${MARK}', 'x', 'x')`, [sv]);
+  const byUser = ['student_notifications', 'push_subscriptions', 'student_courses', 'student_course_grades', 'learning_timelines', 'streak_logs', 'quiz_answer_attempts', 'ai_token_logs', 'user_documents', 'user_avatars'];
   const foreign = {
     ...Object.fromEntries(SCHOOL_TABLES.map((t) => [t, `school_id = ${s}`])),
     ...Object.fromEntries(byUser.map((t) => [t, `user_id = ${sv}`])),
@@ -1379,7 +1383,7 @@ async function runSchoolIsolation({ ADM, A, B }) {
     const del = await db.runAsSchool(1, () => db.query(`DELETE FROM ${t} WHERE ${foreign[t]}`));
     if (del.rowCount) touched.push(t);
   }
-  check('TC-IS01', 'Phân quyền', 'PostgreSQL: trường 1 đọc/xóa dòng của trường 2', '25 bảng', 'Không thấy, không xóa được; trường 2 thấy đủ', Object.keys(foreign).length === 25 && !seen.length && !hidden.length && !touched.length, short({ seen, hidden, touched }));
+  check('TC-IS01', 'Phân quyền', 'PostgreSQL: trường 1 đọc/xóa dòng của trường 2', '27 bảng', 'Không thấy, không xóa được; trường 2 thấy đủ', Object.keys(foreign).length === 27 && !seen.length && !hidden.length && !touched.length, short({ seen, hidden, touched }));
   const code = (school, sql, p) => db.runAsSchool(school, () => db.query(sql, p)).then(() => null, (e) => e.code);
   const forged = [
     await code(1, `INSERT INTO faculty_majors (major_code, major_name, school_id) VALUES ('X', 'X', $1)`, [s]),
@@ -1646,12 +1650,13 @@ async function runSchoolSchema() {
     await runSqlFile('a2_tach_du_lieu.sql');
     await runSqlFile('a2_truoc_khi_them_truong.sql');
     await runSqlFile('b1_lop_ghep_mon_hoc.sql');
+    await runSqlFile('b4_bao_nghi_thong_bao.sql');
   }
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
 const runSqlFile = (name) => pool.query(require('fs').readFileSync(path.join(SERVER, 'scripts', name), 'utf8'));
-const ensureSchoolSplit = async () => { await runSqlFile('a2_tach_du_lieu.sql'); await runSqlFile('a2_truoc_khi_them_truong.sql'); await runSqlFile('b1_lop_ghep_mon_hoc.sql'); };
+const ensureSchoolSplit = async () => { await runSqlFile('a2_tach_du_lieu.sql'); await runSqlFile('a2_truoc_khi_them_truong.sql'); await runSqlFile('b1_lop_ghep_mon_hoc.sql'); await runSqlFile('b4_bao_nghi_thong_bao.sql'); };
 async function ensureSchema() {
   const { ensureCommunitySchema, ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes, ensureSchoolSchema } = require(path.join(SERVER, 'config', 'migrations'));
   const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);
@@ -1678,8 +1683,11 @@ async function ensureSchema() {
 }
 
 // Đào tạo ↔ Học liệu: tests/qa.study.js. 
-// Chia phần để chạy song song (mỗi phần một CSDL + một QA_PORT): QA_ONLY=core | chat | modules | modules2 | study. Bỏ trống = chạy hết.
+// Chia phần để chạy song song (mỗi phần một CSDL + một QA_PORT): QA_ONLY=core | chat | modules | modules2 | study | notices. Bỏ trống = chạy hết.
 const runStudy = require('./qa.study')({ q, call, check, short, tok, PORT });
+// Báo nghỉ, học bù, thông báo: tests/qa.notices.js
+const runNotices = require('./qa.notices')({ q, call, check, short, tok, app, db });
+const runNoticesOnly = async () => { await seed(); await runNotices({ ADM: tok(1, 'super_admin'), GV: tok(2, 'teacher'), SV: tok(3) }); };
 const runStudyOnly = async () => { await seed(); await runStudy({ ADM: tok(1, 'super_admin'), GV: tok(2, 'teacher'), SV: tok(3) }); };
 
 // Chạy toàn bộ kịch bản, trả về mảng { id, group, name, input, expected, status, actual }
@@ -1690,12 +1698,14 @@ const runQa = () =>
         await ensureSchema();
         const only = process.env.QA_ONLY;
         if (only === 'study') await runStudyOnly();
+        else if (only === 'notices') await runNoticesOnly();
         else if (only === 'chat') { await seed(); await runChat(); }
         else if (only === 'modules') { await seed(); await runModules(); }
         else if (only === 'modules2') { await seed(); await runModules2(); }
         else await run();
         resolve(results);
       } catch (e) {
+        console.error('Dừng giữa chừng, các ca hỏng trước đó:', JSON.stringify(results.filter((r) => r.status !== 'Pass'), null, 1));
         reject(e);
       } finally {
         srv.close();

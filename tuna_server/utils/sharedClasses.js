@@ -3,6 +3,7 @@
 // nên đổi phòng/ngày hay xóa là áp dụng cho mọi lớp, và không bị báo trùng phòng với chính nó.
 const { CLASS_SESSIONS_SQL, resolveClassInfo } = require('../rules/facts');
 const { cleanText } = require('./validate');
+const { TODAY_VN } = require('../config/streak');
 
 const MAX_SHARED = 10;
 const classKey = (s) => String(s || '').trim().toUpperCase();
@@ -84,7 +85,7 @@ const applyToSiblings = async (client, id, rows) => {
       `INSERT INTO schedule_classes (schedule_id, class_name, faculty_major, cohort, curriculum_plan_id)
        SELECT s.id, $2::varchar, $3::varchar, $4::varchar, $5::int FROM schedules s
        WHERE s.id = ANY($1::int[]) AND NOT EXISTS (
-         SELECT 1 FROM ${CLASS_SESSIONS_SQL} cs WHERE cs.schedule_id <> s.id AND cs.specific_date = s.specific_date
+         SELECT 1 FROM ${CLASS_SESSIONS_SQL} cs WHERE cs.schedule_id <> s.id AND NOT cs.cancelled AND cs.specific_date = s.specific_date
            AND cs.start_period <= s.end_period AND cs.end_period >= s.start_period AND UPPER(TRIM(cs.class_name)) = UPPER(TRIM($2::varchar)))
        ON CONFLICT (schedule_id, class_name) DO NOTHING`,
       [ids, r.className, r.major, r.cohort, r.planId]
@@ -103,12 +104,14 @@ const applyToSiblings = async (client, id, rows) => {
 const inScope = (t) => `(${t}.faculty_major ILIKE $1 AND RIGHT(REGEXP_REPLACE(COALESCE(${t}.cohort, ''), '[^0-9]', '', 'g'), 2) = $2 AND ($3::text IS NULL OR UPPER(TRIM(${t}.class_name)) = $3))`;
 const scopeParams = (major, cohortKey, className) => [major, cohortKey, className ? classKey(className) : null];
 
+// [NGHI1] off: số buổi sắp tới đang báo nghỉ hoặc học bù (nạp đè sẽ làm mất, phải nhắc trước)
 const countScope = async (db, params) =>
   (await db.query(
-    `SELECT COUNT(*)::int AS n FROM schedules s WHERE s.schedule_scope = 'academic'
+    `SELECT COUNT(*)::int AS n, (COUNT(*) FILTER (WHERE (s.cancelled_at IS NOT NULL OR s.makeup_of IS NOT NULL) AND s.specific_date >= ${TODAY_VN}))::int AS off
+     FROM schedules s WHERE s.schedule_scope = 'academic'
        AND (${inScope('s')} OR EXISTS (SELECT 1 FROM schedule_classes c WHERE c.schedule_id = s.id AND ${inScope('c')}))`,
     params
-  )).rows[0].n;
+  )).rows[0];
 
 const clearScope = async (client, params) => {
   // Lớp khác tiếp quản buổi của lớp chính trong phạm vi

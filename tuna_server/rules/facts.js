@@ -68,13 +68,14 @@ const resolveClassInfo = async (className) => {
 };
 
 // [LC1] Mỗi dòng = một buổi + MỘT lớp học buổi đó, kèm mã và tên môn theo khung của chính lớp ấy (lớp chính và các lớp học cùng)
+// [NGHI1] cancelled = buổi đã báo nghỉ: nơi kiểm tra trùng giờ hoặc đếm buổi sắp tới phải bỏ qua các dòng này
 const CLASS_SESSIONS_SQL = `(
-  SELECT s.id AS schedule_id, s.class_name, s.faculty_major, s.cohort, s.specific_date, s.start_period, s.end_period,
+  SELECT s.id AS schedule_id, s.class_name, s.faculty_major, s.cohort, s.specific_date, s.start_period, s.end_period, (s.cancelled_at IS NOT NULL) AS cancelled,
          COALESCE(p.subject_code, s.subject_code) AS code, COALESCE(p.subject_name, s.title) AS name, p.semester_index
   FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id
   WHERE s.schedule_scope = 'academic'
   UNION ALL
-  SELECT s.id, c.class_name, c.faculty_major, c.cohort, s.specific_date, s.start_period, s.end_period,
+  SELECT s.id, c.class_name, c.faculty_major, c.cohort, s.specific_date, s.start_period, s.end_period, (s.cancelled_at IS NOT NULL),
          COALESCE(p.subject_code, b.subject_code, s.subject_code), COALESCE(p.subject_name, b.subject_name, s.title), COALESCE(p.semester_index, b.semester_index)
   FROM schedule_classes c JOIN schedules s ON s.id = c.schedule_id
   LEFT JOIN curriculum_plans p ON p.id = c.curriculum_plan_id
@@ -198,6 +199,62 @@ const ownScheduleFilter = async (userId) => {
 };
 
 /**
+ * [NGHI1] Chiều ngược của ownScheduleFilter: MỘT buổi học trường -> id mọi sinh viên có buổi đó trong thời khóa biểu
+ * (lớp chính, lớp học cùng, lịch chung ngành + khóa, môn học ghép đã duyệt; trừ người đã ẩn môn này ở lớp gốc).
+ * Hai hàm phải luôn khớp nhau: sửa điều kiện ở một bên thì sửa bên kia (bộ test TC-NG so từng sinh viên).
+ */
+const studentsOfSession = async (scheduleId) => {
+  const { rows: parts } = await pool.query(
+    `SELECT UPPER(TRIM(COALESCE(class_name, ''))) AS cls, LOWER(TRIM(COALESCE(faculty_major, ''))) AS major, TRIM(COALESCE(cohort, '')) AS cohort,
+            UPPER(TRIM(COALESCE(code, ''))) AS code, LOWER(TRIM(COALESCE(name, ''))) AS name
+     FROM ${CLASS_SESSIONS_SQL} cs WHERE cs.schedule_id = $1`,
+    [scheduleId]
+  );
+  if (!parts.length) return [];
+  const common = parts.find((x) => !x.cls) || null; // buổi để trống lớp = lịch chung ngành + khóa
+  const key = cohortKey(common?.cohort);
+  // Lịch chung: tìm trước các lớp có dữ liệu (CTĐT/lịch) thuộc đúng ngành + khóa này (cùng quy tắc với resolveClassInfo)
+  const classes = common?.major ? (await pool.query(
+    `SELECT cls, COALESCE(BOOL_OR(ck = $2) OR BOOL_AND(ck = ''), FALSE) AS same_cohort
+     FROM (
+       SELECT UPPER(TRIM(class_name)) AS cls, faculty_major AS m, ${COHORT_KEY_SQL('cohort')} AS ck FROM schedules WHERE schedule_scope = 'academic'
+       UNION ALL SELECT UPPER(TRIM(class_name)), faculty_major, ${COHORT_KEY_SQL('cohort')} FROM schedule_classes
+       UNION ALL SELECT UPPER(TRIM(class_name)), major_name, ${COHORT_KEY_SQL('cohort')} FROM curriculum_plans
+     ) x WHERE COALESCE(cls, '') <> '' AND LOWER(TRIM(m)) = $1 GROUP BY cls`,
+    [common.major, key || '-']
+  )).rows : [];
+  const pick = (anyCohort) => classes.filter((c) => anyCohort || c.same_cohort).map((c) => c.cls);
+
+  const { rows } = await pool.query(
+    `WITH parts AS (SELECT * FROM unnest($1::text[], $2::text[], $3::text[]) AS p(cls, code, name)),
+     st AS (
+       SELECT id, UPPER(TRIM(COALESCE(class_name, ''))) AS cls, LOWER(TRIM(COALESCE(faculty, ''))) AS major, ${COHORT_KEY_SQL('cohort')} AS ck
+       FROM users WHERE role = 'student' AND COALESCE(is_active, TRUE) AND COALESCE(is_verified, FALSE) AND COALESCE(verification_status, 'pending') = 'approved'
+     ),
+     mine AS ( -- môn học ghép đã duyệt trùng môn của buổi này
+       SELECT st.id,
+              BOOL_OR(sc.class_name IS NOT NULL AND (UPPER(TRIM(sc.class_name)) = p.cls OR (p.cls = '' AND UPPER(TRIM(sc.class_name)) = ANY($4::text[])))) AS attend,
+              BOOL_OR(p.cls = '' OR p.cls = st.cls) AS own
+       FROM student_courses sc JOIN st ON st.id = sc.user_id
+       JOIN parts p ON (COALESCE(TRIM(sc.subject_code), '') <> '' AND UPPER(TRIM(sc.subject_code)) = p.code) OR LOWER(TRIM(sc.subject_name)) = p.name
+       WHERE sc.status = 'approved' GROUP BY st.id
+     )
+     SELECT st.id FROM st LEFT JOIN mine m ON m.id = st.id
+     WHERE m.attend IS TRUE OR (m.own IS NOT TRUE AND (
+       (st.cls <> '' AND EXISTS (SELECT 1 FROM parts p WHERE p.cls = st.cls))
+       OR ($5::boolean AND CASE WHEN LENGTH(st.ck) = 2 AND st.major <> '' THEN st.major = $6 AND ($7::boolean OR st.ck = $8)
+                                ELSE st.cls = ANY($9::text[]) END)
+     ))
+     ORDER BY st.id`,
+    [
+      parts.map((x) => x.cls), parts.map((x) => x.code), parts.map((x) => x.name),
+      pick(!key), Boolean(common), common?.major || '', !common?.cohort, key, pick(!common?.cohort),
+    ]
+  );
+  return rows.map((r) => r.id);
+};
+
+/**
  * @param {number} userId
  * @param {{ subjects?: string[], targetGoal?: string }} input  môn trong hồ sơ học tập của SV (app gửi lên)
  */
@@ -210,6 +267,7 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
        FROM schedules sch
        LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
        WHERE ${own.sql}
+         AND sch.cancelled_at IS NULL -- [NGHI1] buổi nghỉ không nhắc "hôm nay có tiết", "sắp thi"
          AND sch.specific_date BETWEEN ${TODAY_VN} AND ${TODAY_VN} + 14
        ORDER BY sch.specific_date`,
       own.params
@@ -292,4 +350,4 @@ const currentSubjects = async (userId) => {
   };
 };
 
-module.exports = { CLASS_SESSIONS_SQL, currentSubjects, buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey, normalizeCohort, splitCohorts, isAllCohorts };
+module.exports = { CLASS_SESSIONS_SQL, currentSubjects, buildFacts, sameSubject, subjectKey, ownScheduleFilter, studentsOfSession, resolveClassInfo, cohortKey, normalizeCohort, splitCohorts, isAllCohorts };

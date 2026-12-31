@@ -131,6 +131,29 @@ router.get('/notifications', requireUser, async (req, res) => {
     const authId = getAuthUserId(req);
     const notifications = [];
 
+    // [NGHI1] Tin báo nghỉ, học lại, học bù trong 14 ngày gần đây: xếp trên cùng vì gấp nhất
+    const classNews = await pool.query(
+      `SELECT id, type, title, body,
+              CASE WHEN (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = ${TODAY_VN} THEN 'Hôm nay, ' || TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI')
+                   ELSE TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM, HH24:MI') END AS time
+       FROM student_notifications WHERE user_id = $1 AND created_at >= NOW() - INTERVAL '14 days'
+       ORDER BY created_at DESC, id DESC LIMIT 20`,
+      [authId]
+    );
+    const NEWS_ICONS = { cancelled: 'bi-calendar-x-fill', restored: 'bi-calendar-check-fill', makeup: 'bi-calendar-plus-fill' };
+    classNews.rows.forEach((n) => {
+      notifications.push({
+        id: `noti_class_${n.id}`,
+        type: 'schedule',
+        title: n.title,
+        desc: n.body,
+        time: n.time,
+        isRead: false,
+        targetTab: 'schedule',
+        icon: NEWS_ICONS[n.type] || 'bi-calendar-x-fill',
+      });
+    });
+
     // [B2] "Đã giữ chuỗi hôm nay" lấy từ streak_logs theo ngày VN — cùng căn cứ với /streak/check-in.
     // Trước đây dùng users.last_active_date (mặc định CURRENT_DATE khi tạo tài khoản) và ngày UTC,
     // nên tài khoản mới bị báo "đã hoàn thành", còn 0h–7h sáng thì báo sai ngày.

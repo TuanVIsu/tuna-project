@@ -74,6 +74,11 @@ const normalizeSchedule = (s) => {
     room: s.room || "C201",
     teacher: s.teacher || s.teacherName || "Chưa phân công",
     withClass: s.withClass || "", // [GHEP1] môn học ghép: học cùng lớp này
+    // [NGHI1] Buổi đã báo nghỉ, buổi bù của nó, hoặc bản thân là buổi bù cho ngày nào
+    cancelled: s.cancelled === true,
+    cancelReason: s.cancelReason || "",
+    makeup: s.makeup ? { ...s.makeup, clock: periodToTimeSlot(s.makeup.time) } : null,
+    makeupFor: s.makeupFor || "",
     category:
       s.category === "Lịch trực tuyến" || s.room?.toLowerCase().includes("truc tuyen") || s.scheduleType === "online"
         ? "online"
@@ -141,6 +146,10 @@ const periodText = (s) => {
   return s.time && /\d[:h]\d/.test(s.time) ? [period, s.time].filter(Boolean).join(" · ") : period || s.time || "";
 };
 
+// [NGHI1] "05/01, Tiết 1 - 3 · 07:30 - 09:55, Phòng C201"
+export const makeupText = (m) =>
+  [String(m.date || "").split("-").reverse().slice(0, 2).join("/"), periodText({ period: m.time, time: m.clock }), roomLabel(m.room)].filter(Boolean).join(", ");
+
 export const ScheduleModal = ({ isOpen, onClose }) => {
   useBackLayer(isOpen, onClose);
   const [viewMode, setViewMode] = useState("all");
@@ -204,9 +213,11 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchStudentSchedules();
-    }
+    if (!isOpen) return undefined;
+    fetchStudentSchedules();
+    // [NGHI1] Đang xem lịch mà giảng viên báo nghỉ: tải lại ngay
+    window.addEventListener("tuna_student_notice", fetchStudentSchedules);
+    return () => window.removeEventListener("tuna_student_notice", fetchStudentSchedules);
   }, [isOpen, fetchStudentSchedules]);
 
   // XỬ LÝ QUÉT NHIỀU ẢNH CÙNG LÚC (MULTIPLE IMAGES)
@@ -762,11 +773,13 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                       key={item.id}
                       className="bg-white rounded-3xl p-3.5 border border-slate-200/80 shadow-xs relative overflow-hidden flex items-start justify-between gap-3 hover:border-blue-300 transition"
                     >
-                      <div className={`absolute top-0 left-0 bottom-0 w-1.5 ${meta.bar}`}></div>
+                      <div className={`absolute top-0 left-0 bottom-0 w-1.5 ${item.cancelled ? "bg-rose-600" : meta.bar}`}></div>
 
                       <div className="pl-1.5 space-y-1.5 flex-1 min-w-0">
                         <h3 className="font-bold text-slate-900 text-[15px] leading-snug m-0 wrap-name">
-                          {item.title}
+                          <span className={item.cancelled ? "line-through text-slate-500" : ""}>{item.title}</span>
+                          {item.cancelled && <span className="ms-1.5 px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap bg-rose-600 text-white">Nghỉ</span>}
+                          {item.makeupFor && !item.cancelled && <span className="ms-1.5 px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap bg-violet-50 text-violet-700 border border-violet-200">Học bù</span>}
                           {item.category !== "study" && (
                             <span className={`ms-1.5 px-2 py-0.5 rounded-full text-[12px] font-bold border whitespace-nowrap ${meta.tag}`}>{meta.label}</span>
                           )}
@@ -775,6 +788,13 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                           {[periodText(item), roomLabel(item.room)].filter(Boolean).join(" · ")}
                         </p>
                         {item.teacher && <p className="text-[13px] text-slate-500 m-0">{item.teacher}</p>}
+                        {item.cancelled && (
+                          <p className="text-[13px] text-rose-700 m-0 wrap-name">
+                            {item.cancelReason && <span className="block">Lý do: {item.cancelReason}</span>}
+                            <span className="block font-semibold">{item.makeup ? `Học bù: ${makeupText(item.makeup)}` : "Lịch bù sẽ báo sau."}</span>
+                          </p>
+                        )}
+                        {item.makeupFor && <p className="text-[13px] text-slate-600 m-0">Thay cho buổi nghỉ ngày {item.makeupFor.split("-").reverse().join("/")}</p>}
                         {item.withClass && <p className="text-[13px] font-semibold text-blue-700 m-0">Học cùng lớp {item.withClass}</p>}
                       </div>
 

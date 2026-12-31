@@ -10,6 +10,7 @@ import { useBackLayer } from "../../services/backStack";
 import { friendlyError } from "../../services/friendlyError";
 import { avatarUrlOf, makeAvatarDataUrl } from "../../services/avatar";
 import { clearSession } from "../../services/session";
+import { disablePush } from "../../services/push";
 import { cohortLabel } from "../../services/cohort"; // [KH2] hiển thị "Khóa 2023", lưu "K23"
 import { clearScheduleCache, syncStudentSchedules } from "../../components/ScheduleModal";
 import { resetTodayFocus } from "../../services/dailyProgress";
@@ -300,7 +301,9 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
     };
   }, [fetchFaculties, fetchProfileAndStats]);
 
-  const onLogoutClick = useCallback(() => {
+  const onLogoutClick = useCallback(async () => {
+    // [NGHI2] Máy này thôi nhận thông báo của tài khoản vừa đăng xuất (mạng chậm thì chờ tối đa 1,5 giây)
+    await Promise.race([disablePush().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
     // [J3] dọn phiên + số liệu tạm của tài khoản
     clearSession();
     setUser(null);
