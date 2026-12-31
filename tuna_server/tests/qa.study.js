@@ -326,9 +326,8 @@ module.exports = ({ q, call, check, short, tok, PORT }) => {
       check('TC-GH07', 'Biên', 'Lớp gốc cũng học chung chính buổi đó', 'schedule_classes + môn học ghép', 'QS-3 hiện đúng một lần', s3.filter((x) => x.room === 'QS-3').length === 1 && s3.length === 3, short(s3.map((x) => x.room)));
 
       r = await post(T, { subjectCode: 'QS402', subjectName: 'QS Toán', reason: 'da_hoc', className: B1 });
-      await call('PATCH', `/api/courses/admin/${r.data.id}`, { token: ADM, body: { action: 'approve' } });
       const s4 = await rooms(me);
-      check('TC-GH08', 'Đúng', 'Môn đã học/được miễn: chỉ ẩn khỏi lịch', 'reason=da_hoc', 'QS-2 ẩn', s4 === 'QS-3,QS-4', s4);
+      check('TC-GH08', 'Đúng', 'Môn đã học/được miễn: tự duyệt, chỉ ẩn khỏi lịch', 'reason=da_hoc', 'approved, QS-2 ẩn', r.data.status === 'approved' && r.data.message.includes('Đã ẩn') && s4 === 'QS-3,QS-4', `${short(r.data)} ${s4}`);
 
       const lib = await call('POST', '/api/exams/admin/create', { token: ADM, body: { title: 'QS đề điện', subjectName: 'QS Điện', subjectCode: 'QC402', facultyMajors: [CN], examType: 'multiple_choice', items: [{ questionText: 'QS điện?', optionA: '1', optionB: '2', optionC: '3', optionD: '4', correctOption: 'A' }] } });
       const mineLib = ((await call('GET', '/api/library', { token: T })).data.all || []).find((x) => x.title === 'QS đề điện');
@@ -340,7 +339,7 @@ module.exports = ({ q, call, check, short, tok, PORT }) => {
       const d2 = await call('DELETE', `/api/courses/admin/${mang.id}`, { token: ADM });
       const s5 = await rooms(me);
       const logs = (await q(`SELECT COUNT(*)::int AS n FROM admin_audit_logs WHERE action LIKE '%MÔN HỌC GHÉP' AND target LIKE '%(#' || $1 || ')'`, [me]))[0].n;
-      check('TC-GH10', 'Đúng', 'SV bỏ môn, admin gỡ môn: lịch lớp gốc trở lại; có nhật ký quản trị', 'DELETE', 'có lại QS-1, QS-2; nhật ký 4 dòng', d1.status === 200 && d2.status === 200 && s5 === 'QS-1,QS-2,QS-3,QS-4' && logs === 4, `${d1.status} ${d2.status} ${s5} ${logs}`);
+      check('TC-GH10', 'Đúng', 'SV bỏ môn, admin gỡ môn: lịch lớp gốc trở lại; có nhật ký quản trị', 'DELETE', 'có lại QS-1, QS-2; nhật ký 3 dòng', d1.status === 200 && d2.status === 200 && s5 === 'QS-1,QS-2,QS-3,QS-4' && logs === 3, `${d1.status} ${d2.status} ${s5} ${logs}`);
 
       const race = await Promise.all([1, 2, 3].map(() => post(T, { subjectCode: 'QC401', subjectName: 'QS Mạng', className: B1, reason: 'cai_thien' })));
       const id2 = race.find((x) => x.status === 200)?.data.id;
@@ -355,6 +354,40 @@ module.exports = ({ q, call, check, short, tok, PORT }) => {
       await q(`DELETE FROM users WHERE id = $1`, [me]);
       const left = (await q(`SELECT COUNT(*)::int AS n FROM student_courses WHERE user_id = $1`, [me]))[0].n;
       check('TC-GH13', 'Toàn vẹn', 'Xóa sinh viên', 'DELETE users', 'Không còn môn học ghép', left === 0, String(left));
+
+      // [DTC1] Tự duyệt khi không trùng giờ. Lịch A1: D tiết 1-3, D2 tiết 1-3; B1: QS Mạng D2 tiết 7-9, QS Điện D2 tiết 1-3
+      const c1 = await student('qs-c@student.ctuet.edu.vn', 'QS C', HT, A1);
+      const C = tok(c1);
+      const mang2 = { subjectCode: 'QC401', subjectName: 'QS Mạng', className: B1, reason: 'cai_thien' };
+      const mineOf = async (id) => (await call('GET', `/api/courses/admin?userId=${id}`, { token: ADM })).data.data;
+      await q(`DELETE FROM schedule_classes WHERE class_name = $1`, [A1]);
+      r = await post(C, mang2);
+      let one = (await mineOf(c1))[0];
+      const sC = await rooms(c1);
+      const queue = (await call('GET', '/api/courses/admin?status=pending', { token: ADM })).data.data.filter((x) => x.userId === c1).length;
+      check('TC-GH14', 'Đúng', 'Không trùng giờ: tự duyệt, lịch đổi ngay, admin không phải bấm', 'POST /courses', 'approved, auto = true, QS-3 thay QS-1, hàng chờ trống', r.data.status === 'approved' && one.auto === true && sC === 'QS-2,QS-3' && queue === 0, `${short(r.data)} ${short(one)} ${sC} ${queue}`);
+
+      await call('DELETE', `/api/courses/admin/${one.id}`, { token: ADM });
+      const back1 = await post(C, mang2);
+      await call('PATCH', `/api/courses/admin/${back1.data.id}`, { token: ADM, body: { action: 'reject' } });
+      const back2 = await post(C, { ...mang2, reason: 'hoc_vuot' });
+      await call('DELETE', `/api/courses/${back2.data.id}`, { token: C });
+      const back3 = await post(C, mang2);
+      check('TC-GH15', 'Bảo mật', 'Admin đã gỡ hoặc từ chối: gửi lại, đổi lý do, hủy rồi gửi lại', 'POST /courses x3', 'Lần nào cũng chờ duyệt, không tự duyệt vượt quyết định của admin', [back1, back2, back3].every((x) => x.status === 200 && x.data.status === 'pending') && (await rooms(c1)) === 'QS-1,QS-2', [back1, back2, back3].map((x) => x.data.status).join());
+      await call('PATCH', `/api/courses/admin/${back3.data.id}`, { token: ADM, body: { action: 'approve' } });
+      one = (await mineOf(c1))[0];
+      const c2 = await student('qs-d@student.ctuet.edu.vn', 'QS D', HT, A1);
+      const other2 = await post(tok(c2), mang2);
+      check('TC-GH16', 'Biên', 'Admin duyệt tay không bị ghi là hệ thống; bạn khác không bị ảnh hưởng bởi lần từ chối', 'PATCH approve; POST /courses', 'auto = false; bạn khác vẫn tự duyệt', one.status === 'approved' && one.auto === false && other2.data.status === 'approved', `${short(one)} ${other2.data.status}`);
+
+      // Hai môn trùng giờ nhau, cùng trống với lịch hiện tại, gửi đồng thời
+      await plan(CN, B1, 3, 'QC403', 'QS Hóa'); await plan(CN, B1, 3, 'QC404', 'QS Lý');
+      const D3 = await day(5);
+      await add(B1, 'QC403', D3, 1, 'QS-5'); await add(B1, 'QC404', D3, 2, 'QS-6');
+      const c3 = await student('qs-e@student.ctuet.edu.vn', 'QS E', HT, A1);
+      const both = await Promise.all([['QC403', 'QS Hóa'], ['QC404', 'QS Lý']].map(([subjectCode, subjectName]) => post(tok(c3), { subjectCode, subjectName, className: B1, reason: 'hoc_vuot' })));
+      const okBoth = (await mineOf(c3)).filter((x) => x.status === 'approved').length;
+      check('TC-GH17', 'Bấm trùng', 'Hai môn trùng giờ nhau gửi cùng lúc', 'POST /courses x2', 'Không tự duyệt cả hai', both.every((x) => x.status === 200) && okBoth <= 1, `${both.map((x) => x.data.status)} ${okBoth}`);
     } finally {
       await q(`DELETE FROM admin_audit_logs WHERE action LIKE '%MÔN HỌC GHÉP'`);
       await clean();

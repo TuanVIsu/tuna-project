@@ -1,5 +1,5 @@
 // routes/courses.routes.js — [GHEP1] Môn học ghép: SV học vượt, học lại, cải thiện cùng lớp khác, hoặc đã học/được miễn.
-// SV gửi yêu cầu -> admin duyệt -> lịch của SV tự thêm buổi của lớp học cùng và ẩn buổi cùng môn ở lớp gốc (rules/facts.js coursePlan).
+// SV gửi yêu cầu -> không trùng giờ thì tự duyệt, trùng giờ thì chờ admin [DTC1] -> lịch của SV tự thêm buổi của lớp học cùng và ẩn buổi cùng môn ở lớp gốc (rules/facts.js coursePlan).
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
@@ -16,7 +16,8 @@ const TODAY_VN = `(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
 const writeLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30, keyFn: byUserOrIp, message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau!' });
 
 const COLUMNS = `sc.id, sc.user_id AS "userId", sc.subject_code AS "subjectCode", sc.subject_name AS "subjectName", sc.class_name AS "className",
-  sc.reason, sc.status, sc.note, TO_CHAR(sc.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY') AS "createdAt"`;
+  sc.reason, sc.status, sc.note, TO_CHAR(sc.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY') AS "createdAt",
+  (sc.status = 'approved' AND sc.decided_by IS NULL AND sc.decided_at = sc.created_at) AS auto`; // [DTC1] hệ thống tự duyệt ngay lúc gửi
 
 const fail = (res, err, where) => {
   console.error(`Lỗi ${where}:`, err.message);
@@ -94,6 +95,14 @@ const countClashes = async (userId, c) => {
 };
 const clashText = (n) => (n ? ` Lưu ý: ${n} buổi trùng giờ với lịch hiện tại.` : '');
 
+// [DTC1] Admin từng từ chối hoặc gỡ môn này của SV thì gửi lại phải chờ admin. Tra nhật ký vì SV hủy yêu cầu là dòng cũ bị xóa.
+const LOG_REJECT = 'TỪ CHỐI MÔN HỌC GHÉP';
+const LOG_REMOVE = 'GỠ MÔN HỌC GHÉP';
+const wasRefused = async (userId, c) => (await pool.query(
+  `SELECT 1 FROM admin_audit_logs WHERE action = ANY($1::text[]) AND RIGHT(target, LENGTH($2)) = $2 AND LEFT(details, LENGTH($3)) = $3 LIMIT 1`,
+  [[LOG_REJECT, LOG_REMOVE], `(#${userId})`, `${c.subjectName} | `]
+)).rows.length > 0;
+
 const saveCourse = async (c, status, decidedBy) => {
   const client = await pool.connect();
   try {
@@ -109,7 +118,7 @@ const saveCourse = async (c, status, decidedBy) => {
     if (same) await client.query('DELETE FROM student_courses WHERE id = $1', [same.id]); // bị từ chối trước đó -> gửi lại
     const { rows } = await client.query(
       `INSERT INTO student_courses (user_id, subject_code, subject_name, class_name, reason, note, status, decided_by, decided_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::varchar, $8::int, CASE WHEN $8::int IS NULL THEN NULL ELSE NOW() END) RETURNING id`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7::varchar, $8::int, CASE WHEN $7::varchar = 'pending' THEN NULL ELSE NOW() END) RETURNING id`,
       [c.user.id, c.subjectCode, c.subjectName, c.className, c.reason, c.note, status, decidedBy]
     );
     await client.query('COMMIT');
@@ -207,7 +216,7 @@ router.patch('/admin/:id', requireAdmin, handle('/courses/admin/:id', async (req
   );
   const c = rows[0];
   if (!c) throw httpError(409, 'Yêu cầu này đã được xử lý hoặc đã bị hủy!');
-  await logAdmin(req, status === 'approved' ? 'DUYỆT MÔN HỌC GHÉP' : 'TỪ CHỐI MÔN HỌC GHÉP', `${c.studentName || 'Sinh viên'} (#${c.userId})`, describe(c));
+  await logAdmin(req, status === 'approved' ? 'DUYỆT MÔN HỌC GHÉP' : LOG_REJECT, `${c.studentName || 'Sinh viên'} (#${c.userId})`, describe(c));
   res.json({ success: true, message: status === 'approved' ? 'Đã duyệt, lịch của sinh viên được cập nhật!' : 'Đã từ chối yêu cầu!' });
 }));
 
@@ -219,7 +228,7 @@ router.delete('/admin/:id', requireAdmin, handle('/courses/admin/:id', async (re
     [id]
   );
   if (!rows[0]) throw httpError(404, 'Không tìm thấy môn học ghép này!');
-  await logAdmin(req, 'GỠ MÔN HỌC GHÉP', `${rows[0].studentName || 'Sinh viên'} (#${rows[0].userId})`, describe(rows[0]));
+  await logAdmin(req, LOG_REMOVE, `${rows[0].studentName || 'Sinh viên'} (#${rows[0].userId})`, describe(rows[0]));
   res.json({ success: true, message: 'Đã gỡ môn học ghép, lịch trở về như lớp gốc!' });
 }));
 
@@ -232,9 +241,22 @@ router.get('/', requireUser, handle('/courses', async (req, res) => {
 router.post('/', requireUser, writeLimiter, handle('/courses', async (req, res) => {
   const userId = getAuthUserId(req);
   const c = await readCourse(req.body, userId);
-  const clashes = await countClashes(userId, c);
-  const id = await saveCourse(c, 'pending', null);
-  res.json({ success: true, id, clashes, message: `Đã gửi yêu cầu, chờ nhà trường duyệt.${clashText(clashes)}` });
+  let clashes = await countClashes(userId, c);
+  const refused = await wasRefused(userId, c);
+  let status = clashes || refused ? 'pending' : 'approved';
+  const id = await saveCourse(c, status, null);
+  // Hai môn trùng giờ nhau gửi cùng lúc: lúc kiểm tra chưa thấy nhau, nên đếm lại sau khi lưu
+  if (status === 'approved') {
+    clashes = await countClashes(userId, c);
+    if (clashes) {
+      await pool.query(`UPDATE student_courses SET status = 'pending', decided_at = NULL WHERE id = $1 AND status = 'approved' AND decided_by IS NULL`, [id]);
+      status = 'pending';
+    }
+  }
+  const message = status === 'approved' ? (c.className ? `Đã thêm môn ${c.subjectName}, lịch của bạn đã cập nhật.` : `Đã ẩn môn ${c.subjectName} khỏi lịch của bạn.`)
+    : clashes ? `Đã gửi yêu cầu. Có ${clashes} buổi trùng giờ với lịch hiện tại nên cần nhà trường duyệt.`
+      : 'Đã gửi yêu cầu. Nhà trường từng từ chối hoặc gỡ môn này nên cần duyệt lại.';
+  res.json({ success: true, id, status, clashes, message });
 }));
 
 router.delete('/:id', requireUser, handle('/courses/:id', async (req, res) => {

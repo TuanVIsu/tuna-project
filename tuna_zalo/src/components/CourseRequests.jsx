@@ -1,6 +1,6 @@
 // src/components/CourseRequests.jsx
 // [GHEP1] Môn học ghép của sinh viên: xin học vượt, học lại, cải thiện cùng lớp khác, hoặc báo môn đã học để ẩn khỏi lịch.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE, getAuthToken } from "../config";
 import { confirmAction } from "./ConfirmSheet";
 
@@ -37,6 +37,7 @@ export const CourseRequests = ({ showToast, onChanged }) => {
   const [searching, setSearching] = useState(false);
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(null); // "add" | id đang bỏ
+  const sending = useRef(false); // chặn ngay lần bấm thứ hai, không đợi nút kịp mờ
 
   const load = useCallback(async () => {
     const d = await call("");
@@ -60,11 +61,13 @@ export const CourseRequests = ({ showToast, onChanged }) => {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!picked || busy) return;
+    if (!picked || busy || sending.current) return;
+    sending.current = true;
     setBusy("add");
     const d = await call("", { method: "POST", body: JSON.stringify({ subjectCode: picked.subjectCode, subjectName: picked.subjectName, className: picked.className, reason }) });
     showToast(d.message || "Chưa gửi được yêu cầu. Vui lòng thử lại.", d.success ? "success" : "error");
-    if (d.success) { setPicked(null); setQuery(""); await load(); }
+    if (d.success) { setPicked(null); setQuery(""); await load(); if (d.status === "approved") onChanged?.(); }
+    sending.current = false;
     setBusy(null);
   };
 
@@ -84,7 +87,7 @@ export const CourseRequests = ({ showToast, onChanged }) => {
   return (
     <div className="p-3.5 bg-white border-b border-slate-200">
       <h3 className="font-bold text-slate-900 text-[15px] m-0 mb-1">Môn học ghép</h3>
-      <p className="text-[13px] text-slate-600 m-0 mb-3">Dành cho bạn học vượt, học lại hoặc cải thiện cùng lớp khác. Sau khi nhà trường duyệt, lịch của bạn tự cập nhật.</p>
+      <p className="text-[13px] text-slate-600 m-0 mb-3">Dành cho bạn học vượt, học lại hoặc cải thiện cùng lớp khác. Không trùng giờ thì được thêm vào lịch ngay, trùng giờ thì chờ nhà trường duyệt.</p>
       <form onSubmit={submit} className="space-y-2.5">
         <label className="block">
           <span className="block font-semibold text-slate-700 text-[13px] mb-1">Lý do</span>
@@ -122,7 +125,7 @@ export const CourseRequests = ({ showToast, onChanged }) => {
           </div>
         )}
         <button type="submit" disabled={!picked || busy === "add"} className={`w-full py-2.5 rounded-xl text-[14px] font-bold border-0 ${picked && busy !== "add" ? "bg-blue-600 text-white cursor-pointer" : "bg-slate-200 text-slate-600"}`}>
-          {busy === "add" ? "Đang gửi…" : "Gửi yêu cầu"}
+          {busy === "add" ? "Đang gửi…" : done ? "Ẩn môn khỏi lịch" : "Thêm môn học ghép"}
         </button>
       </form>
 

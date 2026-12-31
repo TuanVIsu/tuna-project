@@ -324,31 +324,19 @@ const parsedNL = useMemo(() => {
     });
   }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, searchCode]);
 
-  // [SC2][CL1] Đối chiếu lớp SV khai với dữ liệu CTĐT + lịch trường (lớp quyết định ngành/khóa, ngành SV khai chỉ để hiển thị)
-  const classWarnings = (row) => {
-    if (!row) return [];
-    const u = { ...row, ...row.profileRequest?.changes }; // [HS1] xin sửa hồ sơ thì xét hồ sơ sau khi sửa
-    const list = [];
-    if (!u.cohort) list.push("SV chưa chọn khóa");
-    if (!u.className) return list;
-    const majors = String(u.classMajors || "").split(" | ").map((m) => m.trim()).filter(Boolean);
-    const cohorts = String(u.classCohorts || "").split(" | ").map((m) => m.trim()).filter(Boolean);
-    if (!u.classKnown) {
-      list.push(`Lớp ${u.className} chưa có trong Khung CTĐT hay lịch nào: kiểm tra lại lớp, ngành, khóa SV khai`);
-      return list;
-    }
-    if (majors.length > 1 || cohorts.length > 1) {
-      list.push(`Lớp ${u.className} đang thuộc nhiều ngành/khóa (${[...majors, ...cohorts.map(cohortLabel)].join(", ")}): kiểm tra lại dữ liệu nhập`);
-    }
-    const own = String(u.faculty || "").trim().toLowerCase();
-    if (majors.length && !majors.some((m) => m.toLowerCase() === own)) {
-      list.push(`Lớp ${u.className} thuộc ngành ${majors.join(", ")}, SV khai "${u.faculty || "(trống)"}"`);
-    }
-    if (u.cohort && cohorts.length && !cohorts.includes(u.cohort)) {
-      list.push(`Lớp ${u.className} thuộc ${cohorts.map(cohortLabel).join(", ")}, SV khai ${cohortLabel(u.cohort)}`);
-    }
-    return list;
-  };
+  // [DTC1] Cảnh báo đối chiếu lớp và cờ "duyệt được ngay" do server xét (utils/pendingStudents.js)
+  const classWarnings = (u) => u?.warnings || [];
+  const readyUsers = activeTab === "pending" ? filteredUsers.filter((u) => u.ready) : [];
+
+  const handleVerifyAll = () => runBusy("handleVerify", async () => {
+    setActiveMenuData(null);
+    const left = filteredUsers.length - readyUsers.length;
+    if (!window.confirm(`Duyệt ${readyUsers.length} sinh viên vào lớp?${left ? `\n\n${left} hồ sơ còn lại (có cảnh báo, thiếu thông tin, bị từ chối hoặc xin sửa) vẫn để bạn xem từng người.` : ""}`)) return;
+    const d = await safeFetchUsersApi(`/verify-all`, { method: "POST", body: JSON.stringify({ userIds: readyUsers.map((u) => u.id) }) });
+    showToast(d.message || "Lỗi kết nối máy chủ");
+    setCurrentPage(1);
+    await Promise.all([fetchPendingUsers(), fetchUsers()]);
+  });
 
   const handleVerify = (...args) => runBusy("handleVerify", () => handleVerifyImpl(...args));
 
@@ -548,6 +536,16 @@ const parsedNL = useMemo(() => {
         {activeTab === "courses" ? (
           <CourseRequests items={courseRequests} onChanged={fetchCourseRequests} showToast={showToast} />
         ) : <>
+        {readyUsers.length > 1 && (
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded-3" style={{ background: "#ecfdf5", border: "1px solid #a7f3d0" }}>
+            <span style={{ color: "#065f46", fontSize: "14px" }}>
+              <b>{readyUsers.length} hồ sơ</b> đủ thông tin và khớp lớp, duyệt được ngay.
+            </span>
+            <button type="button" onClick={handleVerifyAll} disabled={isBusy("handleVerify")} className="btn btn-sm btn-success rounded-pill px-3 fw-bold text-nowrap">
+              {isBusy("handleVerify") ? "Đang duyệt..." : `Duyệt tất cả (${readyUsers.length})`}
+            </button>
+          </div>
+        )}
         <div className="table-responsive" style={{ minHeight: "260px" }}>
           <table className="table table-hover table-cards align-middle mb-0">
             <thead className="table-light">

@@ -1,4 +1,4 @@
-// tests/qa.students.js — Ca kiểm thử nhập danh sách sinh viên một lượt (DS1) và lịch cá nhân khi chưa duyệt (LCN1), yêu cầu sửa hồ sơ (HS1).
+// tests/qa.students.js — Ca kiểm thử nhập danh sách sinh viên một lượt (DS1) và lịch cá nhân khi chưa duyệt (LCN1), yêu cầu sửa hồ sơ (HS1), duyệt một lượt (DTC1).
 // Nằm trong bộ QA chung (npm run test:qa), chạy cùng phần "study": QA_ONLY=study npm run test:qa
 const path = require('path');
 const XLSX = require('xlsx');
@@ -20,7 +20,7 @@ module.exports = ({ q, call, check, short, tok, app, PORT }) => {
     await q(`DELETE FROM schedules WHERE faculty_major LIKE 'QD %' OR title ILIKE 'QD %'`);
     await q(`DELETE FROM users WHERE email LIKE 'qd-%'`);
     await q(`DELETE FROM curriculum_plans WHERE major_name LIKE 'QD %'`);
-    await q(`DELETE FROM admin_audit_logs WHERE action IN ('NHẬP DANH SÁCH SINH VIÊN', 'DUYỆT SỬA HỒ SƠ', 'TỪ CHỐI SỬA HỒ SƠ')`);
+    await q(`DELETE FROM admin_audit_logs WHERE action IN ('NHẬP DANH SÁCH SINH VIÊN', 'DUYỆT SỬA HỒ SƠ', 'TỪ CHỐI SỬA HỒ SƠ', 'DUYỆT NHIỀU SINH VIÊN')`);
   };
   const tkb = async (id) => (await call('GET', '/api/schedules/student-schedule', { token: tok(id) })).data;
   const login = (k, extra = {}) => call('POST', '/api/auth/student-google-login', { body: { credential: 'fake:' + JSON.stringify({ email: mail(k), email_verified: true, sub: `qd-sub-${k}`, name: 'Tên Google' }), ...extra } });
@@ -212,6 +212,32 @@ module.exports = ({ q, call, check, short, tok, app, PORT }) => {
       const dirty = (await full(hs)).rq.changes;
       const linked = await ask(hs, { name: 'QD Qua link', studentCode: 'QD0050', className: A2 }, '/api/student/link');
       check('TC-HS12', 'Bảo mật', 'Nội dung yêu cầu có thẻ HTML, lớp 200 ký tự; đường cũ /student/link', 'POST /users/sync, /student/link', 'Bỏ thẻ, cắt 50 ký tự; đường cũ cũng chỉ ghi yêu cầu', dirty.name === 'QD X' && dirty.className.length === 50 && linked.status === 200 && (await full(hs)).name === 'QD Tên mới 2' && (await full(hs)).rq.changes.name === 'QD Qua link', `${short(dirty)} ${short(linked.data)}`);
+
+      // [DTC1] Duyệt một lượt
+      const P = { status: 'pending' };
+      const g1 = await make('dt1', A1, { ...P, code: 'QD0071' }), g2 = await make('dt2', A1.toLowerCase(), { ...P, code: 'QD0072' });
+      const noCode = await make('dt3', A1, P), noClass = await make('dt4', null, { ...P, code: 'QD0074' }), odd = await make('dt5', 'QDLA2311', { ...P, code: 'QD0075' });
+      const wrongMajor = await make('dt6', A1, { ...P, code: 'QD0076' }), noCohort = await make('dt7', A1, { ...P, code: 'QD0077' });
+      const refused = await make('dt8', A1, { status: 'rejected', code: 'QD0078' }), teacher = await make('dt9', A1, { ...P, code: 'QD0079', role: 'teacher' });
+      await q(`UPDATE users SET faculty = 'QD Ngành khác' WHERE id = $1`, [wrongMajor]);
+      await q(`UPDATE users SET cohort = NULL WHERE id = $1`, [noCohort]);
+      const all = [g1, g2, noCode, noClass, odd, wrongMajor, noCohort, refused, teacher, hs, 2147483647];
+      const okIds = async () => (await q(`SELECT id FROM users WHERE id = ANY($1::int[]) AND is_verified AND verification_status = 'approved' ORDER BY id`, [all.filter((x) => x !== hs)])).map((x) => x.id).join();
+      const verifyAll = (userIds, token = ADM) => call('POST', '/api/users/verify-all', { token, body: { userIds } });
+      const queue = (await call('GET', '/api/users/pending', { token: ADM })).data.data;
+      const get = (id) => queue.find((x) => x.id === id);
+      check('TC-DT01', 'Đúng', 'Hàng chờ: hồ sơ nào duyệt ngay được', 'GET /users/pending', 'Chỉ hai hồ sơ đủ và khớp lớp có ready; cảnh báo đúng chỗ; không lộ stamp', get(g1).ready && get(g2).ready && [noCode, noClass, odd, wrongMajor, noCohort, refused].every((id) => get(id).ready === false) && get(odd).warnings.length === 1 && get(wrongMajor).warnings[0].includes('QD Ngành khác') && get(noCohort).warnings[0].includes('khóa') && !('stamp' in get(g1)), short(queue.filter((x) => all.includes(x.id)).map((x) => [x.name, x.ready, x.warnings])));
+      const deny3 = [await verifyAll([g1], SV), await call('POST', '/api/users/verify-all', { body: { userIds: [g1] } }), await verifyAll([]), await verifyAll('1'), await verifyAll([`${g1}`]), await verifyAll([1.5]), await verifyAll([-1])].map((x) => x.status).join();
+      check('TC-DT02', 'Phân quyền', 'Sinh viên / khách gọi; danh sách rỗng, sai kiểu', 'POST /users/verify-all', '403,401,400 x5; chưa ai được duyệt', deny3 === '403,401,400,400,400,400,400' && (await okIds()) === '', deny3);
+      const skip = await verifyAll([noCode, noClass, odd, wrongMajor, noCohort, refused, teacher, hs]);
+      check('TC-DT03', 'Bảo mật', 'Cố gửi thẳng id của hồ sơ có cảnh báo, bị từ chối, giảng viên, người đang xin sửa', 'POST /users/verify-all', '409, không ai được duyệt; yêu cầu sửa còn nguyên', skip.status === 409 && (await okIds()) === '' && (await full(hs)).rq?.status === 'pending', `${skip.status} ${short(skip.data)}`);
+      emitted.length = 0;
+      const twice = await Promise.all([verifyAll(all), verifyAll(all)]);
+      const logAll = await q(`SELECT target, details FROM admin_audit_logs WHERE action = 'DUYỆT NHIỀU SINH VIÊN'`);
+      const toldAll = emitted.filter((e) => e.event.startsWith('user_verify_status_'));
+      check('TC-DT04', 'Bấm trùng', 'Bấm Duyệt tất cả hai lần cùng lúc', 'POST /users/verify-all x2', '200 + 409; đúng 2 người; mỗi người một tin, đúng phòng; một dòng nhật ký có MSSV', twice.map((x) => x.status).sort().join() === '200,409' && twice.find((x) => x.status === 200).data.approved === 2 && (await okIds()) === [g1, g2].sort((a, b) => a - b).join() && toldAll.length === 2 && toldAll.every((e) => e.room.endsWith(e.event.split('_').pop())) && logAll.length === 1 && logAll[0].details.includes('QD0071'), `${twice.map((x) => x.status)} ${await okIds()} ${toldAll.length} ${short(logAll)}`);
+      const seen2 = await tkb(g2);
+      check('TC-DT05', 'Đúng', 'Sinh viên vừa được duyệt một lượt mở lịch', 'GET /student-schedule', 'Thấy lịch lớp', seen2.isPending === false && seen2.data.some((x) => x.id === s1), short(seen2.data.map((x) => x.id)));
     } finally {
       app.set('io', oldIo);
       googleAuth.verify = oldVerify;

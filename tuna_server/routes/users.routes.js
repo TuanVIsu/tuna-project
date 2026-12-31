@@ -14,6 +14,7 @@ const multer = require('multer');
 const xlsx = require('xlsx');
 const { NEVER_LOGGED_IN_SQL, rowsToText, knownClasses, planImport, saveImport } = require('../utils/studentImport'); // [DS1]
 const { isApproved, diffProfile, saveRequest, decideRequest } = require('../utils/profileRequest'); // [HS1]
+const { listPending, approveReady } = require('../utils/pendingStudents'); // [DTC1]
 
 const listUpload = multer({
   storage: multer.memoryStorage(),
@@ -105,41 +106,8 @@ router.get('/', requireAdmin, async (req, res) => {
 // 2. LẤY DANH SÁCH CHỜ DUYỆT (PENDING / REJECTED)
 router.get('/pending', requireAdmin, async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT 
-        u.id, 
-        u.zalo_id AS "zaloId", 
-        u.name, 
-        COALESCE(u.email, '') AS "email",
-        u.avatar, 
-        u.student_code AS "studentCode", 
-        u.class_name AS "className",
-        u.cohort,
-        COALESCE(u.total_credits, 0) AS "totalCredits",
-        u.faculty,
-        COALESCE(u.is_verified, false) AS "isVerified",
-        COALESCE(u.verification_status, 'pending') AS "verificationStatus",
-        TO_CHAR(u.created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt",
-        COALESCE(u.current_streak, 0) AS "currentStreak",
-        COALESCE(u.longest_streak, 0) AS "longestStreak",
-        CASE WHEN u.profile_request->>'status' = 'pending' THEN u.profile_request END AS "profileRequest"
-       FROM users u
-       WHERE (u.verification_status = 'pending' OR u.verification_status = 'rejected' OR u.is_verified = FALSE
-              OR u.profile_request->>'status' = 'pending')
-         AND u.role = 'student'
-       ORDER BY COALESCE((u.profile_request->>'at')::timestamptz, u.created_at) DESC`
-    );
-    // [SC2][CL1] Lớp thuộc ngành/khóa nào theo CTĐT + lịch trường -> Admin đối chiếu trước khi duyệt
-    const cache = new Map();
-    for (const r of rows) {
-      const key = String(r.profileRequest?.changes.className || r.className || '').trim().toUpperCase(); // [HS1] đối chiếu lớp SV xin chuyển tới
-      if (!cache.has(key)) cache.set(key, await resolveClassInfo(key));
-      const info = cache.get(key);
-      r.classKnown = info.known;
-      r.classMajors = info.majors.length ? info.majors.join(' | ') : null;
-      r.classCohorts = info.cohorts.length ? info.cohorts.join(' | ') : null;
-    }
-    res.json({ success: true, data: rows });
+    const rows = await listPending();
+    res.json({ success: true, data: rows.map(({ stamp, ...r }) => r) });
   } catch (err) {
     console.error('Lỗi users.routes:', err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
@@ -241,6 +209,25 @@ router.post('/verify', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('Lỗi users.routes:', err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
+  }
+});
+
+// [DTC1] DUYỆT MỘT LƯỢT. body: { userIds }. Server tự xét lại từng hồ sơ, hồ sơ có cảnh báo hoặc thiếu thông tin thì để lại.
+router.post('/verify-all', requireAdmin, async (req, res) => {
+  const ids = req.body?.userIds;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 5000 || !ids.every((x) => Number.isInteger(x) && x > 0)) {
+    return res.status(400).json({ success: false, message: 'Danh sách sinh viên không hợp lệ!' });
+  }
+  try {
+    const done = await approveReady(ids);
+    if (!done.length) return res.status(409).json({ success: false, message: 'Không còn hồ sơ nào duyệt ngay được, danh sách vừa được tải lại.' });
+    await notifyApproved(req.app.get('io'), done);
+    await logAdmin(req, 'DUYỆT NHIỀU SINH VIÊN', `${done.length} sinh viên`, done.map((s) => `${s.studentCode} (${s.className})`).join(', '));
+    const left = new Set(ids).size - done.length;
+    res.json({ success: true, approved: done.length, message: `Đã duyệt ${done.length} sinh viên vào lớp.${left ? ` ${left} hồ sơ vừa thay đổi nên được để lại.` : ''}` });
+  } catch (err) {
+    console.error('Lỗi /users/verify-all:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

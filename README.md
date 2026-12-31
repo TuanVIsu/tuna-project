@@ -21,6 +21,17 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [01/01/2027 +07:00] Bớt việc duyệt cho Admin: tự duyệt học ghép, duyệt sinh viên một lượt (DTC1)
+
+| Việc | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| Môn học ghép | Không trùng giờ thì **tự duyệt**, lịch của sinh viên đổi ngay. Trùng giờ thì vẫn chờ Admin. Môn Admin từng từ chối hoặc gỡ thì gửi lại phải chờ duyệt. Admin thấy nhãn "Hệ thống tự duyệt" và gỡ được | `routes/courses.routes.js`, `StudentCourses.jsx`, `tuna_zalo/.../CourseRequests.jsx` |
+| Sinh viên chờ duyệt | Nút **Duyệt tất cả** cho hồ sơ đủ họ tên, MSSV, lớp, khóa và khớp lớp, ngành; áp dụng theo bộ lọc đang chọn. Hồ sơ có cảnh báo, thiếu thông tin, bị từ chối hoặc xin sửa vẫn để Admin xem từng người | `utils/pendingStudents.js` (mới), `routes/users.routes.js` (`POST /users/verify-all`), `ManageUsers.jsx` |
+| Cảnh báo lớp, ngành | Chuyển quy tắc từ trình duyệt về máy chủ, `GET /users/pending` trả `warnings` và `ready` | `utils/pendingStudents.js`, `ManageUsers.jsx` |
+
+Không cần chạy SQL. Đưa máy chủ lên trước, rồi admin và web.
+Test: 415/415 (thêm TC-GH14–17 trong `qa.study.js`, TC-DT01–05 trong `qa.students.js`; TC-GH08, TC-GH10 đổi theo quy tắc mới), smoke dữ liệu mẫu 55/55; đã mở thử hai phía trên khổ điện thoại, trang quản trị thêm khổ máy tính.
+
 ### [01/01/2027 +07:00] Quét lại ảnh thời khóa biểu không còn lưu trùng (TKB-TRUNG1)
 
 Hai buổi được coi là một khi **cùng môn, cùng ngày, chồng tiết và cùng loại** (học hoặc thi).

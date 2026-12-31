@@ -34,7 +34,7 @@ export const CourseRequests = ({ items, onChanged, showToast }) => {
     showToast(d.message || "Không thực hiện được, thử lại sau.");
     await onChanged();
   });
-  if (!items.length) return <div className="text-center py-5 text-muted">Không có yêu cầu môn học ghép nào đang chờ.</div>;
+  if (!items.length) return <div className="text-center py-5 text-muted">Không có yêu cầu nào đang chờ. Môn không trùng giờ được tự duyệt.</div>;
   return (
     <div className="d-flex flex-column">
       {items.map((c) => (
@@ -151,7 +151,7 @@ export const StudentCoursesModal = ({ user, onClose, onChanged, showToast }) => 
                   <div key={c.id} className="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
                     <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                       <CourseText c={c} />
-                      <span className={`badge rounded-pill mt-1 ${STATUS[c.status]?.[1] || ""}`}>{STATUS[c.status]?.[0] || c.status}</span>
+                      <span className={`badge rounded-pill mt-1 ${STATUS[c.status]?.[1] || ""}`}>{c.auto ? "Hệ thống tự duyệt" : STATUS[c.status]?.[0] || c.status}</span>
                     </div>
                     {c.status === "pending" && (
                       <button type="button" className="btn btn-sm btn-success rounded-pill px-3 fw-bold" disabled={isBusy("save")} onClick={() => act(c, { method: "PATCH", body: JSON.stringify({ action: "approve" }) })}>Duyệt</button>

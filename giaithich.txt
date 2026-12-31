@@ -1060,3 +1060,12 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Khóa dòng của chính sinh viên trong lúc lưu: hai yêu cầu cùng lúc phải xếp hàng, yêu cầu sau thấy được dữ liệu của yêu cầu trước. Sinh viên khác không bị chờ.
   - Dữ liệu trùng cũ chỉ ẩn khi hiển thị, không xóa hàng loạt. Khi sinh viên tự xóa một buổi thì xóa kèm các bản ẩn, nếu không buổi vừa xóa sẽ hiện lại.
   - Giới hạn: AI đọc sai hẳn tên môn hoặc ngày thì vẫn thành buổi mới, nên màn hình xem trước vẫn cần thiết.
+[01/01/2027] DTC1 — Vì sao học ghép không trùng giờ được tự duyệt?
+  - Máy chủ đã tự kiểm lớp đó có môn thật và đếm buổi trùng giờ, nên khi không trùng thì admin cũng chỉ bấm Duyệt. Sinh viên khai sai thì chỉ lịch của chính bạn đó sai, và tự bỏ được. Trùng giờ mới cần người quyết định.
+  - Quyết định của admin phải có hiệu lực lâu dài: môn từng bị từ chối hoặc gỡ thì không tự duyệt nữa. Tra trong nhật ký quản trị vì khi sinh viên hủy yêu cầu, dòng cũ trong student_courses bị xóa; cách này cũng không cần thêm cột.
+  - Hai môn trùng giờ nhau gửi cùng lúc thì lúc kiểm tra chưa thấy nhau. Vì vậy sau khi lưu đếm lại một lần, có trùng thì chuyển về chờ duyệt.
+  - "Hệ thống tự duyệt" nhận biết bằng decided_by trống và decided_at bằng created_at, không cần cột mới.
+[01/01/2027] DTC1 — Vì sao "Duyệt tất cả" không duyệt hết mọi hồ sơ?
+  - Duyệt nhầm lớp là cho người khác xem lịch của lớp đó. Hồ sơ khớp hoàn toàn với dữ liệu trường thì xem từng cái không thêm được gì; hồ sơ lệch mới cần admin.
+  - Quy tắc cảnh báo trước đây nằm ở trình duyệt. Nay đặt ở máy chủ để màn hình và lúc ghi dùng chung một quy tắc; gửi thẳng id của hồ sơ có cảnh báo cũng không được duyệt.
+  - Lúc ghi so lại nội dung hồ sơ với lúc xét, sinh viên vừa sửa thì để lại cho lần sau.
