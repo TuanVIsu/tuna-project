@@ -1,6 +1,7 @@
 // tuna_zalo/src/components/LibraryModal.jsx
 import { useState, useEffect, useMemo, useRef } from "react";
 import { ScreenBar } from "./ScreenBar";
+import { ExamPlayer } from "./ExamPlayer"; // [APP1]
 import { saveDocumentToDB } from "../services/aiService";
 
 import { API_BASE, getAuthToken } from "../config";
@@ -46,20 +47,6 @@ const SUB_CATEGORIES = {
   reference: { label: "Tài liệu đọc thêm", badge: "bg-cyan-50 text-cyan-800 border-cyan-200", icon: "bi-bookmark-plus" },
 };
 
-// [EX-OPT1] Server trả đáp án trong q.options (mảng ["A. …"] hoặc {A,B,C,D}); trước đây đọc q.optionA nên đáp án hiện trống
-const optionText = (q, letter, i) => {
-  let opts = q.options;
-  if (typeof opts === "string") {
-    try {
-      opts = JSON.parse(opts);
-    } catch {
-      opts = null;
-    }
-  }
-  const raw = q[`option${letter}`] ?? (Array.isArray(opts) ? opts[i] : opts?.[letter]);
-  return String(raw ?? "").replace(new RegExp(`^\\s*${letter}\\s*[.):]\\s*`), "").trim();
-};
-
 // [ST1] Nhãn học liệu của môn SV đang học
 const StudyingTag = ({ item }) =>
   item.isStudying ? <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[12px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200">Đang học</span> : null;
@@ -97,8 +84,10 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const [downloadingId, setDownloadingId] = useState(null);
 
   const [activeQuizExam, setActiveQuizExam] = useState(null);
+  const openingQuizRef = useRef(false); // chống bấm hai lần khi đề đang tải
+  const isFlashcardExam = activeQuizExam?.exam_type === "flashcard";
+  useBackLayer(isFlashcardExam, () => setActiveQuizExam(null)); // nút Back đóng bộ thẻ, không đóng cả Thư viện
   const [flippedCardIdx, setFlippedCardIdx] = useState(null);
-  const [selectedAnswers, setSelectedAnswers] = useState({});
 
   // known: đã có hồ sơ học tập thật (khảo sát) -> mới dùng năm/kỳ để ưu tiên
   const [profile, setProfile] = useState({ year: 4, semester: 1, major: userMajor, known: false });
@@ -329,9 +318,10 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   };
 
   const handleOpenQuiz = async (quiz) => {
+    if (openingQuizRef.current) return;
+    openingQuizRef.current = true;
     const realExamId = String(quiz.id).replace("exam_", "");
     setFlippedCardIdx(null);
-    setSelectedAnswers({});
     try {
       // [R3] API dành cho sinh viên (cần token, chỉ đề đã xuất bản); trước đây gọi nhầm API admin nên luôn lỗi
       const token = getAuthToken();
@@ -349,6 +339,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
       }
     } catch (err) {
       showToast("Lỗi kết nối máy chủ!", "error");
+    } finally {
+      openingQuizRef.current = false;
     }
   };
 
@@ -941,8 +933,10 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         </div>
       )}
 
-      {/* Modal làm bài trắc nghiệm / flashcard */}
-      {activeQuizExam && (
+      {activeQuizExam && !isFlashcardExam && <ExamPlayer key={activeQuizExam.id} exam={activeQuizExam} onClose={() => setActiveQuizExam(null)} />}
+
+      {/* Bộ thẻ ghi nhớ */}
+      {isFlashcardExam && (
         <div
           className="fixed inset-0 w-full h-full bg-slate-900/70 flex items-center justify-center p-3 z-[1150]"
           onClick={() => setActiveQuizExam(null)}
@@ -954,7 +948,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
             <div className="flex items-center justify-between border-b pb-2">
               <div className="overflow-hidden">
                 <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-extrabold text-[12px]">
-                  {activeQuizExam.exam_type === "flashcard" ? "Thẻ ghi nhớ" : "Trắc nghiệm"} • {activeQuizExam.subject_name}
+                  Thẻ ghi nhớ • {activeQuizExam.subject_name}
                 </span>
                 <h4 className="text-xs font-black text-slate-900 wrap-name mt-1 mb-0">{activeQuizExam.title}</h4>
               </div>
@@ -968,9 +962,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
 
             <div className="overflow-y-auto space-y-3 p-1 flex-1">
               {!activeQuizExam.questions?.length && (
-                <p className="m-0 py-3 text-center text-sm text-slate-600">Đề này chưa có câu hỏi.</p>
+                <p className="m-0 py-3 text-center text-sm text-slate-600">Bộ này chưa có thẻ.</p>
               )}
-              {activeQuizExam.exam_type === "flashcard" ? (
                 <div className="space-y-2.5">
                   <div className="text-center text-xs text-slate-500 font-medium">
                     Chạm vào thẻ để lật
@@ -1004,60 +997,11 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                     );
                   })}
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  {(activeQuizExam.questions || []).map((q, idx) => {
-                    const chosen = selectedAnswers[q.id];
-                    const isCorrect = chosen === q.correctOption;
-                    return (
-                      <div key={q.id || idx} className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-                        <h5 className="font-bold text-slate-900 text-[14px] leading-snug m-0">
-                          Câu {idx + 1}: {q.questionText}
-                        </h5>
-
-                        <div className="grid gap-1.5">
-                          {["A", "B", "C", "D"].map((opt, i) => {
-                            const text = optionText(q, opt, i);
-                            if (!text) return null;
-                            const isSelected = chosen === opt;
-                            let btnStyle = "bg-white border-slate-200 text-slate-700";
-
-                            if (chosen) {
-                              if (opt === q.correctOption) btnStyle = "bg-emerald-50 border-emerald-400 text-emerald-700 font-bold";
-                              else if (isSelected) btnStyle = "bg-rose-50 border-rose-400 text-rose-700 line-through";
-                            }
-
-                            return (
-                              <button
-                                key={opt}
-                                onClick={() => setSelectedAnswers({ ...selectedAnswers, [q.id]: opt })}
-                                className={`min-h-[44px] p-2.5 rounded-xl border text-[13px] text-left transition flex items-center gap-1.5 ${btnStyle}`}
-                              >
-                                <span className="font-black text-[12px] w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
-                                  {opt}
-                                </span>
-                                <span className="wrap-name min-w-0">{text}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {chosen && (
-                          <div className={`p-2 rounded-xl text-[12px] ${isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
-                            <b>{isCorrect ? " Chính xác!" : " Chưa đúng!"}</b> Đáp án đúng là <b>{q.correctOption}</b>.
-                            {q.explanation && <p className="m-0 mt-0.5 text-slate-600">{q.explanation}</p>}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             <div className="border-t pt-2 flex items-center justify-between">
               <span className="text-[12px] font-bold text-slate-500">
-                {activeQuizExam.questions?.length || 0} câu
+                {activeQuizExam.questions?.length || 0} thẻ
               </span>
               <button
                 onClick={() => setActiveQuizExam(null)}

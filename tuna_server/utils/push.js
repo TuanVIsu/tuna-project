@@ -58,15 +58,16 @@ const transport = { send: (subscription, payload, options) => webpush.sendNotifi
  * Gửi thông báo đẩy tới mọi thiết bị của các sinh viên. Không ném lỗi: đẩy hỏng không được làm hỏng thao tác chính.
  * @param {number[]} userIds
  * @param {{ title: string, body: string, tab?: string, tag?: string }} notice
+ * @param {{ ttl?: number }} [opts]  số giây giữ tin khi máy đang tắt mạng
  */
-const sendPush = async (userIds, notice) => {
+const sendPush = async (userIds, notice, { ttl = TTL_SECONDS } = {}) => {
   const result = { sent: 0, removed: 0, failed: 0 };
   const details = vapid();
   if (!details || !userIds.length) return result;
   try {
     const { rows } = await pool.query('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ANY($1::int[])', [userIds]);
     const payload = JSON.stringify(notice);
-    const options = { vapidDetails: details, TTL: TTL_SECONDS, urgency: 'high', timeout: 10000 };
+    const options = { vapidDetails: details, TTL: ttl, urgency: 'high', timeout: 10000 };
     const dead = [];
     const codes = new Set();
     for (let i = 0; i < rows.length; i += BATCH) {

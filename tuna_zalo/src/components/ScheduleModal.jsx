@@ -63,6 +63,15 @@ export const clearScheduleCache = () => {
   } catch (e) {}
 };
 
+const readScheduleCache = () => {
+  try {
+    const items = JSON.parse(localStorage.getItem(SCHEDULE_CACHE_KEY) || "[]");
+    return Array.isArray(items) ? items : [];
+  } catch (e) {
+    return [];
+  }
+};
+
 const normalizeSchedule = (s) => {
   const rawPeriod = s.time || (s.startPeriod ? `Tiết ${s.startPeriod} - ${s.endPeriod}` : "1 - 3");
   return {
@@ -70,9 +79,10 @@ const normalizeSchedule = (s) => {
     title: s.title || s.subjectName || "Học phần chính khóa",
     date: s.date || s.specificDate,
     period: rawPeriod,
-    time: s.timeSlot && s.timeSlot !== "Theo tiết học" ? s.timeSlot : periodToTimeSlot(rawPeriod),
+    time: /\d[:h]\d/.test(s.timeSlot || "") ? s.timeSlot : periodToTimeSlot(rawPeriod), // "Tiết 1 - 2" không phải giờ: tra ra giờ thật
     room: s.room || "C201",
     teacher: s.teacher || s.teacherName || "Chưa phân công",
+    isPersonal: s.scheduleScope === "personal", // [APP1] chỉ lịch tự thêm mới có nút xóa
     withClass: s.withClass || "", // [GHEP1] môn học ghép: học cùng lớp này
     // [NGHI1] Buổi đã báo nghỉ, buổi bù của nó, hoặc bản thân là buổi bù cho ngày nào
     cancelled: s.cancelled === true,
@@ -157,6 +167,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [schedules, setSchedules] = useState([]);
   const [pendingNotice, setPendingNotice] = useState(null);
+  const [isStale, setIsStale] = useState(false); // [OFF1] không tải được: đang xem lịch lưu trong máy
 
   const getLocalDateString = (d = new Date()) => {
     const year = d.getFullYear();
@@ -197,8 +208,10 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
   const fetchStudentSchedules = useCallback(async () => {
     setLoading(true);
     setPendingNotice(null);
+    setSchedules(readScheduleCache()); // [OFF1] hiện ngay lịch đã lưu, tải xong thì thay bằng bản mới
     try {
       const r = await syncStudentSchedules();
+      setIsStale(!r);
       if (r?.pending) {
         setPendingNotice(r.pending);
         setSchedules([]);
@@ -206,6 +219,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
         setSchedules(r.items);
       }
     } catch (err) {
+      setIsStale(true);
       console.error("Lỗi lấy thời khóa biểu:", err);
     } finally {
       setLoading(false);
@@ -389,7 +403,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
   const handleDelete = async (id) => {
     if (busyAction) return;
-    if (!(await confirmAction({ title: "Xóa tiết học này?", message: "Tiết học hoặc sự kiện sẽ bị xóa khỏi thời khóa biểu của bạn.", confirmText: "Xóa", danger: true }))) return;
+    if (!(await confirmAction({ title: "Xóa lịch này?", message: "Lịch bạn tự thêm sẽ bị xóa khỏi thời khóa biểu.", confirmText: "Xóa", danger: true }))) return;
     setBusyAction(`del:${id}`);
     try {
       const res = await fetch(`${API_BASE}/schedules/${id}`, {
@@ -455,7 +469,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
       {/* [N7] Thanh trên dùng chung */}
       <ScreenBar
         title="Thời khóa biểu"
-        subtitle={loading ? "Đang đồng bộ…" : `${schedules.length} ca học`}
+        subtitle={loading ? "Đang đồng bộ…" : isStale ? "Mất kết nối, đang xem lịch đã lưu" : `${schedules.length} ca học`}
         onBack={onClose}
       />
 
@@ -712,7 +726,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
       {/* 6. Danh sách lịch trình */}
       <div className="p-3.5 space-y-4 flex-1 pb-16">
-        {loading ? (
+        {loading && schedules.length === 0 ? (
           <div className="text-center py-12 text-slate-500 text-xs font-bold">
             <div className="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
             <div>Đang tải lịch học…</div>
@@ -798,19 +812,19 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                         {item.withClass && <p className="text-[13px] font-semibold text-blue-700 m-0">Học cùng lớp {item.withClass}</p>}
                       </div>
 
-                      <button
+                      {item.isPersonal && <button
                         onClick={() => handleDelete(item.id)}
                         disabled={busyAction === `del:${item.id}`}
-                        aria-label="Xóa môn này"
+                        aria-label="Xóa lịch này"
                         className="tap-target w-10 h-10 rounded-full bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs transition border border-slate-200 shrink-0 cursor-pointer"
-                        title="Xóa môn này"
+                        title="Xóa lịch này"
                       >
                         {busyAction === `del:${item.id}` ? (
                           <span className="spinner-border spinner-border-sm" style={{ width: "12px", height: "12px" }} aria-hidden="true"></span>
                         ) : (
                           <i className="bi bi-trash3"></i>
                         )}
-                      </button>
+                      </button>}
                     </div>
                   );
                 })}

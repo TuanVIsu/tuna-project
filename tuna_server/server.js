@@ -273,10 +273,11 @@ pool.schoolSetupProblem()
   })
   .then((problem) => {
     if (problem) {
-      console.error(`❌ [MT-A2] CSDL chưa sẵn sàng cho bản server này: ${problem}. Hãy chạy lần lượt scripts/a2_tach_du_lieu.sql, b1_lop_ghep_mon_hoc.sql, b4_bao_nghi_thong_bao.sql (bỏ qua file đã chạy), rồi khởi động lại.`);
+      console.error(`❌ [MT-A2] CSDL chưa sẵn sàng cho bản server này: ${problem}. Hãy chạy lần lượt scripts/a2_tach_du_lieu.sql, b1_lop_ghep_mon_hoc.sql, b4_bao_nghi_thong_bao.sql, b5_nhac_lich_doi_lich.sql (bỏ qua file đã chạy), rồi khởi động lại.`);
       process.exit(1);
     }
     server.listen(PORT, () => {
       console.log(`🚀 Tuna Server đang chạy mượt mà tại port ${PORT}`);
+      require('./utils/reminders').startReminders(app.get('io')); // [NHAC1] nhắc lịch thi, giữ chuỗi học
     });
   });

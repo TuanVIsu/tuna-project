@@ -16,7 +16,7 @@ import { clearScheduleCache, syncStudentSchedules } from "../../components/Sched
 import { resetTodayFocus } from "../../services/dailyProgress";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
-export const ProfileSection = ({ currentUser: initialUser, onUserUpdated }) => {
+export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavigate }) => {
   const [user, setUser] = useState(() => initialUser || getCurrentUser());
 
   // [A2] Báo thông tin mới (ảnh, tên, trạng thái duyệt…) lên index để Header cập nhật ngay
@@ -649,6 +649,13 @@ const handleSaveProfile = async (e) => {
           <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[12px] text-slate-500 font-bold block whitespace-nowrap">Xếp hạng</span><span className="text-xs font-black text-amber-700">{stats.rank && stats.rank !== "-" ? `🏆 Top ${stats.rank}` : "Chưa có"}</span></div>
         </div>
       </div>
+
+      {/* [TD1] */}
+      <button type="button" onClick={() => onNavigate?.("progress")} className="press card-soft w-full p-3.5 flex items-center gap-3 text-left">
+        <span className="w-10 h-10 rounded-2xl bg-blue-50 text-[#0045ce] flex items-center justify-center text-lg shrink-0" aria-hidden="true"><i className="bi bi-graph-up"></i></span>
+        <span className="flex-1 min-w-0 text-[15px] font-bold text-slate-900">Tiến độ của tôi</span>
+        <i className="bi bi-chevron-right text-slate-400" aria-hidden="true"></i>
+      </button>
 
       {/* Cài đặt tài khoản */}
       <button type="button" onClick={handleOpenEdit} className="press card-soft w-full p-3.5 flex items-center gap-3 text-left">

@@ -1801,10 +1801,11 @@ CREATE TABLE IF NOT EXISTS public.student_notifications (
   title VARCHAR(200) NOT NULL,
   body VARCHAR(600) NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT student_notifications_type_check CHECK (type IN ('cancelled', 'restored', 'makeup'))
+  CONSTRAINT student_notifications_type_check CHECK (type IN ('cancelled', 'restored', 'makeup', 'moved', 'exam'))
 );
 CREATE INDEX IF NOT EXISTS idx_student_notifications_user ON public.student_notifications (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_student_notifications_schedule ON public.student_notifications (schedule_id);
+CREATE UNIQUE INDEX IF NOT EXISTS student_notifications_exam_once ON public.student_notifications (user_id, schedule_id) WHERE type = 'exam'; -- b5
 
 -- 3. Thiết bị (trình duyệt) mà sinh viên cho phép nhận thông báo đẩy
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
@@ -1813,6 +1814,7 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   endpoint TEXT NOT NULL,
   p256dh VARCHAR(200) NOT NULL,
   auth VARCHAR(100) NOT NULL,
+  streak_reminded_on DATE, -- b5
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT push_subscriptions_endpoint_key UNIQUE (endpoint)
 );

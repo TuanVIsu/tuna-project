@@ -21,6 +21,21 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [31/12/2026 +07:00] App sinh viên: làm đề có đếm giờ, Sắp thi, Tiến độ, nhắc theo giờ, xem lịch khi mất mạng (APP1, NHAC1, TD1, OFF1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| APP1 | **Làm đề trong Thư viện**: bấm Làm bài là vào làm ngay, có đồng hồ, một nút **Nộp bài (x/y câu)**, hết giờ tự nộp, hiện điểm kèm đáp án và giải thích, lưu kết quả; chỉ hỏi lại khi còn câu trống hoặc thoát dở. **Sắp thi** trên Trang chủ (14 ngày tới, tối đa 3 môn). Nút xóa lịch chỉ hiện ở lịch tự thêm. Tin "Học liệu mới" chỉ báo học liệu đúng ngành hoặc môn đang học | Web: `components/ExamPlayer.jsx` (mới), `LibraryModal.jsx`, `ScheduleModal.jsx`, `HomeSection.jsx`, `services/aiService.js`. Máy chủ: `routes/schedules.routes.js`, `routes/library.routes.js`, `routes/student.routes.js`, `rules/facts.js`, `utils/subjectScope.js` |
+| NHAC1 | **Nhắc tự động**: tối trước ngày thi (18h–22h, bù vào sáng hôm thi nếu lỡ), nhắc giữ chuỗi học (20h–22h). Quản trị đổi ngày, tiết, phòng thì sinh viên của buổi đó nhận tin | Máy chủ: `utils/reminders.js` (mới), `routes/schedules.routes.js`, `utils/push.js`, `config/db.js`, `server.js`, `scripts/b5_nhac_lich_doi_lich.sql` (mới). Web: `StudentAlerts.jsx`, `PushPrompt.jsx` |
+| TD1 | Trang **Tiến độ của tôi**: tỉ lệ đúng từng môn trong 30 ngày, môn cần ôn đứng đầu, một nút Làm bài hôm nay. Mở từ Thông tin hoặc Chức năng > Tất cả | `GET /student/progress` (`routes/student.routes.js`), `rules/studyRules.js`; `components/ProgressModal.jsx` (mới), `ProfileSection.jsx`, `index.jsx` |
+| OFF1 | **Mất mạng vẫn mở được TUNA** và xem thời khóa biểu đã lưu trong máy, có dòng báo đang xem lịch đã lưu. Máy chủ lỗi không còn làm lịch hiện trống | `public-web/sw.js`, `services/offline.js` (mới), `main.jsx`, `ScheduleModal.jsx` |
+
+**Triển khai (đúng thứ tự):** (1) sao lưu CSDL; (2) trong Supabase chạy `b1` và `b4` nếu chưa chạy, rồi `tuna_server/scripts/b5_nhac_lich_doi_lich.sql`, kết quả phải là `1, 1, 1`; (3) đưa server mới lên, rồi web. Server mới **không khởi động** nếu thiếu bước 2.
+
+**Giới hạn:** việc nhắc chạy trong tiến trình máy chủ. Render gói miễn phí tự ngủ khi vắng người dùng thì có thể lỡ giờ nhắc; nhắc giữ chuỗi cần khóa VAPID.
+
+Test: 367/367 (thêm TC-AP01–14 trong `qa.notices.js`), smoke dữ liệu mẫu 55/55; đã mở thử giao diện 375px và 1280px, thử tắt mạng bằng Edge. Chưa thử tin đẩy trên điện thoại thật.
+
 ### [31/12/2026 +07:00] Báo nghỉ, học bù và thông báo đẩy ra điện thoại (NGHI1, NGHI2)
 
 | Mã | Thay đổi | Nơi áp dụng |

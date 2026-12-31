@@ -47,6 +47,17 @@ const findSubjectScopes = async ({ name, code }) => {
 const isStudying = (item, mine) =>
   [item.curriculumSubjectCode, ...(item.relatedCodes || [])].some((c) => mine.codes.has(codeKey(c))) || mine.names.has(subjectKey(item.subject));
 
+// [APP1] Học liệu có liên quan tới SV không: môn đang học, đúng ngành, hoặc học liệu chung (không ghi ngành).
+// SV chưa có ngành lẫn môn nào thì chưa biết lọc theo gì -> coi như liên quan.
+const COMMON_MAJORS = ['all', 'tất cả', 'chung'];
+const isRelevant = (item, mine) => {
+  if (isStudying(item, mine)) return true;
+  const majors = (item.facultyMajors || []).map(subjectKey).filter(Boolean);
+  if (!majors.length || majors.some((m) => COMMON_MAJORS.includes(m))) return true;
+  if (!mine.majors.length) return !mine.names.size;
+  return mine.majors.some((m) => majors.includes(subjectKey(m)));
+};
+
 /**
  * Các tên môn được coi là MỘT với `name` khi tìm câu hỏi: chính nó + tên môn của học liệu/đề đã được admin gắn mã tương ứng.
  * Không so "tên chứa nhau": "Cơ sở dữ liệu" và "Cơ sở dữ liệu nâng cao" là hai môn.
@@ -64,4 +75,4 @@ const equivalentSubjects = async (name) => {
   return [...new Set([self, ...rows.map((r) => r.name)])];
 };
 
-module.exports = { readMajors, readCodes, findSubjectScopes, isStudying, equivalentSubjects };
+module.exports = { readMajors, readCodes, findSubjectScopes, isStudying, isRelevant, equivalentSubjects };

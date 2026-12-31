@@ -1651,12 +1651,13 @@ async function runSchoolSchema() {
     await runSqlFile('a2_truoc_khi_them_truong.sql');
     await runSqlFile('b1_lop_ghep_mon_hoc.sql');
     await runSqlFile('b4_bao_nghi_thong_bao.sql');
+    await runSqlFile('b5_nhac_lich_doi_lich.sql');
   }
 }
 
 // Dựng bảng nếu CSDL kiểm thử còn trống (chạy nhiều lượt để vượt thứ tự khoá ngoại)
 const runSqlFile = (name) => pool.query(require('fs').readFileSync(path.join(SERVER, 'scripts', name), 'utf8'));
-const ensureSchoolSplit = async () => { await runSqlFile('a2_tach_du_lieu.sql'); await runSqlFile('a2_truoc_khi_them_truong.sql'); await runSqlFile('b1_lop_ghep_mon_hoc.sql'); await runSqlFile('b4_bao_nghi_thong_bao.sql'); };
+const ensureSchoolSplit = async () => { await runSqlFile('a2_tach_du_lieu.sql'); await runSqlFile('a2_truoc_khi_them_truong.sql'); await runSqlFile('b1_lop_ghep_mon_hoc.sql'); await runSqlFile('b4_bao_nghi_thong_bao.sql'); await runSqlFile('b5_nhac_lich_doi_lich.sql'); };
 async function ensureSchema() {
   const { ensureCommunitySchema, ensureAvatarSchema, ensureQuestionBankSchema, ensurePerformanceIndexes, ensureSchoolSchema } = require(path.join(SERVER, 'config', 'migrations'));
   const { rows } = await pool.query(`SELECT to_regclass('public.users') AS t`);

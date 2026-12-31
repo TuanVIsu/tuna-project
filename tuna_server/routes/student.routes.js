@@ -5,7 +5,9 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
 const { DAILY_CHECKIN_XP, TODAY_VN } = require('../config/streak');
-const { buildFacts } = require('../rules/facts');
+const { buildFacts, currentSubjects, subjectKey } = require('../rules/facts');
+const { LOW_ACCURACY, MIN_ATTEMPTS } = require('../rules/studyRules');
+const { isStudying, isRelevant } = require('../utils/subjectScope'); // [APP1]
 const { run: runRules } = require('../rules/engine');
 
 // 1. LIÊN KẾT & CẬP NHẬT HỒ SƠ SINH VIÊN
@@ -140,7 +142,7 @@ router.get('/notifications', requireUser, async (req, res) => {
        ORDER BY created_at DESC, id DESC LIMIT 20`,
       [authId]
     );
-    const NEWS_ICONS = { cancelled: 'bi-calendar-x-fill', restored: 'bi-calendar-check-fill', makeup: 'bi-calendar-plus-fill' };
+    const NEWS_ICONS = { cancelled: 'bi-calendar-x-fill', restored: 'bi-calendar-check-fill', makeup: 'bi-calendar-plus-fill', moved: 'bi-calendar-event-fill', exam: 'bi-alarm-fill' };
     classNews.rows.forEach((n) => {
       notifications.push({
         id: `noti_class_${n.id}`,
@@ -209,17 +211,21 @@ router.get('/notifications', requireUser, async (req, res) => {
 
     // [B4] Chỉ báo học liệu đăng trong 14 ngày gần đây (trước đây luôn lấy 2 bài mới nhất
     // dù đã đăng từ lâu, nên tài khoản mới nào cũng có 2 tin "mới" chưa đọc).
+    // [APP1] Chỉ báo học liệu của ngành hoặc môn SV đang học; môn đang học xếp trước.
     const libraryRes = await pool.query(
-      `SELECT id, title, subject_name AS subject,
+      `SELECT id, title, subject_name AS subject, faculty_majors AS "facultyMajors",
+              curriculum_subject_code AS "curriculumSubjectCode", related_codes AS "relatedCodes",
               TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM') AS formatted_date
        FROM admin_library_resources
        WHERE is_published = true
          AND created_at >= NOW() - INTERVAL '14 days'
        ORDER BY created_at DESC
-       LIMIT 3`
+       LIMIT 200`
     ).catch(() => ({ rows: [] }));
+    const mine = libraryRes.rows.length ? await currentSubjects(authId) : null;
+    const newDocs = libraryRes.rows.filter((d) => isRelevant(d, mine));
 
-    libraryRes.rows.forEach((doc) => {
+    [...newDocs.filter((d) => isStudying(d, mine)), ...newDocs.filter((d) => !isStudying(d, mine))].slice(0, 3).forEach((doc) => {
       notifications.push({
         id: `noti_lib_${doc.id}`,
         type: 'library',
@@ -236,6 +242,40 @@ router.get('/notifications', requireUser, async (req, res) => {
   } catch (err) {
     console.error('Lỗi lấy thông báo sinh viên:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err), data: [] });
+  }
+});
+
+// [TD1] Tiến độ của chính sinh viên: tỉ lệ đúng theo môn trong 30 ngày, môn cần ôn xếp trước.
+const PROGRESS_DAYS = 30;
+router.get('/progress', requireUser, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT subject, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE is_correct)::int AS correct,
+              COUNT(*) FILTER (WHERE (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date > ${TODAY_VN} - 7)::int AS week
+       FROM quiz_answer_attempts
+       WHERE user_id = $1 AND (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date > ${TODAY_VN} - ${PROGRESS_DAYS}
+       GROUP BY subject ORDER BY total DESC`,
+      [getAuthUserId(req)]
+    );
+    // Cùng một môn có thể ghi dưới vài tên ("[Hôm nay] CSDL", "CSDL.pdf"): gộp lại
+    const bySubject = new Map();
+    for (const r of rows) {
+      const key = subjectKey(r.subject);
+      if (!key) continue;
+      const s = bySubject.get(key) || { name: r.subject.replace(/^\s*\[[^\]]*\]\s*/, '').replace(/\.(pdf|docx?|pptx?|txt)$/i, '').trim(), total: 0, correct: 0 };
+      s.total += r.total;
+      s.correct += r.correct;
+      bySubject.set(key, s);
+    }
+    const subjects = [...bySubject.values()]
+      .map((s) => ({ ...s, rate: Math.round((s.correct / s.total) * 100), weak: s.total >= MIN_ATTEMPTS && s.correct / s.total < LOW_ACCURACY }))
+      .sort((a, b) => b.weak - a.weak || (a.weak ? a.rate - b.rate : b.total - a.total));
+    const sum = (f) => rows.reduce((n, r) => n + r[f], 0);
+    const total = sum('total');
+    res.json({ success: true, days: PROGRESS_DAYS, total, week: sum('week'), rate: total ? Math.round((sum('correct') / total) * 100) : null, subjects });
+  } catch (err) {
+    console.error('Lỗi tiến độ học tập:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

@@ -345,6 +345,7 @@ const currentSubjects = async (userId) => {
     own.params
   );
   return {
+    majors: [...new Set([own.user.faculty, ...own.classInfo.majors].map((m) => String(m || '').trim()).filter(Boolean))], // [APP1] ngành SV khai và ngành của lớp
     names: new Set(rows.flatMap((r) => [subjectKey(r.name), subjectKey(r.base_name)]).filter(Boolean)),
     codes: new Set(rows.flatMap((r) => [r.code, r.base_code]).map((c) => String(c || '').trim().toUpperCase()).filter(Boolean)),
   };

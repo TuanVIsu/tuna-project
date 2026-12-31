@@ -11,6 +11,7 @@ import { AppToast, useToast } from "./AppToast";
 import { syncStudentSchedules } from "./ScheduleModal";
 
 const REFRESH_AFTER_MS = 60 * 1000;
+const PUSH_TABS = ["schedule", "tasks"]; // nơi thông báo đẩy được phép mở
 
 export const StudentAlerts = ({ onNavigate }) => {
   const { toast, showToast, hideToast } = useToast(8000);
@@ -45,7 +46,7 @@ export const StudentAlerts = ({ onNavigate }) => {
         socket.on("student_notice", (notice) => {
           sync();
           window.dispatchEvent(new Event("tuna_student_notice"));
-          showToast(`${notice?.title || "Có thay đổi lịch học"}. ${notice?.body || ""}`.trim(), notice?.type === "cancelled" ? "warning" : "info");
+          showToast(`${notice?.title || "Có thay đổi lịch học"}. ${notice?.body || ""}`.trim(), ["cancelled", "moved"].includes(notice?.type) ? "warning" : "info");
         });
       } catch {
         // không tải được thư viện: vẫn còn chuông và lần tải lại khi quay về app
@@ -56,7 +57,7 @@ export const StudentAlerts = ({ onNavigate }) => {
     const onMessage = (e) => {
       if (e.data?.type !== "tuna_open") return;
       sync();
-      if (e.data.tab === "schedule") navigateRef.current?.("schedule");
+      if (PUSH_TABS.includes(e.data.tab)) navigateRef.current?.(e.data.tab);
     };
     navigator.serviceWorker?.addEventListener("message", onMessage);
     const params = new URLSearchParams(window.location.search);
@@ -65,7 +66,7 @@ export const StudentAlerts = ({ onNavigate }) => {
       params.delete("mo");
       const rest = params.toString();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
-      if (tab === "schedule") navigateRef.current?.("schedule");
+      if (PUSH_TABS.includes(tab)) navigateRef.current?.(tab);
     }
 
     return () => {

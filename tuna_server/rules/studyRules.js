@@ -13,7 +13,7 @@ const MIN_ATTEMPTS = 10;
 const STALE_DAYS = 7;
 const LATE_HOUR = 20;
 
-module.exports = [
+const rules = [
   {
     id: 'R1_EXAM_SOON',
     priority: 100,
@@ -89,3 +89,7 @@ module.exports = [
     then: (s) => ({ subject: s.name, type: 'quiz', weight: 0, reason: `Hôm nay đến lượt ôn môn ${s.name}.` }),
   },
 ];
+
+module.exports = rules;
+module.exports.LOW_ACCURACY = LOW_ACCURACY; // [TD1] trang Tiến độ dùng chung mốc "cần ôn"
+module.exports.MIN_ATTEMPTS = MIN_ATTEMPTS;

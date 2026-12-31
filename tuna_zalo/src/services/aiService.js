@@ -430,10 +430,11 @@ export const recordQuizAttempt = async (subject, isCorrect, questionId) => {
 };
 
 // Gửi một lượt nhiều câu (bài hằng ngày): [{ subject, isCorrect, questionId?, selected? }]
+// Trả về true khi server đã lưu
 export const recordQuizAnswers = async (answers = []) => {
   try {
-    if (getCurrentUserId() === "guest_user" || !answers.length) return;
-    await fetch(`${API_BASE}/exams/attempt`, {
+    if (getCurrentUserId() === "guest_user" || !answers.length) return false;
+    const res = await fetch(`${API_BASE}/exams/attempt`, {
       method: "POST",
       headers: getAuthHeaders(),
       body: JSON.stringify({
@@ -445,8 +446,10 @@ export const recordQuizAnswers = async (answers = []) => {
         })),
       }),
     });
+    return res.ok;
   } catch (e) {
     console.warn("Không thể lưu kết quả bài tập:", e.message);
+    return false;
   }
 };
 

@@ -5,6 +5,7 @@ import { HomeSection } from "./HomeSection";
 import { lazyPage, prefetchPages, PageFallback, PageErrorBoundary } from "../../services/lazyPage";
 import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
+import { ProgressModal } from "../../components/ProgressModal"; // [TD1]
 import { getInitialUser } from "../../services/authService";
 
 import { API_BASE } from "../../config";
@@ -85,6 +86,7 @@ function IndexPage() {
   const [currentUser, setCurrentUser] = useState(() => getInitialUser());
   const [showSchedule, setShowSchedule] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
 
   // [GG-LOGIN1] Lần đầu đăng nhập: server trả needsProfile -> giữ credential Google để gửi lại kèm MSSV
   const [pendingCredential, setPendingCredential] = useState(null);
@@ -261,6 +263,7 @@ function IndexPage() {
   const handleNavigate = (target) => {
     if (target === "schedule") setShowSchedule(true);
     else if (target === "library") setShowLibrary(true);
+    else if (target === "progress") setShowProgress(true);
     else if (["home", "timeline", "aihub", "tasks", "docs", "community", "profile", "streak"].includes(target)) {
       setActiveTab(target);
     } else if (target === "ranking") {
@@ -435,6 +438,7 @@ function IndexPage() {
           <ProfileSection 
             currentUser={currentUser} 
             onUserUpdated={(updated) => setCurrentUser(updated)} 
+            onNavigate={handleNavigate}
           />
         );
       default:
@@ -451,6 +455,14 @@ function IndexPage() {
       </div>
 
       <ScheduleModal isOpen={showSchedule} onClose={() => setShowSchedule(false)} />
+      <ProgressModal
+        isOpen={showProgress}
+        onClose={() => setShowProgress(false)}
+        onPractice={() => {
+          setShowProgress(false);
+          setActiveTab("tasks");
+        }}
+      />
       <LibraryModal
         isOpen={showLibrary}
         onClose={() => setShowLibrary(false)}

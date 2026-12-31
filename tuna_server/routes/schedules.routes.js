@@ -474,8 +474,9 @@ router.get('/student-schedule', requireUser, async (req, res) => {
       },
     });
   } catch (err) {
+    // [OFF1] Phải báo lỗi: trả danh sách rỗng thì app tưởng hết lịch và xóa mất lịch đang lưu trong máy
     console.error("Lỗi GET /student-schedule:", err.message);
-    res.json({ success: true, data: [] });
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -557,10 +558,12 @@ router.delete(['/:id', '/schedules/:id'], requireUser, async (req, res) => {
 
   try {
     // [Bảo mật] Chỉ xóa được lịch cá nhân của chính mình
-    await pool.query(
+    const { rowCount } = await pool.query(
       `DELETE FROM schedules WHERE id = $1 AND user_id = $2 AND schedule_scope = 'personal'`,
       [id, userId]
     );
+    // [APP1] Không xóa dòng nào (lịch trường, lịch người khác) thì không được báo "đã xóa"
+    if (!rowCount) return res.status(404).json({ success: false, message: 'Chỉ xóa được lịch do bạn tự thêm.' });
 
     res.json({ success: true, message: 'Đã xóa lịch học thành công!' });
   } catch (error) {
@@ -1122,6 +1125,7 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
   }
 });
 
+const MOVE_NOTICE_DAYS = 30;
 router.put('/admin/:id', requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
@@ -1135,7 +1139,8 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
     const current = (await pool.query(
       `SELECT s.class_name, COALESCE(p.subject_code, s.subject_code) AS code, COALESCE(p.subject_name, s.title) AS name,
               (s.cancelled_at IS NOT NULL) AS cancelled, s.makeup_of, TO_CHAR(s.specific_date, 'YYYY-MM-DD') AS date, s.start_period, s.end_period, s.room,
-              (GREATEST(s.specific_date, $2::date) >= ${TODAY_VN}) AS upcoming
+              s.schedule_type AS type, (GREATEST(s.specific_date, $2::date) >= ${TODAY_VN}) AS upcoming,
+              (LEAST(s.specific_date, $2::date) <= ${TODAY_VN} + ${MOVE_NOTICE_DAYS}) AS soon
        FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id WHERE s.id = $1 AND s.schedule_scope = 'academic'`,
       [id, v.specificDate]
     )).rows[0];
@@ -1146,11 +1151,13 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
     const shared = await readSharedClasses(req.body, v, { className: current.class_name, code: current.code, name: current.name }, [id]);
     if (shared.error) return res.status(shared.status).json({ success: false, message: shared.error });
 
-    // [NGHI1] Buổi học bù đã báo cho sinh viên: đổi ngày, tiết, phòng thì phải báo lại
-    const moved = current.makeup_of && current.upcoming
-      && (current.date !== v.specificDate || current.start_period !== v.startPeriod || current.end_period !== v.endPeriod || current.room !== v.room);
+    // [NGHI1][NHAC1] Đổi ngày, tiết, phòng của buổi sắp tới thì báo cho sinh viên. Buổi bù luôn báo (đã hẹn ngày với SV);
+    // buổi thường chỉ báo khi còn trong MOVE_NOTICE_DAYS ngày, để lúc sắp lịch cho học kỳ xa không làm phiền SV.
+    const moved = current.upcoming && (current.makeup_of || current.soon)
+      && (current.date !== v.specificDate || current.start_period !== v.startPeriod || current.end_period !== v.endPeriod || String(current.room || '').trim() !== String(v.room || '').trim());
+    const kind = current.makeup_of ? 'học bù' : current.type === 'exam' ? 'thi' : 'học';
     const notice = moved ? {
-      type: 'makeup', scheduleId: id, title: `Đổi lịch học bù: ${current.name}`,
+      type: current.makeup_of ? 'makeup' : 'moved', scheduleId: id, title: `Đổi lịch ${kind}: ${current.name}`,
       body: `Lịch mới: ${describeSlot({ date: v.specificDate, start: v.startPeriod, end: v.endPeriod, room: v.room })}. Lịch cũ: ${describeSlot({ ...current, start: current.start_period, end: current.end_period })}.`,
     } : null;
     const receivers = notice ? await studentsOfSession(id) : [];
@@ -1172,6 +1179,8 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
         if (req.body.applyShared === true) applied = await applyToSiblings(client, id, shared.rows);
       }
       if (notice) await saveNotices(client, receivers, notice);
+      // Buổi thi dời sang ngày khác: bỏ dấu "đã nhắc" để tối hôm trước ngày mới nhắc lại
+      if (current.date !== v.specificDate) await client.query(`DELETE FROM student_notifications WHERE schedule_id = $1 AND type = 'exam'`, [id]);
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK').catch(() => {});
@@ -1182,9 +1191,9 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
     if (notice) sendNotices(req, receivers, notice);
     res.json({
       success: true,
-      message: applied
+      message: (applied
         ? `Đã cập nhật lịch và lớp học cùng cho ${applied.sessions + 1} buổi của môn này!${applied.skipped ? ` ${applied.skipped} lượt bị bỏ qua vì lớp đó đã có lịch trùng giờ.` : ''}`
-        : 'Đã cập nhật lịch!',
+        : 'Đã cập nhật lịch!') + (receivers.length ? ` Đã báo cho ${receivers.length} sinh viên.` : ''),
     });
   } catch (err) {
     console.error('Lỗi schedules.routes:', err);

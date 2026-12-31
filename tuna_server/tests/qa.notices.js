@@ -254,9 +254,128 @@ module.exports = ({ q, call, check, short, tok, app, db }) => {
     }
   };
 
+  // ---------- 4. Xóa lịch, học liệu mới, đổi lịch, nhắc lịch thi, giữ chuỗi, tiến độ (APP1, NHAC1, TD1, OFF1) ----------
+  const runApp = async ({ ADM, SV }) => {
+    await clean();
+    const { runReminders } = require(path.join(SERVER, 'utils', 'reminders'));
+    const oldSend = push.transport.send;
+    const emitted = [];
+    const io = { to(rooms) { return { emit: (event, data) => emitted.push({ rooms: [].concat(rooms).map((x) => Number(String(x).replace('sys:user:', ''))), event, data }), except() { return this; } }; }, emit() {} };
+    const oldIo = app.get('io');
+    app.set('io', io);
+    const wipeDocs = () => q(`DELETE FROM admin_library_resources WHERE title LIKE 'QN %'`);
+    try {
+      const [YESTERDAY, D0, D1, D3, D5, D40, D45] = await Promise.all([-1, 0, 1, 3, 5, 40, 45].map(day));
+      const pA = await plan(HT, A1, 'QN101', 'QN Cơ sở dữ liệu');
+      await plan(CN, B1, 'QC201', 'QN Nhập môn dữ liệu');
+      const a = await student('app-a', A1), b = await student('app-b', B1, { major: CN }), a2 = await student('app-a2', A2), la = await student('app-la', null, { major: '', cohort: null, status: 'pending' });
+
+      // Xóa lịch
+      const s1 = await session({ date: D3, planId: pA });
+      const own = (await call('POST', '/api/schedules', { token: tok(a), body: { title: 'QN Tự học', specificDate: D3, startPeriod: 7, endPeriod: 8 } })).data.data.id;
+      const del = (id, who) => call('DELETE', `/api/schedules/${id}`, { token: tok(who) });
+      const scope = (await mine(a)).filter((x) => [s1, own].includes(x.id)).map((x) => x.scheduleScope).sort().join();
+      const dr = [await del(s1, a), await del(own, b), await del(own, a), await del(own, a), await call('DELETE', `/api/schedules/${own}`)].map((x) => x.status).join();
+      const left = (await q('SELECT id FROM schedules WHERE id = ANY($1::int[])', [[s1, own]])).map((x) => x.id);
+      check('TC-AP01', 'Phân quyền', 'Xóa lịch trường / lịch người khác / lịch của mình / lần hai / khách', 'DELETE /schedules/:id', '404,404,200,404,401; lịch trường còn', dr === '404,404,200,404,401' && left.join() === String(s1) && scope === 'academic,personal', `${dr} ${scope}`);
+
+      // Học liệu mới chỉ tới đúng ngành hoặc môn đang học
+      await wipeDocs();
+      const doc = (title, subject, majors, codes = []) => q(
+        `INSERT INTO admin_library_resources (title, subject_name, faculty_majors, related_codes, resource_type, is_published, created_at) VALUES ($1, $2, $3::text[], $4::text[], 'doc', TRUE, NOW() + INTERVAL '1 hour')`, [title, subject, majors, codes]);
+      await doc('QN D1 ngành A', 'QN Môn khác', [HT]); await doc('QN D2 ngành B', 'QN Môn khác', [CN]); await doc('QN D3 môn A đang học', 'QN Cơ sở dữ liệu', [CN]);
+      const docs = async (id) => ((await call('GET', '/api/student/notifications', { token: tok(id) })).data?.data || []).filter((n) => n.type === 'library').map((n) => (n.desc.match(/QN D\d/) || [''])[0]).filter(Boolean);
+      const da = await docs(a), dbb = await docs(b), dl = await docs(la);
+      check('TC-AP02', 'Đúng', 'Tin "Học liệu mới" theo ngành và môn đang học', 'GET /student/notifications', 'a: D3 rồi D1; b: D2, D3; chưa có ngành: cả 3', da.join() === 'QN D3,QN D1' && [...dbb].sort().join() === 'QN D2,QN D3' && dl.length === 3, `${da} | ${dbb} | ${dl}`);
+      await doc('QN D4 chung', 'QN Kỹ năng', []); await doc('QN D5 chung', 'QN Kỹ năng', ['Tất cả']);
+      const db2 = await docs(b);
+      check('TC-AP03', 'Biên', 'Học liệu chung (không ghi ngành, "Tất cả"); tối đa 3 tin', 'GET /student/notifications', '3 tin, có D4 và D5', db2.length === 3 && db2.includes('QN D4') && db2.includes('QN D5'), db2.join());
+      await wipeDocs();
+
+      // Báo đổi lịch
+      const put = (id, f) => call('PUT', `/api/schedules/admin/${id}`, { token: ADM, body: { specificDate: D3, startPeriod: 1, endPeriod: 3, room: 'QN-1', teacherName: 'QN Thầy A', scheduleType: 'study', ...f } });
+      emitted.length = 0;
+      const same1 = await put(s1, { note: 'chỉ ghi chú', teacherName: 'QN Cô B' });
+      const quiet = (await news(a)).length;
+      const mv = await put(s1, { room: 'QN-5' });
+      let na = await news(a);
+      check('TC-AP04', 'Đúng', 'Đổi phòng thì báo SV của buổi; đổi ghi chú, giảng viên thì không', 'PUT /schedules/admin/:id', '0 tin rồi 1 tin "Đổi lịch học", có phòng mới và cũ; lớp khác không có', same1.status === 200 && quiet === 0 && mv.status === 200 && /Đã báo cho 1 sinh viên/.test(mv.data.message) && na.length === 1 && na[0].title === 'Đổi lịch học: QN Cơ sở dữ liệu' && /QN-5.*QN-1/.test(na[0].desc) && (await news(a2)).length === 0 && emitted.length === 1 && emitted[0].rooms.join() === String(a), `${quiet} ${short(na)} ${mv.data.message}`);
+      const far = await session({ date: D40, planId: pA, room: 'QN-7' }), old = await session({ date: YESTERDAY, planId: pA, room: 'QN-8' });
+      await put(far, { specificDate: D45, room: 'QN-7' }); await put(old, { specificDate: YESTERDAY, room: 'QN-9' });
+      check('TC-AP05', 'Biên', 'Sửa buổi còn hơn 30 ngày và buổi đã qua', 'PUT', 'Không báo', (await news(a)).length === 1, (await news(a)).length);
+
+      // Nhắc lịch thi
+      const e1 = await session({ date: D1, planId: pA, type: 'exam', start: 4, end: 5, room: 'QN-T1' });
+      const e2 = await session({ date: D1, planId: pA, type: 'exam', start: 7, end: 8, room: 'QN-T2', cls: B1, major: CN, name: 'QN Nhập môn dữ liệu', code: 'QC201' });
+      await q('UPDATE schedules SET cancelled_at = NOW() WHERE id = $1', [e2]);
+      const mineExam = (await call('POST', '/api/schedules', { token: tok(b), body: { title: 'QN Thi ngoại ngữ', specificDate: D1, startPeriod: 1, endPeriod: 2, scheduleType: 'exam' } })).data.data.id;
+      const examOf = async (id) => q(`SELECT title, body FROM student_notifications WHERE user_id = $1 AND type = 'exam' ORDER BY id`, [id]);
+      const none = [await runReminders(io, 12), await runReminders(io, 23), await runReminders(io, 3)].every((x) => x.exams === 0);
+      emitted.length = 0;
+      await Promise.all([runReminders(io, 19), runReminders(io, 19)]);
+      await runReminders(io, 21);
+      const xa = await examOf(a), xb = await examOf(b);
+      check('TC-AP06', 'Bấm trùng', 'Nhắc thi tối hôm trước, chạy 3 lượt (2 lượt cùng lúc); ngoài giờ không chạy', 'runReminders 19h x2, 21h', 'Mỗi SV đúng 1 tin; buổi thi đã nghỉ không nhắc; lịch thi tự thêm có nhắc', none && xa.length === 1 && xa[0].title === 'Ngày mai thi: QN Cơ sở dữ liệu' && /tiết 4–5, phòng QN-T1/.test(xa[0].body) && xb.length === 1 && xb[0].title === 'Ngày mai thi: QN Thi ngoại ngữ' && (await examOf(a2)).length === 0 && emitted.filter((x) => x.rooms.includes(a)).length === 1, `${short(xa)} ${short(xb)}`);
+      check('TC-AP07', 'Đúng', 'Chuông hiện tin nhắc thi, mở thời khóa biểu', 'GET /student/notifications', 'Có tin, targetTab = schedule', (await news(a)).some((n) => /^Ngày mai thi/.test(n.title) && n.targetTab === 'schedule'), '');
+      await put(e1, { specificDate: D5, startPeriod: 4, endPeriod: 5, room: 'QN-T1', scheduleType: 'exam' });
+      const cleared = (await examOf(a)).length;
+      na = await news(a);
+      await put(e1, { specificDate: D0, startPeriod: 7, endPeriod: 8, room: 'QN-T1', scheduleType: 'exam' });
+      const early = (await runReminders(io, 6)).exams, again = (await runReminders(io, 9)).exams;
+      check('TC-AP08', 'Đúng', 'Dời ngày thi thì báo và nhắc lại; máy chủ ngủ tối qua thì nhắc bù buổi sáng', 'PUT, runReminders 6h, 9h', 'Tin "Đổi lịch thi"; bỏ dấu cũ; nhắc bù một lần "Hôm nay thi"', cleared === 0 && na[0]?.title === 'Đổi lịch thi: QN Cơ sở dữ liệu' && early === 1 && again === 0 && (await examOf(a))[0]?.title === 'Hôm nay thi: QN Cơ sở dữ liệu', `${cleared} ${na[0]?.title} ${early} ${again}`);
+      await q(`DELETE FROM student_notifications WHERE type = 'exam'`);
+      await q('UPDATE schedules SET start_period = 1, end_period = 2 WHERE id = $1', [e1]);
+      check('TC-AP09', 'Biên', 'Ca thi sáng đã bắt đầu thì không nhắc nữa', 'runReminders 9h', '0', (await runReminders(io, 9)).exams === 0, '');
+
+      // Nhắc giữ chuỗi
+      const st = { giu: await student('st1', A1), daHoc: await student('st2', A1), matRoi: await student('st3', A1), khongMay: await student('st4', A1) };
+      await q('UPDATE users SET current_streak = 6 WHERE id = ANY($1::int[])', [Object.values(st)]);
+      for (const id of [st.giu, st.daHoc, st.khongMay]) await q(`INSERT INTO streak_logs (user_id, activity_date) VALUES ($1, $2)`, [id, YESTERDAY]);
+      await q(`INSERT INTO streak_logs (user_id, activity_date) VALUES ($1, $2)`, [st.daHoc, D0]);
+      const sent = [];
+      push.transport.send = async (s, payload, options) => { sent.push({ to: s.endpoint, ttl: options.TTL, ...JSON.parse(payload) }); };
+      const noKey = (await runReminders(io, 20)).streaks;
+      const k = webpush.generateVAPIDKeys();
+      process.env.VAPID_PUBLIC_KEY = k.publicKey; process.env.VAPID_PRIVATE_KEY = k.privateKey;
+      for (const [i, id] of [st.giu, st.giu, st.daHoc, st.matRoi].entries()) await q(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, 'x', 'y')`, [id, `https://fcm.googleapis.com/qn-st${i}`]);
+      const before = (await runReminders(io, 19)).streaks;
+      await Promise.all([runReminders(io, 20), runReminders(io, 20)]);
+      await runReminders(io, 21);
+      const pu = sent.filter((x) => x.tag === 'chuoi-hoc');
+      check('TC-AP10', 'Bấm trùng', 'Nhắc giữ chuỗi 20h–22h: chỉ người chưa học hôm nay, còn chuỗi, có bật thông báo', 'runReminders x4', '2 máy của một SV, mỗi máy 1 tin; mở Bài tập; hết hạn trong đêm', noKey === 0 && before === 0 && pu.length === 2 && pu.every((x) => /qn-st[01]$/.test(x.to) && x.title === 'Giữ chuỗi 6 ngày' && x.tab === 'tasks' && x.ttl <= 3 * 3600), short(pu));
+
+      // Tiến độ
+      const at = (id, subject, n, correct, ago = 0) => q(`INSERT INTO quiz_answer_attempts (user_id, subject, is_correct, created_at) SELECT $1, $2, g <= $4, NOW() - make_interval(days => $5) FROM generate_series(1, $3::int) g`, [id, subject, n, correct, ago]);
+      await at(a, 'QN Cơ sở dữ liệu', 6, 2); await at(a, '[Hôm nay] qn cơ sở dữ liệu.pdf', 6, 2, 10); await at(a, 'QN Mạng', 20, 18, 10); await at(a, 'QN Ít câu', 3, 0); await at(a, 'QN Cũ', 5, 5, 40); await at(b, 'QN Của người khác', 9, 9);
+      const pg = async (o) => call('GET', '/api/student/progress', o);
+      const p = (await pg({ token: tok(a) })).data, p0 = (await pg({ token: tok(la) })).data, guest = await pg({}), idor = (await call('GET', `/api/student/progress?userId=${b}`, { token: tok(a) })).data;
+      check('TC-AP11', 'Đúng', 'Tiến độ 30 ngày: gộp tên môn, môn cần ôn lên đầu, ít câu thì chưa kết luận', 'GET /student/progress', '35 câu, tuần này 9; CSDL 4/12 cần ôn; Mạng 90%', p.success && p.total === 35 && p.week === 9 && p.subjects.length === 3 && p.subjects[0].weak && p.subjects[0].total === 12 && p.subjects[0].rate === 33 && p.subjects[1].rate === 90 && !p.subjects[1].weak && !p.subjects[2].weak, short(p));
+      check('TC-AP12', 'IDOR', 'Chưa làm bài; khách; gửi userId của người khác', 'GET /student/progress', 'total 0, rate null; 401; vẫn là của mình', p0.total === 0 && p0.rate === null && guest.status === 401 && JSON.stringify(idor) === JSON.stringify(p), `${short(p0)} ${guest.status}`);
+
+      // Lưu bài làm đề
+      const rec = await call('POST', '/api/exams/attempt', { token: tok(b), body: { answers: [{ subject: 'QN Đề', isCorrect: true, selected: 'A' }, { subject: 'QN Đề', isCorrect: false, selected: 'C' }] } });
+      const p2 = (await pg({ token: tok(b) })).data;
+      check('TC-AP13', 'Đúng', 'Nộp đề trong Thư viện: có trong Tiến độ', 'POST /exams/attempt', '2 câu, 50%', rec.data.recorded === 2 && p2.subjects.find((x) => x.name === 'QN Đề')?.rate === 50, short(p2));
+
+      // Lỗi CSDL khi tải lịch: không được trả rỗng (app sẽ xóa lịch đang lưu)
+      const realQuery = db.query;
+      db.query = (text, params) => (/AS "makeupFor"/.test(text) ? Promise.reject(Object.assign(new Error('qn mất kết nối'), { code: '57P01' })) : realQuery(text, params));
+      const broken = await call('GET', '/api/schedules/student-schedule', { token: tok(a) });
+      db.query = realQuery;
+      check('TC-AP14', 'Biên', 'CSDL lỗi khi tải thời khóa biểu', 'GET /student-schedule', 'success = false, không lộ câu lỗi', broken.status >= 500 && broken.data.success === false && !/qn mất/.test(JSON.stringify(broken.data)), `${broken.status} ${short(broken.data)}`);
+    } finally {
+      push.transport.send = oldSend;
+      app.set('io', oldIo);
+      delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY;
+      await wipeDocs();
+      await clean();
+    }
+  };
+
   return async (ctx) => {
     await runReceivers();
     await runCancel(ctx);
     await runPush(ctx);
+    await runApp(ctx);
   };
 };

@@ -277,6 +277,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     { id: "library", label: "Thư viện", icon: "bi-collection-play-fill", tileBg: "#ecfeff", tileFg: "#0e7490", action: () => setShowLibraryModal(true) },
     { id: "ranking", label: "Xếp hạng", icon: "bi-trophy-fill", tileBg: "#fff7ed", tileFg: "#c2410c", action: () => onNavigate && onNavigate("streak") },
     { id: "tasks", label: "Bài tập", icon: "bi-journal-check", tileBg: "#eff6ff", tileFg: "#0045ce", action: () => onNavigate && onNavigate("tasks") },
+    { id: "progress", label: "Tiến độ", icon: "bi-graph-up", tileBg: "#fdf2f8", tileFg: "#be185d", action: () => onNavigate && onNavigate("progress") },
     { id: "survey", label: "Khảo sát", icon: "bi-mortarboard-fill", tileBg: "#faf5ff", tileFg: "#7e22ce", action: () => setShowSurveyModal(true) },
     { id: "aihub", label: "Hỏi AI", icon: "bi-stars", tileBg: "#fffbeb", tileFg: "#b45309", action: () => onNavigate && onNavigate("aihub") },
     { id: "community", label: "Cộng đồng", icon: "bi-chat-square-text-fill", tileBg: "#eff6ff", tileFg: "#1d4ed8", action: () => onNavigate && onNavigate("community") },
@@ -331,6 +332,20 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     return (schedules || [])
       .filter((x) => x?.cancelled && x.date >= todayStr && x.date <= last)
       .sort((x, y) => (x.date === y.date ? periodStart(x.period) - periodStart(y.period) : x.date < y.date ? -1 : 1))
+      .slice(0, 3);
+  }, [schedules, todayStr]);
+
+  // [APP1] Lịch thi trong 14 ngày tới, gần nhất trước
+  const examsSoon = useMemo(() => {
+    const [y, m, d] = todayStr.split("-").map(Number);
+    return (schedules || [])
+      .filter((x) => x?.category === "exam" && !x.cancelled && x.date >= todayStr)
+      .map((x) => {
+        const [ey, em, ed] = x.date.split("-").map(Number);
+        return { ...x, days: Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(y, m - 1, d)) / 86400000) };
+      })
+      .filter((x) => x.days <= 14)
+      .sort((x, z) => x.days - z.days || periodStart(x.period) - periodStart(z.period))
       .slice(0, 3);
   }, [schedules, todayStr]);
 
@@ -601,6 +616,31 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
               </span>
             ))}
           </span>
+        </button>
+      )}
+
+      {/* [APP1] Sắp thi: còn mấy ngày, giờ và phòng; chạm để mở thời khóa biểu */}
+      {examsSoon.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowScheduleModal(true)}
+          className="press w-full text-start rounded-3xl border bg-amber-50 px-4 py-3 flex flex-col gap-2.5"
+          style={{ "--bs-border-color": "#fcd34d" }}
+        >
+          <span className="text-[15px] font-bold text-amber-900 leading-snug">Sắp thi</span>
+          {examsSoon.map((x) => (
+            <span key={x.id} className="w-full flex items-start justify-between gap-3">
+              <span className="min-w-0">
+                <span className="block text-[14px] font-bold text-slate-900 leading-snug wrap-name">{x.title}</span>
+                <span className="block text-[13px] text-slate-700 leading-snug">
+                  {[x.date.split("-").reverse().slice(0, 2).join("/"), /\d[:h]\d/.test(x.time || "") ? x.time.split("-")[0].trim() : `Tiết ${periodLabel(x.period)}`, /^\s*phòng/i.test(x.room || "") ? x.room : `Phòng ${x.room}`].join(", ")}
+                </span>
+              </span>
+              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[13px] font-bold whitespace-nowrap ${x.days <= 1 ? "bg-rose-600 text-white" : "bg-white text-amber-900 border border-amber-300"}`}>
+                {x.days === 0 ? "Hôm nay" : x.days === 1 ? "Ngày mai" : `Còn ${x.days} ngày`}
+              </span>
+            </span>
+          ))}
         </button>
       )}
 

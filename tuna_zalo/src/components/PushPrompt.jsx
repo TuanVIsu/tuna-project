@@ -48,9 +48,9 @@ export const PushPrompt = () => {
     <div className="mx-2 mt-1 mb-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 flex items-center gap-3">
       <i className={`bi ${on ? "bi-bell-fill" : "bi-phone-vibrate"} text-[18px] text-[#0045ce] shrink-0`} aria-hidden="true"></i>
       <div className="min-w-0 flex-1">
-        <p className="m-0 text-[13px] font-bold text-slate-900">{on ? "Thông báo đang bật trên máy này" : "Nhận tin báo nghỉ trên điện thoại"}</p>
+        <p className="m-0 text-[13px] font-bold text-slate-900">{on ? "Thông báo đang bật trên máy này" : "Nhận tin trên điện thoại"}</p>
         <p className={`m-0 mt-0.5 text-[12px] leading-snug ${error ? "text-rose-700" : "text-slate-600"}`} role={error ? "alert" : undefined}>
-          {error || HELP[state] || (on ? "Có buổi nghỉ hay học bù, máy sẽ báo cả khi bạn đã đóng TUNA." : "Biết ngay khi buổi học nghỉ, cả khi đã đóng TUNA.")}
+          {error || HELP[state] || (on ? "Báo nghỉ, đổi lịch, lịch thi và giữ chuỗi học, cả khi đã đóng TUNA." : "Báo nghỉ, đổi lịch, nhắc lịch thi và giữ chuỗi học.")}
         </p>
       </div>
       {!HELP[state] && (

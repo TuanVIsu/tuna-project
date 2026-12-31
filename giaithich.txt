@@ -1011,7 +1011,20 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 [31/12/2026] NGHI2 — Vì sao cần service worker và khóa VAPID?
   - Socket chỉ tới được khi web đang mở. Khi đã đóng, chỉ dịch vụ đẩy của trình duyệt (Google, Apple, Mozilla) đánh thức được máy, và tin phải do service worker hiện ra.
   - Cặp khóa VAPID chứng minh tin do đúng máy chủ TUNA gửi. Khóa riêng chỉ nằm trong biến môi trường của Render, không nằm trong mã nguồn hay CSDL.
-  - sw.js cố ý không lưu trang vào bộ nhớ đệm, để bản web mới luôn hiện ngay sau khi đưa lên.
+  - Bản đầu của sw.js không lưu trang vào bộ nhớ đệm. Từ OFF1 có lưu vỏ app, nhưng vẫn lấy trang từ mạng trước nên bản web mới vẫn hiện ngay.
   - Server chỉ gửi tới địa chỉ của các dịch vụ đẩy đã biết. Nếu nhận địa chỉ bất kỳ, kẻ xấu có thể mượn server gọi vào mạng nội bộ (SSRF).
   - Đăng xuất thì hủy đăng ký trên máy; người khác đăng nhập cùng máy thì đăng ký chuyển sang người đó, nên không đọc được tin của người trước. Phiên hết hạn thì giữ đăng ký, vì vẫn là máy của sinh viên đó và họ vẫn cần biết buổi nghỉ.
   - iPhone chỉ cho web nhận tin đẩy khi đã thêm vào màn hình chính. Đây là quy định của Apple nên TUNA hướng dẫn thay vì hiện nút không dùng được.
+[31/12/2026] APP1 — Vì sao làm đề không có màn hình giới thiệu và ít hộp hỏi?
+  - Mỗi màn hình phụ là một lần bấm thêm. Tên đề, đồng hồ và nút nộp đã đủ thông tin nên vào là làm ngay; chỉ hỏi khi sinh viên có thể mất bài (thoát dở) hoặc mất điểm (còn câu trống).
+  - Đồng hồ tính theo giờ kết thúc, không đếm lùi từng giây, vì trình duyệt làm chậm bộ đếm khi chuyển tab hoặc tắt màn hình.
+  - Câu bỏ trống tính là chưa đúng trong điểm, nhưng không ghi vào lượt làm để không kéo sai tỉ lệ đúng dùng cho gợi ý ôn tập.
+  - Trước đây xóa lịch trường ở app vẫn báo "đã xóa" dù máy chủ không xóa gì, lần tải sau lịch hiện lại. Nay chỉ lịch tự thêm có nút xóa và máy chủ báo đúng kết quả.
+[31/12/2026] NHAC1 — Vì sao đánh dấu trước khi gửi, và vì sao có nhắc bù?
+  - Bộ nhắc chạy mỗi 10 phút và có thể khởi động lại giữa chừng. Ghi dấu vào CSDL trước rồi mới gửi thì mỗi người chỉ nhận một lần; đổi lại, gửi lỗi đúng lúc đó thì không gửi lại, nhưng nhắc thi vẫn nằm ở chuông.
+  - Máy chủ Render gói miễn phí có thể ngủ vào buổi tối, nên sáng hôm thi còn một lượt nhắc bù cho người chưa được nhắc.
+  - Đổi lịch buổi thường chỉ báo trong 30 ngày tới, để việc sửa lịch cả học kỳ không làm ngập chuông.
+[31/12/2026] OFF1 — Vì sao trang lấy từ mạng trước, còn tệp JS/CSS lấy bản lưu trước?
+  - Tên tệp trong /assets/ có mã băm nên nội dung không bao giờ đổi, dùng bản lưu là an toàn và nhanh. Trang index.html thì đổi sau mỗi lần đưa web lên, nên phải hỏi mạng trước, mất mạng mới dùng bản lưu.
+  - Không lưu dữ liệu API trong service worker, để người khác dùng chung máy không đọc được dữ liệu cũ. Lịch vẫn nằm ở localStorage như trước và bị xóa khi đăng xuất.
+  - Máy chủ lỗi trước đây trả danh sách rỗng, app hiểu là "không có lịch" và ghi đè bản đã lưu. Nay trả lỗi rõ ràng nên bản lưu được giữ lại.

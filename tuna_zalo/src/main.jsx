@@ -9,5 +9,7 @@ import { installAuthFetch } from "./config";
 installAuthFetch();
 
 import IndexPage from "./pages/index/index";
+import { enableOffline } from "./services/offline"; // [OFF1]
 
 createRoot(document.getElementById("app")).render(<IndexPage />);
+enableOffline();

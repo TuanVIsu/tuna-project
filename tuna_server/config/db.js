@@ -183,6 +183,13 @@ const schoolSetupProblem = async () => {
       `SELECT (SELECT COUNT(cancelled_at) + COUNT(cancel_reason) + COUNT(cancelled_by) + COUNT(makeup_of) FROM public.schedules)
             + (SELECT COUNT(*) FROM public.student_notifications) + (SELECT COUNT(*) FROM public.push_subscriptions) AS n`
     )).catch((err) => { throw Object.assign(err, { message: `${err.message} (thiếu scripts/b4_bao_nghi_thong_bao.sql)` }); });
+    // [B5] Nhắc lịch thi, giữ chuỗi, báo đổi lịch
+    const { rows: b5 } = await pool.query(
+      `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'student_notifications_type_check' AND pg_get_constraintdef(oid) LIKE '%exam%')
+          AND to_regclass('public.student_notifications_exam_once') IS NOT NULL
+          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'push_subscriptions' AND column_name = 'streak_reminded_on') AS ok`
+    );
+    if (!b5[0].ok) return 'thiếu scripts/b5_nhac_lich_doi_lich.sql';
     return null;
   } catch (err) {
     // 22023: chưa có vai trò; 42501: chưa cấp quyền; 42883/42P01/42703: thiếu hàm/bảng/cột
