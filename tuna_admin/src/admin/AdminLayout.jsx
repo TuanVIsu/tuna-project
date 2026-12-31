@@ -117,13 +117,13 @@ export const AdminLayout = ({ onExitAdmin }) => {
         if (dUser.success && Array.isArray(dUser.data)) {
           uPending = dUser.data.length;
           studentNotis = dUser.data.slice(0, 10).map((u) => ({
-            id: `student_${u.id}`,
+            id: u.profileRequest ? `profile_${u.id}_${u.profileRequest.at}` : `student_${u.id}`, // [HS1] mỗi lần xin sửa là một tin mới
             type: "student",
             category: "user",
             title: `Sinh viên: ${u.name || "Chưa rõ"}`,
-            desc: `Xin vào lớp ${u.className || "Chưa rõ"} (MSSV: ${u.studentCode || "Chưa có"})`,
+            desc: u.profileRequest ? "Xin sửa hồ sơ" : `Xin vào lớp ${u.className || "Chưa rõ"} (MSSV: ${u.studentCode || "Chưa có"})`,
             // server có thể trả ngày đã định dạng sẵn (dd/mm/yyyy), khi đó dùng luôn thay vì hiện "Invalid Date"
-            time: Number.isNaN(Date.parse(u.createdAt)) ? u.createdAt || "Vừa gửi" : new Date(u.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }),
+            time: u.profileRequest ? new Date(u.profileRequest.at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : Number.isNaN(Date.parse(u.createdAt)) ? u.createdAt || "Vừa gửi" : new Date(u.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }),
             targetTab: "users",
           }));
         }

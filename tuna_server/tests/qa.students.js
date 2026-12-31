@@ -1,4 +1,4 @@
-// tests/qa.students.js — Ca kiểm thử nhập danh sách sinh viên một lượt (DS1) và lịch cá nhân khi chưa duyệt (LCN1).
+// tests/qa.students.js — Ca kiểm thử nhập danh sách sinh viên một lượt (DS1) và lịch cá nhân khi chưa duyệt (LCN1), yêu cầu sửa hồ sơ (HS1).
 // Nằm trong bộ QA chung (npm run test:qa), chạy cùng phần "study": QA_ONLY=study npm run test:qa
 const path = require('path');
 const XLSX = require('xlsx');
@@ -20,7 +20,7 @@ module.exports = ({ q, call, check, short, tok, app, PORT }) => {
     await q(`DELETE FROM schedules WHERE faculty_major LIKE 'QD %' OR title ILIKE 'QD %'`);
     await q(`DELETE FROM users WHERE email LIKE 'qd-%'`);
     await q(`DELETE FROM curriculum_plans WHERE major_name LIKE 'QD %'`);
-    await q(`DELETE FROM admin_audit_logs WHERE action = 'NHẬP DANH SÁCH SINH VIÊN'`);
+    await q(`DELETE FROM admin_audit_logs WHERE action IN ('NHẬP DANH SÁCH SINH VIÊN', 'DUYỆT SỬA HỒ SƠ', 'TỪ CHỐI SỬA HỒ SƠ')`);
   };
   const tkb = async (id) => (await call('GET', '/api/schedules/student-schedule', { token: tok(id) })).data;
   const login = (k, extra = {}) => call('POST', '/api/auth/student-google-login', { body: { credential: 'fake:' + JSON.stringify({ email: mail(k), email_verified: true, sub: `qd-sub-${k}`, name: 'Tên Google' }), ...extra } });
@@ -130,6 +130,88 @@ module.exports = ({ q, call, check, short, tok, app, PORT }) => {
       check('TC-LCN02', 'Đúng', 'Được duyệt: buổi tự quét trùng môn, ngày, tiết thì ẩn; khác tiết hoặc khác môn vẫn hiện; không xóa dữ liệu', 'GET /student-schedule', '1 buổi trường + 2 buổi tự thêm; CSDL còn 3', t3.isPending === false && t3.data.filter((x) => x.scheduleScope === 'academic').length === 1 && t3.data.length === 3 && !t3.data.some((x) => x.title === 'qd mạng') && rows3 === 3, `${short(t3.data)} ${rows3}`);
       const other = (await tkb(rej)).data.some((x) => t3.data.some((y) => y.id === x.id));
       check('TC-LCN03', 'IDOR', 'Lịch tự quét của người khác', 'GET /student-schedule', 'Không thấy', !other, String(other));
+
+      // [HS1] Sinh viên đã duyệt xin sửa hồ sơ, admin quyết định
+      const hs = await make('hs', A1, { code: 'QD0050' }), hs2 = await make('hs2', A1, { code: 'QD0051' });
+      const s2 = await session(A2, 'QD Mạng', D, 5, 6);
+      const same = { name: 'QD hs', studentCode: 'QD0050', className: A1, faculty: HT, cohort: 'K23' };
+      const ask = (id, body, url = '/api/users/sync') => call('POST', url, { token: tok(id), body: { ...same, ...body } });
+      const full = async (id) => (await q(`SELECT name, student_code AS code, class_name AS cls, faculty, cohort, verification_status AS st, is_verified AS ok, profile_request AS rq FROM users WHERE id = $1`, [id]))[0];
+      const decide = (id, action, at, token = ADM) => call('POST', `/api/users/${id}/profile-request`, { token, body: { action, at } });
+      const untouched = (u) => u.ok && u.st === 'approved' && u.name === 'QD hs' && u.code === 'QD0050' && u.cls === A1 && u.faculty === HT && u.cohort === 'K23';
+      const pend = async (id) => (await call('GET', '/api/users/pending', { token: ADM })).data.data.find((x) => x.id === id);
+
+      r = await ask(hs, { faculty: HT.toUpperCase(), cohort: '2023', studentCode: ' qd0050 ' });
+      let u = await full(hs);
+      check('TC-HS01', 'Biên', 'Lưu hồ sơ không đổi gì (khác hoa thường, "2023" = K23)', 'POST /users/sync', 'Không tạo yêu cầu, vẫn Đã duyệt', r.status === 200 && r.data.requested === false && u.rq === null && untouched(u) && !(await pend(hs)), `${short(r.data)} ${short(u)}`);
+      const each = [];
+      for (const [k, v] of [['name', 'QD Tên khác'], ['studentCode', 'QD0059'], ['className', A2], ['faculty', 'QD Ngành khác'], ['cohort', 'K24']]) {
+        r = await ask(hs, { [k]: v });
+        u = await full(hs);
+        each.push(r.data.requested === true && untouched(u) && short(u.rq.changes) === short({ [k]: v }));
+      }
+      check('TC-HS02', 'Đúng', 'Đổi lần lượt họ tên, MSSV, lớp, ngành, khóa', 'POST /users/sync x5', 'Mỗi lần chỉ ghi đúng trường đổi, hồ sơ giữ nguyên', each.every(Boolean), each.join());
+      emitted.length = 0;
+      await ask(hs, { className: A2.toLowerCase(), name: 'QD Tên mới' });
+      let row = await pend(hs);
+      const wait = await tkb(hs);
+      check('TC-HS03', 'Đúng', 'Trong lúc chờ duyệt', 'GET /student-schedule, /users/pending', 'Vẫn thấy lịch lớp cũ; admin thấy cũ và mới, được báo', wait.isPending === false && wait.data.map((x) => x.id).join() === String(s1) && row.className === A1 && row.profileRequest.changes.className === A2 && row.classKnown && emitted.some((x) => x.event === 'student_profile_updated'), `${short(wait.data)} ${short(row)}`);
+      const old = row.profileRequest.at;
+      await new Promise((ok) => setTimeout(ok, 5));
+      await ask(hs, { className: A2, name: 'QD Tên mới 2' });
+      r = await decide(hs, 'approve', old);
+      check('TC-HS04', 'Biên', 'Sinh viên gửi lại khi admin đang xem bản cũ', 'approve với mốc cũ', '409, hồ sơ giữ nguyên', r.status === 409 && untouched(await full(hs)), `${r.status} ${short(r.data)}`);
+      row = await pend(hs);
+      const deny2 = [await decide(hs, 'approve', row.profileRequest.at, SV), await call('POST', `/api/users/${hs}/profile-request`, { body: { action: 'approve', at: row.profileRequest.at } }), await decide(hs, 'xoa', row.profileRequest.at), await decide('abc', 'approve', row.profileRequest.at)].map((x) => x.status).join();
+      check('TC-HS05', 'Phân quyền', 'Sinh viên / khách tự duyệt; thao tác lạ; id sai', 'POST /users/:id/profile-request', '403,401,400,400', deny2 === '403,401,400,400' && untouched(await full(hs)), deny2);
+      emitted.length = 0;
+      const dbl = (await Promise.all([decide(hs, 'approve', row.profileRequest.at), decide(hs, 'approve', row.profileRequest.at)])).map((x) => x.status).sort().join();
+      u = await full(hs);
+      const after = await tkb(hs);
+      const log = await q(`SELECT details FROM admin_audit_logs WHERE action = 'DUYỆT SỬA HỒ SƠ'`);
+      check('TC-HS06', 'Bấm trùng', 'Duyệt hai lần cùng lúc', 'approve x2', '200 + 409; hồ sơ và lịch sang lớp mới, vẫn Đã duyệt; một dòng nhật ký', dbl === '200,409' && u.cls === A2 && u.name === 'QD Tên mới 2' && u.code === 'QD0050' && u.ok && u.rq === null && after.data.map((x) => x.id).join() === String(s2) && log.length === 1 && log[0].details.includes(`${A1} → ${A2}`) && emitted.some((x) => x.event === `user_verify_status_${hs}` && x.data.request === 'approved'), `${dbl} ${short(u)} ${short(after.data)} ${short(log)}`);
+
+      // Hai người cùng xin một MSSV; MSSV đã có chủ
+      const mine2 = { name: 'QD hs2', studentCode: 'QD0060' };
+      const own = await ask(hs2, { ...mine2, studentCode: 'QD0050' });
+      await ask(hs2, mine2);
+      await ask(hs, { name: 'QD Tên mới 2', className: A2, studentCode: 'QD0060' });
+      const a1 = await decide(hs2, 'approve', (await pend(hs2)).profileRequest.at);
+      const a2 = await decide(hs, 'approve', (await pend(hs)).profileRequest.at);
+      u = await full(hs);
+      check('TC-HS07', 'Biên', 'MSSV của người khác; hai sinh viên cùng xin một MSSV', 'gửi, duyệt', 'Gửi bị chặn 409; người duyệt sau nhận 409, yêu cầu còn nguyên', own.status === 409 && a1.status === 200 && a2.status === 409 && u.code === 'QD0050' && u.rq?.status === 'pending' && (await full(hs2)).code === 'QD0060', `${own.status} ${a1.status} ${a2.status} ${short(a2.data)} ${short(u)}`);
+      r = await decide(hs, 'reject', u.rq.at);
+      u = await full(hs);
+      const prof = (await call('GET', `/api/student/profile/${hs}`, { token: tok(hs) })).data.data.user;
+      const peek = (await call('GET', `/api/student/profile/${hs}`, { token: tok(hs2) })).data.data.user;
+      check('TC-HS08', 'Đúng', 'Từ chối; sinh viên mở lại app; người khác xem hồ sơ', 'reject, GET /student/profile', 'Hồ sơ giữ nguyên, chủ hồ sơ thấy bị từ chối, người khác không thấy, hết trong hàng chờ', r.status === 200 && u.code === 'QD0050' && u.ok && prof.profile_request?.status === 'rejected' && !('profile_request' in peek) && !(await pend(hs)), `${short(prof)} ${short(peek)}`);
+      await call('DELETE', '/api/users/me/profile-request', { token: tok(hs) });
+      const cleared = (await full(hs)).rq;
+      await ask(hs2, { ...mine2, className: A2 });
+      await call('DELETE', '/api/users/me/profile-request', { token: tok(hs) });
+      const kept = (await full(hs2)).rq?.status;
+      await call('DELETE', '/api/users/me/profile-request', { token: tok(hs2) });
+      const anon = (await call('DELETE', '/api/users/me/profile-request', {})).status;
+      check('TC-HS09', 'IDOR', 'Tắt dòng báo, hủy yêu cầu của mình; khách gọi', 'DELETE /users/me/profile-request', 'Chỉ xóa của chính mình; khách 401', cleared === null && kept === 'pending' && (await full(hs2)).rq === null && anon === 401, `${short(cleared)} ${kept} ${anon}`);
+
+      // Admin tự sửa
+      const put = (id, body) => call('PUT', `/api/users/${id}`, { token: ADM, body: { name: 'QD hs2', studentCode: 'QD0060', className: A1, faculty: HT, cohort: 'K23', ...body } });
+      await ask(hs2, { ...mine2, className: A2, name: 'QD Xin' });
+      await put(hs2, { className: A2 });
+      const half = await full(hs2);
+      await put(hs2, { className: A2, name: 'QD Xin' });
+      const done = await full(hs2);
+      check('TC-HS10', 'Đúng', 'Admin tự sửa hồ sơ đang có yêu cầu', 'PUT /users/:id', 'Lưu ngay, vẫn Đã duyệt; sửa đủ những gì được xin thì yêu cầu tự hết', half.ok && half.cls === A2 && half.rq?.status === 'pending' && done.ok && done.name === 'QD Xin' && done.rq === null, `${short(half)} ${short(done)}`);
+      await ask(hs2, { ...mine2, name: 'QD Xin nữa', className: A2 });
+      const rev = await put(hs2, { studentCode: '', className: A2 });
+      const gone = await full(hs2);
+      const again = await ask(hs2, { name: 'QD Khai lại', studentCode: 'QD0061', className: A2 });
+      const redo = await full(hs2);
+      check('TC-HS11', 'Đúng', 'Admin thu hồi MSSV, sinh viên khai lại', 'PUT studentCode rỗng, POST /users/sync', 'Về Chờ duyệt, bỏ yêu cầu cũ; khai lại thì lưu thẳng và chờ duyệt', rev.status === 200 && !gone.ok && gone.st === 'pending' && gone.code === null && gone.rq === null && again.data.requested === undefined && redo.code === 'QD0061' && redo.st === 'pending' && redo.rq === null, `${short(rev.data)} ${short(gone)} ${short(redo)}`);
+      await ask(hs, { name: '<img src=x onerror=alert(1)>QD X', className: 'L'.repeat(200), cohort: 'K23' });
+      const dirty = (await full(hs)).rq.changes;
+      const linked = await ask(hs, { name: 'QD Qua link', studentCode: 'QD0050', className: A2 }, '/api/student/link');
+      check('TC-HS12', 'Bảo mật', 'Nội dung yêu cầu có thẻ HTML, lớp 200 ký tự; đường cũ /student/link', 'POST /users/sync, /student/link', 'Bỏ thẻ, cắt 50 ký tự; đường cũ cũng chỉ ghi yêu cầu', dirty.name === 'QD X' && dirty.className.length === 50 && linked.status === 200 && (await full(hs)).name === 'QD Tên mới 2' && (await full(hs)).rq.changes.name === 'QD Qua link', `${short(dirty)} ${short(linked.data)}`);
     } finally {
       app.set('io', oldIo);
       googleAuth.verify = oldVerify;

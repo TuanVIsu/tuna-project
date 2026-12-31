@@ -2,7 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { notifyProfile, notifyApproved } = require('../sockets/chat.socket'); // [CHAT-PRIV3] báo duyệt hồ sơ đúng người
+const { notifyProfile, notifyApproved, notifyAdmins } = require('../sockets/chat.socket'); // [CHAT-PRIV3] báo duyệt hồ sơ đúng người
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
@@ -13,6 +13,7 @@ const { resolveClassInfo, normalizeCohort, cohortKey, splitCohorts } = require('
 const multer = require('multer');
 const xlsx = require('xlsx');
 const { NEVER_LOGGED_IN_SQL, rowsToText, knownClasses, planImport, saveImport } = require('../utils/studentImport'); // [DS1]
+const { isApproved, diffProfile, saveRequest, decideRequest } = require('../utils/profileRequest'); // [HS1]
 
 const listUpload = multer({
   storage: multer.memoryStorage(),
@@ -120,16 +121,18 @@ router.get('/pending', requireAdmin, async (req, res) => {
         COALESCE(u.verification_status, 'pending') AS "verificationStatus",
         TO_CHAR(u.created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt",
         COALESCE(u.current_streak, 0) AS "currentStreak",
-        COALESCE(u.longest_streak, 0) AS "longestStreak"
+        COALESCE(u.longest_streak, 0) AS "longestStreak",
+        CASE WHEN u.profile_request->>'status' = 'pending' THEN u.profile_request END AS "profileRequest"
        FROM users u
-       WHERE (u.verification_status = 'pending' OR u.verification_status = 'rejected' OR u.is_verified = FALSE) 
+       WHERE (u.verification_status = 'pending' OR u.verification_status = 'rejected' OR u.is_verified = FALSE
+              OR u.profile_request->>'status' = 'pending')
          AND u.role = 'student'
-       ORDER BY u.created_at DESC`
+       ORDER BY COALESCE((u.profile_request->>'at')::timestamptz, u.created_at) DESC`
     );
     // [SC2][CL1] Lớp thuộc ngành/khóa nào theo CTĐT + lịch trường -> Admin đối chiếu trước khi duyệt
     const cache = new Map();
     for (const r of rows) {
-      const key = String(r.className || '').trim().toUpperCase();
+      const key = String(r.profileRequest?.changes.className || r.className || '').trim().toUpperCase(); // [HS1] đối chiếu lớp SV xin chuyển tới
       if (!cache.has(key)) cache.set(key, await resolveClassInfo(key));
       const info = cache.get(key);
       r.classKnown = info.known;
@@ -213,7 +216,8 @@ router.post('/verify', requireAdmin, async (req, res) => {
     const result = await pool.query(
       `UPDATE users 
        SET is_verified = $1, 
-           verification_status = $2 
+           verification_status = $2,
+           profile_request = NULL
        WHERE id = $3 AND role = 'student'
        RETURNING id, name, student_code AS "studentCode", class_name AS "className", is_verified AS "isVerified", verification_status AS "verificationStatus"`,
       [isApprove, newStatus, userId]
@@ -237,6 +241,27 @@ router.post('/verify', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('Lỗi users.routes:', err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
+  }
+});
+
+// [HS1] DUYỆT / TỪ CHỐI YÊU CẦU SỬA HỒ SƠ của sinh viên đã duyệt. body: { action: 'approve' | 'reject', at }
+router.post('/:id/profile-request', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const { action, at } = req.body || {};
+  if (!Number.isInteger(id) || id <= 0 || !['approve', 'reject'].includes(action)) {
+    return res.status(400).json({ success: false, message: 'Yêu cầu không hợp lệ!' });
+  }
+  try {
+    const done = await decideRequest(id, action, at);
+    const approved = action === 'approve';
+    const io = req.app.get('io');
+    if (io) await notifyProfile(io, id, { status: 'approved', isVerified: true, studentCode: done.studentCode, request: approved ? 'approved' : 'rejected' });
+    await logAdmin(req, approved ? 'DUYỆT SỬA HỒ SƠ' : 'TỪ CHỐI SỬA HỒ SƠ', `${done.name || 'Sinh viên'} (#${id})`, done.summary);
+    res.json({ success: true, message: approved ? 'Đã duyệt, hồ sơ sinh viên đã đổi.' : 'Đã từ chối, hồ sơ sinh viên giữ nguyên.' });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message });
+    console.error('Lỗi /users/:id/profile-request:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 
@@ -286,7 +311,8 @@ router.post('/import', requireAdmin, async (req, res) => {
   }
 });
 
-// 4. ADMIN CHỈNH SỬA HỒ SƠ SINH VIÊN (LUÔN ĐƯA VỀ PENDING)
+// 4. ADMIN CHỈNH SỬA HỒ SƠ SINH VIÊN
+// [HS1] Lưu là có hiệu lực ngay, giữ nguyên trạng thái duyệt. Riêng khi admin xóa MSSV (thu hồi) thì về Chờ duyệt để SV khai lại.
 router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { name, studentCode, className, totalCredits, faculty, cohort } = req.body;
@@ -313,16 +339,17 @@ router.put('/:id', requireAdmin, async (req, res) => {
     const result = await pool.query(
       `UPDATE users 
        SET name = $1, 
-           student_code = $2, 
+           student_code = $2::text, 
            class_name = $3, 
            total_credits = $4, 
            faculty = $5,
            cohort = $7,
-           is_verified = FALSE,
-           verification_status = 'pending'
- WHERE id = $6 AND role = 'student'
+           is_verified = CASE WHEN student_code IS NOT NULL AND $2::text IS NULL THEN FALSE ELSE is_verified END,
+           verification_status = CASE WHEN student_code IS NOT NULL AND $2::text IS NULL THEN 'pending' ELSE verification_status END,
+           profile_request = CASE WHEN student_code IS NOT NULL AND $2::text IS NULL THEN NULL ELSE profile_request END
+       WHERE id = $6 AND role = 'student'
        RETURNING id, name, student_code AS "studentCode", class_name AS "className", faculty, cohort,
-                 is_verified AS "isVerified", verification_status AS "verificationStatus"`,
+                 is_verified AS "isVerified", verification_status AS "verificationStatus", profile_request AS "profileRequest"`,
       [cleanName, cleanCode, cleanClass, Number(totalCredits) || 0, faculty || null, id, cleanCohort]
     );
 
@@ -330,15 +357,24 @@ router.put('/:id', requireAdmin, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng' });
     }
 
+    const saved = result.rows[0];
+    // Admin đã tự sửa đúng những gì SV xin thì yêu cầu coi như xong
+    const { profileRequest: request, ...data } = saved;
+    const asked = request?.status === 'pending' ? request : null;
+    if (asked && !diffProfile({ name: saved.name, student_code: saved.studentCode, class_name: saved.className, faculty: saved.faculty, cohort: saved.cohort }, asked.changes)) {
+      await pool.query(`UPDATE users SET profile_request = NULL WHERE id = $1 AND profile_request->>'at' = $2`, [saved.id, asked.at]);
+    }
+
+    const revoked = !cleanCode && saved.verificationStatus === 'pending';
     const io = req.app.get('io');
-    if (io) await notifyProfile(io, id, { status: 'pending', isVerified: false, studentCode: cleanCode });
-    await logAdmin(req, 'SỬA HỒ SƠ SINH VIÊN', `${result.rows[0].name || 'Sinh viên'} (#${result.rows[0].id})`,
-      `MSSV: ${cleanCode || '—'} | Lớp: ${cleanClass || '—'} | Về Chờ duyệt`);
+    if (io) await notifyProfile(io, id, { status: saved.verificationStatus, isVerified: saved.isVerified, studentCode: cleanCode, ...(!revoked && { request: 'edited' }) });
+    await logAdmin(req, 'SỬA HỒ SƠ SINH VIÊN', `${saved.name || 'Sinh viên'} (#${saved.id})`,
+      `MSSV: ${cleanCode || '—'} | Lớp: ${cleanClass || '—'}${revoked ? ' | Về Chờ duyệt' : ''}`);
 
     res.json({ 
       success: true, 
-      message: 'Đã cập nhật hồ sơ sinh viên! Hồ sơ đã được chuyển về trạng thái Chờ duyệt.', 
-      data: result.rows[0] 
+      message: revoked ? 'Đã lưu. Sinh viên chưa có MSSV nên về Chờ duyệt.' : 'Đã lưu hồ sơ sinh viên.', 
+      data,
     });
   } catch (error) {
     console.error('Lỗi users.routes:', error);
@@ -365,6 +401,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
 });
 
 // 6. ĐỒNG BỘ HỒ SƠ TỪ APP SINH VIÊN
+// [HS1] Hồ sơ chưa duyệt: lưu thẳng rồi chờ duyệt. Hồ sơ đã duyệt: chỉ ghi yêu cầu sửa, hồ sơ và lịch lớp giữ nguyên tới khi Admin duyệt.
 router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   try {
     const { name, studentCode, className, faculty, cohort } = req.body;
@@ -410,6 +447,26 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
       });
     }
 
+    if (isApproved(existingUser)) {
+      const saved = await saveRequest(existingUser, {
+        name: cleanName, studentCode: cleanCode, className: cleanClass, faculty: cleanText(faculty, 100), cohort: cleanCohort,
+      });
+      if (!saved) return res.status(409).json({ success: false, message: 'Hồ sơ vừa được thay đổi, vui lòng tải lại rồi thử lại!' });
+      const io = req.app.get('io');
+      if (io && (saved.profile_request || existingUser.profile_request)) await notifyAdmins(io);
+      return res.json({
+        success: true,
+        requested: !!saved.profile_request,
+        message: saved.profile_request ? 'Đã gửi yêu cầu sửa hồ sơ, chờ Admin duyệt.' : 'Hồ sơ không có gì thay đổi.',
+        user: {
+          id: saved.id, name: saved.name, email: saved.email, role: saved.role,
+          student_code: saved.student_code, studentCode: saved.student_code, class_name: saved.class_name, className: saved.class_name,
+          faculty: saved.faculty, cohort: saved.cohort, is_verified: true, isVerified: true,
+          verification_status: 'approved', verificationStatus: 'approved', profile_request: saved.profile_request,
+        },
+      });
+    }
+
     const updateRes = await pool.query(
       `UPDATE users 
        SET name = $1, 
@@ -418,7 +475,8 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
            faculty = $4,
            cohort = $6,
            is_verified = FALSE,
-           verification_status = 'pending'
+           verification_status = 'pending',
+           profile_request = NULL
        WHERE id = $5
        RETURNING id, name, email, student_code AS "studentCode", class_name AS "className", faculty, cohort,
                  avatar, avatar_version AS "avatarVersion", role, is_verified AS "isVerified", verification_status AS "verificationStatus"`,
@@ -437,6 +495,19 @@ router.post(['/student/link', '/sync'], requireUser, async (req, res) => {
   } catch (err) {
     console.error("Lỗi /api/users/sync:", err);
     return res.status(errorStatus(err)).json({ success: false, message: publicError(err, 'Lỗi máy chủ, vui lòng thử lại!') });
+  }
+});
+
+// [HS1] Sinh viên hủy yêu cầu đang chờ, hoặc tắt dòng báo bị từ chối
+router.delete('/me/profile-request', requireUser, async (req, res) => {
+  try {
+    const { rowCount } = await pool.query(
+      `UPDATE users SET profile_request = NULL WHERE id = $1 AND role = 'student' AND profile_request IS NOT NULL`, [getAuthUserId(req)]);
+    if (rowCount) await notifyAdmins(req.app.get('io'));
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Lỗi /users/me/profile-request:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

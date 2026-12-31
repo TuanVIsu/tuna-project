@@ -9,6 +9,7 @@ const { buildFacts, currentSubjects, subjectKey } = require('../rules/facts');
 const { LOW_ACCURACY, MIN_ATTEMPTS } = require('../rules/studyRules');
 const { isStudying, isRelevant } = require('../utils/subjectScope'); // [APP1]
 const { run: runRules } = require('../rules/engine');
+const { isApproved, saveRequest } = require('../utils/profileRequest'); // [HS1]
 
 // 1. LIÊN KẾT & CẬP NHẬT HỒ SƠ SINH VIÊN
 router.post('/link', requireUser, async (req, res) => {
@@ -31,6 +32,19 @@ router.post('/link', requireUser, async (req, res) => {
     );
     if (conflict.rows.length > 0) {
       return res.status(409).json({ success: false, message: `MSSV ${cleanStudentCode} đã được đăng ký bởi tài khoản khác!` });
+    }
+
+    // [HS1] Hồ sơ đã duyệt: chỉ ghi yêu cầu sửa, giống /users/sync
+    const current = (await pool.query(`SELECT * FROM users WHERE id = $1 AND role = 'student'`, [authId])).rows[0];
+    if (isApproved(current)) {
+      const saved = await saveRequest(current, { name: cleanName, studentCode: cleanStudentCode, className, faculty });
+      if (!saved) return res.status(409).json({ success: false, message: 'Hồ sơ vừa được thay đổi, vui lòng tải lại rồi thử lại!' });
+      const { id, name: n, student_code, class_name, faculty: f, is_verified, verification_status, profile_request } = saved;
+      return res.json({
+        success: true,
+        message: profile_request ? 'Đã gửi yêu cầu sửa hồ sơ, chờ Admin duyệt.' : 'Hồ sơ không có gì thay đổi.',
+        data: { id, name: n, student_code, class_name, faculty: f, is_verified, verification_status, profile_request },
+      });
     }
 
     const updateRes = await pool.query(
@@ -82,7 +96,7 @@ router.get('/profile/:userId', requireUser, async (req, res) => {
     const cleanId = String(userId).trim();
 
     const userRes = await pool.query(
-      `SELECT id, name, email, student_code, class_name, cohort, faculty, role, is_verified, verification_status, avatar_version,
+      `SELECT id, name, email, student_code, class_name, cohort, faculty, role, is_verified, verification_status, profile_request, avatar_version,
               COALESCE(current_streak, 0) AS current_streak,
               COALESCE(xp_points, 0) AS xp_points
        FROM users 

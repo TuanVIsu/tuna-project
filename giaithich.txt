@@ -1045,3 +1045,11 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Video: GET /library trả một danh sách chung `all`, còn tab Tài liệu vẫn đọc `videos` của bản cũ nên luôn rỗng và không báo lỗi. Sửa ở web để không phải đổi máy chủ.
   - Ngành: Trang chủ lấy ngành từ khảo sát, chưa khảo sát thì rơi về "Hệ Thống Thông Tin", năm 4. Ngành trong hồ sơ do trường xác nhận nên được ưu tiên; chưa biết năm, kỳ thì không lọc theo hai mục đó thay vì đoán.
   - Tải về: file nằm trên ổ đĩa Render nên có thể mất khi máy chủ khởi động lại. Trước đây lỗi tải bị bỏ qua và vẫn báo "Đã lưu". Nay báo rõ và không lưu. Muốn hết mất file phải chuyển sang nơi lưu trữ khác (chưa làm).
+[01/01/2027] HS1 — Vì sao sinh viên đã duyệt chỉ được gửi yêu cầu sửa, không sửa thẳng?
+  - Danh sách admin nhập đã có MSSV và lớp đúng, nên đó là dữ liệu gốc. Trước đây sinh viên bấm Lưu là ghi đè ngay, hồ sơ về Chờ duyệt và mất lịch lớp trong lúc chờ, kể cả khi không đổi gì; admin cũng không còn thấy thông tin cũ để so sánh.
+  - Yêu cầu lưu ở một cột JSONB của bảng users thay vì bảng riêng: mỗi sinh viên chỉ có một yêu cầu, cột tự theo phân quyền theo trường của bảng users và không cần chạy SQL tay.
+  - Chỉ lưu những trường khác hồ sơ. Nhờ vậy khi duyệt không ghi đè trường admin đã sửa trong lúc chờ.
+  - Lúc duyệt phải gửi kèm mốc thời gian của yêu cầu đang xem. Sinh viên vừa gửi lại thì mốc khác, máy chủ từ chối để admin không duyệt nhầm nội dung chưa đọc. Khóa dòng nên bấm hai lần chỉ tính một lần.
+  - MSSV kiểm tra trùng cả lúc gửi và lúc duyệt, vì hai sinh viên có thể cùng xin một MSSV trong lúc chờ.
+  - Bị từ chối thì giữ lại yêu cầu với trạng thái rejected tới khi sinh viên bấm Đã hiểu, để người không mở app lúc đó vẫn biết kết quả.
+  - Admin tự sửa thì không cần duyệt lại chính mình. Ngoại lệ là xóa MSSV: hồ sơ đã duyệt bắt buộc có MSSV do sinh viên khai lại, nên về Chờ duyệt.

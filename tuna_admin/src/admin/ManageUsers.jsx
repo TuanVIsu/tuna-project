@@ -21,6 +21,9 @@ const removeVietnameseTones = (str) => {
     .trim();
 };
 
+// [HS1] Trường sinh viên đã duyệt có thể xin sửa
+const REQUEST_FIELDS = [["name", "Họ tên"], ["studentCode", "MSSV"], ["className", "Lớp"], ["faculty", "Ngành"], ["cohort", "Khóa"]];
+
 export const ManageUsers = () => {
   // Thông báo dạng toast (thay cho window.alert chặn màn hình)
   const { toast, showToast, hideToast } = useAdminToast();
@@ -299,7 +302,7 @@ const parsedNL = useMemo(() => {
           if (!uFaculty.includes(targetFac)) return false;
         }
 
-        if (parsedNL.status === "pending" && (u.verificationStatus !== "pending" && u.isVerified)) return false;
+        if (parsedNL.status === "pending" && !u.profileRequest && (u.verificationStatus !== "pending" && u.isVerified)) return false;
         if (parsedNL.status === "approved" && u.verificationStatus !== "approved" && !u.isVerified) return false;
         if (parsedNL.status === "rejected" && u.verificationStatus !== "rejected") return false;
 
@@ -322,8 +325,9 @@ const parsedNL = useMemo(() => {
   }, [activeTab, pendingUsers, users, parsedNL, selectedMajor, selectedCohort, searchCode]);
 
   // [SC2][CL1] Đối chiếu lớp SV khai với dữ liệu CTĐT + lịch trường (lớp quyết định ngành/khóa, ngành SV khai chỉ để hiển thị)
-  const classWarnings = (u) => {
-    if (!u) return [];
+  const classWarnings = (row) => {
+    if (!row) return [];
+    const u = { ...row, ...row.profileRequest?.changes }; // [HS1] xin sửa hồ sơ thì xét hồ sơ sau khi sửa
     const list = [];
     if (!u.cohort) list.push("SV chưa chọn khóa");
     if (!u.className) return list;
@@ -370,6 +374,21 @@ const parsedNL = useMemo(() => {
       showToast("Lỗi kết nối máy chủ");
     }
   };
+
+  // [HS1] Duyệt / từ chối yêu cầu sửa hồ sơ của sinh viên đã vào lớp
+  const handleRequest = (u, action) => runBusy("handleVerify", async () => {
+    setActiveMenuData(null);
+    if (action === "approve") {
+      const warns = classWarnings(u);
+      if (warns.length && !window.confirm(`${warns.join("\n")}\n\nVẫn duyệt?`)) return;
+    }
+    const d = await safeFetchUsersApi(`/${u.id}/profile-request`, {
+      method: "POST",
+      body: JSON.stringify({ action, at: u.profileRequest.at }),
+    });
+    showToast(d.message || "Lỗi kết nối máy chủ");
+    await Promise.all([fetchPendingUsers(), fetchUsers()]);
+  });
 
   const handleDeleteUser = (...args) => runBusy("handleDeleteUser", () => handleDeleteUserImpl(...args));
 
@@ -423,8 +442,7 @@ const parsedNL = useMemo(() => {
       if (d.success) {
         setEditingUser(null);
         await Promise.all([fetchUsers(), fetchPendingUsers()]);
-        showToast(d.message || "Đã cập nhật hồ sơ! Sinh viên đã được chuyển về tab Chờ duyệt.");
-        setActiveTab("pending");
+        showToast(d.message || "Đã lưu hồ sơ sinh viên.");
       } else {
         showToast(d.message || d.error || "Cập nhật thất bại!");
       }
@@ -547,7 +565,7 @@ const parsedNL = useMemo(() => {
                 <tr>
                   <td colSpan={4} className="text-center py-5 text-muted">
                     <i className="bi bi-people fs-2 d-block text-secondary opacity-50 mb-1" aria-hidden="true"></i>
-                    {activeTab === "pending" ? "Không có sinh viên nào đang chờ duyệt vào lớp." : "Không tìm thấy sinh viên nào phù hợp."}
+                    {activeTab === "pending" ? "Không có hồ sơ nào đang chờ duyệt." : "Không tìm thấy sinh viên nào phù hợp."}
                   </td>
                 </tr>
               ) : (
@@ -570,6 +588,19 @@ const parsedNL = useMemo(() => {
                     <td className="td-full">
                       {u.className || "Chưa có lớp"}{u.cohort ? `, ${cohortLabel(u.cohort)}` : ""}
                       <span className="cell-sub">{u.faculty || "Hệ Thống Thông Tin"}</span>
+                      {activeTab === "pending" && u.profileRequest && (
+                        <span className="d-block mt-1 p-2 rounded-3" style={{ background: "#fffbeb", border: "1px solid #fde68a", fontSize: "13px", maxWidth: "360px" }}>
+                          <span className="d-block fw-bold" style={{ color: "#92400e" }}>Xin sửa hồ sơ</span>
+                          {REQUEST_FIELDS.filter(([key]) => u.profileRequest.changes[key]).map(([key, label]) => {
+                            const show = (v) => (key === "cohort" && v ? cohortLabel(v) : v || "chưa có");
+                            return (
+                              <span key={key} className="d-block" style={{ overflowWrap: "anywhere" }}>
+                                {label}: {show(u[key])} <span aria-label="đổi thành">→</span> <b>{show(u.profileRequest.changes[key])}</b>
+                              </span>
+                            );
+                          })}
+                        </span>
+                      )}
                       {activeTab === "pending" && classWarnings(u).map((w, i) => (
                         <span key={i} className="d-block fw-semibold text-danger" style={{ fontSize: "13px", maxWidth: "360px" }}>
                           <i className="bi bi-exclamation-triangle-fill me-1.5" aria-hidden="true"></i>{w}
@@ -577,7 +608,11 @@ const parsedNL = useMemo(() => {
                       ))}
                     </td>
                     <td>
-                      {u.neverLoggedIn ? (
+                      {activeTab === "pending" && u.profileRequest ? (
+                        <span className="badge rounded-pill px-2.5 py-1 fw-bold" style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", fontSize: "12px" }}>
+                          Xin sửa
+                        </span>
+                      ) : u.neverLoggedIn ? (
                         <span className="badge rounded-pill px-2.5 py-1 fw-bold" style={{ background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontSize: "12px" }}>
                           Chưa đăng nhập
                         </span>
@@ -596,11 +631,21 @@ const parsedNL = useMemo(() => {
                       )}
                     </td>
                     <td className={`td-act ${activeTab === "pending" ? "td-act-row" : ""}`}>
+                      {activeTab === "pending" && u.profileRequest && (
+                        <button
+                          type="button"
+                          onClick={() => handleRequest(u, "reject")}
+                          disabled={isBusy("handleVerify")}
+                          className="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold me-2"
+                        >
+                          Từ chối
+                        </button>
+                      )}
                       {activeTab === "pending" && (
                         <button
                           type="button"
-                          onClick={() => handleVerify(u.id, "approve")}
-                          disabled={isBusy("handleVerify") || !u.studentCode}
+                          onClick={() => (u.profileRequest ? handleRequest(u, "approve") : handleVerify(u.id, "approve"))}
+                          disabled={isBusy("handleVerify") || (!u.profileRequest && !u.studentCode)}
                           className="btn btn-sm btn-success rounded-pill px-3 fw-bold me-2"
                         >
                           Duyệt
@@ -752,11 +797,6 @@ const parsedNL = useMemo(() => {
 
               <form onSubmit={handleSaveEdit}>
                 <div className="modal-body px-4 py-3 d-flex flex-column gap-2.5">
-                  <div className="alert alert-warning py-1.5 px-2.5 small mb-1 border-warning-subtle text-dark" style={{ fontSize: "12px" }}>
-                    <i className="bi bi-info-circle-fill me-1 text-warning"></i>
-                    Sau khi lưu, sinh viên trở lại hàng <b>Chờ duyệt</b>.
-                  </div>
-
                   <div>
                     <label className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Họ và tên *</label>
                     <input type="text" required value={editFormData.name} onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })} className="form-control form-control-sm rounded-3 shadow-none fw-bold" />

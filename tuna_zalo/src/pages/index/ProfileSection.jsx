@@ -16,8 +16,13 @@ import { dropClassSchedules, syncStudentSchedules } from "../../components/Sched
 import { resetTodayFocus } from "../../services/dailyProgress";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
+// [HS1] Trường trong yêu cầu sửa hồ sơ: [khóa, nhãn, cột của hồ sơ hiện tại]
+const REQUEST_FIELDS = [["name", "Họ tên", "name"], ["studentCode", "MSSV", "student_code"], ["className", "Lớp", "class_name"], ["faculty", "Ngành", "faculty"], ["cohort", "Khóa", "cohort"]];
+
 export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavigate }) => {
   const [user, setUser] = useState(() => initialUser || getCurrentUser());
+  const request = user?.profile_request || null; // [HS1] { status: pending | rejected, at, changes }
+  const pendingRequest = request?.status === "pending" ? request : null;
 
   // [A2] Báo thông tin mới (ảnh, tên, trạng thái duyệt…) lên index để Header cập nhật ngay
   const onUserUpdatedRef = useRef(onUserUpdated);
@@ -242,6 +247,7 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavi
               isVerified: serverUser.is_verified ?? serverUser.isVerified ?? false,
               verification_status: serverUser.verification_status || serverUser.verificationStatus || "pending",
               verificationStatus: serverUser.verification_status || serverUser.verificationStatus || "pending",
+              ...("class_name" in serverUser && { className: serverUser.class_name, studentCode: serverUser.student_code }), // [HS1] admin vừa đổi lớp, MSSV
               // [A2] phiên bản ảnh tự tải lên (null = chưa đổi ảnh)
               avatar_version: serverUser.avatar_version ?? null,
               avatarVersion: serverUser.avatar_version ?? null,
@@ -288,6 +294,9 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavi
     } catch (err) {}
   }, [myUserId, getAuthHeaders, user?.student_code]);
 
+  const fetchProfileRef = useRef(fetchProfileAndStats);
+  fetchProfileRef.current = fetchProfileAndStats;
+
   useEffect(() => {
     fetchFaculties();
     fetchProfileAndStats();
@@ -332,6 +341,19 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavi
     });
 
     socket.on(`user_verify_status_${listenId}`, (data) => {
+      // [HS1] Hồ sơ đã duyệt vừa được sửa, hoặc yêu cầu sửa vừa có kết quả: tải lại hồ sơ, lịch theo lớp mới
+      if (data.request) {
+        fetchProfileRef.current();
+        syncStudentSchedules().catch(() => {});
+        if (data.request !== "rejected") resetTodayFocus();
+        showToast(
+          data.request === "approved" ? "Yêu cầu sửa hồ sơ đã được duyệt."
+            : data.request === "rejected" ? "Yêu cầu sửa hồ sơ bị từ chối. Hồ sơ giữ nguyên."
+            : "Admin vừa cập nhật hồ sơ của bạn.",
+          data.request === "rejected" ? "warning" : "success"
+        );
+        return;
+      }
       setUser((prev) => {
         const isApproved = data.status === 'approved';
         const updated = { 
@@ -388,13 +410,36 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavi
       return;
     }
     setProfileErrors({});
-    setNameInput(user.name || "");
-    setStudentCodeInput(user.student_code || user.studentCode || "");
-    setClassNameInput(user.class_name || user.className || "");
-    setFacultyInput(user.faculty || "");
-    setCohortInput(user.cohort || "");
+    // [HS1] Đang có yêu cầu chờ duyệt thì mở lại đúng nội dung đã gửi để sửa tiếp
+    const asked = pendingRequest?.changes || {};
+    setNameInput(asked.name || user.name || "");
+    setStudentCodeInput(asked.studentCode || user.student_code || user.studentCode || "");
+    setClassNameInput(asked.className || user.class_name || user.className || "");
+    setFacultyInput(asked.faculty || user.faculty || "");
+    setCohortInput(asked.cohort || user.cohort || "");
     setFacultySearch("");
     setShowEditModal(true);
+  };
+
+  const saveUser = (next) => {
+    setUser(next);
+    ["user", "user_info", "tuna_current_user"].forEach((k) => localStorage.setItem(k, JSON.stringify(next)));
+  };
+
+  // [HS1] Hủy yêu cầu đang chờ, hoặc tắt dòng báo bị từ chối
+  const handleClearRequest = async () => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    try {
+      const res = await fetch(`${API_BASE}/users/me/profile-request`, { method: "DELETE", headers: getAuthHeaders() });
+      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+      saveUser({ ...user, profile_request: null });
+      if (pendingRequest) showToast("Đã hủy yêu cầu sửa hồ sơ.", "success");
+    } catch (err) {
+      showToast(friendlyError(err), "error");
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
 // src/pages/index/ProfileSection.jsx
@@ -445,7 +490,12 @@ const handleSaveProfile = async (e) => {
       throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
     }
 
-    if (res.ok && data.success) {
+    if (res.ok && data.success && data.requested !== undefined) {
+      // [HS1] Hồ sơ đã duyệt: server chỉ ghi yêu cầu, hồ sơ và lịch lớp giữ nguyên
+      saveUser({ ...user, ...data.user });
+      showToast(data.message, data.requested ? "success" : "info");
+      setShowEditModal(false);
+    } else if (res.ok && data.success) {
       showToast("Đã gửi hồ sơ, vui lòng chờ Admin duyệt vào lớp!", "warning");
       dropClassSchedules(); // [SC1] Hồ sơ về "Chờ duyệt": không còn hiện lịch của lớp cũ, vẫn giữ lịch tự thêm
       resetTodayFocus(); // [SC3] bỏ môn trọng tâm đã chọn theo lớp cũ
@@ -467,10 +517,7 @@ const handleSaveProfile = async (e) => {
         verificationStatus: "pending",
       };
 
-      setUser(updatedUser);
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      localStorage.setItem("user_info", JSON.stringify(updatedUser));
-      localStorage.setItem("tuna_current_user", JSON.stringify(updatedUser));
+      saveUser(updatedUser);
       
       if (serverUser?.id) {
         localStorage.setItem("tuna_user_id", String(serverUser.id));
@@ -642,6 +689,27 @@ const handleSaveProfile = async (e) => {
           </div>
         </div>
 
+        {/* [HS1] Yêu cầu sửa hồ sơ đang chờ hoặc vừa bị từ chối */}
+        {request && (
+          <div className={`rounded-2xl border px-3 py-2.5 flex flex-col gap-1 ${pendingRequest ? "bg-amber-50 border-amber-200" : "bg-rose-50 border-rose-200"}`} role="status">
+            <span className={`text-[14px] font-bold ${pendingRequest ? "text-amber-900" : "text-rose-800"}`}>
+              {pendingRequest ? "Đang chờ duyệt yêu cầu sửa" : "Yêu cầu sửa bị từ chối, hồ sơ giữ nguyên"}
+            </span>
+            {REQUEST_FIELDS.filter(([key]) => request.changes?.[key]).map(([key, label, column]) => {
+              const show = (v) => (key === "cohort" && v ? cohortLabel(v) : v || "chưa có");
+              return (
+                <span key={key} className="text-[13px] text-slate-700 wrap-name">
+                  {label}: {show(user[column])} <span aria-label="đổi thành">→</span> <b className="text-slate-900">{show(request.changes[key])}</b>
+                </span>
+              );
+            })}
+            <button type="button" onClick={handleClearRequest} disabled={isUpdating}
+              className="press self-start min-h-[40px] px-0 border-0 bg-transparent text-[13px] font-bold text-[#0045ce] underline">
+              {pendingRequest ? "Hủy yêu cầu" : "Đã hiểu"}
+            </button>
+          </div>
+        )}
+
         {/* 3 Ô Thống kê */}
         <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 text-center">
           <div className="bg-slate-50 px-1 py-2.5 min-[360px]:px-2.5 rounded-2xl border border-slate-100"><span className="text-[12px] text-slate-500 font-bold block whitespace-nowrap">Chuỗi học</span><span className="text-xs font-black text-slate-900">🔥 {stats.streak} ngày</span></div>
@@ -675,11 +743,12 @@ const handleSaveProfile = async (e) => {
         <div className="fixed inset-0 flex items-center justify-center p-3 z-50 animate-fade-in" style={{ backgroundColor: "rgba(15, 23, 42, 0.65)", backdropFilter: "blur(4px)" }}>
           <div className="sheet-enter bg-white p-[20px] rounded-3xl shadow-2xl w-full border border-slate-200 overflow-y-auto" style={{ maxWidth: "400px", maxHeight: "calc(100dvh - 24px)" }}>
             <div className="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
-              <h6 className="font-bold text-slate-900 mb-0 text-sm">Sửa hồ sơ</h6>
+              <h6 className="font-bold text-slate-900 mb-0 text-sm">{isApproved ? "Yêu cầu sửa hồ sơ" : "Sửa hồ sơ"}</h6>
               <button type="button" onClick={() => setShowEditModal(false)} aria-label="Đóng" className="tap-target w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center border-0"><i className="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
 
             <form noValidate onSubmit={handleSaveProfile} className="flex flex-col gap-3">
+              {isApproved && <p className="text-[13px] text-slate-600 m-0">Admin duyệt xong thì hồ sơ mới đổi. Trong lúc chờ, bạn vẫn xem lịch lớp như cũ.</p>}
               <div>
                 <label htmlFor="pf-name" className="text-slate-600 text-xs font-bold mb-1 block">Họ và tên</label>
                 <input id="pf-name" type="text" autoComplete="name" placeholder="Nguyễn Văn A" value={nameInput} aria-invalid={!!profileErrors.name}
@@ -772,7 +841,7 @@ const handleSaveProfile = async (e) => {
               )}
               <div className="flex gap-2 mt-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowEditModal(false)} className="press flex-1 h-11 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold bg-slate-50">Hủy</button>
-                <button type="submit" disabled={isUpdating} className="press flex-1 h-11 rounded-xl border-0 text-white text-sm font-bold bg-[#0045ce] shadow-xs flex items-center justify-center gap-2">{isUpdating && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}{isUpdating ? "Đang lưu…" : "Lưu hồ sơ"}</button>
+                <button type="submit" disabled={isUpdating} className="press flex-1 h-11 rounded-xl border-0 text-white text-sm font-bold bg-[#0045ce] shadow-xs flex items-center justify-center gap-2">{isUpdating && <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>}{isApproved ? (isUpdating ? "Đang gửi…" : "Gửi yêu cầu") : isUpdating ? "Đang lưu…" : "Lưu hồ sơ"}</button>
               </div>
             </form>
           </div>

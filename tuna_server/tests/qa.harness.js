@@ -216,8 +216,8 @@ async function run() {
     const keepD = (await q(`SELECT verification_status, is_verified FROM users WHERE id=$1`, [lgD]))[0];
     check('TC-LG05', 'Đúng', '/student/link gửi lại đúng thông tin cũ', 'không đổi gì', '200, vẫn Đã duyệt', r.status === 200 && keepD.verification_status === 'approved' && keepD.is_verified === true, r.status + ' ' + short(r.data) + ' ' + short(keepD));
     r = await call('POST', '/api/student/link', { token: LGD, body: { name: 'QA Đổi Tên', studentCode: 'QALG001', faculty: 'QA Ngành LG' } });
-    const chgD = (await q(`SELECT name, verification_status, is_verified FROM users WHERE id=$1`, [lgD]))[0];
-    check('TC-LG06', 'Bảo mật', '/student/link đổi họ tên tài khoản đã duyệt', 'name=QA Đổi Tên', '200, hồ sơ về Chờ duyệt', r.status === 200 && chgD.verification_status === 'pending' && chgD.is_verified === false, short(chgD));
+    const chgD = (await q(`SELECT name, verification_status, is_verified, profile_request FROM users WHERE id=$1`, [lgD]))[0];
+    check('TC-LG06', 'Bảo mật', '/student/link đổi họ tên tài khoản đã duyệt', 'name=QA Đổi Tên', '200, hồ sơ giữ nguyên, chỉ ghi yêu cầu sửa (HS1)', r.status === 200 && chgD.verification_status === 'approved' && chgD.name === 'QA Đã Duyệt' && chgD.profile_request?.changes?.name === 'QA Đổi Tên', short(chgD));
     await q(`DELETE FROM users WHERE id=$1`, [lgD]);
   } finally {
     googleAuth.verify = realVerify;
@@ -965,7 +965,7 @@ async function run() {
   r = await call('GET', '/api/users/profile-options', { token: KH });
   check('TC-KH05', 'Đúng', 'Danh mục ngành/khóa cho form hồ sơ lấy từ CSDL', 'GET /users/profile-options', 'Có "QA Ngành KH" (khóa K24, K23), không có ngành đã khóa', r.status === 200 && r.data.majors.includes('QA Ngành KH') && !r.data.majors.includes('QA Ngành Đã Khóa') && r.data.cohortsByMajor['QA Ngành KH']?.join() === 'K24,K23', short([r.data.majors?.length, r.data.cohortsByMajor?.['QA Ngành KH']]));
   r = await call('PUT', `/api/users/${khU}`, { token: ADM, body: { name: 'QA KH', studentCode: 'QAKH001', className: 'QAKH2311', faculty: 'QA Ngành KH', cohort: '24' } });
-  check('TC-KH06', 'Đúng', 'Admin sửa khóa của SV', 'PUT /users/:id cohort "24"', 'Lưu "K24", về chờ duyệt', r.status === 200 && r.data.data?.cohort === 'K24' && r.data.data?.verificationStatus === 'pending', short(r.data.data));
+  check('TC-KH06', 'Đúng', 'Admin sửa khóa của SV', 'PUT /users/:id cohort "24"', 'Lưu "K24", vẫn Đã duyệt (HS1)', r.status === 200 && r.data.data?.cohort === 'K24' && r.data.data?.verificationStatus === 'approved', short(r.data.data));
   r = await call('GET', '/api/library/majors', {});
   check('TC-KH07', 'Đúng', 'Danh sách ngành công khai bỏ ngành đã khóa', 'GET /library/majors', 'Không có "QA Ngành Đã Khóa"', r.status === 200 && !(r.data.data || []).includes('QA Ngành Đã Khóa') && (r.data.data || []).includes('QA Ngành KH'), short(r.data.data?.length));
 

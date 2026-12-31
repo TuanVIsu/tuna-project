@@ -37,7 +37,7 @@ router.get('/stats', async (req, res) => {
         SELECT COUNT(*) AS total 
         FROM users 
         WHERE role = 'student' 
-          AND (verification_status = 'pending' OR is_verified = false)
+          AND (verification_status = 'pending' OR is_verified = false OR profile_request->>'status' = 'pending')
       `).catch(() => ({ rows: [{ total: 0 }] })),
 
       // 3. Yêu cầu cấp quyền Giảng viên chờ duyệt (LỌC TRỰC TIẾP từ bảng users: role = 'teacher' pending)

@@ -68,6 +68,12 @@ const notifyProfile = async (io, userId, data) => {
   io.to(adminsRoom(schoolId)).emit('student_profile_updated');
 };
 
+// [HS1] Sinh viên gửi hoặc hủy yêu cầu sửa hồ sơ: chỉ trang quản trị của trường cần tải lại
+const notifyAdmins = async (io) => {
+  const schoolId = await pool.currentSchoolId();
+  if (io && schoolId) io.to(adminsRoom(schoolId)).emit('student_profile_updated');
+};
+
 // [DS1] Duyệt một lượt từ danh sách: báo từng sinh viên, trang quản trị chỉ tải lại một lần
 const notifyApproved = async (io, students) => {
   const schoolId = await pool.currentSchoolId();
@@ -348,4 +354,5 @@ module.exports.notifyPenalty = notifyPenalty;
 module.exports.notifyMembers = notifyMembers;
 module.exports.notifyProfile = notifyProfile;
 module.exports.notifyApproved = notifyApproved;
+module.exports.notifyAdmins = notifyAdmins;
 module.exports.notifyStudents = notifyStudents;

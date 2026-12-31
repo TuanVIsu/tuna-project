@@ -765,6 +765,7 @@ CREATE TABLE public.users (
     last_warning_reason text,
     avatar_version bigint,
     cohort character varying(20),
+    profile_request jsonb,
     CONSTRAINT users_role_check CHECK (((role)::text = ANY (ARRAY[('student'::character varying)::text, ('teacher'::character varying)::text, ('super_admin'::character varying)::text])))
 );
 

@@ -21,6 +21,18 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [01/01/2027 +07:00] Sinh viên đã duyệt gửi yêu cầu sửa hồ sơ, Admin duyệt thì mới đổi (HS1)
+
+| Tình huống | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| Sinh viên đã duyệt sửa họ tên, MSSV, lớp, ngành, khóa | Chỉ tạo **yêu cầu sửa**. Hồ sơ giữ nguyên, vẫn Đã duyệt và vẫn xem được lịch lớp. Trang Thông tin hiện nội dung đang xin, có nút Hủy yêu cầu. Không đổi gì thì không tạo yêu cầu | `utils/profileRequest.js` (mới), `routes/users.routes.js`, `routes/student.routes.js`, `pages/index/ProfileSection.jsx` |
+| Admin xử lý | Tab **Chờ duyệt** hiện cũ → mới, có nút Duyệt và Từ chối. MSSV được kiểm tra trùng lại lúc duyệt. Sinh viên vừa gửi lại thì Admin phải xem bản mới. Sinh viên đang mở app nhận kết quả ngay | `routes/users.routes.js`, `ManageUsers.jsx`, `AdminLayout.jsx`, `routes/admin.routes.js`, `sockets/chat.socket.js` |
+| Admin tự sửa hồ sơ | Có hiệu lực ngay, không phải duyệt lại. Riêng khi xóa MSSV thì sinh viên về Chờ duyệt để khai lại | `routes/users.routes.js`, `ManageUsers.jsx` |
+| Sinh viên chưa duyệt | Như cũ: sửa thẳng rồi chờ duyệt | |
+
+Cột `users.profile_request` tự thêm khi máy chủ khởi động, không cần chạy SQL. Đưa máy chủ lên trước, rồi admin và web.
+Test: 396/396 (thêm TC-HS01–12 trong `qa.students.js`; TC-LG06, TC-KH06 đổi theo quy tắc mới), smoke dữ liệu mẫu 55/55; đã mở thử cả hai phía trên khổ điện thoại, trang quản trị thêm khổ máy tính.
+
 ### [01/01/2027 +07:00] Thư viện bên app sinh viên khớp với trang quản trị (LIB-SYNC1)
 
 | Chỗ sửa | Thay đổi | Nơi áp dụng |
