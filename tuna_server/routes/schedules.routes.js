@@ -1,13 +1,14 @@
 // routes/schedules.routes.js
 const express = require('express');
 const router = express.Router();
-const { buildFacts, sameSubject, ownScheduleFilter, splitCohorts, isAllCohorts, cohortKey } = require('../rules/facts'); // [RB-4] [SC4] [KH2]
+const { CLASS_SESSIONS_SQL, buildFacts, sameSubject, ownScheduleFilter, splitCohorts, isAllCohorts, cohortKey, resolveClassInfo } = require('../rules/facts'); // [RB-4] [SC4] [KH2]
 const { run: runRules } = require('../rules/engine');
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 const { cleanText, isValidDate } = require('../utils/validate');
+const { MAX_SHARED, classKey, splitClasses, planForClass, describeClasses, attachClasses, applyToSiblings, scopeParams, countScope, clearScope } = require('../utils/sharedClasses'); // [LC1]
 
 // Giới hạn quét OCR bằng Gemini (tốn chi phí)
 const ocrLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 10, keyFn: byUserOrIp, message: 'Bạn quét ảnh quá nhiều lần, vui lòng thử lại sau ít phút!' });
@@ -417,7 +418,7 @@ router.get('/student-schedule', requireUser, async (req, res) => {
     let scheduleQuery = `
       SELECT
         sch.id,
-        COALESCE(cp.subject_name, sch.title) AS title,
+        ${own.titleSql} AS title,
         TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS date,
         'Tiết ' || sch.start_period || ' - ' || sch.end_period AS time,
         COALESCE(sch.time_slot, 'Theo tiết học') AS "timeSlot",
@@ -444,6 +445,12 @@ router.get('/student-schedule', requireUser, async (req, res) => {
     scheduleQuery += ` ORDER BY sch.specific_date ASC, sch.start_period ASC`;
 
     const { rows } = await pool.query(scheduleQuery, scheduleParams).catch(() => ({ rows: [] }));
+
+    // [GHEP1] Buổi của môn học ghép: hiện đúng tên môn SV đăng ký và lớp học cùng
+    rows.forEach((r) => {
+      const c = own.attend.get(r.id);
+      if (c) { r.title = c.name; r.withClass = c.className; }
+    });
 
     res.json({
       success: true,
@@ -579,29 +586,33 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
         sch.teacher_name AS "teacherName", 
         sch.note,
         TO_CHAR(sch.created_at, 'DD/MM/YYYY HH24:MI') AS "createdAt",
-        COALESCE(cp.semester_index, 0) AS "semesterIndex"
+        COALESCE(cp.semester_index, 0) AS "semesterIndex",
+        ARRAY(SELECT sc.class_name::text FROM schedule_classes sc WHERE sc.schedule_id = sch.id ORDER BY sc.class_name) AS "sharedClasses"
       FROM schedules sch
       LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
       WHERE sch.schedule_scope = 'academic'
     `;
     const params = [];
 
+    // [LC1] Buổi học chung hiện ở cả bộ lọc của lớp chính lẫn từng lớp học cùng: mỗi điều kiện viết cho hai nguồn
+    const base = [];
+    const shared = [];
     if (major && major !== 'all') {
       params.push(major.trim());
-      query += ` AND sch.faculty_major ILIKE $${params.length}`;
+      base.push(`sch.faculty_major ILIKE $${params.length}`);
+      shared.push(`sc.faculty_major ILIKE $${params.length}`);
     }
     if (cohort && cohort !== 'all') {
       // [SC5] So đúng khóa theo 2 số cuối ("K23" = "2023" = "Khóa 2023"), không dùng ILIKE '%23%'
       params.push(cohortKey(cohort));
-      query += ` AND RIGHT(REGEXP_REPLACE(COALESCE(sch.cohort, ''), '[^0-9]', '', 'g'), 2) = $${params.length}`;
+      const same = (col) => `RIGHT(REGEXP_REPLACE(COALESCE(${col}, ''), '[^0-9]', '', 'g'), 2) = $${params.length}`;
+      base.push(same('sch.cohort'));
+      shared.push(same('sc.cohort'));
     }
     if (className && className !== 'all') {
       params.push(className.trim());
-      query += ` AND sch.class_name = $${params.length}`;
-    }
-    if (type && type !== 'all') {
-      params.push(type.trim());
-      query += ` AND sch.schedule_type = $${params.length}`;
+      base.push(`sch.class_name = $${params.length}`);
+      shared.push(`sc.class_name = $${params.length}`);
     }
 
     if (year && year !== 'all' && semester && semester !== 'all') {
@@ -617,9 +628,20 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
         if (mRes.rows.length > 0) spy = mRes.rows[0].spy;
       }
 
-      const targetSemIndex = (y - 1) * spy + s;
-      params.push(targetSemIndex);
-      query += ` AND (cp.semester_index = $${params.length} OR sch.note ILIKE '%HK' || $${params.length} || '%')`;
+      params.push((y - 1) * spy + s);
+      const n = `$${params.length}`;
+      const byNote = `sch.note ~* ('HK\\s*' || ${n}::int || '(\\D|$)')`; // [CT5] HK1 không khớp nhầm HK10–12
+      base.push(`(cp.semester_index = ${n} OR ${byNote})`);
+      shared.push(`(COALESCE(sp.semester_index, cp.semester_index) = ${n} OR ${byNote})`);
+    }
+    if (base.length) {
+      query += ` AND ((${base.join(' AND ')}) OR EXISTS (
+        SELECT 1 FROM schedule_classes sc LEFT JOIN curriculum_plans sp ON sp.id = sc.curriculum_plan_id
+        WHERE sc.schedule_id = sch.id AND ${shared.join(' AND ')}))`;
+    }
+    if (type && type !== 'all') {
+      params.push(type.trim());
+      query += ` AND sch.schedule_type = $${params.length}`;
     }
 
     query += ` ORDER BY sch.day_of_week ASC NULLS LAST, sch.specific_date ASC NULLS LAST, sch.start_period ASC`;
@@ -666,7 +688,7 @@ const validateScheduleInput = (body) => {
 const formatViDate = (d) => d.split('-').reverse().join('/');
 const findScheduleConflict = async (v, excludeId = null) => {
   const { rows } = await pool.query(
-    `SELECT id, title, room, teacher_name, start_period, end_period,
+    `SELECT id, title, room, teacher_name, start_period, end_period, class_name,
             (LOWER(TRIM(room)) = LOWER($4)) AS same_room
      FROM schedules
      WHERE schedule_scope = 'academic'
@@ -682,9 +704,29 @@ const findScheduleConflict = async (v, excludeId = null) => {
   const c = rows[0];
   if (!c) return null;
   const when = `tiết ${c.start_period}–${c.end_period} ngày ${formatViDate(v.specificDate)}`;
-  return c.same_room
+  // [LC1] Nhiều khi đây chính là buổi học chung: chỉ cho admin cách thêm lớp vào buổi có sẵn
+  const hint = ` Nếu hai lớp học chung buổi này, hãy mở lịch đó${c.class_name ? ` (lớp ${c.class_name})` : ''} và thêm lớp ở ô "Các lớp học cùng".`;
+  return (c.same_room
     ? `Phòng ${c.room} đã có lịch "${c.title}" ${when}!`
-    : `Giảng viên ${c.teacher_name} đã có lịch "${c.title}" ${when}!`;
+    : `Giảng viên ${c.teacher_name} đã có lịch "${c.title}" ${when}!`) + hint;
+};
+
+// [LC1] Đọc ô "Các lớp học cùng": { rows } để ghi, hoặc { status, error }. Lớp học cùng không được có buổi khác trùng giờ.
+const readSharedClasses = async (body, v, { className, code, name }, excludeId = null) => {
+  if (body.sharedClasses === undefined) return { rows: null }; // app cũ không gửi -> giữ nguyên
+  const names = splitClasses(body.sharedClasses).filter((c) => classKey(c) !== classKey(className));
+  if (names.length > MAX_SHARED) return { status: 400, error: `Một buổi học tối đa ${MAX_SHARED} lớp học cùng!` };
+  if (!names.length) return { rows: [] };
+  const { rows, unknown } = await describeClasses(pool, names, { code, name });
+  if (unknown.length) return { status: 400, error: `Lớp ${unknown.join(', ')} chưa có trong Khung CTĐT hoặc Thời khóa biểu!` };
+  const busy = (await pool.query(
+    `SELECT cs.class_name, cs.name FROM ${CLASS_SESSIONS_SQL} cs
+     WHERE cs.specific_date = $1 AND cs.start_period <= $3 AND cs.end_period >= $2
+       AND ($5::int IS NULL OR cs.schedule_id <> $5) AND UPPER(TRIM(cs.class_name)) = ANY($4::text[]) LIMIT 1`,
+    [v.specificDate, v.startPeriod, v.endPeriod, names.map(classKey), excludeId]
+  )).rows[0];
+  if (busy) return { status: 409, error: `Lớp ${busy.class_name} đã có lịch "${busy.name}" trùng giờ ngày ${formatViDate(v.specificDate)}!` };
+  return { rows };
 };
 
 // =============================================================================
@@ -699,22 +741,33 @@ router.get('/available-subjects', requireAdmin, async (req, res) => {
   }
   try {
     const params = [`%${String(major).trim()}%`, semesterIndex, className && className !== 'all' ? String(className).trim() : null];
-    let query = `
-      SELECT cp.id AS curriculum_plan_id, cp.subject_code, cp.subject_name, cp.credits,
-             cp.credits_structure, cp.subject_type, cp.prerequisite,
-             EXISTS (
-               SELECT 1 FROM schedules sch
-               WHERE sch.schedule_scope = 'academic' AND sch.curriculum_plan_id = cp.id
-                 AND ($3::text IS NULL OR sch.class_name = $3)
-             ) AS is_scheduled
-      FROM curriculum_plans cp
-      WHERE cp.major_name ILIKE $1 AND cp.semester_index = $2`;
+    let where = `cp.major_name ILIKE $1 AND cp.semester_index = $2`;
     if (cohort && cohort !== 'all') {
       params.push(`%${String(cohort).replace(/\D/g, '').slice(-2)}%`);
-      query += ` AND cp.cohort ILIKE $${params.length}`;
+      where += ` AND cp.cohort ILIKE $${params.length}`;
     }
-    query += ` ORDER BY cp.subject_type DESC, cp.subject_code ASC`;
-    const { rows } = await pool.query(query, params);
+    // [LC1] Các lớp cùng khóa có chung môn: mỗi môn chỉ hiện một lần (trước đây lặp theo số lớp), "đã có lịch" khi có
+    // ít nhất một lớp đã xếp. Chọn lớp thì lấy dòng của đúng lớp đó.
+    const { rows } = await pool.query(
+      `SELECT curriculum_plan_id, subject_code, subject_name, credits, credits_structure, subject_type, prerequisite, is_scheduled
+       FROM (
+         SELECT DISTINCT ON (code_key) x.*, BOOL_OR(x.scheduled) OVER (PARTITION BY code_key) AS is_scheduled
+         FROM (
+           SELECT cp.id AS curriculum_plan_id, cp.subject_code, cp.subject_name, cp.credits,
+                  cp.credits_structure, cp.subject_type, cp.prerequisite,
+                  UPPER(TRIM(cp.subject_code)) AS code_key,
+                  (cp.class_name = $3::text) IS TRUE AS own_class,
+                  (EXISTS (SELECT 1 FROM schedules sch
+                           WHERE sch.schedule_scope = 'academic' AND sch.curriculum_plan_id = cp.id AND ($3::text IS NULL OR sch.class_name = $3))
+                   OR EXISTS (SELECT 1 FROM schedule_classes sc
+                              WHERE sc.curriculum_plan_id = cp.id AND ($3::text IS NULL OR sc.class_name = $3))) AS scheduled
+           FROM curriculum_plans cp WHERE ${where}
+         ) x
+         ORDER BY code_key, own_class DESC, curriculum_plan_id
+       ) d
+       ORDER BY subject_type DESC, subject_code ASC`,
+      params
+    );
     res.json({ success: true, data: rows });
   } catch (err) {
     console.error('Lỗi available-subjects:', err);
@@ -792,11 +845,22 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
 
     // 2. Khung CTĐT của ngành/khóa để đồng bộ mã, tên, tín chỉ
     const curRes = await pool.query(
-      `SELECT id, subject_code, subject_name, credits FROM curriculum_plans WHERE major_name ILIKE $1 AND cohort ILIKE $2`,
+      `SELECT id, subject_code, subject_name, credits, class_name FROM curriculum_plans WHERE major_name ILIKE $1 AND cohort ILIKE $2`,
       [`%${major}%`, `%${shortCohort}%`]
     );
-    const byCode = new Map(curRes.rows.map((p) => [String(p.subject_code).trim().toUpperCase(), p]));
-    const byName = new Map(curRes.rows.map((p) => [String(p.subject_name).trim().toLowerCase(), p]));
+    // [LC1] Ưu tiên môn trong khung của đúng lớp (trước đây lấy đại một lớp cùng khóa)
+    const findPlan = (code, name, cls) => {
+      const pick = (hits) => hits.find((p) => cls && classKey(p.class_name) === classKey(cls)) || hits[hits.length - 1];
+      return pick(code ? curRes.rows.filter((p) => classKey(p.subject_code) === classKey(code)) : [])
+        || pick(name ? curRes.rows.filter((p) => String(p.subject_name).trim().toLowerCase() === name.trim().toLowerCase()) : []);
+    };
+    // Ô lớp ghi nhiều lớp ("HTTT2311, CNTT2311"): lớp thuộc ngành đang nạp là lớp chính, các lớp còn lại học cùng
+    const infoCache = new Map();
+    const belongsHere = async (cls) => {
+      const k = classKey(cls);
+      if (!infoCache.has(k)) infoCache.set(k, await resolveClassInfo(cls));
+      return infoCache.get(k).pairs.some((p) => p.major.toLowerCase() === major.toLowerCase() && (!p.cohortKey || p.cohortKey === shortCohort));
+    };
     const spyRes = await pool.query(
       `SELECT COALESCE(semesters_per_year, 3) AS spy FROM faculty_majors WHERE major_name ILIKE $1 LIMIT 1`,
       [`%${major}%`]
@@ -839,18 +903,28 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
       }
       const v = checked.value;
 
-      const plan = byCode.get(rawCode.toUpperCase()) || byName.get(rawName.toLowerCase());
+      const cellClasses = splitClasses(cell(row, 'className'));
+      let mainClass = fixedClass || cellClasses[0] || null;
+      if (!fixedClass && cellClasses.length > 1) {
+        for (const c of cellClasses) if (await belongsHere(c)) { mainClass = c; break; }
+      }
+      const withClasses = cellClasses.length > 1 ? cellClasses.filter((c) => classKey(c) !== classKey(mainClass)) : [];
+      if (withClasses.length > MAX_SHARED) {
+        skipped.push(`Dòng ${excelRow}: quá ${MAX_SHARED + 1} lớp trong một buổi`);
+        continue;
+      }
+      const plan = findPlan(rawCode, rawName, mainClass);
       let credits = plan ? plan.credits : parseInt(cell(row, 'credits'), 10);
       if (!Number.isInteger(credits) || credits <= 0) credits = 3;
       let note = v.note;
       const semIdx = plan ? null : parseSemesterFromText(cell(row, 'sem'), baseYear, spy);
       if (semIdx) note = note ? `[HK${semIdx}] ${note}` : `[HK${semIdx}]`;
 
-      parsed.push([
-        major, cohort, fixedClass || cleanText(cell(row, 'className'), 50) || null, plan ? plan.id : null, credits,
+      parsed.push({ excelRow, withClasses, values: [
+        major, cohort, mainClass, plan ? plan.id : null, credits,
         plan ? plan.subject_code : cleanText(rawCode, 30) || null, plan ? plan.subject_name : cleanText(rawName, 255),
         v.scheduleType, v.dayOfWeek, v.specificDate, v.startPeriod, v.endPeriod, v.room, v.teacherName, note,
-      ]);
+      ] });
     }
 
     if (parsed.length === 0) {
@@ -861,9 +935,8 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
     }
 
     // 4. Đã có dữ liệu cũ thì hỏi xác nhận ghi đè
-    const scopeSql = `schedule_scope = 'academic' AND faculty_major ILIKE $1 AND (cohort ILIKE $2 OR cohort ILIKE '%' || $3 || '%')${fixedClass ? ' AND class_name = $4' : ''}`;
-    const scopeParams = fixedClass ? [major, cohort, shortCohort, fixedClass] : [major, cohort, shortCohort];
-    const existingCount = Number((await pool.query(`SELECT COUNT(*) AS n FROM schedules WHERE ${scopeSql}`, scopeParams)).rows[0].n);
+    const scope = scopeParams(major, shortCohort, fixedClass);
+    const existingCount = await countScope(pool, scope);
     if (existingCount > 0 && !overwrite) {
       return res.status(409).json({
         success: false,
@@ -874,19 +947,56 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
     }
 
     // 5. Xóa (nếu ghi đè) + nạp mới trong một transaction
+    // [LC1] Buổi học chung với lớp khác không bị xóa: chuyển cho lớp kia. Dòng trong file trùng buổi đã có của lớp khác
+    // (cùng ngày, tiết, phòng và cùng giảng viên hoặc cùng môn) thì ghép lớp vào buổi đó, không tạo buổi thứ hai.
     const client = await pool.connect();
+    let merged = 0;
+    let imported = 0;
+    const unknownClasses = new Set();
     try {
       await client.query('BEGIN');
-      if (overwrite && existingCount > 0) await client.query(`DELETE FROM schedules WHERE ${scopeSql}`, scopeParams);
-      for (const values of parsed) {
-        await client.query(
+      if (overwrite && existingCount > 0) await clearScope(client, scope);
+      for (const { excelRow, withClasses, values } of parsed) {
+        const [, , mainClass, , , code, name, , , date, startP, endP, room, teacher] = values;
+        const same = mainClass ? (await client.query(
+          `SELECT s.id, ARRAY(SELECT UPPER(TRIM(x)) FROM unnest(ARRAY[s.class_name::text] || ARRAY(SELECT c.class_name::text FROM schedule_classes c WHERE c.schedule_id = s.id)) x) AS classes
+           FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id
+           WHERE s.schedule_scope = 'academic' AND s.specific_date = $1 AND s.start_period = $2 AND s.end_period = $3
+             AND LOWER(TRIM(s.room)) = LOWER($4) AND COALESCE(TRIM(s.class_name), '') <> ''
+             AND (($5::text <> '${DEFAULT_TEACHER}' AND LOWER(TRIM(s.teacher_name)) = LOWER($5))
+                  OR (($5::text = '${DEFAULT_TEACHER}' OR s.teacher_name = '${DEFAULT_TEACHER}')
+                      AND (UPPER(TRIM(COALESCE(p.subject_code, s.subject_code))) = UPPER($6) OR LOWER(TRIM(COALESCE(p.subject_name, s.title))) = LOWER($7))))
+           ORDER BY s.id LIMIT 1`,
+          [date, startP, endP, room, teacher, code, name]
+        )).rows[0] : null;
+
+        if (same) {
+          const missing = [mainClass, ...withClasses].filter((c) => !same.classes.includes(classKey(c)));
+          if (!missing.length) {
+            skipped.push(`Dòng ${excelRow}: trùng với buổi đã có`);
+            continue;
+          }
+          const d = await describeClasses(client, missing, { code, name });
+          d.unknown.forEach((c) => unknownClasses.add(c));
+          await attachClasses(client, same.id, d.rows);
+          merged += 1;
+          imported += 1;
+          continue;
+        }
+        const ins = await client.query(
           `INSERT INTO schedules
              (schedule_scope, faculty_major, cohort, class_name, curriculum_plan_id, credits,
               subject_code, title, schedule_type, day_of_week, specific_date,
               start_period, end_period, room, teacher_name, note)
-           VALUES ('academic', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+           VALUES ('academic', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
           values
         );
+        imported += 1;
+        if (withClasses.length) {
+          const d = await describeClasses(client, withClasses, { code, name });
+          d.unknown.forEach((c) => unknownClasses.add(c));
+          await attachClasses(client, ins.rows[0].id, d.rows);
+        }
       }
       await client.query('COMMIT');
     } catch (err) {
@@ -901,9 +1011,11 @@ router.post('/admin/upload-excel', requireAdmin, pool.keepScope(upload.single('f
       : '';
     res.json({
       success: true,
-      imported: parsed.length,
+      imported,
+      merged,
       skipped,
-      message: `Đã nạp ${parsed.length} tiết học cho ${major} (${cohort}).${skippedText}`,
+      message: `Đã nạp ${imported} tiết học cho ${major} (${cohort}).${merged ? ` ${merged} buổi học chung được ghép vào buổi đã có của lớp khác.` : ''}${
+        unknownClasses.size ? ` Lớp chưa có trong Khung CTĐT, hãy kiểm tra lại: ${[...unknownClasses].join(', ')}.` : ''}${skippedText}`,
     });
   } catch (err) {
     console.error('Lỗi nạp Excel thời khóa biểu:', err);
@@ -944,22 +1056,42 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
     const conflict = await findScheduleConflict(v);
     if (conflict) return res.status(409).json({ success: false, message: conflict });
 
-    const insertRes = await pool.query(
-      `INSERT INTO schedules 
-        (schedule_scope, faculty_major, cohort, class_name, curriculum_plan_id, credits, 
-         subject_code, title, schedule_type, day_of_week, specific_date, 
-         start_period, end_period, room, teacher_name, note)
-       VALUES ('academic', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-       RETURNING id`,
-      [
-        String(facultyMajor).trim(), String(cohort).trim(), cleanText(className, 50) || null, finalPlanId, finalCredits,
-        finalSubjectCode, finalSubjectName, v.scheduleType, v.dayOfWeek,
-        v.specificDate, v.startPeriod, v.endPeriod, v.room,
-        v.teacherName, v.note
-      ]
-    );
+    // [LC1] Lịch của một lớp nối vào khung của đúng lớp đó (hộp chọn môn gộp các lớp nên có thể gửi mã của lớp khác)
+    const finalClass = cleanText(className, 50) || null;
+    const ownPlan = finalPlanId ? await planForClass(pool, finalClass, { code: finalSubjectCode, name: finalSubjectName }) : null;
+    if (ownPlan) finalPlanId = ownPlan.id;
+    const shared = await readSharedClasses(req.body, v, { className: finalClass, code: finalSubjectCode, name: finalSubjectName });
+    if (shared.error) return res.status(shared.status).json({ success: false, message: shared.error });
 
-    res.json({ success: true, message: 'Đã lưu lịch vào hệ thống!', id: insertRes.rows[0].id });
+    const client = await pool.connect();
+    let insertRes;
+    try {
+      await client.query('BEGIN');
+      insertRes = await client.query(
+        `INSERT INTO schedules 
+          (schedule_scope, faculty_major, cohort, class_name, curriculum_plan_id, credits, 
+           subject_code, title, schedule_type, day_of_week, specific_date, 
+           start_period, end_period, room, teacher_name, note)
+         VALUES ('academic', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         RETURNING id`,
+        [
+          String(facultyMajor).trim(), String(cohort).trim(), finalClass, finalPlanId, finalCredits,
+          finalSubjectCode, finalSubjectName, v.scheduleType, v.dayOfWeek,
+          v.specificDate, v.startPeriod, v.endPeriod, v.room,
+          v.teacherName, v.note
+        ]
+      );
+      await attachClasses(client, insertRes.rows[0].id, shared.rows || []);
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
+    }
+
+    const n = shared.rows?.length || 0;
+    res.json({ success: true, message: n ? `Đã lưu lịch cho ${n + 1} lớp học chung!` : 'Đã lưu lịch vào hệ thống!', id: insertRes.rows[0].id });
   } catch (err) {
     console.error('Lỗi schedules.routes:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
@@ -979,17 +1111,44 @@ router.put('/admin/:id', requireAdmin, async (req, res) => {
     const conflict = await findScheduleConflict(v, id);
     if (conflict) return res.status(409).json({ success: false, message: conflict });
 
-    const { rowCount } = await pool.query(
-      `UPDATE schedules
-       SET room = $1, teacher_name = $2, note = $3, start_period = $4, end_period = $5,
-           schedule_type = $6, specific_date = $7, day_of_week = $8
-       WHERE id = $9 AND schedule_scope = 'academic'`,
-      [v.room, v.teacherName, v.note, v.startPeriod, v.endPeriod, v.scheduleType, v.specificDate, v.dayOfWeek, id]
-    );
-    if (rowCount === 0) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch cần sửa (có thể đã bị xóa)!' });
+    const current = (await pool.query(
+      `SELECT s.class_name, COALESCE(p.subject_code, s.subject_code) AS code, COALESCE(p.subject_name, s.title) AS name
+       FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id WHERE s.id = $1 AND s.schedule_scope = 'academic'`,
+      [id]
+    )).rows[0];
+    if (!current) return res.status(404).json({ success: false, message: 'Không tìm thấy lịch cần sửa (có thể đã bị xóa)!' });
+    const shared = await readSharedClasses(req.body, v, { className: current.class_name, code: current.code, name: current.name }, id);
+    if (shared.error) return res.status(shared.status).json({ success: false, message: shared.error });
+
+    let applied = null;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE schedules
+         SET room = $1, teacher_name = $2, note = $3, start_period = $4, end_period = $5,
+             schedule_type = $6, specific_date = $7, day_of_week = $8
+         WHERE id = $9 AND schedule_scope = 'academic'`,
+        [v.room, v.teacherName, v.note, v.startPeriod, v.endPeriod, v.scheduleType, v.specificDate, v.dayOfWeek, id]
+      );
+      if (shared.rows) {
+        await client.query('DELETE FROM schedule_classes WHERE schedule_id = $1', [id]);
+        await attachClasses(client, id, shared.rows);
+        if (req.body.applyShared === true) applied = await applyToSiblings(client, id, shared.rows);
+      }
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
     }
-    res.json({ success: true, message: 'Đã cập nhật lịch!' });
+    res.json({
+      success: true,
+      message: applied
+        ? `Đã cập nhật lịch và lớp học cùng cho ${applied.sessions + 1} buổi của môn này!${applied.skipped ? ` ${applied.skipped} lượt bị bỏ qua vì lớp đó đã có lịch trùng giờ.` : ''}`
+        : 'Đã cập nhật lịch!',
+    });
   } catch (err) {
     console.error('Lỗi schedules.routes:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
@@ -1105,7 +1264,8 @@ router.post(['/generate-wrr-plan', '/timelines/generate-wrr-plan'], requireUser,
       // [SC4] Chỉ lịch của đúng lớp SV (đã duyệt) + lịch cá nhân, không lấy lịch mọi lớp cùng ngành
       const own = await ownScheduleFilter(userId);
       const scheduleSubs = await pool.query(
-        `SELECT DISTINCT sch.title FROM schedules sch
+        `SELECT DISTINCT ${own.titleSql} AS title FROM schedules sch
+         LEFT JOIN curriculum_plans cp ON cp.id = sch.curriculum_plan_id
          WHERE ${own.sql}
            AND sch.specific_date >= CURRENT_DATE - INTERVAL '14 days' 
          LIMIT 4`,

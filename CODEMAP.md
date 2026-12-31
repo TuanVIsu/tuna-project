@@ -1,6 +1,6 @@
 # CODEMAP — TUNA (hệ thống quản lý và hỗ trợ học tập cho sinh viên, bản web)
 
-> Cập nhật lần cuối: 30/12/2026 · UI-NAV2 (menu admin màu theo nhóm `TONES`, chuyển động `.sb-*`, `.page-enter`) · UI-QR2 (bộ lọc Câu hỏi cần duyệt một hàng `.qr-*`) · RP1 (báo cáo học tập + Excel: routes/reports.routes.js, ManageReports) · UI-NAV1 (menu admin nhóm, nền sáng) · PF1 (quản lý trường: routes/platform.routes.js, PLATFORM_ADMIN_EMAILS, ManageSchools) · AUD1 (nhật ký quản trị: utils/audit.js, ManageAuditLogs) · QR1 (duyệt câu nghi sai: routes/questionReview.routes.js, ManageQuestionReview) · DEP2 (npm audit 0 lỗ hổng ở cả 3 dự án; web lên Vite 8 + plugin-react 6, vite.config.mjs, build.target giữ mức Safari 14) · CHAT-SOCK1 (socket chat chỉ nối lại khi đổi tài khoản) · OTP-RM1 (bỏ forgetLogin/prefill) · RST1 (otp_code nới VARCHAR(20) trong ensureAvatarSchema, sửa lỗi 500 "Quên mật khẩu" admin) · DEP1 (gỡ thư viện không dùng) · QA-CLEAN1 (test tự dọn trường 2 còn sót) · UI-LOGIN3 (nút Google vẽ lại khi đổi bề rộng) · ZALO-RM1 (gỡ Zalo Mini App: tuna_zalo chỉ còn bản web, vite.config.js/index.html/src/main.jsx; server bỏ CORS, xác thực, webhook, /zalo-login của Zalo) · GG-LOGIN1 (SV đăng nhập Google, bỏ OTP: /auth/student-google-login, utils/googleAuth.js) · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
+> Cập nhật lần cuối: 31/12/2026 · LC1 (buổi học nhiều lớp: bảng schedule_classes, utils/sharedClasses.js) · GHEP1 (học vượt/học lại: bảng student_courses, routes/courses.routes.js) · ST1 (học liệu nhiều ngành, môn đang học: utils/subjectScope.js) · CT5 (utils/planLinks.js) · MJ3 · EX2–EX3 (utils/examQuestions.js) · scripts/b1–b3 · UI-NAV2 (menu admin màu theo nhóm `TONES`, chuyển động `.sb-*`, `.page-enter`) · UI-QR2 (bộ lọc Câu hỏi cần duyệt một hàng `.qr-*`) · RP1 (báo cáo học tập + Excel: routes/reports.routes.js, ManageReports) · UI-NAV1 (menu admin nhóm, nền sáng) · PF1 (quản lý trường: routes/platform.routes.js, PLATFORM_ADMIN_EMAILS, ManageSchools) · AUD1 (nhật ký quản trị: utils/audit.js, ManageAuditLogs) · QR1 (duyệt câu nghi sai: routes/questionReview.routes.js, ManageQuestionReview) · DEP2 (npm audit 0 lỗ hổng ở cả 3 dự án; web lên Vite 8 + plugin-react 6, vite.config.mjs, build.target giữ mức Safari 14) · CHAT-SOCK1 (socket chat chỉ nối lại khi đổi tài khoản) · OTP-RM1 (bỏ forgetLogin/prefill) · RST1 (otp_code nới VARCHAR(20) trong ensureAvatarSchema, sửa lỗi 500 "Quên mật khẩu" admin) · DEP1 (gỡ thư viện không dùng) · QA-CLEAN1 (test tự dọn trường 2 còn sót) · UI-LOGIN3 (nút Google vẽ lại khi đổi bề rộng) · ZALO-RM1 (gỡ Zalo Mini App: tuna_zalo chỉ còn bản web, vite.config.js/index.html/src/main.jsx; server bỏ CORS, xác thực, webhook, /zalo-login của Zalo) · GG-LOGIN1 (SV đăng nhập Google, bỏ OTP: /auth/student-google-login, utils/googleAuth.js) · MT-A2/A3 (dữ liệu, chat, đăng nhập tách theo trường: config/db.js, scripts/a2_*.sql) · CHAT-PRIV3 (báo duyệt hồ sơ đúng người) · MT-A1 (bảng trường/cơ sở, school_id ở 14 bảng; chạy riêng bằng scripts/migrate-schools.js) · WEB2 (dev:web được đọc ../node_modules để có font icon) · WEB1 (bản web: vite.config.web.js, index.web.html, main.web.jsx, dist-web) · CHAT-PRIV2 (cảnh cáo/khóa chỉ gửi đúng người) · CHAT-PRIV1 (tin ẩn danh che danh tính ở server, đọc chat phải đăng nhập) · LOGIN1 (đăng nhập lại chỉ email + OTP, khóa MSSV/họ tên hồ sơ đã duyệt) · PRIV1 (cache tác vụ/tài liệu chỉ theo tài khoản, bỏ khóa chung) · DOC-TXT1 (lấy chữ thật từ docx/pdf cho AI, services/extractText.js) · AI-RETRY1 (Gemini thử lại khi quá tải, GEMINI_MODELS) · DB-ERR1 (pool.on error, không sập khi DB ngắt) · AI-GEO1 (server ưu tiên IPv4) · AI-ERR3 (production giữ câu lỗi 503) · AI-ERR1–2 (câu lỗi AI đúng lý do server, bài lỗi không vào "đã lưu") · GR1 (lời chào theo khung giờ, services/greeting.js) · UI-MJ2 (cột khóa ở Quản lý ngành gọn 1 dòng) · CT4 (Khung CTĐT theo ngành + khóa, bỏ ô Lớp, sửa/xóa ?scope=group) · SC6 (ô Lớp TKB lọc theo ngành/khóa, cột Lớp) · UI-US1 (tìm SV theo MSSV) · UI-SC6 (TKB admin: chuyển trang kiểu trang Người dùng, lọc loại lịch bo tròn) · CT3 (Khung CTĐT gộp môn trùng + class_count, CNTT ALL) · SEED4 (thêm lớp CNTT2311, KTPM2411) · SC5 (TKB admin tách khóa, mở đúng kỳ hiện tại) · SEED3 (học liệu mẫu khớp CTĐT, 00_lam_trong_du_lieu.sql) · LIB-PRIO (ưu tiên học liệu theo hồ sơ SV) · SEED2 (TKB hợp lý, 6 lớp, school.js) · XL1 (tuna_python/xuat_excel.py) · SEED1 (bộ dữ liệu test cho Supabase: tests/seed/) · IDX1 (chỉ mục attempts, token logs) · UI-MJ1 (form ngành trên mobile) · KH2 (một ngành nhiều khóa, nhãn "Khóa 2023") · DB2 (bỏ library_texts) · DB1 (xóa 4 bảng không dùng) · LT1–LT2 (bài hằng ngày theo lộ trình: thứ tự đoạn + thang độ khó) · QB1–QB2 (đổi giáo trình: chuyển câu đoạn sửa nhẹ, sinh câu theo nhu cầu) · FL1–FL2 · KH1 · CL1 · SC1–SC4 · DQ1
 > Mục đích: đọc file này trước, chỉ mở file nguồn khi cần chi tiết.
 
 ## 1. Tổng quan
@@ -32,11 +32,11 @@ TUNA/
 │   ├── server.js          # Express + Socket.IO, gắn route, CORS, chạy migration khi khởi động
 │   ├── config/            # db.js (pool pg), migrations.js (bảng bổ sung), streak.js (XP, ngày giờ VN)
 │   ├── middlewares/       # auth.js (JWT, phân quyền, gia hạn phiên), rateLimit.js
-│   ├── routes/            # 17 file *.routes.js — xem mục 5
+│   ├── routes/            # các file *.routes.js — xem mục 5
 │   ├── rules/             # hệ dựa trên luật: facts.js, studyRules.js, engine.js
 │   ├── sockets/           # chat.socket.js (kênh cộng đồng thời gian thực)
-│   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError, googleAuth
-│   └── tests/             # qa.harness.js (245 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
+│   ├── utils/             # chunker, questionBank, gemini, aiQuota, extractText, validate, publicError, googleAuth, sharedClasses, subjectScope, planLinks, examQuestions
+│   └── tests/             # qa.harness.js + qa.study.js (324 ca), qa.test.js, schema.sql (cấu trúc CSDL, không có dữ liệu), seed/ (SQL dựng + dữ liệu mẫu cho Supabase test)
 ├── tuna_zalo/              # web sinh viên: vite.config.mjs, index.html (class tuna-web), src/main.jsx, public-web/ (manifest, icon); CSS riêng dưới .tuna-web
 ├── tuna_zalo/src/
 │   ├── main.jsx, config.js # main: điểm vào; config: API_BASE, gắn token vào mọi fetch, nhận X-Renewed-Token
@@ -66,14 +66,19 @@ TUNA/
 | middlewares/rateLimit.js | Giới hạn tần suất trong bộ nhớ | `createRateLimiter`, `byUserOrIp` | — |
 | routes/auth.routes.js | [GG-LOGIN1] `POST /student-google-login`: token Google -> `schoolOfEmail` (đuôi email) -> có MSSV thì cấp JWT (không ghi đè MSSV/họ tên), chưa có thì trả `needsProfile` + `profile`, gửi lại kèm `userCode` thì tạo SV Chờ duyệt đúng trường; chặn admin, `is_active=false`, `google_id` khác `sub`, MSSV trùng trong trường. Đăng nhập admin bằng mật khẩu/Google, xin quyền, xin đặt lại mật khẩu (`otp_code`=RESET_REQ). OTP email đã bỏ | — | utils/googleAuth, auth |
 | routes/student.routes.js | Liên kết MSSV (`/link` đổi họ tên/MSSV/ngành/lớp -> Chờ duyệt), hồ sơ, thông báo chuông, gợi ý theo luật | — | rules/*, streak |
-| routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch, lập lộ trình WRR (gọi Python với số tín chỉ thật từ khung CTĐT, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
+| routes/schedules.routes.js | Lịch cá nhân/trường, nhập Excel/OCR, admin CRUD lịch (nhận `sharedClasses[]`, PUT thêm `applyShared` áp cho mọi buổi của môn — LC1), lập lộ trình WRR (gọi Python với số tín chỉ thật từ khung CTĐT, dự phòng theo trọng số luật), streak cũ | — | rules, `WRR_SERVICE_URL` |
+| routes/courses.routes.js | [GHEP1] Môn học ghép: SV tìm môn + lớp (không phân biệt dấu), gửi/hủy yêu cầu; admin duyệt, từ chối, thêm, gỡ; tối đa 20 môn/SV, đếm buổi trùng giờ `clashes` | — | rules/facts, audit |
+| utils/sharedClasses.js | [LC1] Lớp học cùng một buổi | `splitClasses`, `planForClass`, `describeClasses`, `attachClasses`, `applyToSiblings`, `scopeParams`, `countScope`, `clearScope` (nạp đè không mất buổi của lớp khác) | rules/facts |
+| utils/subjectScope.js | [ST1] Môn được học ở ngành/khóa/lớp nào, mã môn tương ứng | `readMajors`, `readCodes`, `findSubjectScopes`, `isStudying`, `equivalentSubjects` | db |
+| utils/planLinks.js | [CT5] Giữ liên kết lịch – khung khi nạp lại khung | `snapshotLinks`, `relinkSchedules`, `adoptOrphans` | — |
+| utils/examQuestions.js | [EX2] Lưu câu của đề, dùng lại câu trùng trong ngân hàng | `saveExamQuestions`, `ExamQuestionConflict` | aiQuota |
 | routes/timelines.routes.js | CRUD ca tự học của SV | — | auth |
 | routes/documents.routes.js | Tài liệu cá nhân của SV | — | db |
 | routes/tasks.routes.js | Lịch sử tác vụ AI Hub (`ai_tasks`); GET trả `dailyDate` dạng `YYYY-MM-DD` | — | db |
 | routes/ai.routes.js | Sinh nội dung AI (bộ đệm theo `content_hash`), ngân hàng câu theo môn, bài thử thách hằng ngày, cấu hình/thống kê AI cho admin | — | gemini, aiQuota, questionBank |
 | routes/questions.routes.js | `POST /from-document`: lấy câu theo đoạn, thiếu mới gọi AI; `mode: path` (lộ trình), `difficulty: auto` (thang độ khó), `goal` | — | questionBank, chunker, aiQuota |
 | routes/exams.routes.js | Đề thi admin; `/attempt` ghi lượt trả lời, đánh dấu câu `suspect` (origin ai/carried) | — | db |
-| routes/library.routes.js | Học liệu: tải lên lô, sửa, ẩn/hiện, xóa; trích chữ rồi đồng bộ đoạn `lib:<id>`; chỉ sinh sẵn câu khi Admin chọn `pregenerate` (mặc định sinh theo nhu cầu); nhập đề Excel | — | multer, extractText, questionBank |
+| routes/library.routes.js | Học liệu: tải lên lô, sửa, ẩn/hiện, xóa; trích chữ rồi đồng bộ đoạn `lib:<id>`; chỉ sinh sẵn câu khi Admin chọn `pregenerate` (mặc định sinh theo nhu cầu); nhập đề Excel (cột nhận theo tiêu đề khớp đúng — EX3); `GET /subject-scopes`, `relatedCodes`, `isStudying` (ST1) | — | multer, extractText, questionBank |
 | routes/community.routes.js | Tin nhắn (gửi, thu hồi ≤ 60 phút), trạng thái khóa; admin: xem, xóa, cảnh cáo, khóa/mở khóa | — | io (`app.get('io')`) |
 | routes/users.routes.js | Admin: danh sách, duyệt, sửa, xóa SV; SV: đồng bộ hồ sơ, ảnh đại diện | — | db |
 | routes/staff.routes.js | (super admin) nhân sự, duyệt quyền, đặt lại mật khẩu | — | db |
@@ -82,7 +87,7 @@ TUNA/
 | routes/curriculum.routes.js, major.routes.js | Khung chương trình đào tạo, ngành; một ngành nhiều khóa (`applied_cohort` = "K22, K23", `parseAppliedCohorts`; "ALL" = mọi khóa đang mở); GET / ở "Tất cả các lớp" gộp môn trùng (DISTINCT ON) + `class_count`; [CT4] `classesOfCohort`, POST /subject không lớp -> mọi lớp của khóa, PUT·DELETE `?scope=group`, upload-excel "all" -> mọi lớp (transaction) | — | db |
 | routes/streak.routes.js | Bảng xếp hạng, streak theo user, điểm danh `+10 XP` | — | config/streak |
 | routes/admin.routes.js | Thống kê tổng quan, bật/tắt AI | — | db |
-| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung cho /student-schedule, luật, WRR), `resolveClassInfo` (lớp -> ngành/khóa từ CTĐT + lịch), `cohortKey` | db |
+| rules/facts.js | Bộ nhớ làm việc: lịch 14 ngày (lịch cá nhân, và lịch trường khi đã duyệt và khớp ngành/khóa/lớp như `/student-schedule`), lượt làm bài 14 ngày, streak, giờ VN | `buildFacts`, `sameSubject`, `subjectKey`, `ownScheduleFilter` (điều kiện "lịch của chính SV", dùng chung cho /student-schedule, luật, WRR), `resolveClassInfo` (lớp -> ngành/khóa từ CTĐT + lịch), `cohortKey`, `CLASS_SESSIONS_SQL` (buổi của mọi lớp, kể cả lớp học cùng), `coursePlan` (môn học ghép đã duyệt), `currentSubjects` (môn đang học: −21..+35 ngày) | db |
 | rules/studyRules.js | Cơ sở tri thức R1–R6 | mảng luật | — |
 | rules/engine.js | Suy diễn tiến, giải quyết xung đột, trọng số môn | `run`, `RULES` | studyRules |
 | sockets/chat.socket.js | join/leave room, send/recall message, typing, admin_warn_user; phòng theo trường `sys:members:<trường>`, `sys:admins:<trường>`, `chat:<trường>:<nhóm>`, và `sys:user:<id>`, che danh tính tin ẩn danh | (hàm nhận `io`), `toPublicMessage`, `broadcastMessage`, `notifyPenalty`, `notifyMembers`, `notifyProfile` | db, auth |
@@ -95,8 +100,8 @@ TUNA/
 | utils/validate.js, publicError.js | Làm sạch chuỗi, kiểm ngày; ẩn lỗi CSDL khỏi client | `cleanText`, `isValidDate`, `publicError`, `errorStatus` | — |
 | routes/reports.routes.js | [RP1] Báo cáo học tập (chỉ đọc): tổng quan, theo môn, theo lớp, SV ít hoạt động (hoạt động = làm bài/điểm danh/dùng AI); `/export` xuất .xlsx 4 trang | `buildReport` | xlsx, config/streak |
 | utils/audit.js | [AUD1] `logAdmin(req, action, target, details, { schoolId })` ghi `admin_audit_logs`, nuốt lỗi; thao tác cấp hệ thống truyền `schoolId` trường bị tác động | `logAdmin` | db |
-| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 245 ca (đăng nhập Google qua hàm verify giả; `purgeExtraSchools` dọn trường 2 do lượt trước bỏ dở) | `runQa` | toàn bộ routes |
-| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 26 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (pg_dump cấu trúc), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 53 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
+| tests/qa.harness.js | Dựng router thật trên CSDL test, seed dữ liệu giả, 324 ca kể cả `qa.study.js` (đào tạo, học ghép); `QA_ONLY=core\|chat\|modules\|modules2\|study` để chạy song song, mỗi phần một CSDL + cổng (đăng nhập Google qua hàm verify giả; `purgeExtraSchools` dọn trường 2 do lượt trước bỏ dở) | `runQa` | toàn bộ routes |
+| tests/seed/ | Dựng CSDL test từ đầu: `00_xoa_bang_test.sql` (DROP 28 bảng, chỉ test), `00_lam_trong_du_lieu.sql` (TRUNCATE 23 bảng + RESTART IDENTITY, khi bảng đã có dữ liệu -> chạy thẳng 02), `01_tao_bang.sql` (cấu trúc, đã gồm A2 + B1), `02_du_lieu_mau.sql` (dữ liệu giả đủ 23 bảng, ngày theo CURRENT_DATE, mật khẩu Admin/GV `TunaTest@2026`); `gen.js` + `content.js` + `school.js` (khung CTĐT 4 năm của 8 lớp HTTT2311/HTTT2312/HTTT2411/CNTT2311/CNTT2411/KTPM2411/KTPM2511/ANM2611 + xếp TKB 15 tuần không trùng lớp/GV/phòng) sinh lại 02; `smoke.js` chạy router thật trên CSDL đã nạp (biến SEED_DB_*), 55 kiểm tra | `node tests/seed/gen.js`, `buildSchool` | toàn bộ routes |
 
 ### 3.2 tuna_zalo/src
 | File | Vai trò |
@@ -115,7 +120,8 @@ TUNA/
 | components/Header.jsx, BottomBar.jsx, layout.jsx, PageHero.jsx, ScreenBar.jsx | Khung giao diện, thanh tab, chuông thông báo; lời chào theo giờ `services/greeting.js` `greetingFor` (GR1) |
 | components/NotificationModal.jsx | Ngăn trượt thông báo (`/student/notifications`) |
 | components/ScheduleModal.jsx | Thời khóa biểu, lịch thi, thêm lịch cá nhân; export `syncStudentSchedules`, `clearScheduleCache` (lịch lưu `user_custom_schedules` cho Trang chủ/Lộ trình) |
-| components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu; `matchesMajor`, `priorityOf` (đúng ngành + năm/kỳ hồ sơ lên đầu, không ẩn) |
+| components/CourseRequests.jsx | [GHEP1] Khối "Môn học ghép" trong Thời khóa biểu: gửi, xem trạng thái, hủy yêu cầu |
+| components/LibraryModal.jsx | Học liệu của trường, tạo câu từ học liệu; `matchesMajor`, `priorityOf` (môn đang học lên đầu, rồi đúng ngành + năm/kỳ; không ẩn); "Môn của tôi" gồm cả môn học ghép (`isStudying`) |
 | components/AcademicSurveyModal.jsx | Khảo sát 3 bước (ngành và học kỳ → môn → mục tiêu), lưu `user_academic_profile` |
 | components/ConfirmSheet.jsx, AppToast.jsx | Hộp xác nhận (thay `confirm` trên iOS), thông báo nổi |
 | services/aiService.js | Mọi lời gọi AI/tài liệu/tác vụ: `generateFromDocument`, `questionsForDoc`, `recordQuizAttempt`, `recordQuizAnswers`, `fetchStudyRecommendations`, CRUD tài liệu/tác vụ; cache chỉ theo tài khoản (`readCachedTasks`, `readCachedDocs`) |
@@ -130,11 +136,14 @@ TUNA/
 | AdminLogin.jsx | Giao diện `lg-*` (admin.css), hình `LoginArt`; đăng nhập mật khẩu/Google (`VITE_GOOGLE_CLIENT_ID`), xin quyền, quên mật khẩu |
 | AdminLayout.jsx | Khung, chuông thông báo; lưu `admin_token`, `admin_profile`. [UI-NAV1] Menu `menuTree` có nhóm (`g-training`, `g-content`, `g-system`), `GROUP_OF` tự mở nhóm khi chuyển trang, `SUPER_ONLY`; gọi `/platform/me` (tên trường, cờ quản trị hệ thống) và đếm câu nghi sai mỗi 60 giây. [UI-NAV2] `TONES` + `toneStyle` (biến CSS `--c/--ct/--cb` cho từng nhóm), nhóm con luôn render trong `.sb-collapse` (`inert` khi gập), nội dung bọc `.page-enter` theo `activeTab` |
 | AdminDashboard.jsx | Thống kê tổng quan |
-| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`); ô MSSV `searchCode` lọc trên trình duyệt (UI-US1) |
+| ManageUsers.jsx | Duyệt / sửa / xóa sinh viên (gọi `/users`, nếu lỗi thì thử `/admin/users`); cảnh báo lớp thuộc ngành khác (`classMajors` từ `GET /pending`); ô MSSV `searchCode` lọc trên trình duyệt (UI-US1); tab "Học ghép", menu "Môn học ghép" (GHEP1) |
+| components/StudentCourses.jsx | [GHEP1] `CourseRequests` (duyệt yêu cầu), `StudentCoursesModal` (môn học ghép của một SV) |
+| components/ClassPicker.jsx | [LC1] Ô "Các lớp học cùng" |
+| components/SubjectScope.jsx | [ST1] Ô "Áp dụng cho" (ngành, mã môn, khóa, lớp) |
 | admin.css, components/MoreFilters.jsx | CSS chung admin (chữ ≥12px, `.table-cards`, `.td-act`, `.panel`); nút "Lọc" gập, ô chọn, ô tìm; Phần 5 `.sb-*` (menu), Phần 6 `.chip`, `.state`, `.stat-row`, `.opt-line`, `.opt-letter`; cuối file `.qr-*` (trang Câu hỏi cần duyệt) |
 | ManageCurriculum.jsx, ManageMajors.jsx | Khung chương trình (lọc Ngành + Khóa, không có ô Lớp; nhãn "N lớp", sửa/xóa áp dụng mọi lớp), ngành (ô nhiều khóa + xem trước nhãn); `admin/cohort.js`: `cohortLabel`, `splitCohorts`, `isAllCohorts`, `currentTermOf` (năm/kỳ hiện tại của khóa), `compactCohorts` (gọn danh sách khóa 1 dòng: list/range/more — UI-MJ2) |
 | ManageSchedules.jsx | Lịch học/thi của trường, nhập Excel; `applyCohort` tự chọn Năm/Kỳ hiện tại theo `cohortYears`; nhãn khóa dùng `cohortLabel`; ô Lớp lọc theo `classInfo` (ngành + khóa), cột Lớp khi xem tất cả lớp (SC6); chuyển trang kiểu trang Người dùng (UI-SC6) |
-| ManageLibrary.jsx | Học liệu, đề thi Excel |
+| ManageLibrary.jsx | Học liệu, đề thi Excel; 3 form dùng `SubjectScope` |
 | ManageAI.jsx | Cấu hình AI, xóa bộ đệm, thống kê token |
 | ManageCommunity.jsx | Kiểm duyệt tin nhắn (làm mới định kỳ), cảnh cáo, khóa |
 | ManageStaff.jsx | Nhân sự, duyệt quyền (super admin) |
@@ -205,7 +214,7 @@ Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng
 | /api/tasks | GET /, POST /, DELETE /:id, DELETE / [U] | tasks.routes |
 | /api/questions | POST /from-document [U] | questions.routes |
 | /api/exams | GET /admin/list, GET /admin/:id, POST /admin/create, PATCH /admin/:id/toggle, DELETE /admin/:id [A]; POST /attempt, GET /:id [U] | exams.routes |
-| /api/library | GET /, GET /curriculum-sync-subjects, GET /majors [—]; POST /batch, PUT /:id, PATCH /:id/toggle-status, DELETE /:id, POST /exams/upload-excel [A] | library.routes |
+| /api/library | GET /, GET /curriculum-sync-subjects, GET /majors [—]; GET /subject-scopes (?name, code), POST /batch, PUT /:id, PATCH /:id/toggle-status, DELETE /:id, POST /exams/upload-excel [A] | library.routes |
 | /api/community (+ /api/admin/community) | GET /categories [—]; GET /messages/:category, POST /messages, POST /messages/recall, GET /user-status/:userId [U]; GET /messages, DELETE /messages/:id, POST /messages/bulk-delete, POST /user/warn, /user/lock, /user/unlock [A] | community.routes |
 | /api/users (+ /api/admin/users) | GET /, GET /pending, POST /verify, PUT /:id, DELETE /:id [A]; GET /class-info, GET /profile-options, POST /sync (bắt buộc cohort), /student/link, PUT·DELETE /me/avatar [U]; GET /avatar/:id [—] | users.routes |
 | /api/admin/staff | GET·POST /, PUT·DELETE /:id, PATCH /:id/toggle, GET /access-requests, /password-resets, /notifications, POST /approve-access, /approve-reset-password [SA] | staff.routes |
@@ -216,6 +225,7 @@ Ký hiệu quyền: **U** = sinh viên đã đăng nhập, **A** = admin/giảng
 | /api/admin/ai, /api/ai, /api | GET stats, POST toggle, PUT settings, POST clear-cache [A]; POST /generate, POST /daily-quiz/generate [U]; GET /bank-questions [—] | ai.routes |
 | /api/curriculum | GET /meta-options, GET / [—]; POST /upload-excel, POST·PUT·DELETE /subject[/:id] [A] | curriculum.routes |
 | /api/majors | GET / [—]; POST, PUT /:id, DELETE /:id [A] | major.routes |
+| /api/courses | GET /search (?q, scope, className), GET /, POST /, DELETE /:id [U]; GET /admin (?status, userId), POST /admin, PATCH·DELETE /admin/:id [A] | courses.routes |
 | /api/timelines | GET /, POST /, PUT /:id, DELETE /:id [U] | timelines.routes |
 | /api/streak, /api | GET /leaderboard (= /top/ranks), GET /:userId [—]; POST /check-in [U] | streak.routes |
 | /api/schedules, /api | GET /student-schedule, POST /, DELETE /:id, POST /ocr-parse, /bulk-import, /generate-wrr-plan (= /timelines/generate-wrr-plan), /streak/complete [U]; GET /admin/list, /admin/meta-options, /available-subjects, POST /admin/upload-excel, /admin/create, PUT·DELETE /admin/:id [A]; GET /streak/:userId [—] | schedules.routes |
@@ -235,16 +245,18 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 | users | email, role, student_code, class_name, cohort (K23, SV tự chọn), faculty, xp_points, current_streak, longest_streak, is_locked, lock_until, warning_count, otp_code, otp_expires_at, avatar_version | gốc của hầu hết bảng |
 | user_avatars (mig) | user_id, mime, dữ liệu ảnh | 1–1 users |
 | schedules | schedule_scope (academic/personal), user_id, faculty_major, class_name, title, schedule_type (study/exam/…), day_of_week 2–8, specific_date, start/end_period | n–1 users |
+| schedule_classes (b1) | schedule_id, class_name (UNIQUE cặp), faculty_major, cohort, curriculum_plan_id | n–1 schedules, curriculum_plans |
+| student_courses (b1) | user_id, subject_name (UNIQUE cặp), subject_code, class_name (trống khi da_hoc), reason hoc_vuot/hoc_lai/cai_thien/da_hoc, status pending/approved/rejected | n–1 users |
 | learning_timelines | user_id, subject, timeline_date, time_slot, task_type, is_completed | n–1 users |
 | streak_logs | user_id, activity_date (UNIQUE theo user), xp_earned | n–1 users |
 | user_documents | id (chuỗi), user_id, name, subject, content | n–1 users |
-| admin_library_resources | faculty_majors[], subject_name, resource_type doc/video, title, download_url, is_published | doc_index lib:id |
+| admin_library_resources | faculty_majors[], subject_name, resource_type doc/video, title, download_url, is_published, related_codes[] (b1) | doc_index lib:id |
 | doc_index (mig) | doc_key (`user:<id>`, `lib:<id>`, `content:<sha>`), owner_user_id, visibility, doc_hash | 1–n doc_chunks |
 | doc_chunks (mig) | (doc_key, position), chunk_hash | n–1 chunk_texts |
 | chunk_texts (mig) | chunk_hash, text (chỉ của tài liệu công khai) | |
 | questions | subject, difficulty, question, options, answer, explain, flashcard_data, chunk_hash, kind, prompt_version, status (active/suspect), visibility, origin (legacy/ai/carried) | liên kết logic qua chunk_hash |
 | quiz_answer_attempts | user_id, question_id, subject, is_correct | n–1 users, questions |
-| exam_tests, exam_test_items | đề thi; (exam_id, question_id) UNIQUE | n–n questions |
+| exam_tests, exam_test_items | đề thi (faculty_majors[], related_codes[] từ b1); (exam_id, question_id) UNIQUE | n–n questions |
 | ai_tasks | id, user_id, feature_id, content_hash (bộ đệm), status, result_data, is_daily, daily_date, hidden_in_history | n–1 users |
 | ai_token_logs, system_ai_settings | token theo lần gọi; hạn mức 15000/ngày, cache_ttl_hours 24 | |
 | community_messages | user_id, category, content, image_url, reply_to, is_anonymous, is_recalled | n–1 users |
@@ -302,6 +314,10 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 ## 9. Tra cứu nhanh: "muốn sửa X thì mở file nào"
 - **Đăng nhập Google của sinh viên, nhận trường theo email** → `tuna_server/routes/auth.routes.js` (`student-google-login`), `utils/googleAuth.js`, `tuna_zalo/src/pages/index/index.jsx`; đuôi email của trường ở bảng `school_email_domains` (thêm bằng SQL)
 - **Tách dữ liệu theo trường, thêm bảng mới** → `config/db.js`, `scripts/a2_tach_du_lieu.sql`: bảng mới phải bật RLS + cấp quyền `tuna_app` (TC-IS04 bắt nếu quên); việc chạy nền ngoài request phải bọc `runAsSchool`/`runAsUser`
+- **Nâng cấp CSDL thật** → chạy tay trong Supabase: `scripts/b1_lop_ghep_mon_hoc.sql` (bắt buộc trước server mới; chạy lại sau mỗi lần chạy lại a2), `b2_noi_lai_lich_cu.sql`, `b3_ra_soat_chi_doc.sql` (chỉ đọc); `schoolSetupProblem` (config/db.js) chặn khởi động khi thiếu
+- **Học vượt, học lại, học cùng lớp khác** → `routes/courses.routes.js`, `coursePlan`/`ownScheduleFilter` (rules/facts.js), `StudentCourses.jsx`, `CourseRequests.jsx`
+- **Một buổi nhiều lớp** → `utils/sharedClasses.js`, `ManageSchedules.jsx`, `ClassPicker.jsx`
+- **Học liệu/đề dành cho ngành, lớp nào** → `utils/subjectScope.js`, `SubjectScope.jsx`
 - **Thêm trường, đuôi email, cơ sở** → `routes/platform.routes.js`, `tuna_admin/src/admin/ManageSchools.jsx`; quyền: `PLATFORM_ADMIN_EMAILS` + `requirePlatformAdmin`
 - **Ghi nhật ký cho thao tác admin mới** → gọi `logAdmin` (`utils/audit.js`); xem ở `ManageAuditLogs.jsx`
 - **Câu hỏi bị nghi sai (ngưỡng, duyệt)** → ngưỡng ở `routes/exams.routes.js` (`SUSPECT_*`), duyệt ở `routes/questionReview.routes.js`, `ManageQuestionReview.jsx`
@@ -327,5 +343,5 @@ Cấu trúc đầy đủ nằm trong `tuna_server/tests/schema.sql`. Các bảng
 - **Cỡ chữ, tên dài, chiều cao nút (web sinh viên)** → `tuna_zalo/src/css/app.scss` (`.wrap-name`, `.more-info`, quy tắc 40px)
 - **Khung CTĐT, ngành** → `ManageCurriculum.jsx`, `ManageMajors.jsx`, `routes/curriculum.routes.js`, `routes/major.routes.js`
 - **Thêm bảng hoặc cột** → `config/migrations.js` (tạo khi khởi động) và `tests/schema.sql` (cho bộ kiểm thử)
-- **Thêm test API** → `tuna_server/tests/qa.harness.js` (hàm `check('TC-xx', …)`)
+- **Thêm test API** → `tuna_server/tests/qa.harness.js` (hàm `check('TC-xx', …)`), phần đào tạo/học ghép ở `qa.study.js`
 - **Hộp xác nhận, thông báo nổi** → `components/ConfirmSheet.jsx`, `AppToast.jsx`; admin dùng `components/AdminToast.jsx`, `useBusy.js`

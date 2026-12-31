@@ -983,3 +983,23 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
 [30/12/2026] UI-QR2 — Vì sao bộ lọc trang Câu hỏi cần duyệt bị lệch?
   - FilterSelect có nhãn "Môn" nằm phía trên ô chọn, nên khối này cao hơn nhóm nút "Bị nghi sai / Đã ẩn" và đáy hai khối không thẳng nhau.
   - Cách sửa: đưa nhãn vào trong ô (label bọc select), cố định chiều cao 44px cho cả nhóm nút, ô môn và nút tải lại, rồi căn giữa theo chiều dọc. Trên điện thoại ô môn xuống hàng và chiếm hết bề ngang.
+[31/12/2026] LC1 — Vì sao buổi học nhiều lớp dùng bảng schedule_classes, không nhân đôi buổi hay ghi "A, B" vào ô lớp?
+  - Nhân đôi buổi: mỗi lần đổi phòng phải sửa hai nơi, và hệ thống báo trùng phòng, trùng giảng viên với chính nó. Ghi "A, B" vào một ô thì không so khớp lớp được.
+  - Một buổi vẫn là một dòng với một lớp chính; bảng phụ ghi các lớp học cùng, mỗi lớp nối tới môn trong khung CỦA MÌNH (hai ngành có thể đặt mã khác nhau cho cùng môn).
+  - Nạp đè lịch lớp chính: buổi còn lớp học cùng thì chuyển cho lớp đó, không xóa, vì lớp kia không hề nạp lại lịch.
+[31/12/2026] GHEP1 — Vì sao học vượt là "môn học ghép" của từng sinh viên, không phải đổi lớp?
+  - Trước đây lịch chỉ tính theo lớp hoặc ngành + khóa nên người học vượt không thấy lịch môn đó. Đổi lớp trong hồ sơ thì mất toàn bộ lịch lớp gốc.
+  - student_courses ghi: môn nào, học cùng lớp nào, lý do. Lịch = lịch lớp gốc trừ môn đó cộng buổi của lớp học cùng. Phải duyệt vì lịch này kéo theo gợi ý học và báo sắp thi.
+  - Mọi nơi đọc lịch (trang lịch, luật gợi ý, chia ca WRR) dùng chung ownScheduleFilter nên không có nơi nào quên môn học ghép.
+[31/12/2026] ST1 — Vì sao học liệu phải biết "áp dụng cho" ngành nào, và gợi ý dựa vào đâu?
+  - Trước đây chọn môn ở một ngành thì học liệu chỉ gắn ngành đó, dù ngành khác cũng học; người đăng không thấy điều này. Nay form tra khung và hiện rõ ngành, khóa, lớp trước khi lưu.
+  - Gợi ý theo ngành + năm sẽ sai với người học vượt, học lại. Nay lấy môn trong lịch thật từ 21 ngày trước đến 35 ngày tới rồi so tên môn hoặc mã môn tương ứng.
+  - So đúng tên thay cho "chứa trong nhau": "Lập trình" không còn khớp nhầm "Lập trình Web". Ngành đặt tên khác thì người đăng tự nối ở "Thêm ngành đặt tên môn khác".
+[31/12/2026] CT5 — Vì sao nạp lại khung làm lịch biến mất?
+  - Nạp lại = xóa môn cũ rồi thêm môn mới với mã số mới. Khóa ngoại ON DELETE SET NULL làm lịch mất liên kết, mà trang TKB lọc theo học kỳ của môn trong khung.
+  - Cách sửa: ghi lại liên kết trước khi xóa, nối vào môn mới theo mã môn trong cùng giao dịch. Mã có ở nhiều kỳ thì ưu tiên kỳ cũ, không rõ thì không đoán.
+[31/12/2026] EX3 — Vì sao đề nạp từ Excel bị sai đáp án?
+  - Code cũ nhận cột bằng "tiêu đề có chứa chữ c": "câu hỏi" có chữ c nên cột câu hỏi bị nhận là phương án C; "đáp án a" có chữ "đáp án" nên bị nhận là cột đáp án đúng, giá trị không phải A-D nên mặc định thành A.
+  - Nay khớp đúng tiêu đề trước. Không tự sửa đề cũ vì phương án C thật đã mất, chỉ file Excel gốc mới có: b3_ra_soat_chi_doc.sql liệt kê đề cần nạp lại.
+[31/12/2026] B1 — Vì sao server mới dừng khi CSDL chưa có bảng mới?
+  - Câu truy vấn lịch luôn đọc hai bảng mới; nếu thiếu thì mọi trang lịch báo lỗi khó hiểu. Dừng ngay lúc khởi động kèm tên file SQL cần chạy giúp phát hiện trước khi sinh viên gặp.

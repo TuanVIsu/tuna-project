@@ -20,6 +20,11 @@ const resolveUserId = async (req) => getAuthUserId(req);
 const { getOrCreateAiSettings, checkUserTokenLimit, normalizeOptions } = require('../utils/aiQuota');
 // [Q1] Bài hằng ngày theo môn chỉ lấy câu từ nguồn công khai (không lộ tài liệu riêng của sinh viên)
 const { PUBLIC_BANK_SQL } = require('../utils/questionBank');
+const { equivalentSubjects } = require('../utils/subjectScope'); // [ST1]
+// [ST1] Đúng môn (kể cả môn tương ứng ở ngành khác). Trước đây tìm tên chứa nhau nên "Cơ sở dữ liệu" lẫn câu của "Cơ sở dữ liệu nâng cao".
+const SUBJECT_MATCH = `LOWER(TRIM(subject)) = ANY(SELECT LOWER(TRIM(n)) FROM unnest($1::text[]) n)`;
+// Thẻ ghi nhớ của bộ thẻ cũ được lưu kind = 'quiz' nhưng không có đáp án -> không phải câu trắc nghiệm
+const HAS_ANSWER = `q.answer <> ''`;
 
 // =============================================================================
 // 1. APIS QUẢN TRỊ ADMIN (AdminDashboard & ManageAI)
@@ -271,9 +276,9 @@ router.get('/bank-questions', async (req, res) => {
     let query = `
       SELECT id, subject, question, options, answer, explain, flashcard_data AS "flashcardData"
       FROM questions q
-      WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) AND q.kind = 'quiz' AND ${PUBLIC_BANK_SQL('q')}
+      WHERE ${SUBJECT_MATCH} AND q.kind = 'quiz' AND ${HAS_ANSWER} AND ${PUBLIC_BANK_SQL('q')}
     `;
-    const params = [`%${subject.trim()}%`];
+    const params = [await equivalentSubjects(subject)];
 
     if (difficulty && difficulty !== 'all') {
       params.push(difficulty);
@@ -355,12 +360,13 @@ router.post(['/daily-quiz/generate', '/ai/daily-quiz/generate'], requireUser, ai
 
     // TẦNG 2: KIỂM TRA NGÂN HÀNG CÂU HỎI TẬP TRUNG (bảng questions)
     // Người A tạo câu hỏi trước đó thì người B sẽ lấy thẳng tại đây
+    const sameSubjects = await equivalentSubjects(cleanSubject).catch(() => [cleanSubject]);
     const dbQuiz = await pool.query(
       `SELECT id, question, options, answer, explain 
        FROM questions q
-       WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) AND q.kind = 'quiz' AND ${PUBLIC_BANK_SQL('q')}
+       WHERE ${SUBJECT_MATCH} AND q.kind = 'quiz' AND ${HAS_ANSWER} AND ${PUBLIC_BANK_SQL('q')}
        ORDER BY RANDOM() LIMIT $2`,
-      [`%${cleanSubject}%`, numQuestions]
+      [sameSubjects, numQuestions]
     ).catch(() => ({ rows: [] }));
 
     if (dbQuiz.rows && dbQuiz.rows.length >= numQuestions) {
@@ -384,10 +390,10 @@ router.post(['/daily-quiz/generate', '/ai/daily-quiz/generate'], requireUser, ai
     const dbFlash = await pool.query(
       `SELECT flashcard_data->>'front' AS front, flashcard_data->>'back' AS back 
        FROM questions q
-       WHERE LOWER(TRIM(subject)) ILIKE LOWER(TRIM($1)) 
+       WHERE ${SUBJECT_MATCH}
          AND flashcard_data IS NOT NULL AND ${PUBLIC_BANK_SQL('q')}
        ORDER BY RANDOM() LIMIT 4`,
-      [`%${cleanSubject}%`]
+      [sameSubjects]
     ).catch(() => ({ rows: [] }));
 
     if (dbFlash.rows && dbFlash.rows.length >= 2) {
@@ -511,7 +517,7 @@ YÊU CẦU: Trả về duy nhất một chuỗi JSON hợp lệ không bọc tro
     const fallbackDb = await pool.query(
       `SELECT id, question, options, answer, explain 
        FROM questions q
-       WHERE q.kind = 'quiz' AND ${PUBLIC_BANK_SQL('q')}
+       WHERE q.kind = 'quiz' AND ${HAS_ANSWER} AND ${PUBLIC_BANK_SQL('q')}
        ORDER BY RANDOM() LIMIT $1`,
       [numQuestions]
     ).catch(() => ({ rows: [] }));

@@ -128,6 +128,23 @@ export const AdminLayout = ({ onExitAdmin }) => {
           }));
         }
       } catch (e) {}
+      // [GHEP1] Yêu cầu học vượt, học lại cũng nằm trong trang Sinh viên (tab Học ghép)
+      try {
+        const resCourse = await fetch(`${API_BASE}/courses/admin?status=pending`, { headers });
+        const dCourse = await resCourse.json();
+        if (dCourse.success && Array.isArray(dCourse.data)) {
+          uPending += dCourse.data.length;
+          studentNotis = [...studentNotis, ...dCourse.data.slice(0, 10).map((c) => ({
+            id: `course_${c.id}`,
+            type: "student",
+            category: "user",
+            title: `Môn học ghép: ${c.studentName || "Chưa rõ"}`,
+            desc: `${c.subjectName}${c.className ? `, học cùng lớp ${c.className}` : " (đã học hoặc được miễn)"}`,
+            time: c.createdAt,
+            targetTab: "users",
+          }))];
+        }
+      } catch { /* server cũ chưa có mục này */ }
 
       setStaffPendingCount(sPending);
       setStudentPendingCount(uPending);

@@ -4,6 +4,8 @@ const router = express.Router();
 const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId, isAdminToken } = require('../middlewares/auth');
+const { saveExamQuestions, deleteExam, ExamQuestionConflict } = require('../utils/examQuestions'); // [EX2]
+const { readMajors, readCodes } = require('../utils/subjectScope'); // [ST1]
 
 // 1. Lấy danh sách đề thi kèm bộ lọc
 router.get('/admin/list', requireAdmin, async (req, res) => {
@@ -27,7 +29,7 @@ router.get('/admin/list', requireAdmin, async (req, res) => {
     }
     if (major && major !== 'all') {
       params.push(major);
-      query += ` AND faculty_major = $${params.length}`;
+      query += ` AND (faculty_major = $${params.length} OR $${params.length} = ANY(faculty_majors))`;
     }
     if (type && type !== 'all') {
       params.push(type);
@@ -116,78 +118,51 @@ router.post('/admin/create', requireAdmin, async (req, res) => {
     const insertExamQuery = `
       INSERT INTO exam_tests 
       (title, subject_name, subject_code, faculty_major, academic_year, semester, 
-       exam_type, duration_minutes, pass_score, total_questions, is_published)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true)
+       exam_type, duration_minutes, pass_score, total_questions, is_published, faculty_majors, related_codes)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11::text[], $12::text[])
       RETURNING id
     `;
+    const majors = readMajors(req.body.facultyMajors) || []; // [ST1] một đề dùng cho nhiều ngành
     const examRes = await client.query(insertExamQuery, [
       title.trim(),
       subjectName.trim(),
       subjectCode?.trim() || null,
-      facultyMajor || 'Hệ Thống Thông Tin',
+      majors[0] || facultyMajor || 'Hệ Thống Thông Tin',
       Number(academicYear) || 1,
       Number(semester) || 1,
       examType || 'multiple_choice',
       Number(durationMinutes) || (examType === 'flashcard' ? 0 : 45),
       Number(passScore) || 5,
       items.length,
+      majors,
+      readCodes(req.body.relatedCodes, subjectCode) || [],
     ]);
 
     const examId = examRes.rows[0].id;
 
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      let questionId;
-
-      if (examType === 'flashcard') {
-        const qRes = await client.query(
-          `INSERT INTO questions (subject, subject_code, question, options, answer, explain, flashcard_data, is_verified)
-           VALUES ($1, $2, $3, '[]'::jsonb, '', $4, $5, TRUE)
-           RETURNING id`,
-          [
-            subjectName.trim(),
-            subjectCode?.trim() || null,
-            item.frontText.trim(),
-            item.explanation?.trim() || null,
-            JSON.stringify({ front: item.frontText.trim(), back: item.backText.trim() })
-          ]
-        );
-        questionId = qRes.rows[0].id;
-      } else {
-        const optionsJson = JSON.stringify([
-          { key: 'A', text: item.optionA?.trim() || '' },
-          { key: 'B', text: item.optionB?.trim() || '' },
-          { key: 'C', text: item.optionC?.trim() || '' },
-          { key: 'D', text: item.optionD?.trim() || '' },
-        ]);
-
-        const qRes = await client.query(
-          `INSERT INTO questions (subject, subject_code, question, options, answer, explain, is_verified)
-           VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-           RETURNING id`,
-          [
-            subjectName.trim(),
-            subjectCode?.trim() || null,
-            item.questionText.trim(),
-            optionsJson,
-            item.correctOption || 'A',
-            item.explanation?.trim() || null,
-          ]
-        );
-        questionId = qRes.rows[0].id;
-      }
-
-      await client.query(
-        `INSERT INTO exam_test_items (exam_id, question_id, order_index)
-         VALUES ($1, $2, $3)`,
-        [examId, questionId, i + 1]
-      );
-    }
+    // [EX2] Câu đã có trong ngân hàng thì dùng lại, không báo lỗi 500 vì trùng
+    const total = await saveExamQuestions(client, {
+      examId,
+      subject: subjectName.trim(),
+      subjectCode: subjectCode?.trim() || null,
+      items: items.map((item) => (examType === 'flashcard'
+        ? {
+            question: item.frontText.trim(), options: [], answer: '', explain: item.explanation?.trim() || null,
+            flashcard: { front: item.frontText.trim(), back: item.backText.trim() },
+          }
+        : {
+            question: item.questionText.trim(),
+            options: ['A', 'B', 'C', 'D'].map((k) => ({ key: k, text: item[`option${k}`]?.trim() || '' })),
+            answer: item.correctOption || 'A',
+            explain: item.explanation?.trim() || null,
+          })),
+    });
 
     await client.query('COMMIT');
-    res.json({ success: true, message: 'Đã tạo đề thi thành công!', examId });
+    res.json({ success: true, message: 'Đã tạo đề thi thành công!', examId, totalQuestions: total });
   } catch (err) {
     await client.query('ROLLBACK');
+    if (err instanceof ExamQuestionConflict) return res.status(err.status).json({ success: false, message: err.message, rows: err.rows });
     console.error('Lỗi exams.routes:', err);
     res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   } finally {
@@ -214,7 +189,7 @@ router.patch('/admin/:id/toggle', requireAdmin, async (req, res) => {
 router.delete('/admin/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    await pool.query(`DELETE FROM exam_tests WHERE id = $1`, [id]);
+    await deleteExam(pool, id); // [EX2]
     res.json({ success: true, message: 'Đã xóa đề thi khỏi hệ thống!' });
   } catch (err) {
     console.error('Lỗi exams.routes:', err);

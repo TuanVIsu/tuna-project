@@ -21,6 +21,22 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [31/12/2026 +07:00] Học vượt, lớp học ghép, học liệu dùng cho nhiều ngành; sửa liên kết Khung CTĐT – TKB – đề thi (LC1, GHEP1, ST1, CT5, MJ3, EX2, EX3)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| LC1 | Một buổi học có nhiều lớp: ô **Các lớp học cùng** khi thêm/sửa lịch, áp dụng được cho mọi buổi của môn; Excel nhận nhiều lớp trong một ô và gộp các dòng trùng phòng, giờ, giảng viên. Lớp học cùng thấy buổi học trong lịch của mình. Nạp đè lịch một lớp không làm mất buổi của lớp kia | `utils/sharedClasses.js` (mới), `routes/schedules.routes.js`, `rules/facts.js`; `ManageSchedules.jsx`, `components/ClassPicker.jsx` (mới) |
+| GHEP1 | **Môn học ghép**: sinh viên gửi yêu cầu học vượt, học lại, cải thiện với lớp khác (kể cả ngành khác) ngay trong Thời khóa biểu; quản trị duyệt ở **Sinh viên > Học ghép** hoặc thêm trực tiếp. Duyệt xong, lịch tự có buổi của lớp học cùng và ẩn buổi cùng môn ở lớp gốc; có báo số buổi trùng giờ. Chuông quản trị báo yêu cầu mới | `routes/courses.routes.js` (mới), `server.js`; `ManageUsers.jsx`, `AdminLayout.jsx`, `components/StudentCourses.jsx` (mới); `tuna_zalo` `CourseRequests.jsx` (mới), `ScheduleModal.jsx` |
+| ST1 | Form Đăng học liệu, Tạo đề, Sửa học liệu có ô **Áp dụng cho**: hiện ngành, mã môn, khóa, lớp đang học môn đó, bỏ chọn được từng ngành, thêm được ngành đặt tên môn khác. Gợi ý cho sinh viên dựa trên môn **đang học thật** (kể cả môn học ghép), không chỉ theo ngành và năm | `utils/subjectScope.js` (mới), `routes/library.routes.js`, `ai.routes.js`; `ManageLibrary.jsx`, `components/SubjectScope.jsx` (mới); `LibraryModal.jsx`, `HomeSection.jsx` |
+| CT5 | Nạp lại Khung CTĐT không còn làm lịch học mất liên kết và biến khỏi trang Thời khóa biểu | `utils/planLinks.js` (mới), `routes/curriculum.routes.js` |
+| MJ3 | Đổi tên ngành thì đổi đồng bộ ở sinh viên, khung, lịch, học liệu, đề thi | `routes/major.routes.js` |
+| EX2 | Tạo đề có câu đã nằm trong ngân hàng không còn báo lỗi 500; câu chỉ thuộc đề đang ẩn không bị phát cho sinh viên | `utils/examQuestions.js` (mới), `routes/exams.routes.js`, `utils/questionBank.js` |
+| EX3 | **Sửa lỗi nạp đề Excel đọc nhầm cột** (phương án C thành nội dung câu hỏi, đáp án thành A). Đề đã nạp trước bản này có thể sai, dùng `b3_ra_soat_chi_doc.sql` để tìm | `routes/library.routes.js` |
+
+**Triển khai (đúng thứ tự):** (1) sao lưu CSDL; (2) chạy `tuna_server/scripts/b1_lop_ghep_mon_hoc.sql` trong Supabase, kết quả phải là `2, 3, 0`; (3) đưa server mới lên, rồi admin và web. Server mới **không khởi động** nếu chưa có bước 2. Tùy chọn sau đó: `b2_noi_lai_lich_cu.sql` (nối lại lịch cũ đã mất liên kết), `b3_ra_soat_chi_doc.sql` (chỉ đọc, liệt kê đề và học liệu nên xem lại).
+
+Test: 324/324 (thêm 50 ca trong `qa.study.js`), smoke dữ liệu mẫu 55/55; đã mở thử giao diện trên máy tính và điện thoại.
+
 ### [30/12/2026 +07:00] Menu admin có màu + chuyển động, căn lại trang Câu hỏi cần duyệt (UI-NAV2, UI-QR2)
 
 | Mã | Thay đổi | Nơi áp dụng |

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useBusy } from "./useBusy";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 import { cohortLabel, currentTermOf } from "./cohort";
+import { ClassPicker } from "./components/ClassPicker"; // [LC1]
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -71,6 +72,7 @@ export const ManageSchedules = () => {
     room: "C201",
     teacherName: "",
     note: "",
+    sharedClasses: [],
   });
 
   const getHeaders = useCallback(() => ({
@@ -219,6 +221,7 @@ export const ManageSchedules = () => {
       room: "C201",
       teacherName: "",
       note: "",
+      sharedClasses: [],
     });
 
     setShowScheduleModal(true);
@@ -244,6 +247,8 @@ export const ManageSchedules = () => {
       room: item.room || "",
       teacherName: item.teacherName === "Giảng viên" ? "" : item.teacherName || "",
       note: item.note || "",
+      sharedClasses: item.sharedClasses || [],
+      applyShared: false,
     }));
     setShowScheduleModal(true);
   };
@@ -354,7 +359,10 @@ export const ManageSchedules = () => {
 
 
   const handleDeleteImpl = async (item) => {
-    if (!window.confirm(`Xác nhận xóa tiết học môn "${item.subjectName}"?`)) return;
+    const others = item.sharedClasses || [];
+    if (!window.confirm(others.length
+      ? `Buổi "${item.subjectName}" có ${others.length + 1} lớp học chung (${[item.className || "chung khóa", ...others].join(", ")}). Xóa buổi này cho TẤT CẢ các lớp?\n\nNếu chỉ muốn bỏ một lớp, hãy bấm Sửa rồi gỡ lớp đó.`
+      : `Xác nhận xóa tiết học môn "${item.subjectName}"?`)) return;
     try {
       const res = await fetch(`${API_BASE}/schedules/admin/${item.id}`, { method: "DELETE", headers: getHeaders() });
       const d = await res.json().catch(() => ({}));
@@ -576,10 +584,15 @@ export const ManageSchedules = () => {
                       <td className="td-full">
                         <span className="fw-semibold">{Number(item.dayOfWeek) === 8 ? "Chủ nhật" : `Thứ ${item.dayOfWeek}`}, {viDate(item.specificDate)}</span>
                         <span className="cell-sub">Tiết {item.startPeriod} - {item.endPeriod}</span>
+                        {!showClassCol && item.sharedClasses?.length > 0 && (
+                          <span className="cell-sub">Học chung: {[item.className, ...item.sharedClasses].filter((c) => c && c !== filterClass).join(", ")}</span>
+                        )}
                       </td>
                       <td>{item.room}</td>
                       {showClassCol && (
-                        <td title={item.className ? undefined : "Lịch chung cho mọi lớp của ngành và khóa"}>{item.className || "Chung khóa"}</td>
+                        <td title={item.className ? undefined : "Lịch chung cho mọi lớp của ngành và khóa"}>{item.className || "Chung khóa"}
+                          {item.sharedClasses?.length > 0 && <span className="cell-sub">Học cùng: {item.sharedClasses.join(", ")}</span>}
+                        </td>
                       )}
                       <td className="text-secondary">{item.teacherName}</td>
                       <td className="td-act">
@@ -696,6 +709,33 @@ export const ManageSchedules = () => {
                       </select>
                     )}
                   </div>
+
+                  {/* [LC1] Lớp chính (chọn được khi thêm mới) và các lớp học cùng buổi này */}
+                  <div>
+                    <label htmlFor="sch-class" className="form-label text-secondary fw-bold mb-1" style={{ fontSize: "12px" }}>Lớp</label>
+                    <select
+                      id="sch-class"
+                      value={formData.className}
+                      disabled={!!editingItem}
+                      onChange={(e) => setFormData({ ...formData, className: e.target.value, sharedClasses: formData.sharedClasses.filter((c) => c.toUpperCase() !== e.target.value.toUpperCase()) })}
+                      className="form-select form-select-sm rounded-3 fw-semibold"
+                    >
+                      <option value="">Chung mọi lớp của khóa</option>
+                      {[...new Set([...classOptions, formData.className].filter(Boolean))].map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <ClassPicker
+                    value={formData.sharedClasses}
+                    onChange={(list) => setFormData((prev) => ({ ...prev, sharedClasses: list }))}
+                    classes={classes}
+                    exclude={formData.className}
+                  />
+                  {editingItem && (
+                    <label className="d-flex align-items-start gap-2" style={{ cursor: "pointer" }}>
+                      <input type="checkbox" className="form-check-input mt-1 flex-shrink-0" checked={!!formData.applyShared} onChange={(e) => setFormData({ ...formData, applyShared: e.target.checked })} />
+                      <span style={{ fontSize: "13px" }}>Áp dụng các lớp học cùng này cho mọi buổi của môn (cùng lớp, cùng giảng viên)</span>
+                    </label>
+                  )}
 
                   <div className="row g-2">
                     <div className="col-6">

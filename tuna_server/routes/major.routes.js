@@ -166,34 +166,47 @@ router.put('/:id', requireAdmin, async (req, res) => {
       }
     }
 
-    const result = await pool.query(`
-      UPDATE faculty_majors
-      SET major_code = $1, 
-          major_name = $2, 
-          applied_cohort = $3, 
-          total_years = $4, 
-          semesters_per_year = $5, 
-          total_credits_required = $6, 
-          is_active = $7
-      WHERE id = $8
-      RETURNING *, total_years::float AS total_years
-    `, [
-      targetCode,
-      targetName,
-      rawCohort,
-      cleanYears,
-      cleanSemPerYear,
-      cleanCredits,
-      is_active !== undefined ? is_active : true,
-      id
-    ]);
+    // [MJ3] Tên ngành được ghi lại ở nhiều bảng (hồ sơ SV, lịch, học liệu, đề thi). Đổi tên phải đổi hết trong MỘT giao dịch:
+    // trước đây chỉ đổi ở khung CTĐT nên SV của ngành mất lịch chung và học liệu sau khi đổi tên.
+    const renamed = targetName !== prevMajor.major_name;
+    if (renamed) {
+      if (targetName.length > 100) return res.status(400).json({ success: false, message: 'Tên ngành tối đa 100 ký tự!' });
+      const dup = await pool.query('SELECT 1 FROM faculty_majors WHERE LOWER(TRIM(major_name)) = LOWER($1) AND id <> $2', [targetName, id]);
+      if (dup.rows.length) return res.status(400).json({ success: false, message: `Đã có ngành khác tên "${targetName}"!` });
+    }
+
+    const client = await pool.connect();
+    let result;
+    try {
+      await client.query('BEGIN');
+      result = await client.query(
+        `UPDATE faculty_majors
+         SET major_code = $1, major_name = $2, applied_cohort = $3, total_years = $4,
+             semesters_per_year = $5, total_credits_required = $6, is_active = $7
+         WHERE id = $8
+         RETURNING *, total_years::float AS total_years`,
+        [targetCode, targetName, rawCohort, cleanYears, cleanSemPerYear, cleanCredits, is_active !== undefined ? is_active : true, id]
+      );
+      if (renamed) {
+        const names = [targetName, prevMajor.major_name];
+        await client.query('UPDATE curriculum_plans SET major_name = $1 WHERE major_code = $3 OR TRIM(major_name) = TRIM($2::text)', [...names, targetCode]);
+        await client.query('UPDATE users SET faculty = $1 WHERE TRIM(faculty) = TRIM($2::text)', names);
+        await client.query('UPDATE schedules SET faculty_major = $1 WHERE TRIM(faculty_major) = TRIM($2::text)', names);
+        await client.query('UPDATE schedule_classes SET faculty_major = $1 WHERE TRIM(faculty_major) = TRIM($2::text)', names);
+        await client.query('UPDATE admin_library_resources SET faculty_majors = array_replace(faculty_majors, $2::text, $1::text) WHERE $2::text = ANY(faculty_majors)', names);
+        await client.query('UPDATE exam_tests SET faculty_major = $1 WHERE TRIM(faculty_major) = TRIM($2::text)', names);
+        await client.query('UPDATE exam_tests SET faculty_majors = array_replace(faculty_majors, $2::text, $1::text) WHERE $2::text = ANY(faculty_majors)', names);
+      }
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
+    }
 
     // Đồng bộ vào academic_cohorts
     await syncAcademicCohorts(cohorts.list);
-
-    if (targetName !== prevMajor.major_name) {
-      await pool.query('UPDATE curriculum_plans SET major_name = $1 WHERE major_code = $2', [targetName, targetCode]).catch(() => {});
-    }
 
     res.json({ success: true, message: 'Cập nhật ngành đào tạo thành công!', data: result.rows[0] });
   } catch (error) {

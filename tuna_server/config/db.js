@@ -172,7 +172,13 @@ const schoolSetupProblem = async () => {
       `SELECT COUNT(*)::int AS n FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
          AND NOT c.relrowsecurity AND to_regrole('tuna_app') IS NOT NULL AND has_table_privilege('tuna_app', c.oid, 'SELECT')`
     );
-    return rows[0].n ? `Có ${rows[0].n} bảng chưa bật chặn theo trường` : null;
+    if (rows[0].n) return `Có ${rows[0].n} bảng chưa bật chặn theo trường`;
+    // [B1] Bảng/cột của buổi học nhiều lớp, môn học ghép, học liệu nhiều ngành
+    await runAsSchool(NO_SCHOOL, () => scopedQuery(
+      `SELECT (SELECT COUNT(*) FROM public.schedule_classes) + (SELECT COUNT(*) FROM public.student_courses)
+            + (SELECT COUNT(related_codes) FROM public.admin_library_resources) + (SELECT COUNT(related_codes) + COUNT(faculty_majors) FROM public.exam_tests) AS n`
+    )).catch((err) => { throw Object.assign(err, { message: `${err.message} (thiếu scripts/b1_lop_ghep_mon_hoc.sql)` }); });
+    return null;
   } catch (err) {
     // 22023: chưa có vai trò; 42501: chưa cấp quyền; 42883/42P01/42703: thiếu hàm/bảng/cột
     if (['22023', '42501', '42883', '42P01', '42703'].includes(err.code)) return err.message;

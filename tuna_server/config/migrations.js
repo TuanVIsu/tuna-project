@@ -73,6 +73,8 @@ const ensureQuestionBankSchema = (pool) =>
 const PERFORMANCE_INDEXES = [
   ['idx_attempts_user_question', 'CREATE INDEX IF NOT EXISTS idx_attempts_user_question ON quiz_answer_attempts (user_id, question_id)'],
   ['idx_token_logs_user_time', 'CREATE INDEX IF NOT EXISTS idx_token_logs_user_time ON ai_token_logs (user_id, created_at)'],
+  // [EX2] tìm đề chứa một câu hỏi (khóa duy nhất hiện có bắt đầu bằng exam_id nên không dùng được)
+  ['idx_exam_items_question', 'CREATE INDEX IF NOT EXISTS idx_exam_items_question ON exam_test_items (question_id)'],
 ];
 const ensurePerformanceIndexes = async (pool) => {
   const created = [];

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useBusy } from "./useBusy";
 import { MoreFilters, FilterSelect, SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
+import { SubjectScope } from "./components/SubjectScope"; // [ST1]
 // Đưa hàm gọi AI import vào từ service (đã được bạn nâng cấp ở aiService)
 
 
@@ -71,7 +72,8 @@ export const ManageLibrary = () => {
   const examFileInputRef = useRef(null);
 
   // ================= FORM 1 =================
-  const [selectedMajors, setSelectedMajors] = useState([]);
+  const [docScope, setDocScope] = useState({ majors: [], codes: [] }); // [ST1] ngành áp dụng + mã môn tương ứng ở ngành khác
+  const [examScope, setExamScope] = useState({ majors: [], codes: [] });
   const [formYear, setFormYear] = useState(1);
   const [formSemester, setFormSemester] = useState(1);
   const [formSubject, setFormSubject] = useState("");
@@ -144,7 +146,6 @@ export const ManageLibrary = () => {
       const d = await res.json();
       if (d.success && d.data && d.data.length > 0) {
         setAllMajors(d.data);
-        setSelectedMajors((prev) => (prev.length === 0 ? [d.data[0]] : prev));
       }
     } catch (err) {}
   }, [getHeaders]);
@@ -191,7 +192,7 @@ export const ManageLibrary = () => {
 
   const handleQuickAddForSubject = (group) => {
     setUploadItems([]); setFormSubject(group.subjectName); setDocSubjectSearch(group.subjectName); setFormSubjectCode(group.subjectCode || ""); setFormYear(group.year || 1); setFormSemester(group.semester || 1);
-    if (group.facultyMajors && group.facultyMajors.length > 0) setSelectedMajors(group.facultyMajors); else if (allMajors.length > 0) setSelectedMajors([allMajors[0]]);
+    setDocScope({ majors: group.facultyMajors || [], codes: [] });
     setShowAddDocModal(true);
   };
 
@@ -254,11 +255,13 @@ export const ManageLibrary = () => {
   const handleBatchSubmit = async (e) => {
     e.preventDefault();
     if (!formSubject.trim()) return showToast("Vui lòng chọn hoặc nhập tên môn học áp dụng!");
+    if (docScope.majors.length === 0) return showToast("Vui lòng chọn ít nhất một ngành ở ô Áp dụng cho!");
     if (uploadItems.length === 0) return showToast("Vui lòng thêm ít nhất một file tài liệu hoặc video bài giảng!");
     setSubmitting(true);
     try {
       const formData = new FormData();
-      formData.append("facultyMajors", JSON.stringify(selectedMajors));
+      formData.append("facultyMajors", JSON.stringify(docScope.majors));
+      formData.append("relatedCodes", JSON.stringify(docScope.codes));
       formData.append("year", formYear);
       formData.append("semester", formSemester);
       formData.append("subject", formSubject.trim());
@@ -297,6 +300,11 @@ export const ManageLibrary = () => {
       if (examFileInputRef.current) examFileInputRef.current.value = "";
       return;
     }
+    if (examScope.majors.length === 0) {
+      showToast("Vui lòng chọn ít nhất một ngành ở ô Áp dụng cho!");
+      if (examFileInputRef.current) examFileInputRef.current.value = "";
+      return;
+    }
 
     const data = new FormData();
     data.append("file", file);
@@ -304,6 +312,8 @@ export const ManageLibrary = () => {
     data.append("subjectName", examForm.subjectName);
     data.append("subjectCode", examForm.subjectCode || "");
     data.append("facultyMajor", examForm.facultyMajor);
+    data.append("facultyMajors", JSON.stringify(examScope.majors));
+    data.append("relatedCodes", JSON.stringify(examScope.codes));
     data.append("academicYear", examForm.academicYear);
     data.append("semester", examForm.semester);
     data.append("durationMinutes", examForm.durationMinutes);
@@ -388,6 +398,7 @@ const handleProcessAiText = async () => {
   const handleCreateExamSubmit = async (e) => {
     e.preventDefault();
     if (!examForm.title.trim() || !examForm.subjectName.trim()) return showToast("Vui lòng nhập tên đề thi và chọn môn học!");
+    if (examScope.majors.length === 0) return showToast("Vui lòng chọn ít nhất một ngành ở ô Áp dụng cho!");
 
     const payloadItems = examType === "multiple_choice" ? mcQuestions : flashcardItems;
     for (let i = 0; i < payloadItems.length; i++) {
@@ -404,7 +415,7 @@ const handleProcessAiText = async () => {
       const res = await fetch(`${API_BASE}/exams/admin/create`, {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify({ ...examForm, examType, items: payloadItems }),
+        body: JSON.stringify({ ...examForm, facultyMajors: examScope.majors, relatedCodes: examScope.codes, examType, items: payloadItems }),
       });
       const d = await res.json();
       if (d.success) {
@@ -419,6 +430,7 @@ const handleProcessAiText = async () => {
   const handleUpdateSubmit = async (e) => {
     e.preventDefault();
     if (!editingItem) return;
+    if (editFormData.facultyMajors.length === 0) return showToast("Vui lòng chọn ít nhất một ngành ở ô Áp dụng cho!");
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -426,6 +438,7 @@ const handleProcessAiText = async () => {
       formData.append("subject", editFormData.subject.trim());
       formData.append("subjectCode", editFormData.subjectCode || "");
       formData.append("facultyMajors", JSON.stringify(editFormData.facultyMajors));
+      formData.append("relatedCodes", JSON.stringify(editFormData.relatedCodes || []));
       formData.append("year", editFormData.year);
       formData.append("semester", editFormData.semester);
       formData.append("isReference", editFormData.subCategory === "reference" ? true : editFormData.isReference);
@@ -454,14 +467,6 @@ const handleProcessAiText = async () => {
         fetchResources();
       } else { showToast("Lỗi máy chủ: " + (result.error || "Không thể cập nhật")); }
     } catch (err) { showToast("Lỗi kết nối: " + err.message); } finally { setSubmitting(false); }
-  };
-
-  const toggleEditMajorSelection = (major) => {
-    const majors = editFormData.facultyMajors;
-    if (majors.includes(major)) {
-      if (majors.length > 1) setEditFormData({ ...editFormData, facultyMajors: majors.filter((m) => m !== major) });
-      else showToast("Phải chọn ít nhất một ngành học!");
-    } else { setEditFormData({ ...editFormData, facultyMajors: [...majors, major] }); }
   };
 
   const handleViewExamQuestions = async (item) => {
@@ -507,10 +512,11 @@ const handleProcessAiText = async () => {
     if (isExam) {
       setExamForm((prev) => ({ ...prev, subjectName: s.subjectName, subjectCode: s.subjectCode || "", facultyMajor: s.majorName || prev.facultyMajor, academicYear: calcYear, semester: calcSem }));
       setExamSubjectSearch(s.subjectName);
+      setExamScope({ majors: s.majorName ? [s.majorName] : [], codes: [] });
       setShowExamSubjectSuggestions(false);
     } else {
       setFormSubject(s.subjectName); setDocSubjectSearch(s.subjectName); setFormSubjectCode(s.subjectCode || ""); setFormYear(calcYear); setFormSemester(calcSem);
-      if (s.majorName && allMajors.includes(s.majorName)) setSelectedMajors([s.majorName]);
+      setDocScope({ majors: s.majorName ? [s.majorName] : [], codes: [] });
       setShowDocSubjectSuggestions(false);
     }
   };
@@ -553,7 +559,7 @@ const handleProcessAiText = async () => {
           <div className="d-flex flex-wrap gap-2 ms-md-auto">
           <button
             onClick={() => {
-              setExamSubjectSearch(""); setAiRawText(""); setExamType("multiple_choice");
+              setExamSubjectSearch(""); setExamScope({ majors: [], codes: [] }); setAiRawText(""); setExamType("multiple_choice");
               setExamForm({ title: "", subjectName: "", subjectCode: "", facultyMajor: allMajors[0] || "Hệ Thống Thông Tin", academicYear: 1, semester: 1, durationMinutes: 45, passScore: 5 });
               setMcQuestions([{ questionText: "", optionA: "", optionB: "", optionC: "", optionD: "", correctOption: "A", explanation: "" }]);
               setFlashcardItems([{ frontText: "", backText: "", explanation: "" }]);
@@ -567,7 +573,7 @@ const handleProcessAiText = async () => {
           <button
             onClick={() => {
               setUploadItems([]); setDocSubjectSearch(""); setFormSubject(""); setFormSubjectCode("");
-              if (allMajors.length > 0 && selectedMajors.length === 0) setSelectedMajors([allMajors[0]]);
+              setDocScope({ majors: [], codes: [] });
               setShowAddDocModal(true);
             }}
             className="btn btn-sm btn-primary rounded-pill px-3 fw-bold d-flex align-items-center gap-1.5 border-0"
@@ -601,7 +607,7 @@ const handleProcessAiText = async () => {
                       <span>
                         <span className="cell-title" style={{ fontSize: "15px" }}>{group.subjectName}</span>
                         <span className="cell-sub">
-                          {group.subjectCode && `${group.subjectCode}, `}năm {group.year} kỳ {group.semester}:{" "}
+                          {group.subjectCode && `${group.subjectCode}, `}năm {group.year} kỳ {group.semester}{group.facultyMajors.length > 0 && `, ${group.facultyMajors.join(", ")}`}:{" "}
                           {[docCount && `${docCount} tài liệu`, videoCount && `${videoCount} video`, quizCount && `${quizCount} đề/thẻ`].filter(Boolean).join(", ")}
                         </span>
                       </span>
@@ -748,7 +754,7 @@ const handleProcessAiText = async () => {
               setActiveMenuData(null);
               setEditingItem(item);
               setEditFormData({
-                title: item.title || "", subject: item.subject || "", subjectCode: item.curriculumSubjectCode || "",
+                title: item.title || "", subject: item.subject || "", subjectCode: item.curriculumSubjectCode || "", relatedCodes: item.relatedCodes || [],
                 facultyMajors: Array.isArray(item.facultyMajors) ? item.facultyMajors : (allMajors.length > 0 ? [allMajors[0]] : ["Hệ Thống Thông Tin"]),
                 year: item.year || 1, semester: item.semester || 1, isReference: !!item.isReference, subCategory: item.subCategory || "lecture_slide",
                 isPublished: item.isPublished !== false, author: item.author || "Ban Đào Tạo", embedUrl: item.embedUrl || "",
@@ -791,7 +797,7 @@ const handleProcessAiText = async () => {
                     <div className="position-relative">
                       <div className="input-group input-group-sm">
                         <span className="input-group-text bg-white border-end-0 text-muted"><i className="bi bi-search"></i></span>
-                        <input type="text" required placeholder="Tìm mã hoặc tên môn" value={docSubjectSearch} onFocus={() => setShowDocSubjectSuggestions(true)} onChange={(e) => { setDocSubjectSearch(e.target.value); setFormSubject(e.target.value); setShowDocSubjectSuggestions(true); }} className="form-control form-control-sm bg-white border-start-0 fw-bold text-primary shadow-none" />
+                        <input type="text" required placeholder="Tìm mã hoặc tên môn" value={docSubjectSearch} onFocus={() => setShowDocSubjectSuggestions(true)} onChange={(e) => { setDocSubjectSearch(e.target.value); setFormSubject(e.target.value); setFormSubjectCode(""); setDocScope({ majors: [], codes: [] }); setShowDocSubjectSuggestions(true); }} className="form-control form-control-sm bg-white border-start-0 fw-bold text-primary shadow-none" />
                       </div>
                       {showDocSubjectSuggestions && (
                         <div className="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 p-1" style={{ maxHeight: "200px", overflowY: "auto", zIndex: 1080 }}>
@@ -805,6 +811,8 @@ const handleProcessAiText = async () => {
                       )}
                     </div>
                   </div>
+
+                  <SubjectScope name={formSubject} code={formSubjectCode} value={docScope} onChange={setDocScope} allMajors={allMajors} curriculumSubjects={curriculumSubjects} />
 
                   <div className="row g-2">
                     <div className="col-12 col-md-6">
@@ -893,13 +901,13 @@ const handleProcessAiText = async () => {
                     <div className="position-relative">
                       <div className="input-group input-group-sm">
                         <span className="input-group-text bg-light border-end-0 text-muted"><i className="bi bi-search"></i></span>
-                        <input type="text" required placeholder="Tìm mã hoặc tên môn" value={examSubjectSearch} onFocus={() => setShowExamSubjectSuggestions(true)} onChange={(e) => { setExamSubjectSearch(e.target.value); setExamForm({ ...examForm, subjectName: e.target.value }); setShowExamSubjectSuggestions(true); }} className="form-control form-control-sm bg-light border-start-0 fw-bold text-primary shadow-none" />
+                        <input type="text" required placeholder="Tìm mã hoặc tên môn" value={examSubjectSearch} onFocus={() => setShowExamSubjectSuggestions(true)} onChange={(e) => { setExamSubjectSearch(e.target.value); setExamForm({ ...examForm, subjectName: e.target.value, subjectCode: "" }); setExamScope({ majors: [], codes: [] }); setShowExamSubjectSuggestions(true); }} className="form-control form-control-sm bg-light border-start-0 fw-bold text-primary shadow-none" />
                       </div>
                       {showExamSubjectSuggestions && (
                         <div className="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 p-1" style={{ maxHeight: "200px", overflowY: "auto", zIndex: 1080 }}>
                           {curriculumSubjects.filter((s) => { if (!examSubjectSearch.trim()) return true; const q = examSubjectSearch.toLowerCase(); return s.subjectName?.toLowerCase().includes(q) || s.subjectCode?.toLowerCase().includes(q); }).map((s, idx) => (
                             <div key={idx} onClick={() => applySubjectFromCurriculum(s, true)} className="p-2 rounded-2 d-flex justify-content-between align-items-center cursor-pointer" style={{ cursor: "pointer" }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f8fafc")} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}>
-                              <div><b className="text-primary font-monospace me-1.5">[{s.subjectCode}]</b><span className="fw-semibold text-dark">{s.subjectName}</span></div>
+                              <div><b className="text-primary font-monospace me-1.5">[{s.subjectCode}]</b><span className="fw-semibold text-dark">{s.subjectName}</span><small className="text-muted ms-2">({s.majorName})</small></div>
                               <span className="badge bg-light text-secondary border">{s.credits} TC</span>
                             </div>
                           ))}
@@ -907,6 +915,8 @@ const handleProcessAiText = async () => {
                       )}
                     </div>
                   </div>
+
+                  <SubjectScope name={examForm.subjectName} code={examForm.subjectCode} value={examScope} onChange={setExamScope} allMajors={allMajors} curriculumSubjects={curriculumSubjects} />
 
                   <div className="p-3 bg-white rounded-3 border shadow-2xs">
                     <div className="row g-2">
@@ -1083,19 +1093,16 @@ const handleProcessAiText = async () => {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="form-label small fw-bold text-secondary mb-1.5" style={{ fontSize: "12px" }}>Ngành</label>
-                    <div className="d-flex flex-wrap gap-1.5">
-                      {allMajors.map((major, idx) => {
-                        const isChecked = editFormData.facultyMajors.includes(major);
-                        return (
-                          <button key={idx} type="button" onClick={() => toggleEditMajorSelection(major)} className={`btn btn-sm rounded-pill px-3 py-1 fw-bold transition ${isChecked ? "btn-primary text-white" : "btn-light text-secondary border bg-white"}`} style={{ fontSize: "12px" }}>
-                            {major}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <SubjectScope
+                    key={editingItem.id}
+                    autoPick={false}
+                    name={editFormData.subject}
+                    code={editFormData.subjectCode}
+                    value={{ majors: editFormData.facultyMajors, codes: editFormData.relatedCodes || [] }}
+                    onChange={(v) => setEditFormData((prev) => ({ ...prev, facultyMajors: v.majors, relatedCodes: v.codes }))}
+                    allMajors={allMajors}
+                    curriculumSubjects={curriculumSubjects}
+                  />
 
                   <div className="row g-2">
                     <div className="col-12 col-sm-6">

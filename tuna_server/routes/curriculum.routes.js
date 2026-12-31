@@ -8,6 +8,7 @@ const multer = require('multer');
 const xlsx = require('xlsx');
 
 const { requireAdmin } = require('../middlewares/auth');
+const { snapshotLinks, relinkSchedules, adoptOrphans } = require('../utils/planLinks'); // [CT5]
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -257,12 +258,16 @@ router.post('/upload-excel', requireAdmin, pool.keepScope(upload.single('file'))
     const classList = targetClasses.length ? targetClasses : [null]; // khóa chưa có lớp nào -> 1 bản chung không ghi lớp
 
     const client = await pool.connect();
+    let relinked = 0;
+    const lostSubjects = new Set();
     try {
       await client.query('BEGIN');
       for (const cls of classList) {
         // Xóa khung cũ của lớp (hoặc bản chung của khóa) rồi nạp mới đè lên
-        if (cls) await client.query('DELETE FROM curriculum_plans WHERE class_name = $1', [cls]);
-        else await client.query('DELETE FROM curriculum_plans WHERE class_name IS NULL AND major_name = $1 AND cohort = $2', [target_major.trim(), target_cohort.trim()]);
+        const planWhere = cls ? 'cp.class_name = $1' : 'cp.class_name IS NULL AND cp.major_name = $1 AND cp.cohort = $2';
+        const planParams = cls ? [cls] : [target_major.trim(), target_cohort.trim()];
+        const links = await snapshotLinks(client, planWhere, planParams); // [CT5]
+        await client.query(`DELETE FROM curriculum_plans cp WHERE ${planWhere}`, planParams);
         for (const s of parsedSubjects) {
           await client.query(`
             INSERT INTO curriculum_plans 
@@ -276,6 +281,11 @@ router.post('/upload-excel', requireAdmin, pool.keepScope(upload.single('file'))
             s.creditsStructure, s.credits, s.subjectType, s.prerequisite
           ]);
         }
+        // [CT5] Nối lại các buổi học vào khung mới trong cùng giao dịch
+        const plans = (await client.query(`SELECT cp.id, cp.subject_code, cp.semester_index FROM curriculum_plans cp WHERE ${planWhere}`, planParams)).rows;
+        const r = await relinkSchedules(client, links, plans);
+        relinked += r.relinked + (await adoptOrphans(client, cls));
+        r.lost.forEach((n) => lostSubjects.add(n));
       }
       await client.query('COMMIT');
     } catch (txErr) {
@@ -289,7 +299,10 @@ router.post('/upload-excel', requireAdmin, pool.keepScope(upload.single('file'))
     res.json({
       success: true,
       classCount: classList.filter(Boolean).length,
-      message: `Đã nạp thành công ${parsedSubjects.length} học phần cho ${target_major} - ${target_cohort}${clsText}!`,
+      relinked,
+      lostSubjects: [...lostSubjects],
+      message: `Đã nạp thành công ${parsedSubjects.length} học phần cho ${target_major} - ${target_cohort}${clsText}!${
+        lostSubjects.size ? ` Lưu ý: ${[...lostSubjects].slice(0, 5).join(', ')}${lostSubjects.size > 5 ? '…' : ''} không còn trong khung nhưng vẫn có lịch học (lịch được giữ nguyên).` : ''}`,
     });
   } catch (err) {
     console.error('Lỗi curriculum.routes:', err);
@@ -430,19 +443,55 @@ router.put('/subject/:id', requireAdmin, async (req, res) => {
   } catch (error) { console.error('Lỗi curriculum.routes:', error); res.status(errorStatus(error)).json({ success: false, message: publicError(error) }); }
 });
 
+// [CT5] Môn đang có lịch thì không cho xóa (xóa xong lịch mất liên kết, biến khỏi trang Thời khóa biểu).
+// Buổi của lớp khác lỡ nối vào dòng này được chuyển sang đúng dòng của lớp đó trước, nên chỉ chặn khi thật sự có lịch.
+const deletePlans = async (ids) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE schedules s SET curriculum_plan_id = own.id
+       FROM curriculum_plans cp JOIN curriculum_plans own
+         ON own.subject_code = cp.subject_code AND own.semester_index = cp.semester_index AND own.id <> ALL($1::int[])
+       WHERE s.curriculum_plan_id = cp.id AND cp.id = ANY($1::int[]) AND own.class_name = s.class_name`,
+      [ids]
+    );
+    const used = (await client.query(
+      `SELECT COUNT(*)::int AS n FROM schedules s WHERE s.curriculum_plan_id = ANY($1::int[])
+         OR EXISTS (SELECT 1 FROM schedule_classes c WHERE c.schedule_id = s.id AND c.curriculum_plan_id = ANY($1::int[]))`,
+      [ids]
+    )).rows[0].n;
+    if (used > 0) {
+      await client.query('ROLLBACK');
+      return { used };
+    }
+    const { rowCount } = await client.query('DELETE FROM curriculum_plans WHERE id = ANY($1::int[])', [ids]);
+    await client.query('COMMIT');
+    return { deleted: rowCount };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
 router.delete('/subject/:id', requireAdmin, async (req, res) => {
   try {
+    const base = await pool.query('SELECT * FROM curriculum_plans WHERE id = $1', [req.params.id]);
+    if (base.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
     // [CT4] ?scope=group: xóa môn này ở mọi lớp cùng ngành + khóa + học kỳ
-    if (req.query.scope === 'group') {
-      const base = await pool.query('SELECT * FROM curriculum_plans WHERE id = $1', [req.params.id]);
-      if (base.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
-      const result = await pool.query(`DELETE FROM curriculum_plans WHERE ${SAME_SUBJECT_WHERE} RETURNING id`, sameSubjectParams(base.rows[0]));
-      const n = result.rows.length;
-      return res.json({ success: true, count: n, message: n > 1 ? `Đã xóa học phần ở ${n} lớp!` : 'Đã xóa học phần!' });
+    const ids = req.query.scope === 'group'
+      ? (await pool.query(`SELECT id FROM curriculum_plans WHERE ${SAME_SUBJECT_WHERE}`, sameSubjectParams(base.rows[0]))).rows.map((r) => r.id)
+      : [base.rows[0].id];
+    const { used, deleted: n } = await deletePlans(ids);
+    if (used) {
+      return res.status(409).json({
+        success: false,
+        message: `Môn "${base.rows[0].subject_name}" đang có ${used} buổi trong Thời khóa biểu. Hãy xóa các buổi đó trước rồi mới xóa môn.`,
+      });
     }
-    const result = await pool.query(`DELETE FROM curriculum_plans WHERE id = $1 RETURNING id`, [req.params.id]);
-    if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy học phần!' });
-    res.json({ success: true, message: 'Đã xóa học phần!' });
+    res.json({ success: true, count: n, message: n > 1 ? `Đã xóa học phần ở ${n} lớp!` : 'Đã xóa học phần!' });
   } catch (error) { console.error('Lỗi curriculum.routes:', error); res.status(errorStatus(error)).json({ success: false, message: publicError(error) }); }
 });
 

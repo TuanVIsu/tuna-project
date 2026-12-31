@@ -642,10 +642,15 @@ const pregenerateForLibrary = async ({ libraryId, subject, adminUserId, hashes, 
 
 // Điều kiện SQL: câu được dùng cho bài hằng ngày theo môn (không lộ nội dung tài liệu riêng của SV).
 // Câu cũ không gắn đoạn: như trước. Câu gắn đoạn: đoạn đó phải thuộc một tài liệu CÔNG KHAI hiện hành.
+// [EX2] Câu chỉ nằm trong đề đang ẨN thì không phát ra ngoài (tránh lộ đề trước khi mở).
 const PUBLIC_BANK_SQL = (alias = 'q') => `${alias}.status = 'active' AND (
   (${alias}.chunk_hash IS NULL AND ${alias}.visibility = 'public')
   OR EXISTS (SELECT 1 FROM doc_chunks dc JOIN doc_index di ON di.doc_key = dc.doc_key
              WHERE dc.chunk_hash = ${alias}.chunk_hash AND di.visibility = 'public')
+) AND (
+  NOT EXISTS (SELECT 1 FROM exam_test_items xi WHERE xi.question_id = ${alias}.id)
+  OR EXISTS (SELECT 1 FROM exam_test_items xi JOIN exam_tests xt ON xt.id = xi.exam_id
+             WHERE xi.question_id = ${alias}.id AND xt.is_published)
 )`;
 
 module.exports = {

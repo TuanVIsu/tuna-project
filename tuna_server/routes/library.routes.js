@@ -11,6 +11,9 @@ const { requireAdmin, isAdminToken } = require('../middlewares/auth');
 const { getAuthUserId } = require('../middlewares/auth');
 const { extractText } = require('../utils/extractText');
 const { syncDocument, removeDocument, pregenerateForLibrary } = require('../utils/questionBank');
+const { saveExamQuestions, deleteExam, ExamQuestionConflict } = require('../utils/examQuestions'); // [EX2]
+const { readMajors, readCodes, findSubjectScopes, isStudying } = require('../utils/subjectScope'); // [ST1]
+const { currentSubjects } = require('../rules/facts');
 
 // [Q2] Tách chữ của file học liệu -> danh sách đoạn (doc_key "lib:<id>").
 // [QB2] Mặc định KHÔNG sinh sẵn câu: câu chỉ được sinh khi có SV làm bài tới đoạn đó (pickQuestions) -> chỉ tốn token
@@ -104,6 +107,7 @@ router.get('/', async (req, res) => {
         sub_category AS "subCategory",
         is_published AS "isPublished",
         curriculum_subject_code AS "curriculumSubjectCode",
+        related_codes AS "relatedCodes",
         resource_type AS "resourceType",
         title,
         file_type AS "type",
@@ -120,7 +124,7 @@ router.get('/', async (req, res) => {
 
       SELECT 
         ('exam_' || id)::text AS id,
-        ARRAY[faculty_major] AS "facultyMajors",
+        CASE WHEN CARDINALITY(faculty_majors) > 0 THEN faculty_majors ELSE ARRAY[faculty_major::text] END AS "facultyMajors",
         academic_year AS "year",
         semester,
         subject_name AS "subject",
@@ -128,6 +132,7 @@ router.get('/', async (req, res) => {
         'exam_prep' AS "subCategory",
         is_published AS "isPublished",
         subject_code AS "curriculumSubjectCode",
+        related_codes AS "relatedCodes",
         'quiz' AS "resourceType",
         title,
         'QUIZ' AS "type",
@@ -184,6 +189,10 @@ router.get('/', async (req, res) => {
     query += ` ORDER BY created_at DESC`;
 
     const { rows } = await pool.query(query, params);
+    // [ST1] SV đăng nhập: đánh dấu học liệu của môn đang học (lịch lớp, buổi học chung, môn học ghép). Lỗi thì bỏ qua, vẫn trả danh sách.
+    const userId = isAdminToken(req) ? null : getAuthUserId(req);
+    const mine = userId ? await currentSubjects(userId).catch((e) => { console.warn('[ST1] Không lấy được môn đang học:', e.message); return null; }) : null;
+    if (mine) rows.forEach((r) => { r.isStudying = isStudying(r, mine); });
     res.json({ success: true, all: rows, total: rows.length });
   } catch (error) {
     console.error('Lỗi library.routes:', error);
@@ -211,6 +220,19 @@ router.get('/curriculum-sync-subjects', async (req, res) => {
     `;
     const { rows } = await pool.query(query);
     res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error('Lỗi library.routes:', error);
+    res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
+  }
+});
+
+// [ST1] Môn này có ở những ngành/lớp nào -> ô "Áp dụng cho" của form Đăng học liệu và Tạo đề
+router.get('/subject-scopes', requireAdmin, async (req, res) => {
+  try {
+    const name = String(req.query.name || '').trim().slice(0, 255);
+    const code = String(req.query.code || '').trim().slice(0, 50);
+    if (!name && !code) return res.json({ success: true, data: [] });
+    res.json({ success: true, data: await findSubjectScopes({ name, code }) });
   } catch (error) {
     console.error('Lỗi library.routes:', error);
     res.status(errorStatus(error)).json({ success: false, error: publicError(error) });
@@ -267,7 +289,8 @@ router.post('/batch', requireAdmin, pool.keepScope(upload.array('files')), async
       return res.status(400).json({ success: false, error: 'Tên môn học không được để trống!' });
     }
 
-    const parsedMajors = typeof facultyMajors === 'string' ? JSON.parse(facultyMajors) : facultyMajors;
+    const parsedMajors = readMajors(facultyMajors);
+    const relatedCodes = readCodes(req.body.relatedCodes, subjectCode) || [];
     const parsedItems = typeof items === 'string' ? JSON.parse(items) : items;
     const uploadedFiles = req.files || [];
 
@@ -308,8 +331,8 @@ router.post('/batch', requireAdmin, pool.keepScope(upload.array('files')), async
         `INSERT INTO admin_library_resources 
          (faculty_majors, academic_year, semester, subject_name, curriculum_subject_code,
           is_reference, sub_category, is_published, resource_type, title, file_type, 
-          file_size, download_url, embed_url, duration, author)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+          file_size, download_url, embed_url, duration, author, related_codes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::text[])
          RETURNING id`,
         [
           Array.isArray(parsedMajors) && parsedMajors.length > 0 ? parsedMajors : ['Hệ Thống Thông Tin'],
@@ -328,6 +351,7 @@ router.post('/batch', requireAdmin, pool.keepScope(upload.array('files')), async
           embedUrl,
           duration,
           author ? author.trim() : (req.user?.name || req.user?.full_name || 'Ban Đào Tạo'),
+          relatedCodes,
         ]
       );
       insertedIds.push(insertRes.rows[0].id);
@@ -371,7 +395,7 @@ router.post('/batch', requireAdmin, pool.keepScope(upload.array('files')), async
 // =============================================================================
 // 5. NẠP ĐỀ THI / BỘ THẺ TỪ EXCEL VÀO HỆ THỐNG
 // =============================================================================
-router.post('/exams/upload-excel', requireAdmin, memoryUpload.single('file'), async (req, res) => {
+router.post('/exams/upload-excel', requireAdmin, pool.keepScope(memoryUpload.single('file')), async (req, res) => {
   const client = await pool.connect();
   try {
     if (!req.file) {
@@ -424,13 +448,25 @@ router.post('/exams/upload-excel', requireAdmin, memoryUpload.single('file'), as
       // Nếu dòng này có chứa bất kỳ từ khóa chính nào
       if (row.some(c => c.includes('câu hỏi') || c.includes('mặt trước') || c.includes('thuật ngữ'))) {
         headerIdx = r;
-        row.forEach((cellText, idx) => {
+        // [EX3] Khớp nguyên văn trước, rồi mới khớp "có chứa" (chỉ với từ khóa từ 3 ký tự), mỗi cột dùng một lần.
+        // Trước đây "câu hỏi" chứa chữ "c" nên bị coi là cột phương án C, và "đáp án a" chứa "đáp án" nên bị coi là
+        // cột đáp án đúng -> phương án C sai nội dung, đáp án đúng luôn thành A.
+        const cells = row.map((c) => c.replace(/[.:)(]/g, '').trim());
+        const used = new Set();
+        const take = (test) => {
           for (const [key, patterns] of Object.entries(aliases)) {
-            if (patterns.some(p => cellText === p || cellText.includes(p))) {
-              if (colMap[key] === -1) colMap[key] = idx;
+            if (colMap[key] !== -1) continue;
+            for (const p of patterns) {
+              const idx = cells.findIndex((c, i) => c && !used.has(i) && test(c, p));
+              if (idx === -1) continue;
+              colMap[key] = idx;
+              used.add(idx);
+              break;
             }
           }
-        });
+        };
+        take((c, p) => c === p);
+        take((c, p) => p.length >= 3 && c.includes(p));
         break;
       }
     }
@@ -487,70 +523,51 @@ router.post('/exams/upload-excel', requireAdmin, memoryUpload.single('file'), as
     await client.query('BEGIN');
 
     // Tạo Header Đề thi
+    const majors = readMajors(req.body.facultyMajors) || []; // [ST1] một đề dùng cho nhiều ngành
     const examRes = await client.query(
       `INSERT INTO exam_tests 
         (title, subject_name, subject_code, faculty_major, academic_year, semester, 
-         duration_minutes, pass_score, total_questions, is_published, exam_type)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10)
+         duration_minutes, pass_score, total_questions, is_published, exam_type, faculty_majors, related_codes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10, $11::text[], $12::text[])
        RETURNING id`,
       [
         title.trim(),
         subjectName.trim(),
         subjectCode ? subjectCode.trim() : null,
-        facultyMajor || 'Hệ Thống Thông Tin',
+        majors[0] || facultyMajor || 'Hệ Thống Thông Tin',
         Number(academicYear) || 1,
         Number(semester) || 1,
         examType === 'multiple_choice' ? (Number(durationMinutes) || 45) : 0,
         examType === 'multiple_choice' ? (Number(passScore) || 5) : 0,
         parsedItems.length,
-        examType
+        examType,
+        majors,
+        readCodes(req.body.relatedCodes, subjectCode) || [],
       ]
     );
     const examId = examRes.rows[0].id;
 
-    // Lưu từng câu hỏi & nối bảng
-    for (let i = 0; i < parsedItems.length; i++) {
-      const item = parsedItems[i];
-      let qInsertRes;
-
-      if (examType === 'multiple_choice') {
-        qInsertRes = await client.query(
-          `INSERT INTO questions 
-            (subject, subject_code, difficulty, question, options, answer, explain, is_verified)
-           VALUES ($1, $2, 'Căn bản', $3, $4, $5, $6, true)
-           RETURNING id`,
-          [subjectName.trim(), subjectCode || null, item.questionText, JSON.stringify(item.options), item.answer, item.explain]
-        );
-      } else {
-        qInsertRes = await client.query(
-          `INSERT INTO questions 
-            (subject, subject_code, difficulty, question, options, answer, explain, flashcard_data, is_verified)
-           VALUES ($1, $2, 'Căn bản', $3, '{}'::jsonb, '', $4, $5, true)
-           RETURNING id`,
-          [
-            subjectName.trim(),
-            subjectCode || null,
-            item.frontText,
-            item.backText,
-            JSON.stringify({ front: item.frontText, back: item.backText })
-          ]
-        );
-      }
-
-      const qId = qInsertRes.rows[0].id;
-      await client.query(
-        `INSERT INTO exam_test_items (exam_id, question_id, order_index) VALUES ($1, $2, $3)`,
-        [examId, qId, i + 1]
-      );
-    }
+    // [EX2] Lưu câu hỏi & nối bảng; câu đã có trong ngân hàng thì dùng lại
+    const total = await saveExamQuestions(client, {
+      examId,
+      subject: subjectName.trim(),
+      subjectCode: subjectCode || null,
+      items: parsedItems.map((item) => (examType === 'multiple_choice'
+        ? { question: item.questionText, options: item.options, answer: item.answer, explain: item.explain }
+        : {
+            question: item.frontText, options: {}, answer: '', explain: item.backText,
+            flashcard: { front: item.frontText, back: item.backText },
+          })),
+    });
 
     await client.query('COMMIT');
     res.json({
       success: true,
-      message: `Đã nạp tự động thành công bộ đề "${title}" gồm ${parsedItems.length} mục!`
+      message: `Đã nạp tự động thành công bộ đề "${title}" gồm ${total} mục!`
     });
   } catch (error) {
     await client.query('ROLLBACK');
+    if (error instanceof ExamQuestionConflict) return res.status(error.status).json({ success: false, message: error.message, rows: error.rows });
     console.error('Lỗi upload Excel câu hỏi:', error);
     res.status(errorStatus(error)).json({ success: false, message: publicError(error) });
   } finally {
@@ -581,7 +598,8 @@ router.put('/:id', requireAdmin, pool.keepScope(upload.single('file')), async (r
       embedUrl,
     } = req.body;
 
-    const parsedMajors = typeof facultyMajors === 'string' ? JSON.parse(facultyMajors) : facultyMajors;
+    const parsedMajors = readMajors(facultyMajors);
+    const relatedCodes = readCodes(req.body.relatedCodes, subjectCode) ?? null; // không gửi -> giữ nguyên
 
     if (isExam) {
       const majorName = Array.isArray(parsedMajors) && parsedMajors.length > 0 ? parsedMajors[0] : 'Hệ Thống Thông Tin';
@@ -589,7 +607,7 @@ router.put('/:id', requireAdmin, pool.keepScope(upload.single('file')), async (r
         `UPDATE exam_tests 
          SET title = $1, subject_name = $2, subject_code = $3,
              faculty_major = $4, academic_year = $5, semester = $6,
-             is_published = $7
+             is_published = $7, faculty_majors = $9::text[], related_codes = COALESCE($10::text[], related_codes)
          WHERE id = $8 RETURNING *`,
         [
           title.trim(),
@@ -600,6 +618,8 @@ router.put('/:id', requireAdmin, pool.keepScope(upload.single('file')), async (r
           Number(semester) || 1,
           isPublished === 'true' || isPublished === true,
           realId,
+          parsedMajors || [],
+          relatedCodes,
         ]
       );
 
@@ -627,6 +647,11 @@ router.put('/:id', requireAdmin, pool.keepScope(upload.single('file')), async (r
       isPublished === 'true' || isPublished === true,
       author ? author.trim() : 'Ban Đào Tạo',
     ];
+
+    if (relatedCodes) {
+      params.push(relatedCodes);
+      updateQuery += `, related_codes = $${params.length}::text[]`;
+    }
 
     if (embedUrl) {
       params.push(embedUrl.trim());
@@ -704,7 +729,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
     const realId = isExam ? Number(rawId.replace('exam_', '')) : Number(rawId);
 
     if (isExam) {
-      await pool.query(`DELETE FROM exam_tests WHERE id = $1`, [realId]);
+      await deleteExam(pool, realId); // [EX2]
     } else {
       const findRes = await pool.query(`SELECT download_url FROM admin_library_resources WHERE id = $1`, [realId]);
       if (findRes.rows.length > 0) {

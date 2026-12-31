@@ -6,6 +6,7 @@ import { ScreenBar } from "./ScreenBar";
 import { API_BASE } from "../config";
 import { useBackLayer } from "../services/backStack";
 import { AppToast, useToast } from "./AppToast";
+import { CourseRequests } from "./CourseRequests"; // [GHEP1]
 
 const getScheduleHeaders = () => {
   const token = localStorage.getItem("token") || localStorage.getItem("user_token");
@@ -72,6 +73,7 @@ const normalizeSchedule = (s) => {
     time: s.timeSlot && s.timeSlot !== "Theo tiết học" ? s.timeSlot : periodToTimeSlot(rawPeriod),
     room: s.room || "C201",
     teacher: s.teacher || s.teacherName || "Chưa phân công",
+    withClass: s.withClass || "", // [GHEP1] môn học ghép: học cùng lớp này
     category:
       s.category === "Lịch trực tuyến" || s.room?.toLowerCase().includes("truc tuyen") || s.scheduleType === "online"
         ? "online"
@@ -157,6 +159,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
   const [currentViewDate, setCurrentViewDate] = useState(new Date());
   const [selectedDayKey, setSelectedDayKey] = useState(getLocalDateString());
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showCourses, setShowCourses] = useState(false); // [GHEP1]
 
   // Form states thủ công
   const [title, setTitle] = useState("");
@@ -501,7 +504,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
           </button>
 
           <button
-            onClick={() => setShowAddForm(!showAddForm)}
+            onClick={() => { setShowAddForm(!showAddForm); setShowCourses(false); }}
             className={`py-2 px-3.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 border-0 shadow-xs active:scale-95 transition cursor-pointer shrink-0 ${
               showAddForm
                 ? "bg-slate-200 text-slate-700"
@@ -512,6 +515,16 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
             <span>{showAddForm ? "Đóng" : "Thêm môn"}</span>
           </button>
         </div>
+        {!pendingNotice && (
+          <button
+            type="button"
+            aria-expanded={showCourses}
+            onClick={() => { setShowCourses(!showCourses); setShowAddForm(false); }}
+            className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-slate-800 text-[13px] font-semibold cursor-pointer"
+          >
+            {showCourses ? "Đóng môn học ghép" : "Học vượt, học lại với lớp khác"}
+          </button>
+        )}
       </div>
 
       {/* 3. Bộ lọc phân loại môn học */}
@@ -605,6 +618,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
           </button>
         </div>
       )}
+
+      {showCourses && !pendingNotice && <CourseRequests showToast={showToast} onChanged={fetchStudentSchedules} />}
 
       {/* 5. Form thêm môn học thủ công */}
       {showAddForm && (
@@ -760,6 +775,7 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
                           {[periodText(item), roomLabel(item.room)].filter(Boolean).join(" · ")}
                         </p>
                         {item.teacher && <p className="text-[13px] text-slate-500 m-0">{item.teacher}</p>}
+                        {item.withClass && <p className="text-[13px] font-semibold text-blue-700 m-0">Học cùng lớp {item.withClass}</p>}
                       </div>
 
                       <button

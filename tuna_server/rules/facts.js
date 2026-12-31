@@ -16,12 +16,10 @@ const subjectKey = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// [ST1] So đúng tên. Trước đây coi hai tên chứa nhau là một môn -> "Cơ sở dữ liệu" bị gộp với "Cơ sở dữ liệu nâng cao".
 const sameSubject = (a, b) => {
   const x = subjectKey(a);
-  const y = subjectKey(b);
-  if (!x || !y) return false;
-  if (x === y) return true;
-  return Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x));
+  return Boolean(x) && x === subjectKey(b);
 };
 
 // [CL1] Khóa chuẩn hóa = 2 số cuối: "K23", "2023", "Khóa 23" -> "23" (cùng cách validateMajorAndCohort đang dùng)
@@ -51,6 +49,8 @@ const resolveClassInfo = async (className) => {
        SELECT faculty_major AS m, cohort AS c FROM schedules
         WHERE schedule_scope = 'academic' AND UPPER(TRIM(class_name)) = UPPER($1)
        UNION ALL
+       SELECT faculty_major, cohort FROM schedule_classes WHERE UPPER(TRIM(class_name)) = UPPER($1) -- [LC1] lớp chỉ có buổi học chung
+       UNION ALL
        SELECT major_name, cohort FROM curriculum_plans WHERE UPPER(TRIM(class_name)) = UPPER($1)
      ) x
      WHERE m IS NOT NULL AND TRIM(m) <> ''
@@ -67,14 +67,76 @@ const resolveClassInfo = async (className) => {
   return { known: pairs.length > 0, pairs, majors, cohorts };
 };
 
+// [LC1] Mỗi dòng = một buổi + MỘT lớp học buổi đó, kèm mã và tên môn theo khung của chính lớp ấy (lớp chính và các lớp học cùng)
+const CLASS_SESSIONS_SQL = `(
+  SELECT s.id AS schedule_id, s.class_name, s.faculty_major, s.cohort, s.specific_date, s.start_period, s.end_period,
+         COALESCE(p.subject_code, s.subject_code) AS code, COALESCE(p.subject_name, s.title) AS name, p.semester_index
+  FROM schedules s LEFT JOIN curriculum_plans p ON p.id = s.curriculum_plan_id
+  WHERE s.schedule_scope = 'academic'
+  UNION ALL
+  SELECT s.id, c.class_name, c.faculty_major, c.cohort, s.specific_date, s.start_period, s.end_period,
+         COALESCE(p.subject_code, b.subject_code, s.subject_code), COALESCE(p.subject_name, b.subject_name, s.title), COALESCE(p.semester_index, b.semester_index)
+  FROM schedule_classes c JOIN schedules s ON s.id = c.schedule_id
+  LEFT JOIN curriculum_plans p ON p.id = c.curriculum_plan_id
+  LEFT JOIN curriculum_plans b ON b.id = s.curriculum_plan_id
+  WHERE s.schedule_scope = 'academic'
+)`;
+
+/**
+ * [GHEP1] Buổi học theo môn học ghép ĐÃ DUYỆT của SV (học vượt, học lại, cải thiện):
+ *  - attend: buổi của đúng môn đó ở lớp học cùng (kể cả lịch chung ngành + khóa của lớp ấy, vd lịch thi) -> thêm vào lịch;
+ *  - hide:   buổi của môn đó ở lớp gốc -> ẩn (SV học môn này với lớp khác, hoặc đã học/được miễn).
+ */
+const coursePlan = async (userId, className) => {
+  const { rows: courses } = await pool.query(
+    `SELECT subject_code, subject_name, class_name FROM student_courses WHERE user_id = $1 AND status = 'approved'`,
+    [userId]
+  );
+  const plan = { attend: new Map(), hide: [] };
+  if (!courses.length) return plan;
+  const keys = [];
+  for (const c of courses) {
+    const pairs = c.class_name ? (await resolveClassInfo(c.class_name)).pairs : [];
+    for (const p of pairs.length ? pairs : [{ major: '', cohortKey: '' }]) keys.push({ ...c, ...p });
+  }
+  const { rows } = await pool.query(
+    `SELECT cs.schedule_id AS id, k.cls, k.label,
+            (k.cls <> '' AND (UPPER(TRIM(cs.class_name)) = k.cls
+              OR (COALESCE(TRIM(cs.class_name), '') = '' AND k.major <> '' AND LOWER(TRIM(cs.faculty_major)) = LOWER(k.major)
+                  AND (k.ck = '' OR ${COHORT_KEY_SQL('cs.cohort')} IN ('', k.ck))))) AS attend,
+            (COALESCE(TRIM(cs.class_name), '') = '' OR UPPER(TRIM(cs.class_name)) = $1) AS own
+     FROM ${CLASS_SESSIONS_SQL} cs
+     JOIN unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[]) AS k(code, label, cls, major, ck)
+       ON (k.code <> '' AND UPPER(TRIM(cs.code)) = k.code) OR LOWER(TRIM(cs.name)) = LOWER(TRIM(k.label))`,
+    [
+      String(className || '').trim().toUpperCase(),
+      keys.map((k) => String(k.subject_code || '').trim().toUpperCase()),
+      keys.map((k) => k.subject_name),
+      keys.map((k) => String(k.class_name || '').trim().toUpperCase()),
+      keys.map((k) => k.major),
+      keys.map((k) => k.cohortKey),
+    ]
+  );
+  const hide = new Set();
+  for (const r of rows) {
+    if (r.attend) plan.attend.set(r.id, { name: r.label, className: r.cls });
+    if (r.own) hide.add(r.id);
+  }
+  plan.hide = [...hide];
+  return plan;
+};
+
 /**
  * [SC3][CL1] Điều kiện "lịch của chính sinh viên này" — dùng chung cho Thời khóa biểu (/student-schedule), hệ luật và WRR:
  * - lịch có user_id của SV: luôn tính (lịch cá nhân);
  * - lịch trường: chỉ khi hồ sơ đã duyệt, và
  *     + lịch ghi đúng lớp của SV, hoặc
  *     + lịch chung (để trống lớp) của NGÀNH + KHÓA SV đã khai và được duyệt [KH1];
- *       hồ sơ cũ chưa có khóa -> ngành + khóa tra từ dữ liệu lớp (CTĐT/lịch); lớp chưa có dữ liệu -> không có lịch chung.
- * Trả về { sql, params ($1..$5, bí danh bảng "sch"), user, classInfo }.
+ *       hồ sơ cũ chưa có khóa -> ngành + khóa tra từ dữ liệu lớp (CTĐT/lịch); lớp chưa có dữ liệu -> không có lịch chung, hoặc
+ *     + [LC1] buổi của lớp khác mà lớp SV học cùng (schedule_classes), hoặc
+ *     + [GHEP1] buổi của môn học ghép đã duyệt; buổi cùng môn ở lớp gốc thì ẩn.
+ * Mỗi buổi chỉ là một dòng schedules nên không bao giờ hiện hai lần.
+ * Trả về { sql, params ($1..$7, bí danh bảng "sch"), titleSql (tên môn theo khung của lớp SV; cần LEFT JOIN curriculum_plans cp), attend, user, classInfo }.
  */
 const ownScheduleFilter = async (userId) => {
   const u = (await pool.query(
@@ -90,19 +152,27 @@ const ownScheduleFilter = async (userId) => {
   const pairs = u.approved && declaredKey.length === 2 && String(u.faculty || '').trim()
     ? [{ major: String(u.faculty).trim(), cohortKey: declaredKey }]
     : classInfo.pairs;
+  const courses = u.approved ? await coursePlan(userId, u.class_name) : { attend: new Map(), hide: [] };
   return {
     sql: `(
            sch.user_id = $1
            OR (
              $2::boolean AND sch.schedule_scope = 'academic'
              AND (
-               ($3::text <> '' AND UPPER(TRIM(sch.class_name)) = $3)
+               sch.id = ANY($6::int[])
                OR (
-                 (sch.class_name IS NULL OR TRIM(sch.class_name) = '')
-                 AND EXISTS (
-                   SELECT 1 FROM unnest($4::text[], $5::text[]) AS p(m, k)
-                   WHERE LOWER(TRIM(sch.faculty_major)) = LOWER(p.m)
-                     AND (p.k = '' OR sch.cohort IS NULL OR TRIM(sch.cohort) = '' OR ${COHORT_KEY_SQL('sch.cohort')} = p.k)
+                 sch.id <> ALL($7::int[])
+                 AND (
+                   ($3::text <> '' AND UPPER(TRIM(sch.class_name)) = $3)
+                   OR ($3::text <> '' AND EXISTS (SELECT 1 FROM schedule_classes sc WHERE sc.schedule_id = sch.id AND UPPER(TRIM(sc.class_name)) = $3))
+                   OR (
+                     (sch.class_name IS NULL OR TRIM(sch.class_name) = '')
+                     AND EXISTS (
+                       SELECT 1 FROM unnest($4::text[], $5::text[]) AS p(m, k)
+                       WHERE LOWER(TRIM(sch.faculty_major)) = LOWER(p.m)
+                         AND (p.k = '' OR sch.cohort IS NULL OR TRIM(sch.cohort) = '' OR ${COHORT_KEY_SQL('sch.cohort')} = p.k)
+                     )
+                   )
                  )
                )
              )
@@ -114,7 +184,14 @@ const ownScheduleFilter = async (userId) => {
       String(u.class_name || '').trim().toUpperCase(),
       pairs.map((p) => p.major),
       pairs.map((p) => p.cohortKey),
+      [...courses.attend.keys()],
+      courses.hide,
     ],
+    titleSql: `COALESCE((SELECT scp.subject_name FROM schedule_classes sc JOIN curriculum_plans scp ON scp.id = sc.curriculum_plan_id
+                         WHERE sc.schedule_id = sch.id AND UPPER(TRIM(sc.class_name)) = $3 LIMIT 1), cp.subject_name, sch.title)`,
+    codeSql: `COALESCE((SELECT scp.subject_code FROM schedule_classes sc JOIN curriculum_plans scp ON scp.id = sc.curriculum_plan_id
+                        WHERE sc.schedule_id = sch.id AND UPPER(TRIM(sc.class_name)) = $3 LIMIT 1), cp.subject_code, sch.subject_code)`,
+    attend: courses.attend, // id buổi -> { name, className } của môn học ghép
     user: u,
     classInfo,
   };
@@ -128,7 +205,7 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   const own = await ownScheduleFilter(userId);
   const [schedRes, statRes, lastRes, streakRes] = await Promise.all([
     pool.query(
-      `SELECT COALESCE(cp.subject_name, sch.title) AS title, sch.schedule_type,
+      `SELECT ${own.titleSql} AS title, sch.schedule_type,
               TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS d, (sch.specific_date - ${TODAY_VN}) AS days
        FROM schedules sch
        LEFT JOIN curriculum_plans cp ON sch.curriculum_plan_id = cp.id
@@ -198,4 +275,21 @@ const buildFacts = async (userId, { subjects = [], targetGoal = 'KhaGioi' } = {}
   return facts;
 };
 
-module.exports = { buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey, normalizeCohort, splitCohorts, isAllCohorts };
+// [ST1] Môn SV đang học: có buổi (lịch lớp, buổi học chung, môn học ghép, lịch cá nhân) trong khoảng 3 tuần trước đến 5 tuần tới.
+// Dùng để gợi ý học liệu, đề thi. codes: mã môn theo khung của lớp SV và mã ở lớp học cùng (cùng một buổi học).
+const currentSubjects = async (userId) => {
+  const own = await ownScheduleFilter(userId);
+  const { rows } = await pool.query(
+    `SELECT DISTINCT ${own.titleSql} AS name, ${own.codeSql} AS code, COALESCE(cp.subject_name, sch.title) AS base_name,
+            COALESCE(cp.subject_code, sch.subject_code) AS base_code
+     FROM schedules sch LEFT JOIN curriculum_plans cp ON cp.id = sch.curriculum_plan_id
+     WHERE ${own.sql} AND sch.specific_date BETWEEN ${TODAY_VN} - 21 AND ${TODAY_VN} + 35`,
+    own.params
+  );
+  return {
+    names: new Set(rows.flatMap((r) => [subjectKey(r.name), subjectKey(r.base_name)]).filter(Boolean)),
+    codes: new Set(rows.flatMap((r) => [r.code, r.base_code]).map((c) => String(c || '').trim().toUpperCase()).filter(Boolean)),
+  };
+};
+
+module.exports = { CLASS_SESSIONS_SQL, currentSubjects, buildFacts, sameSubject, subjectKey, ownScheduleFilter, resolveClassInfo, cohortKey, normalizeCohort, splitCohorts, isAllCohorts };

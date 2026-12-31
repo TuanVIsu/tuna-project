@@ -60,6 +60,10 @@ const optionText = (q, letter, i) => {
   return String(raw ?? "").replace(new RegExp(`^\\s*${letter}\\s*[.):]\\s*`), "").trim();
 };
 
+// [ST1] Nhãn học liệu của môn SV đang học
+const StudyingTag = ({ item }) =>
+  item.isStudying ? <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[12px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200">Đang học</span> : null;
+
 const normalizeText = (str) => {
   return (str || "")
     .normalize("NFD")
@@ -217,9 +221,11 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
     return hasMatchedMajor || normalizeText(item.subject).includes(matchTarget);
   };
 
+  // [ST1] 3 = môn đang học theo lịch của SV (server đánh dấu; gồm lớp học chung và môn học ghép, kể cả học liệu của ngành khác).
   // [LIB-PRIO] Điểm ưu tiên theo hồ sơ SV: 2 = đúng ngành + đúng năm/kỳ đang học, 1 = đúng ngành, 0 = còn lại.
   // Chỉ dùng để SẮP XẾP (đưa học liệu của mình lên đầu), không ẩn học liệu nào.
   const priorityOf = (item) => {
+    if (item.isStudying) return 3;
     const major = profile.major || userMajor;
     if (!major || !matchesMajor(item, major)) return 0;
     const y = String(item.year || item.academic_year || "");
@@ -236,18 +242,21 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         return false;
       }
 
-      if (selectedMajor !== "all" && selectedMajor !== "Tất cả ngành" && !matchesMajor(item, selectedMajor)) {
+      // [ST1] "Môn của tôi" luôn gồm môn đang học, kể cả môn học ghép hay học liệu do ngành khác đăng
+      const mine = isRoadmapOnly && item.isStudying;
+
+      if (!mine && selectedMajor !== "all" && selectedMajor !== "Tất cả ngành" && !matchesMajor(item, selectedMajor)) {
         return false;
       }
 
-      if (selectedYear !== "all") {
+      if (!mine && selectedYear !== "all") {
         const itemYear = String(item.year || item.academic_year || "");
         if (itemYear && itemYear !== String(selectedYear)) {
           return false;
         }
       }
 
-      if (selectedSemester !== "all") {
+      if (!mine && selectedSemester !== "all") {
         const itemSemester = String(item.semester || "");
         if (itemSemester && itemSemester !== String(selectedSemester)) {
           return false;
@@ -279,9 +288,9 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
       .map((x) => x.item);
   };
 
-  const currentDocs = useMemo(() => filterResources(resources.docs), [resources.docs, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, profile, userMajor]);
-  const currentVideos = useMemo(() => filterResources(resources.videos), [resources.videos, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, profile, userMajor]);
-  const currentQuizzes = useMemo(() => filterResources(resources.quizzes), [resources.quizzes, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, profile, userMajor]);
+  const currentDocs = useMemo(() => filterResources(resources.docs), [resources.docs, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, isRoadmapOnly, profile, userMajor]);
+  const currentVideos = useMemo(() => filterResources(resources.videos), [resources.videos, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, isRoadmapOnly, profile, userMajor]);
+  const currentQuizzes = useMemo(() => filterResources(resources.quizzes), [resources.quizzes, searchQuery, filterType, filterSubCategory, selectedMajor, selectedYear, selectedSemester, isRoadmapOnly, profile, userMajor]);
 
   const paginatedDocs = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -741,6 +750,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                       <div className="min-w-0 flex-1">
                         <h3 className="font-bold text-slate-900 text-[14px] leading-snug m-0 wrap-name">{doc.title}</h3>
                         <p className="text-[13px] text-slate-600 m-0 mt-0.5 wrap-name">{doc.subject}</p>
+                        <StudyingTag item={doc} />
                       </div>
                     </div>
 
@@ -796,6 +806,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                   <div className="px-0.5 space-y-0.5">
                     <h3 className="font-bold text-slate-900 text-[14px] m-0 leading-snug wrap-name">{vid.title}</h3>
                     <p className="text-[13px] text-slate-600 m-0 wrap-name">{[vid.subject, vid.author].filter(Boolean).join(" · ")}</p>
+                    <StudyingTag item={vid} />
                   </div>
                 </div>
               ))
@@ -837,6 +848,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                         <p className="text-[13px] text-slate-600 m-0 mt-0.5 wrap-name">
                           {quiz.subject} · {isFlashcard ? `${quiz.size || "Bộ thẻ"}` : [quiz.size, quiz.duration].filter(Boolean).join(" · ")}
                         </p>
+                        <StudyingTag item={quiz} />
                       </div>
                     </div>
 

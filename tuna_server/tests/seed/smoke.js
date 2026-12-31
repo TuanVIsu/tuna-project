@@ -20,7 +20,7 @@ app.use('/api/auth', R('auth.routes')); app.use('/api/admin', R('admin.routes'))
 app.use('/api/documents', R('documents.routes')); app.use('/api/tasks', R('tasks.routes')); app.use('/api/library', R('library.routes'));
 app.use('/api/exams', R('exams.routes')); app.use('/api/questions', R('questions.routes')); app.use('/api/community', R('community.routes'));
 app.use('/api/admin/users', users); app.use('/api/users', users); app.use('/api/admin/staff', R('staff.routes'));
-app.use('/api/curriculum', R('curriculum.routes')); app.use('/api/majors', R('major.routes')); app.use('/api/timelines', R('timelines.routes'));
+app.use('/api/curriculum', R('curriculum.routes')); app.use('/api/majors', R('major.routes')); app.use('/api/timelines', R('timelines.routes')); app.use('/api/courses', R('courses.routes'));
 app.use('/api/streak', streak); app.use('/api', streak); app.use('/api/schedules', sched); app.use('/api', sched);
 app.use('/api/admin/ai', ai); app.use('/api/ai', ai); app.use('/api', ai);
 const PORT = 5988;
@@ -53,6 +53,8 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
       r = await call('GET', '/api/schedules/student-schedule', { token: S5 });
       check('TKB của SV K24 CNTT (có lịch thi giữa kỳ chung khóa ghi "2024" - hiện tên môn An toàn mạng)', r.status === 200 && arr(r.data).some((x) => x.id === gen?.id && x.title === 'An toàn mạng' && x.category === 'Lịch thi'), arr(r.data).length); }
     r = await call('GET', '/api/schedules/student-schedule', { token: S8 }); check('SV chờ duyệt chỉ thấy lịch cá nhân (0)', r.status === 200 && arr(r.data).length === 0, arr(r.data).length);
+    r = await call('GET', '/api/library/subject-scopes?name=' + encodeURIComponent('Cơ sở dữ liệu'), { token: ADM }); check('Môn Cơ sở dữ liệu có ở nhiều ngành', r.status === 200 && arr(r.data).length >= 2, r.data);
+    r = await call('GET', '/api/courses/search?q=' + encodeURIComponent('khai pha'), { token: S1 }); check('SV tìm môn học ghép (gõ không dấu)', r.status === 200 && arr(r.data).some((x) => x.className === 'HTTT2411'), arr(r.data).length);
     r = await call('GET', '/api/leaderboard', { token: S1 }); check('Bảng xếp hạng', r.status === 200, r.data);
     r = await call('GET', '/api/student/notifications', { token: S1 }); check('Thông báo SV', r.status === 200, r.data);
     r = await call('GET', '/api/timelines', { token: S1 }); check('Lộ trình học (hôm nay + 4 ngày tới)', r.status === 200 && arr(r.data).length === 5, arr(r.data).length);
@@ -83,7 +85,7 @@ const srv = app.listen(PORT, '127.0.0.1', async () => {
         WHERE NOT EXISTS (SELECT 1 FROM schedules s WHERE s.schedule_type = 'exam' AND s.specific_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 14
           AND (s.class_name = c.class_name OR (s.class_name IS NULL AND s.curriculum_plan_id IN (SELECT id FROM curriculum_plans WHERE class_name = c.class_name))))`);
       check('TKB: mọi lớp có lịch thi trong 14 ngày tới', n === 0, n); }
-    { const { n } = await q1(`SELECT count(*)::int AS n FROM schedules WHERE schedule_type IN ('study', 'practice') AND specific_date IS NOT NULL AND (EXTRACT(ISODOW FROM specific_date) = 7 AND note IS NULL)`); check('TKB: Chủ nhật chỉ có buổi học bù', n === 0, n); }
+    { const { n } = await q1(`SELECT count(*)::int AS n FROM schedules WHERE schedule_scope = 'academic' AND schedule_type IN ('study', 'practice') AND specific_date IS NOT NULL AND (EXTRACT(ISODOW FROM specific_date) = 7 AND note IS NULL)`); check('TKB: Chủ nhật chỉ có buổi học bù', n === 0, n); }
     { const { n } = await q1(`SELECT count(*)::int AS n FROM users u WHERE u.id >= 21 AND u.total_credits <> (SELECT COALESCE(SUM(credits), 0) FROM student_course_grades g WHERE g.user_id = u.id AND g.is_passed)`); check('SV thêm: tổng tín chỉ = tổng tín chỉ môn đạt', n === 0, n); }
     { const { n } = await q1(`SELECT count(*)::int AS n FROM users WHERE role = 'student' AND student_code !~ '^[A-Z]{3,4}[0-9]{7}$'`); check('MSSV đúng dạng <lớp><3 số> (vd HTTT2311001)', n === 0, n); }
     r = await call('GET', '/api/schedules/student-schedule', { token: tok(21) }); check('TKB của SV lớp mới HTTT2312 (id 21)', r.status === 200 && arr(r.data).length > 50, arr(r.data).length);

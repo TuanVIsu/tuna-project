@@ -4,7 +4,7 @@ import { AcademicSurveyModal } from "../../components/AcademicSurveyModal";
 import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 
-import { API_BASE } from "../../config";
+import { API_BASE, getAuthToken } from "../../config";
 import { getDaily, setDaily } from "../../services/dailyProgress";
 import { useBackLayer } from "../../services/backStack";
 import { fetchStudyRecommendations } from "../../services/aiService";
@@ -159,7 +159,8 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
   });
   useEffect(() => {
     const subjects = (academicProfile?.subjects || []).filter((s) => s && String(s).trim() !== "" && String(s) !== "undefined");
-    if (!myUserId || !subjects.length) return undefined;
+    // [ST1] Chưa làm khảo sát vẫn gợi ý được: server lấy môn từ thời khóa biểu
+    if (!myUserId || !getAuthToken()) return undefined;
     let cancelled = false;
     fetchStudyRecommendations({ subjects, targetGoal: academicProfile?.targetGoal })
       .then((r) => {

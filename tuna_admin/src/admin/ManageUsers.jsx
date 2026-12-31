@@ -5,6 +5,7 @@ import { io } from "socket.io-client";
 import { useBusy } from "./useBusy";
 import { MoreFilters, FilterSelect, SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
+import { CourseRequests, StudentCoursesModal, callCourses } from "./components/StudentCourses"; // [GHEP1]
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -27,6 +28,8 @@ export const ManageUsers = () => {
   const [activeTab, setActiveTab] = useState("all");
   const [users, setUsers] = useState([]);
   const [pendingUsers, setPendingUsers] = useState([]);
+  const [courseRequests, setCourseRequests] = useState([]); // [GHEP1] yêu cầu học ghép chờ duyệt
+  const [coursesOf, setCoursesOf] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const [options, setOptions] = useState({
@@ -144,6 +147,12 @@ export const ManageUsers = () => {
       console.error("Lỗi tải hàng chờ phê duyệt:", e);
     }
   }, [safeFetchUsersApi]);
+
+  const fetchCourseRequests = useCallback(async () => {
+    const d = await callCourses("/admin?status=pending");
+    if (d.success) setCourseRequests(d.data || []);
+  }, []);
+  useEffect(() => { fetchCourseRequests(); }, [fetchCourseRequests]);
 
   const fetchUsersRef = useRef(fetchUsers);
   const fetchPendingUsersRef = useRef(fetchPendingUsers);
@@ -461,7 +470,12 @@ const parsedNL = useMemo(() => {
               Chờ duyệt
               {pendingUsers.length > 0 && <span className="count">{pendingUsers.length}</span>}
             </button>
+            <button type="button" className="pill" aria-pressed={activeTab === "courses"} onClick={() => { setActiveTab("courses"); fetchCourseRequests(); }}>
+              Học ghép
+              {courseRequests.length > 0 && <span className="count">{courseRequests.length}</span>}
+            </button>
           </div>
+          {activeTab !== "courses" && <>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Tìm tên, MSSV hoặc K23 HTTT" />
           <MoreFilters
             count={(selectedMajor !== "all") + (selectedCohort !== "all") + (searchCode ? 1 : 0)}
@@ -491,8 +505,12 @@ const parsedNL = useMemo(() => {
               />
             </label>
           </MoreFilters>
+          </>}
         </div>
 
+        {activeTab === "courses" ? (
+          <CourseRequests items={courseRequests} onChanged={fetchCourseRequests} showToast={showToast} />
+        ) : <>
         <div className="table-responsive" style={{ minHeight: "260px" }}>
           <table className="table table-hover table-cards align-middle mb-0">
             <thead className="table-light">
@@ -620,7 +638,12 @@ const parsedNL = useMemo(() => {
             </div>
           </div>
         )}
+        </>}
       </div>
+
+      {coursesOf && (
+        <StudentCoursesModal user={coursesOf} onClose={() => setCoursesOf(null)} onChanged={fetchCourseRequests} showToast={showToast} />
+      )}
 
       {/* Floating Menu rút gọn (Chỉ giữ Duyệt, Sửa hồ sơ và Xóa) */}
       {activeMenuData && (
@@ -668,6 +691,16 @@ const parsedNL = useMemo(() => {
             <i className="bi bi-pencil text-primary"></i>
             <span>Xem, sửa hồ sơ</span>
           </button>
+          {activeMenuData.user.isVerified && activeMenuData.user.verificationStatus === "approved" && (
+            <button
+              type="button"
+              onClick={() => { setCoursesOf(activeMenuData.user); setActiveMenuData(null); }}
+              className="dropdown-item d-flex align-items-center gap-2 px-3 py-1.5 text-dark border-0 bg-transparent cursor-pointer fw-semibold"
+            >
+              <i className="bi bi-shuffle text-primary" aria-hidden="true"></i>
+              <span>Môn học ghép</span>
+            </button>
+          )}
 
           <div className="dropdown-divider my-1 border-top" style={{ borderColor: "#f1f5f9" }}></div>
 
