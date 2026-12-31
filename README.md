@@ -21,6 +21,24 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [01/01/2027 +07:00] Nhập danh sách sinh viên một lượt; chưa duyệt vẫn xem được lịch tự thêm (DS1, LCN1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| DS1 | Trang **Sinh viên** có nút **Nhập danh sách**: chọn lớp, dán từ Excel hoặc chọn file, xem trước từng dòng rồi lưu một lần. Người có trong danh sách đăng nhập Google đúng email là xem được lịch lớp, không phải chờ duyệt. Người đang chờ duyệt có trong danh sách thì được duyệt luôn; người đã duyệt ở lớp khác giữ nguyên. Người chưa vào lần nào có nhãn "Chưa đăng nhập" và không tính vào báo cáo học tập | `tuna_server/utils/studentImport.js` (mới), `routes/users.routes.js`, `routes/reports.routes.js`, `routes/auth.routes.js`, `sockets/chat.socket.js`, `tuna_admin/src/admin/components/ImportStudentsModal.jsx` (mới), `ManageUsers.jsx` |
+| LCN1 | Hồ sơ chờ duyệt hoặc bị từ chối vẫn xem được lịch tự thêm, tự quét ở Thời khóa biểu và Trang chủ, không thấy buổi nào của trường. Duyệt xong lịch lớp hiện ngay; buổi tự quét trùng buổi của trường (cùng môn, cùng ngày, chồng tiết) được ẩn, không xóa | `routes/schedules.routes.js`, `tuna_zalo/src/components/ScheduleModal.jsx`, `StudentAlerts.jsx`, `pages/index/ProfileSection.jsx` |
+
+Không cần chạy SQL, không thêm thư viện. Chỉ nhận email đúng đuôi email sinh viên đã khai của trường, mỗi lần tối đa 1.000 dòng.
+Test: 384/384 (thêm TC-DS01–14, TC-LCN01–03 trong `qa.students.js`), smoke dữ liệu mẫu 55/55; đã mở thử giao diện trên máy tính và điện thoại.
+
+### [31/12/2026 +07:00] Trang chủ gọn hơn: gộp tin nghỉ học và lịch thi vào thẻ Lộ trình hôm nay (UI-HOME1)
+
+| Mã | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| UI-HOME1 | Bỏ hai thẻ rời "Nghỉ học" và "Sắp thi". Mỗi tin thành một dòng ở cuối thẻ **Lộ trình hôm nay**, tối đa 2 dòng, còn lại ghi "+n tin"; bấm vào mở Thời khóa biểu. Giờ và phòng thi chỉ hiện khi thi hôm nay hoặc ngày mai | `tuna_zalo/src/pages/index/HomeSection.jsx` |
+
+Không đổi máy chủ, không cần SQL. Đã thử ở 375px và 1280px: không có tin, một tin, hai loại tin, nhiều tin, tên môn dài, thi sát ngày.
+
 ### [31/12/2026 +07:00] App sinh viên: làm đề có đếm giờ, Sắp thi, Tiến độ, nhắc theo giờ, xem lịch khi mất mạng (APP1, NHAC1, TD1, OFF1)
 
 | Mã | Thay đổi | Nơi áp dụng |

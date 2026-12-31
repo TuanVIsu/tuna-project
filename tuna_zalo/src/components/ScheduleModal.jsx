@@ -54,14 +54,8 @@ const periodToTimeSlot = (pStr) => {
   return "Theo tiết học";
 };
 
-// [SC1] Lịch lưu trong máy cho Trang chủ / Lộ trình đọc. Hồ sơ chưa được duyệt -> phải xóa, không giữ lịch lớp cũ
+// [SC1] Lịch lưu trong máy cho Trang chủ / Lộ trình đọc
 export const SCHEDULE_CACHE_KEY = "user_custom_schedules";
-export const clearScheduleCache = () => {
-  try {
-    localStorage.removeItem(SCHEDULE_CACHE_KEY);
-    window.dispatchEvent(new Event("storage"));
-  } catch (e) {}
-};
 
 const readScheduleCache = () => {
   try {
@@ -70,6 +64,14 @@ const readScheduleCache = () => {
   } catch (e) {
     return [];
   }
+};
+
+// [SC1][LCN1] Đổi lớp hoặc hồ sơ về chờ duyệt: bỏ lịch của lớp cũ, giữ lịch sinh viên tự thêm
+export const dropClassSchedules = () => {
+  try {
+    localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(readScheduleCache().filter((s) => s.isPersonal)));
+    window.dispatchEvent(new Event("storage"));
+  } catch (e) {}
 };
 
 const normalizeSchedule = (s) => {
@@ -99,26 +101,20 @@ const normalizeSchedule = (s) => {
 };
 
 /** Tải lịch của chính người đăng nhập (server lấy danh tính từ JWT) và cập nhật lịch lưu trong máy.
- *  Trả về { pending: {status, message} } khi hồ sơ chưa được duyệt, { items } khi thành công, null khi lỗi mạng. */
+ *  Trả về { items, pending }: pending = {status, message} khi hồ sơ chưa được duyệt (items chỉ có lịch tự thêm); null khi lỗi. */
 export const syncStudentSchedules = async () => {
   const res = await fetch(`${API_BASE}/schedules/student-schedule`, { headers: getScheduleHeaders() });
   const data = await res.json();
   if (!data.success) return null;
-  if (data.isPending || data.verificationStatus === "pending" || data.verificationStatus === "rejected") {
-    clearScheduleCache();
-    return {
-      pending: {
-        status: data.verificationStatus || "pending",
-        message: data.message || "Hồ sơ của bạn đang chờ phê duyệt vào lớp để xem thời khóa biểu chính thức.",
-      },
-    };
-  }
+  const pending = data.isPending
+    ? { status: data.verificationStatus || "pending", message: data.message || "Đang chờ duyệt lớp. Lịch trường sẽ hiện sau khi duyệt." }
+    : null;
   const items = (data.data || []).map(normalizeSchedule);
   try {
     localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(items));
     window.dispatchEvent(new Event("storage"));
   } catch (e) {}
-  return { items };
+  return { items, pending };
 };
 
 // Helper nén ảnh bằng canvas
@@ -212,10 +208,8 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
     try {
       const r = await syncStudentSchedules();
       setIsStale(!r);
-      if (r?.pending) {
+      if (r) {
         setPendingNotice(r.pending);
-        setSchedules([]);
-      } else if (r?.items) {
         setSchedules(r.items);
       }
     } catch (err) {
@@ -726,30 +720,22 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
 
       {/* 6. Danh sách lịch trình */}
       <div className="p-3.5 space-y-4 flex-1 pb-16">
+        {/* [LCN1] Chưa duyệt: một dòng báo, lịch tự thêm bên dưới vẫn xem được */}
+        {pendingNotice && (
+          <p
+            role="status"
+            className={`m-0 px-3 py-2 rounded-xl flex items-start gap-2 text-[13px] leading-5 ${
+              pendingNotice.status === "rejected" ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-900"
+            }`}
+          >
+            <i className={`bi ${pendingNotice.status === "rejected" ? "bi-x-circle-fill" : "bi-hourglass-split"} shrink-0`} aria-hidden="true"></i>
+            <span className="min-w-0">{pendingNotice.message}</span>
+          </p>
+        )}
         {loading && schedules.length === 0 ? (
           <div className="text-center py-12 text-slate-500 text-xs font-bold">
             <div className="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
             <div>Đang tải lịch học…</div>
-          </div>
-        ) : pendingNotice ? (
-          <div className="bg-white rounded-3xl p-6 text-center border border-amber-200 shadow-2xs mx-1 my-3">
-            <div
-              className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 ${
-                pendingNotice.status === "rejected" ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-600"
-              }`}
-            >
-              <i
-                className={`bi ${
-                  pendingNotice.status === "rejected" ? "bi-x-circle-fill" : "bi-hourglass-split"
-                }`}
-              ></i>
-            </div>
-            <h6 className="font-black text-slate-900 text-sm mb-1.5">
-              {pendingNotice.status === "rejected" ? "Yêu cầu bị từ chối" : "Đang chờ duyệt lớp"}
-            </h6>
-            <p className="text-xs text-slate-500 mb-0 leading-relaxed font-medium">
-              {pendingNotice.message}
-            </p>
           </div>
         ) : filteredSchedules.length === 0 ? (
           <div className="bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-2xs">
@@ -758,14 +744,16 @@ export const ScheduleModal = ({ isOpen, onClose }) => {
             </div>
             <h6 className="font-black text-slate-800 text-xs mb-1">Chưa có lịch học</h6>
             <p className="text-xs text-slate-500 mb-3">
-              Không có ca học trong thời gian này.
+              {pendingNotice && schedules.length === 0 ? "Bấm Quét ảnh lịch hoặc Thêm môn để có lịch dùng ngay." : "Không có ca học trong thời gian này."}
             </p>
-            <button
-              onClick={() => { setViewMode("all"); setCategoryFilter("all"); }}
-              className="px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 font-extrabold text-xs border border-blue-200 cursor-pointer"
-            >
-              Xem tất cả
-            </button>
+            {!(pendingNotice && schedules.length === 0) && (
+              <button
+                onClick={() => { setViewMode("all"); setCategoryFilter("all"); }}
+                className="px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 font-extrabold text-xs border border-blue-200 cursor-pointer"
+              >
+                Xem tất cả
+              </button>
+            )}
           </div>
         ) : (
           Object.entries(groupedSchedules).map(([dateKey, items]) => (

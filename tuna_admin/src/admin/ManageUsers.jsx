@@ -6,6 +6,7 @@ import { useBusy } from "./useBusy";
 import { MoreFilters, FilterSelect, SearchBox } from "./components/MoreFilters";
 import { AdminToast, useAdminToast } from "./components/AdminToast";
 import { CourseRequests, StudentCoursesModal, callCourses } from "./components/StudentCourses"; // [GHEP1]
+import { ImportStudentsModal } from "./components/ImportStudentsModal"; // [DS1]
 
 const API_BASE = import.meta.env.VITE_API_URL || "https://tuna-project.onrender.com/api";
 
@@ -30,6 +31,7 @@ export const ManageUsers = () => {
   const [pendingUsers, setPendingUsers] = useState([]);
   const [courseRequests, setCourseRequests] = useState([]); // [GHEP1] yêu cầu học ghép chờ duyệt
   const [coursesOf, setCoursesOf] = useState(null);
+  const [showImport, setShowImport] = useState(false); // [DS1]
   const [loading, setLoading] = useState(false);
 
   const [options, setOptions] = useState({
@@ -459,6 +461,20 @@ const parsedNL = useMemo(() => {
   return (
     <>
       <AdminToast toast={toast} onClose={hideToast} />
+      {showImport && (
+        <ImportStudentsModal
+          classes={Array.isArray(options.classes) ? options.classes : []}
+          onClose={() => setShowImport(false)}
+          onSaved={(message) => {
+            setShowImport(false);
+            showToast(message);
+            setActiveTab("all");
+            setCurrentPage(1);
+            fetchUsers();
+            fetchPendingUsers();
+          }}
+        />
+      )}
     <div className="d-flex flex-column gap-4 w-100" style={{ color: "#1e293b" }}>
       <div className="panel">
         <div className="bar mb-3">
@@ -505,6 +521,9 @@ const parsedNL = useMemo(() => {
               />
             </label>
           </MoreFilters>
+          <button type="button" onClick={() => setShowImport(true)} className="btn btn-sm btn-primary rounded-pill px-3 fw-bold text-nowrap">
+            <i className="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Nhập danh sách
+          </button>
           </>}
         </div>
 
@@ -544,7 +563,7 @@ const parsedNL = useMemo(() => {
                         />
                         <div>
                           <span className="cell-title">{u.name}</span>
-                          <span className="cell-sub">{u.studentCode || <span className="text-danger">Thiếu MSSV</span>}</span>
+                          <span className="cell-sub">{u.studentCode || (u.neverLoggedIn ? u.email : <span className="text-danger">Thiếu MSSV</span>)}</span>
                         </div>
                       </div>
                     </td>
@@ -558,7 +577,11 @@ const parsedNL = useMemo(() => {
                       ))}
                     </td>
                     <td>
-                      {u.verificationStatus === "approved" || (u.isVerified && u.verificationStatus !== "pending") ? (
+                      {u.neverLoggedIn ? (
+                        <span className="badge rounded-pill px-2.5 py-1 fw-bold" style={{ background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontSize: "12px" }}>
+                          Chưa đăng nhập
+                        </span>
+                      ) : u.verificationStatus === "approved" || (u.isVerified && u.verificationStatus !== "pending") ? (
                         <span className="badge rounded-pill px-2.5 py-1 fw-bold" style={{ background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", fontSize: "12px" }}>
                           Đã vào lớp
                         </span>

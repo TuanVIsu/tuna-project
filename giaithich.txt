@@ -1028,3 +1028,16 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Tên tệp trong /assets/ có mã băm nên nội dung không bao giờ đổi, dùng bản lưu là an toàn và nhanh. Trang index.html thì đổi sau mỗi lần đưa web lên, nên phải hỏi mạng trước, mất mạng mới dùng bản lưu.
   - Không lưu dữ liệu API trong service worker, để người khác dùng chung máy không đọc được dữ liệu cũ. Lịch vẫn nằm ở localStorage như trước và bị xóa khi đăng xuất.
   - Máy chủ lỗi trước đây trả danh sách rỗng, app hiểu là "không có lịch" và ghi đè bản đã lưu. Nay trả lỗi rõ ràng nên bản lưu được giữ lại.
+[31/12/2026] UI-HOME1 — Vì sao gộp tin nghỉ học và lịch thi vào thẻ Lộ trình hôm nay?
+  - Hai thẻ rời cao khoảng 240px, có tin là phần Chức năng bị đẩy khỏi màn hình đầu. Cả hai đều là chuyện lịch học nên nằm cùng thẻ lộ trình là đúng chỗ, chỉ thêm khoảng 60–80px.
+  - Chi tiết (tiết, lịch bù, phòng) xem ở Thời khóa biểu khi bấm vào. Riêng thi hôm nay hoặc ngày mai vẫn hiện giờ và phòng, vì lúc đó sinh viên cần xem ngay.
+[01/01/2027] DS1 — Vì sao nhập danh sách lại tạo sẵn tài khoản, không làm bảng "danh sách chờ" riêng?
+  - Duyệt từng người bắt admin làm hàng trăm thao tác, sinh viên thì phải chờ. Trường vốn đã có danh sách lớp, nên có tên trong danh sách chính là đã được duyệt.
+  - Tạo sẵn dòng trong bảng users ở trạng thái đã duyệt thì luồng đăng nhập Google, tìm lịch, báo nghỉ, học ghép dùng được ngay, không phải sửa và không cần SQL. Đăng nhập vẫn phải qua Google đúng email nên biết email của người khác cũng không vào được.
+  - "Chưa đăng nhập" nhận biết bằng google_id và last_active_date cùng trống. Cột last_active_date mặc định là ngày tạo nên chỉ tài khoản từ danh sách mới để trống. Bỏ nhóm này khỏi báo cáo để tỉ lệ sinh viên hoạt động không bị kéo xuống.
+  - Xem trước và lưu dùng chung một hàm phân loại, lưu thì phân loại lại từ đầu. Vì vậy màn hình khớp kết quả và không sửa được từ trình duyệt.
+  - Người đã duyệt ở lớp khác không bị chuyển lớp tự động, vì một danh sách dán nhầm lớp sẽ làm cả lớp mất lịch. Muốn chuyển thì sửa từng người.
+[01/01/2027] LCN1 — Vì sao sinh viên chưa duyệt không xem được lịch tự quét?
+  - Gốc lỗi: /student-schedule trả danh sách rỗng ngay khi hồ sơ chưa duyệt, trong khi hàm lọc ownScheduleFilter phía sau vốn đã biết chỉ trả lịch cá nhân cho người chưa duyệt. Bỏ hai chỗ trả sớm là đủ, quyền xem lịch trường không đổi.
+  - Vẫn gửi isPending để bản web cũ chạy như trước trong lúc chờ đưa web mới lên.
+  - Sau khi duyệt, buổi tự quét trùng buổi của trường chỉ ẩn khi hiển thị. Buổi của trường mới có báo nghỉ và đổi phòng; không xóa để lỡ hồ sơ quay về chờ duyệt thì sinh viên vẫn còn lịch của mình.

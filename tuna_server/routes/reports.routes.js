@@ -8,6 +8,7 @@ const pool = require('../config/db');
 const { publicError, errorStatus } = require('../utils/publicError');
 const { requireAdmin } = require('../middlewares/auth');
 const { TODAY_VN } = require('../config/streak');
+const { NEVER_LOGGED_IN_SQL } = require('../utils/studentImport'); // [DS1]
 
 router.use(requireAdmin);
 
@@ -25,7 +26,8 @@ const parseFilters = (q) => ({
 // Tham số: $1 = số ngày; lọc thêm từ $2
 const buildStudentFilter = (f) => {
   const params = [f.days];
-  const conds = [`u.role = 'student'`, `u.verification_status = 'approved'`];
+  // [DS1] Tài khoản tạo sẵn từ danh sách mà chủ nhân chưa vào lần nào thì chưa tính vào số liệu học tập
+  const conds = [`u.role = 'student'`, `u.verification_status = 'approved'`, `NOT ${NEVER_LOGGED_IN_SQL('u')}`];
   if (f.faculty) { params.push(f.faculty); conds.push(`u.faculty = $${params.length}`); }
   if (f.cohort) { params.push(f.cohort); conds.push(`UPPER(TRIM(u.cohort)) = $${params.length}`); }
   if (f.className) { params.push(f.className); conds.push(`UPPER(TRIM(u.class_name)) = $${params.length}`); }

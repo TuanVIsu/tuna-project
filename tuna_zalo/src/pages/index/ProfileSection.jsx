@@ -12,7 +12,7 @@ import { avatarUrlOf, makeAvatarDataUrl } from "../../services/avatar";
 import { clearSession } from "../../services/session";
 import { disablePush } from "../../services/push";
 import { cohortLabel } from "../../services/cohort"; // [KH2] hiển thị "Khóa 2023", lưu "K23"
-import { clearScheduleCache, syncStudentSchedules } from "../../components/ScheduleModal";
+import { dropClassSchedules, syncStudentSchedules } from "../../components/ScheduleModal";
 import { resetTodayFocus } from "../../services/dailyProgress";
 const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
@@ -351,9 +351,9 @@ export const ProfileSection = ({ currentUser: initialUser, onUserUpdated, onNavi
         return updated;
       });
 
-      // [SC1] Đã duyệt -> tải lịch theo lớp mới; chưa duyệt/bị từ chối -> bỏ lịch lớp cũ đang lưu trong máy
-      if (data.status === "approved") syncStudentSchedules().catch(() => {});
-      else clearScheduleCache();
+      // [SC1] Chưa duyệt/bị từ chối -> bỏ ngay lịch lớp cũ đang lưu trong máy (giữ lịch tự thêm), rồi tải lịch đúng của hồ sơ
+      if (data.status !== "approved") dropClassSchedules();
+      syncStudentSchedules().catch(() => {});
       resetTodayFocus(); // [SC3] chọn lại môn trọng tâm theo lịch đúng của hồ sơ mới
 
       if (data.status === "approved") {
@@ -447,7 +447,7 @@ const handleSaveProfile = async (e) => {
 
     if (res.ok && data.success) {
       showToast("Đã gửi hồ sơ, vui lòng chờ Admin duyệt vào lớp!", "warning");
-      clearScheduleCache(); // [SC1] Hồ sơ về "Chờ duyệt": không còn hiện lịch của lớp cũ
+      dropClassSchedules(); // [SC1] Hồ sơ về "Chờ duyệt": không còn hiện lịch của lớp cũ, vẫn giữ lịch tự thêm
       resetTodayFocus(); // [SC3] bỏ môn trọng tâm đã chọn theo lớp cũ
       
       const serverUser = data.user;

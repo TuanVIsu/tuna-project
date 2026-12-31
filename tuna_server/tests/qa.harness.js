@@ -1685,7 +1685,10 @@ async function ensureSchema() {
 
 // Đào tạo ↔ Học liệu: tests/qa.study.js. 
 // Chia phần để chạy song song (mỗi phần một CSDL + một QA_PORT): QA_ONLY=core | chat | modules | modules2 | study | notices. Bỏ trống = chạy hết.
-const runStudy = require('./qa.study')({ q, call, check, short, tok, PORT });
+const runStudyCases = require('./qa.study')({ q, call, check, short, tok, PORT });
+// Nhập danh sách sinh viên, lịch cá nhân khi chưa duyệt: tests/qa.students.js (chạy cùng phần study)
+const runStudents = require('./qa.students')({ q, call, check, short, tok, app, PORT });
+const runStudy = async (ctx) => { await runStudyCases(ctx); await runStudents(ctx); };
 // Báo nghỉ, học bù, thông báo: tests/qa.notices.js
 const runNotices = require('./qa.notices')({ q, call, check, short, tok, app, db });
 const runNoticesOnly = async () => { await seed(); await runNotices({ ADM: tok(1, 'super_admin'), GV: tok(2, 'teacher'), SV: tok(3) }); };

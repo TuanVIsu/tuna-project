@@ -29,7 +29,7 @@ Chạy nhanh hơn: chia thành 6 phần bằng `QA_ONLY=core|chat|modules|module
 QA_ONLY=study QA_PORT=5996 QA_DB_USER=tester QA_DB_NAME=tunatest_study QA_DB_PORT=55432 npm run test:qa
 ```
 
-## Phạm vi (367 test case)
+## Phạm vi (384 test case)
 
 | Nhóm | Ví dụ |
 |---|---|
@@ -42,4 +42,5 @@ QA_ONLY=study QA_PORT=5996 QA_DB_USER=tester QA_DB_NAME=tunatest_study QA_DB_POR
 | Bấm trùng | Đăng nhập Google lần đầu 3 lần đồng thời, điểm danh 5 lần/giây, thêm ca học ×3, gửi 6 tin/giây |
 | Báo nghỉ & thông báo (`qa.notices.js`) | Báo nghỉ, học bù, mở lại, đúng người nhận, không lẫn trường, bấm trùng, thiết bị nhận tin đẩy (không gửi ra ngoài) |
 | App sinh viên (`qa.notices.js`, TC-AP) | Xóa lịch cá nhân, lọc tin học liệu, báo đổi lịch, nhắc thi và nhắc chuỗi không trùng, tiến độ 30 ngày, CSDL lỗi khi tải lịch |
+| Danh sách sinh viên & lịch cá nhân (`qa.students.js`, chạy cùng phần study) | Dán nhiều dạng, file Excel/CSV, phân loại từng dòng, phân quyền, bấm trùng, đăng nhập lần đầu, chưa duyệt chỉ thấy lịch tự thêm, ẩn buổi trùng |
 | Đào tạo & học ghép (`qa.study.js`) | Nạp lại khung không mất lịch, đổi tên ngành, đề trùng câu, buổi nhiều lớp, học liệu nhiều ngành, học vượt/học lại |

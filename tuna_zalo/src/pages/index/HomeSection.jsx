@@ -1,7 +1,7 @@
 // src/pages/index/HomeSection.jsx
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { AcademicSurveyModal } from "../../components/AcademicSurveyModal";
-import { ScheduleModal, makeupText } from "../../components/ScheduleModal";
+import { ScheduleModal } from "../../components/ScheduleModal";
 import { LibraryModal } from "../../components/LibraryModal";
 
 import { API_BASE, getAuthToken } from "../../config";
@@ -324,29 +324,22 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       .slice(0, 4);
   }, [schedules, todayStr]);
 
-  // [NGHI1] Buổi nghỉ trong 7 ngày tới: nhắc ngay ở Trang chủ để không đến lớp nhầm
-  const cancelledSoon = useMemo(() => {
-    const limit = new Date();
-    limit.setDate(limit.getDate() + 7);
-    const last = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
-    return (schedules || [])
-      .filter((x) => x?.cancelled && x.date >= todayStr && x.date <= last)
-      .sort((x, y) => (x.date === y.date ? periodStart(x.period) - periodStart(y.period) : x.date < y.date ? -1 : 1))
-      .slice(0, 3);
-  }, [schedules, todayStr]);
-
-  // [APP1] Lịch thi trong 14 ngày tới, gần nhất trước
-  const examsSoon = useMemo(() => {
+  // [NGHI1][APP1] Buổi nghỉ trong 7 ngày và lịch thi trong 14 ngày tới, gộp vào cuối thẻ "Lộ trình hôm nay":
+  // tối đa 2 dòng, có cả hai loại thì mỗi loại một dòng (buổi gần nhất), còn lại đếm vào "+n tin"
+  const { soonNews, moreNews } = useMemo(() => {
     const [y, m, d] = todayStr.split("-").map(Number);
-    return (schedules || [])
-      .filter((x) => x?.category === "exam" && !x.cancelled && x.date >= todayStr)
+    const all = (schedules || [])
+      .filter((x) => x?.date && x.date >= todayStr && (x.cancelled || x.category === "exam"))
       .map((x) => {
         const [ey, em, ed] = x.date.split("-").map(Number);
         return { ...x, days: Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(y, m - 1, d)) / 86400000) };
       })
-      .filter((x) => x.days <= 14)
-      .sort((x, z) => x.days - z.days || periodStart(x.period) - periodStart(z.period))
-      .slice(0, 3);
+      .filter((x) => x.days <= (x.cancelled ? 7 : 14))
+      .sort((x, z) => x.days - z.days || periodStart(x.period) - periodStart(z.period));
+    const off = all.find((x) => x.cancelled);
+    const exam = all.find((x) => !x.cancelled);
+    const shown = off && exam ? all.filter((x) => x === off || x === exam) : all.slice(0, 2);
+    return { soonNews: shown, moreNews: all.length - shown.length };
   }, [schedules, todayStr]);
 
   // [N2] Các điểm trên "Lộ trình hôm nay": ca học hôm nay + mục tự học, xếp theo giờ
@@ -431,6 +424,19 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
     return `${wd}, ${dm}`;
   };
   const periodLabel = (p) => String(p || "").replace(/^\s*tiết\s*/i, "").trim();
+  const shortDay = (dateStr) => {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const wd = new Date(y, m - 1, d).getDay();
+    return `${wd === 0 ? "CN" : `T${wd + 1}`}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+  };
+  // "07:30, Phòng A101"; chưa có giờ thì ghi tiết, chưa có phòng thì bỏ qua
+  const examPlace = (x) =>
+    [
+      /\d[:h]\d/.test(x.time || "") ? x.time.split("-")[0].trim() : `Tiết ${periodLabel(x.period)}`,
+      x.room && (/^\s*phòng/i.test(x.room) ? x.room : `Phòng ${x.room}`),
+    ]
+      .filter(Boolean)
+      .join(", ");
 
   const taskTouchX = useRef(null);
 
@@ -594,55 +600,34 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
             )}
           </>
         )}
+
+        {soonNews.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowScheduleModal(true)}
+            className="press w-full min-h-[44px] mt-2.5 pt-2.5 px-0 pb-0 bg-transparent text-start flex flex-col justify-center gap-1.5"
+            style={{ border: 0, borderTop: "1px solid #e2e8f0" }}
+          >
+            {soonNews.map((x, i) => {
+              const urgent = !x.cancelled && x.days <= 1; // thi hôm nay hoặc ngày mai: hiện luôn giờ, phòng
+              const when = x.days === 0 ? "Hôm nay" : x.days === 1 ? "Ngày mai" : x.cancelled ? shortDay(x.date) : `Còn ${x.days} ngày`;
+              return (
+                <span key={x.id} className="block w-full text-[13px] leading-5">
+                  <span className="flex items-start gap-2">
+                    <i className={`bi ${x.cancelled ? "bi-calendar-x-fill text-rose-700" : "bi-pencil-square text-amber-700"} shrink-0`} aria-hidden="true"></i>
+                    <span className="min-w-0 flex-1 truncate text-slate-900">
+                      <b className={x.cancelled ? "text-rose-800" : "text-amber-800"}>{x.cancelled ? "Nghỉ:" : "Thi:"}</b> {x.title}
+                    </span>
+                    <span className={`shrink-0 font-bold whitespace-nowrap ${urgent ? "px-2 rounded-full bg-rose-600 text-white" : x.cancelled ? "text-rose-800" : "text-amber-800"}`}>{when}</span>
+                    {moreNews > 0 && i === soonNews.length - 1 && <span className="shrink-0 text-slate-600 whitespace-nowrap">+{moreNews} tin</span>}
+                  </span>
+                  {urgent && <span className="block pl-[21px] text-slate-700 wrap-name">{examPlace(x)}</span>}
+                </span>
+              );
+            })}
+          </button>
+        )}
       </div>
-
-      {cancelledSoon.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setShowScheduleModal(true)}
-          className="press w-full text-start rounded-3xl border border-rose-200 bg-rose-50 px-4 py-3 flex gap-3 items-start"
-        >
-          <i className="bi bi-calendar-x-fill text-[20px] text-rose-700 mt-0.5" aria-hidden="true"></i>
-          <span className="min-w-0 flex-1 flex flex-col gap-2">
-            {cancelledSoon.map((c) => (
-              <span key={c.id} className="block">
-                <span className="block text-[14px] font-bold text-rose-900 leading-snug wrap-name">Nghỉ học: {c.title}</span>
-                <span className="block text-[13px] text-rose-900 leading-snug">
-                  {formatDayLabel(c.date)}, tiết {periodLabel(c.period)}
-                </span>
-                <span className="block text-[13px] text-slate-700 leading-snug wrap-name">
-                  {c.makeup ? `Học bù: ${makeupText(c.makeup)}` : "Lịch bù sẽ báo sau"}
-                </span>
-              </span>
-            ))}
-          </span>
-        </button>
-      )}
-
-      {/* [APP1] Sắp thi: còn mấy ngày, giờ và phòng; chạm để mở thời khóa biểu */}
-      {examsSoon.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setShowScheduleModal(true)}
-          className="press w-full text-start rounded-3xl border bg-amber-50 px-4 py-3 flex flex-col gap-2.5"
-          style={{ "--bs-border-color": "#fcd34d" }}
-        >
-          <span className="text-[15px] font-bold text-amber-900 leading-snug">Sắp thi</span>
-          {examsSoon.map((x) => (
-            <span key={x.id} className="w-full flex items-start justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block text-[14px] font-bold text-slate-900 leading-snug wrap-name">{x.title}</span>
-                <span className="block text-[13px] text-slate-700 leading-snug">
-                  {[x.date.split("-").reverse().slice(0, 2).join("/"), /\d[:h]\d/.test(x.time || "") ? x.time.split("-")[0].trim() : `Tiết ${periodLabel(x.period)}`, /^\s*phòng/i.test(x.room || "") ? x.room : `Phòng ${x.room}`].join(", ")}
-                </span>
-              </span>
-              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[13px] font-bold whitespace-nowrap ${x.days <= 1 ? "bg-rose-600 text-white" : "bg-white text-amber-900 border border-amber-300"}`}>
-                {x.days === 0 ? "Hôm nay" : x.days === 1 ? "Ngày mai" : `Còn ${x.days} ngày`}
-              </span>
-            </span>
-          ))}
-        </button>
-      )}
 
       {/* [UX-SV1] Chưa làm khảo sát: một thẻ nhắc, không bật hộp thoại lại */}
       {!academicProfile && (

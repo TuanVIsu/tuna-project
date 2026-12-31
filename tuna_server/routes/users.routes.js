@@ -2,13 +2,26 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
-const { notifyProfile } = require('../sockets/chat.socket'); // [CHAT-PRIV3] báo duyệt hồ sơ đúng người
+const { notifyProfile, notifyApproved } = require('../sockets/chat.socket'); // [CHAT-PRIV3] báo duyệt hồ sơ đúng người
 const { publicError, errorStatus } = require('../utils/publicError'); // [P8] không trả câu lỗi kỹ thuật về client
 const { requireAdmin, requireUser, getAuthUserId } = require('../middlewares/auth');
 const { cleanText } = require('../utils/validate');
 const { logAdmin } = require('../utils/audit'); // [AUD1]
 const { createRateLimiter, byUserOrIp } = require('../middlewares/rateLimit');
 const { resolveClassInfo, normalizeCohort, cohortKey, splitCohorts } = require('../rules/facts'); // [CL1][KH1][KH2]
+
+const multer = require('multer');
+const xlsx = require('xlsx');
+const { NEVER_LOGGED_IN_SQL, rowsToText, knownClasses, planImport, saveImport } = require('../utils/studentImport'); // [DS1]
+
+const listUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || '');
+    cb(ok ? null : new Error('Chỉ chấp nhận file Excel (.xlsx, .xls, .csv)!'), ok);
+  },
+});
 
 // 1. LẤY DANH SÁCH SINH VIÊN ĐÃ ĐƯỢC DUYỆT
 router.get('/', requireAdmin, async (req, res) => {
@@ -33,7 +46,8 @@ router.get('/', requireAdmin, async (req, res) => {
         COALESCE(u.verification_status, 'pending') AS "verificationStatus",
         TO_CHAR(u.created_at, 'DD/MM/YYYY') AS "createdAt",
         COALESCE(u.current_streak, 0) AS "currentStreak",
-        COALESCE(u.longest_streak, 0) AS "longestStreak"
+        COALESCE(u.longest_streak, 0) AS "longestStreak",
+        ${NEVER_LOGGED_IN_SQL('u')} AS "neverLoggedIn"
       FROM users u
       WHERE u.role = 'student' 
         AND u.is_verified = TRUE 
@@ -223,6 +237,52 @@ router.post('/verify', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('Lỗi users.routes:', err);
     res.status(errorStatus(err)).json({ success: false, error: publicError(err) });
+  }
+});
+
+// [DS1] NHẬP DANH SÁCH SINH VIÊN MỘT LƯỢT
+// File Excel chỉ được đọc thành văn bản rồi đưa vào ô dán, chưa ghi gì vào CSDL
+router.post('/import/read-file', requireAdmin, pool.keepScope(listUpload.single('file')), async (req, res) => {
+  if (!req.file) return res.status(400).json({ success: false, message: 'Vui lòng chọn file Excel!' });
+  try {
+    let rows;
+    try {
+      const wb = /\.csv$/i.test(req.file.originalname)
+        ? xlsx.read(req.file.buffer.toString('utf8'), { type: 'string', raw: true })
+        : xlsx.read(req.file.buffer, { type: 'buffer' });
+      rows = xlsx.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true });
+    } catch {
+      return res.status(400).json({ success: false, message: 'Không đọc được file Excel, hãy kiểm tra lại định dạng!' });
+    }
+    const known = await knownClasses();
+    const list = rowsToText(rows, (c) => known.has(String(c).trim().toUpperCase()));
+    if (!list.total) return res.status(400).json({ success: false, message: 'Không tìm thấy email sinh viên nào trong trang tính đầu tiên của file!' });
+    res.json({ success: true, ...list });
+  } catch (err) {
+    console.error('Lỗi /users/import/read-file:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
+  }
+});
+
+// Không có save = true thì chỉ xem trước. Lưu cũng phân loại lại từ đầu, không tin kết quả do trình duyệt gửi.
+router.post('/import', requireAdmin, async (req, res) => {
+  try {
+    const { text, className, save } = req.body || {};
+    if (typeof text !== 'string' || text.length > 500000) return res.status(400).json({ success: false, message: 'Danh sách không hợp lệ!' });
+    const plan = await planImport({ text, className });
+    const { rows, counts, unknownClasses } = plan;
+    if (save !== true) return res.json({ success: true, rows, counts, unknownClasses });
+
+    if (!(counts.add + counts.approve + counts.fill)) return res.status(400).json({ success: false, message: 'Không có sinh viên nào cần lưu!' });
+    const { added, changed } = await saveImport(plan);
+    await notifyApproved(req.app.get('io'), changed);
+    await logAdmin(req, 'NHẬP DANH SÁCH SINH VIÊN', `Lớp ${Object.keys(plan.classes).join(', ')}`,
+      `Thêm mới: ${added} | Duyệt: ${counts.approve} | Bổ sung MSSV: ${counts.fill} | Giữ nguyên: ${counts.keep} | Bỏ qua: ${counts.skip}`);
+    res.json({ success: true, saved: added + changed.length, message: `Đã lưu ${added + changed.length} sinh viên. Các bạn đăng nhập đúng email là xem được lịch.` });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message });
+    console.error('Lỗi /users/import:', err.message);
+    res.status(errorStatus(err)).json({ success: false, message: publicError(err) });
   }
 });
 

@@ -48,6 +48,13 @@ export const StudentAlerts = ({ onNavigate }) => {
           window.dispatchEvent(new Event("tuna_student_notice"));
           showToast(`${notice?.title || "Có thay đổi lịch học"}. ${notice?.body || ""}`.trim(), ["cancelled", "moved"].includes(notice?.type) ? "warning" : "info");
         });
+        // [LCN1] Vừa được duyệt (hoặc hồ sơ đổi trạng thái): lịch trong máy và Thời khóa biểu đang mở đổi theo ngay,
+        // không cần mở lại app. Server chỉ gửi tin này tới đúng người; trang Hồ sơ tự hiện thanh báo.
+        socket.onAny((event) => {
+          if (!event.startsWith("user_verify_status_")) return;
+          sync();
+          window.dispatchEvent(new Event("tuna_student_notice"));
+        });
       } catch {
         // không tải được thư viện: vẫn còn chuông và lần tải lại khi quay về app
       }

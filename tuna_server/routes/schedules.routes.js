@@ -396,25 +396,9 @@ router.get('/student-schedule', requireUser, async (req, res) => {
 
     const user = userRes.rows[0];
 
-    if (user.verificationStatus === 'rejected') {
-      return res.json({
-        success: true,
-        data: [],
-        isPending: true,
-        verificationStatus: 'rejected',
-        message: 'Yêu cầu vào lớp của bạn đã bị từ chối bởi Quản trị viên.',
-      });
-    }
-
-    if (user.verificationStatus === 'pending' || !user.isVerified) {
-      return res.json({
-        success: true,
-        data: [],
-        isPending: true,
-        verificationStatus: 'pending',
-        message: 'Hồ sơ của bạn đang chờ hệ thống phê duyệt để xem thời khóa biểu chính thức của lớp.',
-      });
-    }
+    // [LCN1] Chưa duyệt chỉ mất quyền xem lịch TRƯỜNG: ownScheduleFilter tự bỏ phần đó, lịch tự thêm hay tự quét vẫn trả về
+    const rejected = user.verificationStatus === 'rejected';
+    const isPending = rejected || user.verificationStatus === 'pending' || !user.isVerified;
 
     // [CL1] Lớp là gốc: lịch đúng lớp + lịch chung của đúng ngành/khóa mà lớp thuộc về (điều kiện dùng chung, rules/facts.js)
     const own = await ownScheduleFilter(user.id);
@@ -424,6 +408,8 @@ router.get('/student-schedule', requireUser, async (req, res) => {
         ${own.titleSql} AS title,
         TO_CHAR(sch.specific_date, 'YYYY-MM-DD') AS date,
         'Tiết ' || sch.start_period || ' - ' || sch.end_period AS time,
+        sch.start_period AS "startPeriod",
+        sch.end_period AS "endPeriod",
         COALESCE(sch.time_slot, 'Theo tiết học') AS "timeSlot",
         sch.room,
         sch.teacher_name AS teacher,
@@ -460,11 +446,22 @@ router.get('/student-schedule', requireUser, async (req, res) => {
       if (c) { r.title = c.name; r.withClass = c.className; }
     });
 
+    // [LCN1] Buổi tự quét trùng buổi của trường (cùng môn, cùng ngày, chồng tiết): chỉ hiện buổi của trường, vì buổi đó
+    // mới có báo nghỉ và đổi phòng. Chỉ ẩn khi hiển thị, không xóa dữ liệu của sinh viên.
+    const official = rows.filter((r) => r.scheduleScope === 'academic');
+    const data = rows.filter((r) => r.scheduleScope === 'academic' || !official.some((o) =>
+      o.date === r.date && o.startPeriod <= r.endPeriod && r.startPeriod <= o.endPeriod && sameSubject(o.title, r.title)));
+
     res.json({
       success: true,
-      data: rows,
-      isPending: false,
-      verificationStatus: 'approved',
+      data,
+      isPending,
+      verificationStatus: rejected ? 'rejected' : isPending ? 'pending' : 'approved',
+      ...(isPending && {
+        message: rejected
+          ? 'Yêu cầu vào lớp bị từ chối. Bạn kiểm tra lại hồ sơ rồi gửi lại nhé.'
+          : 'Đang chờ duyệt lớp. Lịch trường sẽ hiện sau khi duyệt.',
+      }),
       studentInfo: {
         studentCode: user.student_code,
         faculty: (own.user.cohort ? own.user.faculty : own.classInfo.majors[0] || own.user.faculty) || null,

@@ -122,6 +122,9 @@ router.post('/student-google-login', studentLoginLimiter, async (req, res) => {
       return res.json({ success: true, message: 'Đăng nhập thành công!', user: publicStudent(user), token: signStudentToken(user) });
     }
 
+    // [DS1] Tài khoản tạo sẵn từ danh sách không có họ tên thì tên tạm là phần đầu của email -> ưu tiên tên Google
+    const knownName = user && user.name !== email.split('@')[0] ? user.name : '';
+
     // Lần đầu: cần MSSV. Chưa gửi -> báo client hiện ô MSSV (họ tên gợi ý lấy theo Google)
     // Kiểm tra trên chuỗi gốc: "<script>" phải bị từ chối, không được làm sạch thành rỗng rồi coi như chưa nhập
     const cleanCode = typeof userCode === 'string' ? userCode.trim().toUpperCase() : '';
@@ -129,7 +132,7 @@ router.post('/student-google-login', studentLoginLimiter, async (req, res) => {
       return res.json({
         success: true,
         needsProfile: true,
-        profile: { email, name: (user && user.name) || googleName || '', schoolName: school.name },
+        profile: { email, name: knownName || googleName || '', schoolName: school.name },
       });
     }
     if (!STUDENT_CODE_REGEX.test(cleanCode)) {
