@@ -1053,3 +1053,10 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - MSSV kiểm tra trùng cả lúc gửi và lúc duyệt, vì hai sinh viên có thể cùng xin một MSSV trong lúc chờ.
   - Bị từ chối thì giữ lại yêu cầu với trạng thái rejected tới khi sinh viên bấm Đã hiểu, để người không mở app lúc đó vẫn biết kết quả.
   - Admin tự sửa thì không cần duyệt lại chính mình. Ngoại lệ là xóa MSSV: hồ sơ đã duyệt bắt buộc có MSSV do sinh viên khai lại, nên về Chờ duyệt.
+[01/01/2027] TKB-TRUNG1 — Vì sao quét lại ảnh thì lịch bị trùng?
+  - Gốc lỗi: /bulk-import chỉ thêm dòng mới, không xem sinh viên đã có buổi đó chưa. Quét lại, hoặc mạng chậm nên bấm lưu lần nữa, là mọi buổi được thêm thêm một lần.
+  - Không so y nguyên vì AI đọc cùng một ảnh hai lần có thể khác hoa thường hoặc lệch một tiết. So "chồng tiết" bắt được các trường hợp đó mà ca sáng và ca chiều vẫn là hai buổi. Tên môn vẫn phải khớp hẳn để không gộp "Cơ sở dữ liệu" với "Cơ sở dữ liệu nâng cao".
+  - Không dùng ràng buộc UNIQUE trong CSDL vì "chồng tiết" không diễn tả được bằng UNIQUE, và dữ liệu đã trùng sẵn sẽ làm lệnh tạo ràng buộc thất bại.
+  - Khóa dòng của chính sinh viên trong lúc lưu: hai yêu cầu cùng lúc phải xếp hàng, yêu cầu sau thấy được dữ liệu của yêu cầu trước. Sinh viên khác không bị chờ.
+  - Dữ liệu trùng cũ chỉ ẩn khi hiển thị, không xóa hàng loạt. Khi sinh viên tự xóa một buổi thì xóa kèm các bản ẩn, nếu không buổi vừa xóa sẽ hiện lại.
+  - Giới hạn: AI đọc sai hẳn tên môn hoặc ngày thì vẫn thành buổi mới, nên màn hình xem trước vẫn cần thiết.

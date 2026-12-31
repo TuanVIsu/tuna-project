@@ -21,6 +21,20 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [01/01/2027 +07:00] Quét lại ảnh thời khóa biểu không còn lưu trùng (TKB-TRUNG1)
+
+Hai buổi được coi là một khi **cùng môn, cùng ngày, chồng tiết và cùng loại** (học hoặc thi).
+
+| Chỗ sửa | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| Quét ảnh | Gộp buổi trùng giữa các ảnh chụp chồng nhau, kể cả khi AI đọc khác hoa thường hoặc lệch một tiết | `routes/schedules.routes.js` (`/ocr-parse`) |
+| Lưu | Bỏ qua buổi đã có và báo số buổi đã thêm, đã bỏ qua. Bấm lưu nhiều lần cùng lúc chỉ lưu một lượt | `/bulk-import` |
+| Quét lại khi đổi phòng, giảng viên | Cập nhật buổi cũ, không thêm buổi mới; ảnh không đọc được thì giữ thông tin cũ | `/bulk-import` |
+| Lịch đã trùng từ trước | Chỉ hiện bản mới nhất; xóa buổi đó thì các bản trùng bị xóa theo | `/student-schedule`, `DELETE /schedules/:id` |
+
+Chỉ sửa máy chủ, không cần SQL, không đổi web. Lịch của trường không bị đụng tới.
+Test: 406/406 (thêm TC-QA01–10 trong `tests/qa.scan.js`), smoke dữ liệu mẫu 55/55. Chưa thử với ảnh thật qua AI thật.
+
 ### [01/01/2027 +07:00] Sinh viên đã duyệt gửi yêu cầu sửa hồ sơ, Admin duyệt thì mới đổi (HS1)
 
 | Tình huống | Thay đổi | Nơi áp dụng |

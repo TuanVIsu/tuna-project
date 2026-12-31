@@ -90,6 +90,41 @@ const normalizeScheduleType = (type) => {
   return 'study';
 };
 
+// [TKB-TRUNG1] Hai buổi là một khi cùng môn, cùng ngày, chồng tiết và cùng loại (học / thi). AI đọc cùng một ảnh hai lần
+// có thể khác hoa thường hoặc lệch một tiết, nên không so y nguyên. Ca sáng và ca chiều không chồng tiết: vẫn là hai buổi.
+const NO_TEACHER = 'Giảng viên bộ môn';
+const lessonOf = (s) => {
+  const start = Number(s.startPeriod) || 1;
+  const end = Number(s.endPeriod) || start + 2;
+  return {
+    title: s.title,
+    date: (s.specificDate && (parseExcelDate(s.specificDate) || s.specificDate)) || `thứ ${s.dayOfWeek || ''}`,
+    from: Math.min(start, end),
+    to: Math.max(start, end),
+    exam: normalizeScheduleType(s.scheduleType) === 'exam',
+  };
+};
+const sameLesson = (a, b) => {
+  const x = lessonOf(a), y = lessonOf(b);
+  return x.date === y.date && x.from <= y.to && y.from <= x.to && x.exam === y.exam && sameSubject(a.title, b.title);
+};
+const readRoom = (s) => String(s.room || '').trim();
+const readTeacher = (s) => {
+  const t = String(s.teacherName || '').trim();
+  return t === NO_TEACHER ? '' : t;
+};
+// Gộp các buổi trùng trong một danh sách, giữ bản đầu; bản đầu thiếu phòng hay giảng viên thì lấy của bản sau
+const mergeSameLessons = (list) => {
+  const out = [];
+  for (const s of list) {
+    const seen = out.find((x) => sameLesson(x, s));
+    if (!seen) { out.push({ ...s }); continue; }
+    if (!readRoom(seen) && readRoom(s)) seen.room = s.room;
+    if (!readTeacher(seen) && readTeacher(s)) seen.teacherName = s.teacherName;
+  }
+  return out;
+};
+
 // Helper: Kiểm tra tính hợp lệ của Ngành và Khóa từ bảng faculty_majors
 const validateMajorAndCohort = async (majorName, cohort) => {
   if (!majorName || !cohort) {
@@ -208,16 +243,8 @@ YÊU CẦU: Trả về DUY NHẤT một chuỗi JSON hợp lệ không bọc tro
       }
     }
 
-    // Lọc trùng lặp an toàn: Chỉ loại trừ nếu trùng cả môn, ngày học VÀ tiết học
-    const uniqueMap = new Map();
-    for (const item of allExtracted) {
-      if (!item.title) continue;
-      const key = `${item.title.trim()}_${item.specificDate}_${item.startPeriod}_${item.endPeriod}`;
-      if (!uniqueMap.has(key)) {
-        uniqueMap.set(key, item);
-      }
-    }
-    const finalSchedules = Array.from(uniqueMap.values());
+    // [TKB-TRUNG1] Hai ảnh chụp chồng lên nhau: gộp buổi trùng
+    const finalSchedules = mergeSameLessons(allExtracted.filter((item) => item && item.title));
 
     res.json({
       success: true,
@@ -249,12 +276,44 @@ router.post('/bulk-import', requireUser, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const s of schedules) {
+    // [TKB-TRUNG1] Khóa theo sinh viên: bấm lưu hai lần cùng lúc thì lần sau chờ lần trước rồi mới so trùng
+    await client.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
+
+    const incoming = mergeSameLessons(schedules.map((s) => ({
+      ...s,
+      title: s.title?.trim() || 'Học phần',
+      specificDate: s.specificDate ? (parseExcelDate(s.specificDate) || s.specificDate) : formatLocalDate(),
+    })));
+    const { rows: saved } = await client.query(
+      `SELECT id, title, TO_CHAR(specific_date, 'YYYY-MM-DD') AS "specificDate", start_period AS "startPeriod", end_period AS "endPeriod",
+              schedule_type AS "scheduleType", room, teacher_name AS "teacherName"
+       FROM schedules
+       WHERE user_id = $1 AND schedule_scope = 'personal' AND specific_date = ANY($2::date[])`,
+      [userId, [...new Set(incoming.map((s) => s.specificDate))]]
+    );
+
+    let added = 0, updated = 0, skipped = 0;
+    for (const s of incoming) {
+      const twins = saved.filter((x) => sameLesson(x, s));
+      if (twins.length) {
+        // Buổi đã có: chỉ cập nhật phòng, giảng viên khi ảnh đọc được và khác bản đang lưu
+        const room = readRoom(s), teacher = readTeacher(s);
+        const stale = twins.filter((x) => (room && room !== x.room) || (teacher && teacher !== x.teacherName));
+        if (stale.length) {
+          await client.query(
+            `UPDATE schedules SET room = COALESCE(NULLIF($2::text, ''), room), teacher_name = COALESCE(NULLIF($3::text, ''), teacher_name)
+             WHERE id = ANY($1::int[])`,
+            [stale.map((x) => x.id), room, teacher]
+          );
+          updated += 1;
+        } else {
+          skipped += 1;
+        }
+        continue;
+      }
+
       const startP = Number(s.startPeriod) || 1;
       const endP = Number(s.endPeriod) || (startP + 2);
-      const timeSlot = s.timeSlot || `Tiết ${startP} - ${endP}`;
-      const scheduleType = normalizeScheduleType(s.scheduleType);
-
       await client.query(
         `INSERT INTO schedules 
           (schedule_scope, user_id, title, specific_date, day_of_week, 
@@ -262,23 +321,34 @@ router.post('/bulk-import', requireUser, async (req, res) => {
          VALUES ('personal', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           userId,
-          s.title?.trim() || 'Học phần',
-          s.specificDate || formatLocalDate(),
+          s.title,
+          s.specificDate,
           Number(s.dayOfWeek) || 2,
           startP,
           endP,
-          timeSlot,
-          s.room?.trim() || 'C201',
-          s.teacherName?.trim() || 'Giảng viên bộ môn',
-          scheduleType,
+          s.timeSlot || `Tiết ${startP} - ${endP}`,
+          readRoom(s) || 'C201',
+          readTeacher(s) || NO_TEACHER,
+          normalizeScheduleType(s.scheduleType),
         ]
       );
+      added += 1;
     }
 
     await client.query('COMMIT');
+    const parts = [
+      added && `đã thêm ${added} buổi`,
+      updated && `cập nhật phòng, giảng viên ${updated} buổi`,
+      skipped && `bỏ qua ${skipped} buổi đã có`,
+    ].filter(Boolean).join(', ');
     res.json({
       success: true,
-      message: `Đã lưu thành công ${schedules.length} môn vào thời khóa biểu!`,
+      added,
+      updated,
+      skipped,
+      message: added || updated
+        ? `${parts[0].toUpperCase()}${parts.slice(1)}.`
+        : 'Các buổi này đã có trong thời khóa biểu, không thêm lại.',
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -419,6 +489,7 @@ router.get('/student-schedule', requireUser, async (req, res) => {
           ELSE 'Lịch học'
         END AS category,
         sch.schedule_scope AS "scheduleScope",
+        sch.schedule_type AS "scheduleType",
         (sch.cancelled_at IS NOT NULL) AS cancelled,
         sch.cancel_reason AS "cancelReason",
         (SELECT json_build_object('date', TO_CHAR(m.specific_date, 'YYYY-MM-DD'), 'time', 'Tiết ' || m.start_period || ' - ' || m.end_period, 'room', m.room)
@@ -436,7 +507,7 @@ router.get('/student-schedule', requireUser, async (req, res) => {
       scheduleQuery += ` AND EXTRACT(MONTH FROM sch.specific_date) = $${scheduleParams.length - 1} AND EXTRACT(YEAR FROM sch.specific_date) = $${scheduleParams.length}`;
     }
 
-    scheduleQuery += ` ORDER BY sch.specific_date ASC, sch.start_period ASC`;
+    scheduleQuery += ` ORDER BY sch.specific_date ASC, sch.start_period ASC, sch.id ASC`;
 
     const { rows } = await pool.query(scheduleQuery, scheduleParams); // [NGHI1] lỗi CSDL thì báo lỗi, không trả rỗng (app sẽ xóa lịch đang lưu)
 
@@ -449,8 +520,15 @@ router.get('/student-schedule', requireUser, async (req, res) => {
     // [LCN1] Buổi tự quét trùng buổi của trường (cùng môn, cùng ngày, chồng tiết): chỉ hiện buổi của trường, vì buổi đó
     // mới có báo nghỉ và đổi phòng. Chỉ ẩn khi hiển thị, không xóa dữ liệu của sinh viên.
     const official = rows.filter((r) => r.scheduleScope === 'academic');
-    const data = rows.filter((r) => r.scheduleScope === 'academic' || !official.some((o) =>
+    const visible = rows.filter((r) => r.scheduleScope === 'academic' || !official.some((o) =>
       o.date === r.date && o.startPeriod <= r.endPeriod && r.startPeriod <= o.endPeriod && sameSubject(o.title, r.title)));
+
+    // [TKB-TRUNG1] Lịch cá nhân đã lỡ lưu trùng từ trước: chỉ hiện bản thêm sau cùng. Các bản kia mất theo khi sinh viên xóa buổi đó.
+    const asSlot = (r) => ({ title: r.title, specificDate: r.date, startPeriod: r.startPeriod, endPeriod: r.endPeriod, scheduleType: r.scheduleType });
+    const shown = [];
+    visible.filter((r) => r.scheduleScope === 'personal').sort((x, y) => y.id - x.id)
+      .forEach((r) => { if (!shown.some((x) => sameLesson(asSlot(x), asSlot(r)))) shown.push(r); });
+    const data = visible.filter((r) => r.scheduleScope !== 'personal' || shown.includes(r));
 
     res.json({
       success: true,
@@ -555,9 +633,20 @@ router.delete(['/:id', '/schedules/:id'], requireUser, async (req, res) => {
 
   try {
     // [Bảo mật] Chỉ xóa được lịch cá nhân của chính mình
-    const { rowCount } = await pool.query(
-      `DELETE FROM schedules WHERE id = $1 AND user_id = $2 AND schedule_scope = 'personal'`,
+    const { rows } = await pool.query(
+      `SELECT t.id, (t.id = s.id) AS "isTarget", t.title, TO_CHAR(t.specific_date, 'YYYY-MM-DD') AS "specificDate",
+              t.start_period AS "startPeriod", t.end_period AS "endPeriod", t.schedule_type AS "scheduleType"
+       FROM schedules s
+       JOIN schedules t ON t.user_id = s.user_id AND t.schedule_scope = 'personal' AND t.specific_date IS NOT DISTINCT FROM s.specific_date
+       WHERE s.id = $1 AND s.user_id = $2 AND s.schedule_scope = 'personal'`,
       [id, userId]
+    );
+    const target = rows.find((x) => x.isTarget);
+    // [TKB-TRUNG1] Xóa luôn các bản trùng đang bị ẩn, nếu không buổi vừa xóa sẽ hiện lại
+    const ids = target ? rows.filter((x) => x.isTarget || sameLesson(x, target)).map((x) => x.id) : [];
+    const { rowCount } = await pool.query(
+      `DELETE FROM schedules WHERE id = ANY($1::int[]) AND user_id = $2 AND schedule_scope = 'personal'`,
+      [ids, userId]
     );
     // [APP1] Không xóa dòng nào (lịch trường, lịch người khác) thì không được báo "đã xóa"
     if (!rowCount) return res.status(404).json({ success: false, message: 'Chỉ xóa được lịch do bạn tự thêm.' });

@@ -1688,7 +1688,9 @@ async function ensureSchema() {
 const runStudyCases = require('./qa.study')({ q, call, check, short, tok, PORT });
 // Nhập danh sách sinh viên, lịch cá nhân khi chưa duyệt: tests/qa.students.js (chạy cùng phần study)
 const runStudents = require('./qa.students')({ q, call, check, short, tok, app, PORT });
-const runStudy = async (ctx) => { await runStudyCases(ctx); await runStudents(ctx); };
+// Quét ảnh thời khóa biểu, lưu không trùng: tests/qa.scan.js (chạy cùng phần study)
+const runScan = require('./qa.scan')({ q, call, check, short, tok });
+const runStudy = async (ctx) => { await runStudyCases(ctx); await runStudents(ctx); await runScan(ctx); };
 // Báo nghỉ, học bù, thông báo: tests/qa.notices.js
 const runNotices = require('./qa.notices')({ q, call, check, short, tok, app, db });
 const runNoticesOnly = async () => { await seed(); await runNotices({ ADM: tok(1, 'super_admin'), GV: tok(2, 'teacher'), SV: tok(3) }); };
