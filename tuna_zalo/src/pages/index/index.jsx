@@ -466,7 +466,7 @@ function IndexPage() {
       <LibraryModal
         isOpen={showLibrary}
         onClose={() => setShowLibrary(false)}
-        userMajor={currentUser?.faculty || "Hệ Thống Thông Tin"}
+        userMajor={currentUser?.faculty || ""}
         onNavigateToDocs={() => {
           setShowLibrary(false);
           setActiveTab("docs");

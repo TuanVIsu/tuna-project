@@ -485,7 +485,7 @@ export const HomeSection = ({ currentUser, onNavigate }) => {
       <LibraryModal
         isOpen={showLibraryModal}
         onClose={() => setShowLibraryModal(false)}
-        userMajor={academicProfile?.major || "Hệ Thống Thông Tin"}
+        userMajor={currentUser?.faculty || ""}
         onNavigateToDocs={() => {
           setShowLibraryModal(false);
           if (onNavigate) onNavigate("docs");

@@ -1041,3 +1041,7 @@ GIẢI THÍCH BỐ CỤC & CSS — TUNA
   - Gốc lỗi: /student-schedule trả danh sách rỗng ngay khi hồ sơ chưa duyệt, trong khi hàm lọc ownScheduleFilter phía sau vốn đã biết chỉ trả lịch cá nhân cho người chưa duyệt. Bỏ hai chỗ trả sớm là đủ, quyền xem lịch trường không đổi.
   - Vẫn gửi isPending để bản web cũ chạy như trước trong lúc chờ đưa web mới lên.
   - Sau khi duyệt, buổi tự quét trùng buổi của trường chỉ ẩn khi hiển thị. Buổi của trường mới có báo nghỉ và đổi phòng; không xóa để lỡ hồ sơ quay về chờ duyệt thì sinh viên vẫn còn lịch của mình.
+[01/01/2027] LIB-SYNC1 — Vì sao Thư viện bên app lệch với trang quản trị?
+  - Video: GET /library trả một danh sách chung `all`, còn tab Tài liệu vẫn đọc `videos` của bản cũ nên luôn rỗng và không báo lỗi. Sửa ở web để không phải đổi máy chủ.
+  - Ngành: Trang chủ lấy ngành từ khảo sát, chưa khảo sát thì rơi về "Hệ Thống Thông Tin", năm 4. Ngành trong hồ sơ do trường xác nhận nên được ưu tiên; chưa biết năm, kỳ thì không lọc theo hai mục đó thay vì đoán.
+  - Tải về: file nằm trên ổ đĩa Render nên có thể mất khi máy chủ khởi động lại. Trước đây lỗi tải bị bỏ qua và vẫn báo "Đã lưu". Nay báo rõ và không lưu. Muốn hết mất file phải chuyển sang nơi lưu trữ khác (chưa làm).

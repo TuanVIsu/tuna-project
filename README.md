@@ -21,6 +21,18 @@ Hệ thống gồm 4 thành phần:
 
 ## Changelog / Lịch sử bảo trì & cải tiến
 
+### [01/01/2027 +07:00] Thư viện bên app sinh viên khớp với trang quản trị (LIB-SYNC1)
+
+| Chỗ sửa | Thay đổi | Nơi áp dụng |
+|---|---|---|
+| Video ở tab Tài liệu | Mục "Video bài giảng" hiện lại video admin đã đăng, video của môn đang học đứng trước | `tuna_zalo/src/pages/index/DocsSection.jsx` |
+| Môn của tôi | Lấy ngành theo hồ sơ sinh viên, không mặc định Hệ thống thông tin; chỉ lọc năm và kỳ khi đã làm khảo sát | `components/LibraryModal.jsx`, `pages/index/HomeSection.jsx`, `pages/index/index.jsx` |
+| Tải về | Không lấy được file thì báo lỗi, không thêm mục rỗng vào Tài liệu | `components/LibraryModal.jsx` |
+| Bộ lọc | Thêm Học kỳ 4 như bên quản trị | `components/LibraryModal.jsx` |
+| Mất mạng, máy chủ lỗi | Báo "Chưa tải được thư viện" kèm nút Thử lại; đã có danh sách từ trước thì vẫn giữ | `components/LibraryModal.jsx` |
+
+Chỉ sửa web sinh viên, không đổi máy chủ, không cần SQL. Test: 384/384, đã thử giao diện trên máy tính và điện thoại.
+
 ### [01/01/2027 +07:00] Nhập danh sách sinh viên một lượt; chưa duyệt vẫn xem được lịch tự thêm (DS1, LCN1)
 
 | Mã | Thay đổi | Nơi áp dụng |

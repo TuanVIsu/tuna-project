@@ -59,7 +59,7 @@ const normalizeText = (str) => {
     .trim();
 };
 
-export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông Tin", onNavigateToDocs }) => {
+export const LibraryModal = ({ isOpen, onClose, userMajor = "", onNavigateToDocs }) => {
   useBackLayer(isOpen, onClose);
   const [activeTab, setActiveTab] = useState("docs");
   const [filterType, setFilterType] = useState("all");
@@ -80,6 +80,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const [currentPage, setCurrentPage] = useState(1);
   const [resources, setResources] = useState({ docs: [], videos: [], quizzes: [] });
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(""); // [LIB-SYNC1] tải lỗi thì nói là lỗi, không báo "không tìm thấy"
   const [previewDoc, setPreviewDoc] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
 
@@ -90,7 +91,9 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const [flippedCardIdx, setFlippedCardIdx] = useState(null);
 
   // known: đã có hồ sơ học tập thật (khảo sát) -> mới dùng năm/kỳ để ưu tiên
-  const [profile, setProfile] = useState({ year: 4, semester: 1, major: userMajor, known: false });
+  const [profile, setProfile] = useState({ year: 0, semester: 0, major: "", known: false });
+  // [LIB-SYNC1] Ngành theo hồ sơ sinh viên; hồ sơ chưa có ngành mới dùng ngành trong khảo sát. Không đoán ngành khi cả hai đều trống
+  const myMajor = userMajor || profile.major;
 
   const [toastMessage, setToastMessage] = useState(null);
   const showToast = (message, type = "success") => {
@@ -113,19 +116,17 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
     if (!isOpen) return;
     try {
       const saved = localStorage.getItem("user_academic_profile");
-      if (saved && saved !== "undefined") {
-        const parsed = JSON.parse(saved);
-        setProfile({
-          year: Number(parsed.year) || 4,
-          semester: Number(parsed.semester) || 1,
-          major: parsed.major || userMajor,
-          known: Boolean(Number(parsed.year)),
-        });
-      }
+      const parsed = (saved && saved !== "undefined" && JSON.parse(saved)) || {};
+      setProfile({
+        year: Number(parsed.year) || 0,
+        semester: Number(parsed.semester) || 1,
+        major: parsed.major || "",
+        known: Boolean(Number(parsed.year)),
+      });
     } catch (e) {
       console.error(e);
     }
-  }, [isOpen, userMajor]);
+  }, [isOpen]);
 
   const fetchMajors = async () => {
     try {
@@ -142,20 +143,21 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const fetchAllLibrary = async () => {
     try {
       setLoading(true);
+      setLoadError("");
       const res = await fetch(`${API_BASE}/library`);
-      const data = await res.json();
-      if (data.success) {
-        const allItems = data.all || [];
-        const visibleItems = allItems.filter((i) => i.isPublished !== false);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw Object.assign(new Error(data.error || ""), { status: res.status });
+      const allItems = data.all || [];
+      const visibleItems = allItems.filter((i) => i.isPublished !== false);
 
-        setResources({
-          docs: visibleItems.filter((i) => i.resourceType === "doc" || (!i.resourceType && (i.type || "").toUpperCase() !== "QUIZ")),
-          videos: visibleItems.filter((i) => i.resourceType === "video"),
-          quizzes: visibleItems.filter((i) => i.resourceType === "quiz" || String(i.id).startsWith("exam_")),
-        });
-      }
+      setResources({
+        docs: visibleItems.filter((i) => i.resourceType === "doc" || (!i.resourceType && (i.type || "").toUpperCase() !== "QUIZ")),
+        videos: visibleItems.filter((i) => i.resourceType === "video"),
+        quizzes: visibleItems.filter((i) => i.resourceType === "quiz" || String(i.id).startsWith("exam_")),
+      });
     } catch (err) {
       console.error("Lỗi nạp học liệu:", err);
+      setLoadError(friendlyError(err, "Máy chủ đang gặp sự cố. Thử lại sau ít phút."));
     } finally {
       setLoading(false);
     }
@@ -174,9 +176,10 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
 
   const handleApplyRoadmapFilter = () => {
     setIsRoadmapOnly(true);
-    setSelectedMajor(profile.major || userMajor);
-    setSelectedYear(String(profile.year));
-    setSelectedSemester(String(profile.semester));
+    setSelectedMajor(myMajor || "all");
+    // Chưa làm khảo sát thì chưa biết năm/kỳ: chỉ lọc theo ngành
+    setSelectedYear(profile.known ? String(profile.year) : "all");
+    setSelectedSemester(profile.known ? String(profile.semester) : "all");
     setOpenDropdown(null);
   };
 
@@ -215,8 +218,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   // Chỉ dùng để SẮP XẾP (đưa học liệu của mình lên đầu), không ẩn học liệu nào.
   const priorityOf = (item) => {
     if (item.isStudying) return 3;
-    const major = profile.major || userMajor;
-    if (!major || !matchesMajor(item, major)) return 0;
+    if (!myMajor || !matchesMajor(item, myMajor)) return 0;
     const y = String(item.year || item.academic_year || "");
     const sem = String(item.semester || "");
     return profile.known && y === String(profile.year) && sem === String(profile.semester) ? 2 : 1;
@@ -233,6 +235,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
 
       // [ST1] "Môn của tôi" luôn gồm môn đang học, kể cả môn học ghép hay học liệu do ngành khác đăng
       const mine = isRoadmapOnly && item.isStudying;
+      if (isRoadmapOnly && !mine && !matchesMajor(item, myMajor)) return false; // chưa biết ngành: chỉ còn môn đang học và học liệu chung
 
       if (!mine && selectedMajor !== "all" && selectedMajor !== "Tất cả ngành" && !matchesMajor(item, selectedMajor)) {
         return false;
@@ -299,6 +302,9 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
   const activeLength = activeTab === "docs" ? currentDocs.length : activeTab === "videos" ? currentVideos.length : currentQuizzes.length;
   const totalPages = Math.ceil(activeLength / ITEMS_PER_PAGE) || 1;
 
+  // Lỗi mà chưa có danh sách nào: chỉ hiện khối báo lỗi, không hiện kèm "Không tìm thấy tài liệu"
+  const showOnlyError = Boolean(loadError) && !loading && resources.docs.length + resources.videos.length + resources.quizzes.length === 0;
+
   if (!isOpen) return null;
 
   const getEmbedUrl = (url) => {
@@ -350,19 +356,19 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
       const downloadUrl = getFullFileUrl(doc.downloadUrl || doc.fileUrl);
       const newDocId = `lib_doc_${doc.id}_${Date.now()}`;
 
-      let fileBlob = null;
-      if (downloadUrl && downloadUrl !== "#") {
-        try {
-          const res = await fetch(downloadUrl);
-          if (res.ok) {
-            const blob = await res.blob();
-            await saveBlobToIDB(newDocId, blob);
-            fileBlob = blob;
-          }
-        } catch (fetchErr) {
-          console.warn("Không thể lưu cache Blob vào IndexedDB:", fetchErr);
-        }
+      // [LIB-SYNC1] Không lấy được file thì báo lỗi và dừng, không thêm mục rỗng vào Tài liệu
+      if (!downloadUrl || downloadUrl === "#") {
+        showToast("Học liệu này chưa có file để tải.", "error");
+        return;
       }
+      const res = await fetch(downloadUrl);
+      if (res.status === 404 || res.status === 410) {
+        showToast("File không còn trên máy chủ. Bạn báo giảng viên đăng lại nhé.", "error");
+        return;
+      }
+      if (!res.ok) throw Object.assign(new Error(""), { status: res.status });
+      const fileBlob = await res.blob();
+      await saveBlobToIDB(newDocId, fileBlob);
 
       const ext = (doc.type || "PDF").toLowerCase();
       let properName = doc.title || "Tài liệu học tập";
@@ -372,12 +378,10 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
 
       // [DOC-TXT1] Lấy chữ thật của học liệu cho AI; không đọc được thì giữ mô tả ngắn như trước
       let content = `Tài liệu môn học: ${doc.subject}\nTên bài giảng: ${doc.title}\nGiảng viên: ${doc.author}`;
-      if (fileBlob) {
-        try {
-          content = await extractTextFromFile(new File([fileBlob], properName));
-        } catch {
-          /* giữ mô tả ngắn */
-        }
+      try {
+        content = await extractTextFromFile(new File([fileBlob], properName));
+      } catch {
+        /* giữ mô tả ngắn */
       }
 
       const newDoc = {
@@ -386,8 +390,8 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
         size: doc.size || "4.5 MB",
         type: (doc.type || "PDF").toUpperCase(),
         subject: doc.subject,
-        fileUrl: downloadUrl !== "#" ? downloadUrl : "",
-        downloadUrl: downloadUrl !== "#" ? downloadUrl : "",
+        fileUrl: downloadUrl,
+        downloadUrl,
         content,
         date: "Vừa tải từ Thư viện",
       };
@@ -656,6 +660,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
                   { id: "1", label: "Học kỳ 1" },
                   { id: "2", label: "Học kỳ 2" },
                   { id: "3", label: "Học kỳ 3 (Hè)" },
+                  { id: "4", label: "Học kỳ 4" },
                 ].map((s) => (
                   <button
                     key={s.id}
@@ -711,7 +716,18 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
 
       {/* Danh sách học liệu */}
       <div className="p-3 space-y-2.5 flex-1 w-full max-w-full overflow-x-hidden" style={{ paddingBottom: "calc(var(--sab, 0px) + 20px)" }}>
-        {activeTab === "docs" && (
+        {loadError && !loading && (
+          <div role="alert" className="bg-white rounded-2xl p-4 text-center border border-slate-200 shadow-2xs">
+            <h6 className="font-bold text-slate-900 text-[14px] mb-1">
+              {resources.docs.length + resources.videos.length + resources.quizzes.length > 0 ? "Đang hiện danh sách tải lần trước" : "Chưa tải được thư viện"}
+            </h6>
+            <p className="text-[13px] text-slate-600 mb-3">{loadError}</p>
+            <button type="button" onClick={fetchAllLibrary} className="press h-10 px-4 rounded-xl bg-[#0045ce] text-white font-bold text-[13px] border-0">
+              Thử lại
+            </button>
+          </div>
+        )}
+        {activeTab === "docs" && !showOnlyError && (
           <>
             {loading ? (
               <div className="text-center py-8 text-slate-500 text-xs font-semibold">
@@ -765,7 +781,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           </>
         )}
 
-        {activeTab === "videos" && (
+        {activeTab === "videos" && !showOnlyError && (
           <>
             {loading ? (
               <div className="text-center py-8 text-slate-500 text-xs font-semibold">
@@ -806,7 +822,7 @@ export const LibraryModal = ({ isOpen, onClose, userMajor = "Hệ Thống Thông
           </>
         )}
 
-        {activeTab === "quizzes" && (
+        {activeTab === "quizzes" && !showOnlyError && (
           <>
             {loading ? (
               <div className="text-center py-8 text-slate-500 text-xs font-semibold">

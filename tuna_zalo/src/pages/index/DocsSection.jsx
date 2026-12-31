@@ -102,8 +102,10 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         fetch(`${API_BASE}/library`).then((r) => r.json()).catch(() => null),
       ]);
       if (docs) setDocuments(docs);
-      if (libRes && libRes.success && Array.isArray(libRes.videos)) {
-        setAdminVideos(libRes.videos);
+      // [LIB-SYNC1] /library trả một danh sách chung `all` (tài liệu, video, đề). Video của môn đang học đứng trước
+      if (libRes?.success && Array.isArray(libRes.all)) {
+        const videos = libRes.all.filter((r) => r.resourceType === "video");
+        setAdminVideos([...videos.filter((v) => v.isStudying), ...videos.filter((v) => !v.isStudying)]);
       }
     } catch (e) {
       console.error("Lỗi nạp dữ liệu thư viện:", e);
@@ -132,7 +134,7 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
 
     // 2. Chấm điểm mức độ liên quan của từng video
     const scoredVideos = adminVideos.map(video => {
-      let score = 0;
+      let score = video.isStudying ? 5 : 0;
       const videoSubject = (video.subject || "").toLowerCase().trim();
       const videoTitle = (video.title || "").toLowerCase().trim();
 
@@ -140,8 +142,8 @@ export const DocsSection = ({ onNavigateToAIHub }) => {
         for (const kw of documentKeywords) {
           // Tránh các từ khóa quá ngắn (dưới 3 ký tự) gây nhiễu
           if (kw.length > 2) {
-             if (videoSubject.includes(kw) || kw.includes(videoSubject)) score += 3;
-             if (videoTitle.includes(kw) || kw.includes(videoTitle)) score += 1;
+             if (videoSubject && (videoSubject.includes(kw) || kw.includes(videoSubject))) score += 3;
+             if (videoTitle && (videoTitle.includes(kw) || kw.includes(videoTitle))) score += 1;
           }
         }
       }
